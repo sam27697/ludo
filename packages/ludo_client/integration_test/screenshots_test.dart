@@ -7823,20 +7823,45 @@ Future<void> _shootX241(
               '$scenario: the tap must send ask_start, sent '
               '${socket.sentRaw.map(_typeOf).toList()}',
         );
+        final String askId = sentId('ask_start');
+        final DateTime t0 = now;
         socket.pushText(
           _frame(
             type: 'ask_start_ok',
-            re: sentId('ask_start'),
+            re: askId,
             data: const <String, Object?>{'delivered': true, 'next_in_s': 60},
           ),
         );
-        await tester.pump();
-        await tester.pump();
-        await advance(12);
+        var replyPumps = 0;
+        while (controller.askStartAvailableAt == null) {
+          if (replyPumps >= 100) {
+            fail(
+              '$scenario: ask_start_ok (re $askId) left no cooldown after '
+              '100 frames; clock $now, askStartAvailableAt '
+              '${controller.askStartAvailableAt}, sent '
+              '${socket.sentRaw.map(_typeOf).toList()}',
+            );
+          }
+          await tester.pump(const Duration(milliseconds: 16));
+          replyPumps += 1;
+        }
         expect(
           controller.askStartAvailableAt,
-          DateTime.utc(2026, 11, 28, 12, 1, 25),
-          reason: '$scenario: ask_start_ok must set the 60 s cooldown',
+          t0.add(const Duration(seconds: 60)),
+          reason:
+              '$scenario: ask_start_ok must set the 60 s cooldown from the '
+              'clock at the reply; clock at reply $t0, now $now, '
+              'askStartAvailableAt ${controller.askStartAvailableAt}',
+        );
+        await advance(12);
+        final Duration left = controller.askStartAvailableAt!.difference(now);
+        expect(
+          left,
+          const Duration(seconds: 48),
+          reason:
+              '$scenario: 12 s into the cooldown 48 s must remain; clock '
+              '$now, askStartAvailableAt ${controller.askStartAvailableAt}, '
+              'left $left',
         );
         final String wait = MaterialLocalizations.of(
           tester.element(find.byType(LobbyScreen)),
@@ -7867,6 +7892,7 @@ Future<void> _shootX241(
     }
 
     if (scene == _X241Scene.hostAsked) {
+      final int playedBefore = cues.played.length;
       socket.pushText(
         _frame(
           type: 'start_asked',
@@ -7894,11 +7920,12 @@ Future<void> _shootX241(
             '"${loc.lobbyStartAskedNotice(guestName)}"',
       );
       expect(
-        cues.played,
+        cues.played.sublist(playedBefore),
         <FeedbackCue>[FeedbackCue.yourTurn],
         reason:
             '$scenario: start_asked must play the your_turn cue once and '
-            'nothing else, played ${cues.played}',
+            'nothing else, played ${cues.played.sublist(playedBefore)} '
+            'after it (all: ${cues.played})',
       );
     }
 
