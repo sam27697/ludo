@@ -117,6 +117,23 @@
 //                             frame: the update card in place of the lobby body
 //   165-game-update-required-ar-2x.png  game, Arabic, system text scale 2.0,
 //                             the same card
+//   202-lobby-closing-host-{en,ar}.png  order 728, the X241 surfaces over
+//                             scripted frames on a fake transport (a server
+//                             cannot be made to wait eight minutes): the
+//                             host's lobby with two seats, the closing strip
+//                             counting down and "Make a new room"
+//   203-lobby-closing-guest-{en,ar}.png  the guest's lobby, the strip with
+//                             "Join another room" and "Ask the host to start"
+//                             enabled
+//   204-lobby-ask-cooldown-guest-{en,ar}.png  the same lobby after one real
+//                             tap on Ask, inside the cooldown: the button
+//                             disabled and naming the seconds left
+//   205-lobby-start-asked-host-{en,ar}.png  the host's lobby with the
+//                             "asks you to start" notice and the one
+//                             your_turn cue played
+//   206-room-closed-{en,ar}.png  the room-closed card after room_closed
+//                             with reason lobby_timeout
+//   207-lobby-closing-host-large-{en,ar}.png  202 at system text scale 1.6
 //   (114 stays unused: dropped in run 124, a 360 x 640 surface hung the
 //   emulator. 117, the lobby closed card with no room held, is not built:
 //   the controller cannot be left in that state by any frame sequence.)
@@ -160,6 +177,7 @@ import 'package:ludo_client/src/game_screen.dart';
 import 'package:ludo_client/src/game_stats.dart';
 import 'package:ludo_client/src/home_screen.dart';
 import 'package:ludo_client/src/install_id.dart' show installId;
+import 'package:ludo_client/src/lobby_closing_banner.dart' show formatCountdown;
 import 'package:ludo_client/src/lobby_screen.dart';
 import 'package:ludo_client/src/net/frame.dart';
 import 'package:ludo_client/src/net/room_controller.dart';
@@ -7446,6 +7464,457 @@ void main() {
         shot: _C721Shot.confirm,
       );
     });
+  }
+
+  // ==========================================================================
+  // 202-207: order 728, the X241 surfaces of orders 727 and 727t: the lobby
+  // closing strip, "Ask the host to start", the host's start_asked notice and
+  // the room-closed card, English and Arabic, plus 202 at text scale 1.6.
+  // The real LobbyScreen over a real RoomController on FakeTransport with
+  // scripted frames and a controller clock this file moves by hand.
+  // ==========================================================================
+  for (final String lang in <String>['en', 'ar']) {
+    final Locale locale = Locale(lang);
+
+    testWidgets('capture 202-lobby-closing-host-$lang', (tester) async {
+      await _shootX241(
+        tester,
+        binding,
+        shotName: '202-lobby-closing-host-$lang',
+        locale: locale,
+        scene: _X241Scene.hostBanner,
+      );
+    });
+
+    testWidgets('capture 203-lobby-closing-guest-$lang', (tester) async {
+      await _shootX241(
+        tester,
+        binding,
+        shotName: '203-lobby-closing-guest-$lang',
+        locale: locale,
+        scene: _X241Scene.guestBanner,
+      );
+    });
+
+    testWidgets('capture 204-lobby-ask-cooldown-guest-$lang', (tester) async {
+      await _shootX241(
+        tester,
+        binding,
+        shotName: '204-lobby-ask-cooldown-guest-$lang',
+        locale: locale,
+        scene: _X241Scene.guestCooldown,
+      );
+    });
+
+    testWidgets('capture 205-lobby-start-asked-host-$lang', (tester) async {
+      await _shootX241(
+        tester,
+        binding,
+        shotName: '205-lobby-start-asked-host-$lang',
+        locale: locale,
+        scene: _X241Scene.hostAsked,
+      );
+    });
+
+    testWidgets('capture 206-room-closed-$lang', (tester) async {
+      await _shootX241(
+        tester,
+        binding,
+        shotName: '206-room-closed-$lang',
+        locale: locale,
+        scene: _X241Scene.roomClosed,
+      );
+    });
+
+    testWidgets('capture 207-lobby-closing-host-large-$lang', (tester) async {
+      await _shootX241(
+        tester,
+        binding,
+        shotName: '207-lobby-closing-host-large-$lang',
+        locale: locale,
+        scene: _X241Scene.hostBanner,
+        textScale: 1.6,
+      );
+    });
+  }
+}
+
+enum _X241Scene {
+  hostBanner,
+  guestBanner,
+  guestCooldown,
+  hostAsked,
+  roomClosed,
+}
+
+/// 202-207: one lobby, one scripted run. The host scenes create a room and see
+/// a second seat join; the guest scenes join a room that already holds the
+/// host. `lobby_closing` follows with 120 s on the clock, the controller clock
+/// then moves 13 s so the strip reads a live count rather than a round one.
+/// Every step is asserted before the shot so a missed frame cannot be
+/// photographed as a success.
+Future<void> _shootX241(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding, {
+  required String shotName,
+  required Locale locale,
+  required _X241Scene scene,
+  double? textScale,
+}) async {
+  const String roomCode = 'XK241A';
+  const String seatToken = 'x241-seat-token';
+  final bool guest =
+      scene == _X241Scene.guestBanner || scene == _X241Scene.guestCooldown;
+  final bool arabic = locale.languageCode == 'ar';
+  final String hostName = arabic ? 'دانة' : 'Dee';
+  final String guestName = arabic ? 'سام' : 'Sam';
+  final String scenarioText =
+      'room $roomCode, locale ${locale.languageCode}, scene ${scene.name}, '
+      'text scale ${textScale ?? 1.0}';
+  final String scenario = 'capture $shotName ($scenarioText)';
+
+  binding.testTextInput.register();
+  _stubScreenshotChannel(tester);
+  await binding.convertFlutterSurfaceToImage();
+  await (await SharedPreferences.getInstance()).clear();
+  await installId();
+  tester.platformDispatcher.clearTextScaleFactorTestValue();
+  if (textScale != null) {
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  }
+
+  DateTime now = DateTime.utc(2026, 11, 28, 12);
+  final FakeTransport socket = FakeTransport();
+  final RoomController controller = RoomController(
+    serverUrl: Uri.parse(_testUrl),
+    connect: (Uri url) async => socket,
+    clock: () => now,
+  );
+  final FeedbackSettings settings = FeedbackSettings.forTest();
+  final _CueLog cues = _CueLog();
+
+  /// Moves the controller clock and lets the one-second tickers run.
+  Future<void> advance(int seconds) async {
+    now = now.add(Duration(seconds: seconds));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+  }
+
+  String sentId(String type) =>
+      _idOf(socket.sentRaw.lastWhere((String s) => _typeOf(s) == type));
+
+  try {
+    await tester.pumpWidget(
+      FeedbackScope(
+        settings: settings,
+        service: cues,
+        child: _reconnectingCaptureHarness(
+          LobbyScreen(
+            controller: controller,
+            action: guest ? LobbyAction.join : LobbyAction.create,
+            code: guest ? roomCode : null,
+            playerName: guest ? guestName : hostName,
+            players: 4,
+          ),
+          locale: locale,
+        ),
+      ),
+    );
+    final String requestType = guest ? 'join_room' : 'create_room';
+    var pumps = 0;
+    while (!socket.sentRaw.any((String s) => _typeOf(s) == requestType)) {
+      if (pumps >= 200) {
+        fail(
+          '$scenario: no $requestType was sent after 200 frames; sent '
+          '${socket.sentRaw.map(_typeOf).toList()}',
+        );
+      }
+      await tester.pump(const Duration(milliseconds: 16));
+      pumps += 1;
+    }
+    final String requestId = sentId(requestType);
+
+    socket.pushText(
+      _frame(
+        type: 'seat_assigned',
+        data: <String, Object?>{'seat': guest ? 1 : 0, 'seat_token': seatToken},
+      ),
+    );
+    socket.pushText(
+      _frame(
+        type: 'room',
+        re: requestId,
+        data: _roomJson(
+          code: roomCode,
+          players: 4,
+          hostSeat: 0,
+          seats: <Map<String, Object?>>[
+            _seatJson(0, name: hostName),
+            if (guest) _seatJson(1, name: guestName),
+          ],
+          seq: 1,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    await _pumpUntilFound(
+      tester,
+      find.byType(LobbyScreen),
+      '$scenario: LobbyScreen after the $requestType reply',
+    );
+    if (!guest) {
+      socket.pushText(
+        _frame(
+          type: 'player_joined',
+          data: <String, Object?>{'seat': 1, 'name': guestName, 'seq': 2},
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+    }
+    expect(
+      <Object?>[
+        controller.phase,
+        controller.isHost,
+        controller.room?.seats.length,
+      ],
+      <Object?>[RoomPhase.connected, !guest, 2],
+      reason:
+          '$scenario: fixture is broken, expected a connected '
+          '${guest ? 'guest' : 'host'} lobby with two seats, got '
+          '${controller.phase}, host ${controller.isHost}, '
+          '${controller.room?.seats.length} seats',
+    );
+
+    final AppLocalizations loc = AppLocalizations.of(
+      tester.element(find.byType(LobbyScreen)),
+    );
+    expect(
+      loc.localeName,
+      locale.languageCode,
+      reason: '$scenario: expected locale ${locale.languageCode}',
+    );
+
+    if (scene == _X241Scene.roomClosed) {
+      socket.pushText(
+        _frame(
+          type: 'room_closed',
+          data: const <String, Object?>{'reason': 'lobby_timeout'},
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        controller.lobbyTimedOut,
+        isTrue,
+        reason: '$scenario: room_closed must set lobbyTimedOut',
+      );
+      final Finder view = find.byKey(const Key('room-closed-view'));
+      expect(
+        view,
+        findsOneWidget,
+        reason:
+            '$scenario: expected room-closed-view; the texts on screen are '
+            '${_viewText(tester)}',
+      );
+      expect(
+        find.text(loc.roomClosedTitle),
+        findsOneWidget,
+        reason: '$scenario: the card must read "${loc.roomClosedTitle}"',
+      );
+      for (final Key key in const <Key>[
+        Key('room-closed-new-room'),
+        Key('room-closed-join-another'),
+      ]) {
+        expect(
+          find.byKey(key),
+          findsOneWidget,
+          reason: '$scenario: expected $key on the closed card',
+        );
+        _expectRectInsideView(
+          tester,
+          find.byKey(key),
+          label: key.toString(),
+          context: 'before capture $shotName ($scenarioText)',
+        );
+      }
+      expect(tester.takeException(), isNull, reason: scenario);
+      await _capture(binding, tester, shotName);
+      return;
+    }
+
+    socket.pushText(
+      _frame(
+        type: 'lobby_closing',
+        data: const <String, Object?>{'closes_in_s': 120},
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await advance(13);
+    expect(
+      controller.lobbyClosesAt,
+      DateTime.utc(2026, 11, 28, 12, 2),
+      reason: '$scenario: lobby_closing must set the deadline 120 s out',
+    );
+
+    final Finder banner = find.byKey(const Key('lobby-closing-banner'));
+    expect(
+      banner,
+      findsOneWidget,
+      reason:
+          '$scenario: expected lobby-closing-banner; the texts on screen are '
+          '${_viewText(tester)}',
+    );
+    final String clock = formatCountdown(
+      tester.element(find.byType(LobbyScreen)),
+      107,
+    );
+    expect(
+      find.descendant(
+        of: banner,
+        matching: find.text(loc.lobbyClosingBanner(clock)),
+      ),
+      findsOneWidget,
+      reason:
+          '$scenario: the strip must read '
+          '"${loc.lobbyClosingBanner(clock)}"; the texts on screen are '
+          '${_viewText(tester)}',
+    );
+    final Key bannerAction = guest
+        ? const Key('lobby-closing-join-another')
+        : const Key('lobby-closing-new-room');
+    expect(
+      find.descendant(of: banner, matching: find.byKey(bannerAction)),
+      findsOneWidget,
+      reason: '$scenario: the strip must carry $bannerAction',
+    );
+
+    if (guest) {
+      final Finder ask = find.byKey(const Key('lobby-ask-start-button'));
+      expect(
+        ask,
+        findsOneWidget,
+        reason:
+            '$scenario: expected lobby-ask-start-button; the texts on screen '
+            'are ${_viewText(tester)}',
+      );
+      expect(
+        tester.widget<OutlinedButton>(ask).onPressed,
+        isNotNull,
+        reason: '$scenario: Ask must take a tap before the cooldown',
+      );
+      expect(
+        find.descendant(of: ask, matching: find.text(loc.lobbyAskStart)),
+        findsOneWidget,
+        reason: '$scenario: Ask must read "${loc.lobbyAskStart}"',
+      );
+      if (scene == _X241Scene.guestCooldown) {
+        await tester.ensureVisible(ask);
+        await tester.tap(ask);
+        await tester.pump();
+        await tester.pump();
+        expect(
+          socket.sentRaw.any((String s) => _typeOf(s) == 'ask_start'),
+          isTrue,
+          reason:
+              '$scenario: the tap must send ask_start, sent '
+              '${socket.sentRaw.map(_typeOf).toList()}',
+        );
+        socket.pushText(
+          _frame(
+            type: 'ask_start_ok',
+            re: sentId('ask_start'),
+            data: const <String, Object?>{'delivered': true, 'next_in_s': 60},
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        await advance(12);
+        expect(
+          controller.askStartAvailableAt,
+          DateTime.utc(2026, 11, 28, 12, 1, 25),
+          reason: '$scenario: ask_start_ok must set the 60 s cooldown',
+        );
+        final String wait = MaterialLocalizations.of(
+          tester.element(find.byType(LobbyScreen)),
+        ).formatDecimal(48);
+        expect(
+          find.descendant(
+            of: ask,
+            matching: find.text(loc.lobbyAskStartWait(wait)),
+          ),
+          findsOneWidget,
+          reason:
+              '$scenario: the disabled Ask must read '
+              '"${loc.lobbyAskStartWait(wait)}"; the texts on screen are '
+              '${_viewText(tester)}',
+        );
+        expect(
+          tester.widget<OutlinedButton>(ask).onPressed,
+          isNull,
+          reason: '$scenario: Ask must not take a tap inside the cooldown',
+        );
+      }
+      _expectRectInsideView(
+        tester,
+        ask,
+        label: 'lobby-ask-start-button',
+        context: 'before capture $shotName ($scenarioText)',
+      );
+    }
+
+    if (scene == _X241Scene.hostAsked) {
+      socket.pushText(
+        _frame(
+          type: 'start_asked',
+          data: <String, Object?>{'seat': 1, 'name': guestName},
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final Finder notice = find.byKey(const Key('lobby-start-asked-notice'));
+      expect(
+        notice,
+        findsOneWidget,
+        reason:
+            '$scenario: expected lobby-start-asked-notice; the texts on '
+            'screen are ${_viewText(tester)}',
+      );
+      expect(
+        find.descendant(
+          of: notice,
+          matching: find.text(loc.lobbyStartAskedNotice(guestName)),
+        ),
+        findsOneWidget,
+        reason:
+            '$scenario: the notice must read '
+            '"${loc.lobbyStartAskedNotice(guestName)}"',
+      );
+      expect(
+        cues.played,
+        <FeedbackCue>[FeedbackCue.yourTurn],
+        reason:
+            '$scenario: start_asked must play the your_turn cue once and '
+            'nothing else, played ${cues.played}',
+      );
+    }
+
+    if (!guest) {
+      _expectRectInsideView(
+        tester,
+        find.byKey(bannerAction),
+        label: bannerAction.toString(),
+        context: 'before capture $shotName ($scenarioText)',
+      );
+    }
+    expect(tester.takeException(), isNull, reason: scenario);
+    // The notice holds for 5 s; the default settle is about one second.
+    await _capture(binding, tester, shotName);
+  } finally {
+    await _releaseTrayGame(tester, controller);
   }
 }
 
