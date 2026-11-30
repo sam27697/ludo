@@ -217,9 +217,9 @@ class AskStartControl extends StatefulWidget {
   final RoomController controller;
 
   /// A second action that shares the control's dock. When [companionLabel]
-  /// and the control's own label both fit on one line in half the width, the
-  /// two sit in one row, the control first; otherwise the companion stacks
-  /// under the control. The ask result line is under the row either way.
+  /// and the control's own label each lay out in at most two lines in half the
+  /// width, the two sit in one row, the control first; otherwise the companion
+  /// stacks under the control. The ask result line is under the row either way.
   final Widget? companion;
   final String? companionLabel;
 
@@ -357,7 +357,7 @@ class _AskStartControlState extends State<AskStartControl> {
     }
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final bool sideBySide = labelsFitOneLineEach(
+        final bool sideBySide = labelsFitTwoLinesEach(
           context,
           constraints.maxWidth,
           <String>[label, widget.companionLabel!],
@@ -367,12 +367,15 @@ class _AskStartControlState extends State<AskStartControl> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Row(
-                children: <Widget>[
-                  Expanded(child: button),
-                  const SizedBox(width: kSpace2),
-                  Expanded(child: companion),
-                ],
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Expanded(child: button),
+                    const SizedBox(width: kSpace2),
+                    Expanded(child: companion),
+                  ],
+                ),
               ),
               result,
             ],
@@ -398,10 +401,10 @@ class _AskStartControlState extends State<AskStartControl> {
 const double kDockButtonChrome = 2 * kSpace4 + 20 + kSpace2;
 
 /// True while every one of [labels], measured in the button label style at the
-/// ambient text scale, lays out on one line in the width each of two buttons
+/// ambient text scale, lays out in at most two lines in the width each of two buttons
 /// gets in a row of [maxWidth] with a [kSpace2] gap between them. The same
 /// question the seat grid asks of its names.
-bool labelsFitOneLineEach(
+bool labelsFitTwoLinesEach(
   BuildContext context,
   double maxWidth,
   List<String> labels,
@@ -419,7 +422,7 @@ bool labelsFitOneLineEach(
       text: TextSpan(text: text, style: style),
       textDirection: direction,
       textScaler: scaler,
-      maxLines: 1,
+      maxLines: 2,
     )..layout(maxWidth: textWidth);
     if (painter.didExceedMaxLines) {
       allFit = false;

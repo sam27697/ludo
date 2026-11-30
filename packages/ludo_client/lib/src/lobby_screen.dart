@@ -731,7 +731,10 @@ class _LobbyScreenState extends State<LobbyScreen> {
             ],
           );
         }
-        return OutlinedButton.icon(
+        // The robot glyph steps aside here: the refusal mark leads the line, and
+        // the width the glyph and its gap would take keeps the words on two
+        // lines, so the control stays 48 dp and the dock gains no height.
+        return OutlinedButton(
           key: const Key('lobby-fill-computer'),
           style: OutlinedButton.styleFrom(
             minimumSize: const Size.fromHeight(48),
@@ -741,8 +744,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
             ),
           ),
           onPressed: onPressed,
-          icon: const Icon(Icons.smart_toy_rounded, size: 20),
-          label: _fillRefusalLine(words, refusal),
+          child: _fillRefusalLine(words, refusal),
         );
       },
     );
