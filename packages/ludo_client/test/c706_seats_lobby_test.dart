@@ -1212,12 +1212,52 @@ void main() {
       );
       final Rect errorRect = tester.getRect(find.byKey(errorKey));
       final Rect controlRect = tester.getRect(find.byKey(_fillKey));
+      // X237: the refusal shares the fill control's slot. Either beside the
+      // control on one row, or inside it under the label, so the control
+      // still says what it does.
+      final Finder label = find.descendant(
+        of: find.byKey(_fillKey),
+        matching: find.text(l.loc.lobbyFillComputer),
+      );
       expect(
-        errorRect.top >= controlRect.bottom - 0.5,
+        label,
+        findsOneWidget,
+        reason:
+            'expected "${l.loc.lobbyFillComputer}" on the fill control after '
+            'the refusal. ${l.why}',
+      );
+      final Rect labelRect = tester.getRect(label);
+      final bool sameRow =
+          errorRect.top < controlRect.bottom - 0.5 &&
+          errorRect.bottom > controlRect.top + 0.5;
+      final bool beside =
+          sameRow &&
+          (errorRect.left >= controlRect.right - 0.5 ||
+              errorRect.right <= controlRect.left + 0.5);
+      final bool folded =
+          errorRect.left >= controlRect.left - 0.5 &&
+          errorRect.right <= controlRect.right + 0.5 &&
+          errorRect.top >= controlRect.top - 0.5 &&
+          errorRect.bottom <= controlRect.bottom + 0.5 &&
+          errorRect.top >= labelRect.bottom - 0.5;
+      expect(
+        beside != folded,
         isTrue,
         reason:
-            'expected the error words under the control: control '
-            '$controlRect, error $errorRect. ${l.why}',
+            'expected the error words in the fill slot, either beside the '
+            'control on one row or inside it under its label: control '
+            '$controlRect, label $labelRect, error $errorRect '
+            '(beside $beside, folded $folded). ${l.why}',
+      );
+      expect(
+        errorRect.left >= -0.5 &&
+            errorRect.top >= -0.5 &&
+            errorRect.right <= v.size.width + 0.5 &&
+            errorRect.bottom <= v.size.height + 0.5,
+        isTrue,
+        reason:
+            'expected the error words inside the ${v.size} screen, they span '
+            '$errorRect. ${l.why}',
       );
       final List<FeedbackCue> cues = l.feedback.played;
       final int tapAt = cues.indexOf(FeedbackCue.tap);
