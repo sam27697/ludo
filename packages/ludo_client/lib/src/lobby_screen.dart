@@ -680,16 +680,74 @@ class _LobbyScreenState extends State<LobbyScreen> {
   /// C-706: the host's fill control, above the start control. The quiet
   /// pill the copy actions use, the robot glyph ahead of the label, 48 dp or
   /// more, fading up as the lobby's other arrivals do.
-  Widget _fillComputerControl(AppLocalizations loc) {
-    final Widget button = OutlinedButton.icon(
-      key: const Key('lobby-fill-computer'),
-      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-      onPressed: _fillInFlight ? null : () => unawaited(_fillWithComputer()),
-      icon: const Icon(Icons.smart_toy_rounded, size: 20),
-      label: Text(loc.lobbyFillComputer, textAlign: TextAlign.center),
+  ///
+  /// X237: with a [refusal] code up, the refusal shares the slot. Beside the
+  /// control on one row when both fit one line in half the width each; else
+  /// it is the control's own caption, so a retry stays one tap on the same
+  /// control and the dock gains no row.
+  Widget _fillComputerControl(AppLocalizations loc, {String? refusal}) {
+    final VoidCallback? onPressed = _fillInFlight
+        ? null
+        : () => unawaited(_fillWithComputer());
+    final Widget control = LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        if (refusal == null) {
+          return OutlinedButton.icon(
+            key: const Key('lobby-fill-computer'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+            ),
+            onPressed: onPressed,
+            icon: const Icon(Icons.smart_toy_rounded, size: 20),
+            label: Text(loc.lobbyFillComputer, textAlign: TextAlign.center),
+          );
+        }
+        final String words = lobbyErrorMessage(loc, refusal);
+        final bool oneRow = _refusalFitsBesideControl(
+          context,
+          constraints.maxWidth,
+          words,
+          loc.lobbyFillComputer,
+        );
+        if (oneRow) {
+          return Row(
+            children: <Widget>[
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const Key('lobby-fill-computer'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: onPressed,
+                  icon: const Icon(Icons.smart_toy_rounded, size: 20),
+                  label: Text(
+                    loc.lobbyFillComputer,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+              const SizedBox(width: kSpace2),
+              Expanded(child: _fillRefusalLine(words, refusal)),
+            ],
+          );
+        }
+        return OutlinedButton.icon(
+          key: const Key('lobby-fill-computer'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            padding: const EdgeInsets.symmetric(
+              horizontal: kSpace4,
+              vertical: kSpace1,
+            ),
+          ),
+          onPressed: onPressed,
+          icon: const Icon(Icons.smart_toy_rounded, size: 20),
+          label: _fillRefusalLine(words, refusal),
+        );
+      },
     );
     if (MediaQuery.disableAnimationsOf(context)) {
-      return button;
+      return control;
     }
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: 1),
@@ -699,36 +757,80 @@ class _LobbyScreenState extends State<LobbyScreen> {
         opacity: t,
         child: Transform.scale(scale: 0.9 + 0.1 * t, child: child),
       ),
-      child: button,
+      child: control,
     );
   }
 
-  /// C-706: the lobby's error line for a refused fill request: the words the
-  /// lobby's error card uses for the same code, with the info mark ahead of
-  /// them so the colour is never the only signal. Spoken once when it
-  /// appears, through the lobby's spoken line.
-  Widget _fillErrorLine(AppLocalizations loc, String code) {
+  /// The refusal's words with their mark ahead of them: the refusal mark for
+  /// the codes `_refusalCodes` names, the info mark for the rest, so colour is
+  /// never the only signal (doctrine P9).
+  Widget _fillRefusalLine(String words, String code) {
     final Color color = Theme.of(context).colorScheme.error;
-    return Padding(
+    return Row(
       key: const Key('lobby-fill-computer-error'),
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: <Widget>[
+        ExcludeSemantics(
+          child: _refusalCodes.contains(code)
+              ? const RefusalNoticeMark(size: 18)
+              : Icon(Icons.info_outline_rounded, size: 18, color: color),
+        ),
+        const SizedBox(width: kSpace2),
+        Flexible(
+          child: Text(
+            words,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: color),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// True while the fill label and the refusal's words each lay out on one
+  /// line at the ambient text scale in the half of [maxWidth] they would get
+  /// side by side, after the glyphs and padding each spends.
+  bool _refusalFitsBesideControl(
+    BuildContext context,
+    double maxWidth,
+    String words,
+    String fillLabel,
+  ) {
+    final double half = (maxWidth - kSpace2) / 2;
+    final double labelWidth = half - kDockButtonChrome;
+    final double wordsWidth = half - 18 - kSpace2;
+    if (labelWidth <= 0 || wordsWidth <= 0) {
+      return false;
+    }
+    final TextDirection direction = Directionality.of(context);
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    bool fits(String text, TextStyle? style, double width) {
+      final TextPainter painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: direction,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout(maxWidth: width);
+      final bool fit = !painter.didExceedMaxLines;
+      painter.dispose();
+      return fit;
+    }
+
+    final TextTheme theme = Theme.of(context).textTheme;
+    return fits(fillLabel, theme.labelLarge, labelWidth) &&
+        fits(words, theme.bodyMedium, wordsWidth);
+  }
+
+  /// C-706: the lobby's error line for a refused fill request when the fill
+  /// control is not offered: the words the lobby's error card uses for the
+  /// same code, with its mark ahead of them so the colour is never the only
+  /// signal. Spoken once when it appears, through the lobby's spoken line.
+  Widget _fillErrorLine(AppLocalizations loc, String code) {
+    return Padding(
       padding: const EdgeInsets.only(top: kSpace1),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: <Widget>[
-          ExcludeSemantics(
-            child: Icon(Icons.info_outline_rounded, size: 18, color: color),
-          ),
-          const SizedBox(width: kSpace2),
-          Flexible(
-            child: Text(
-              lobbyErrorMessage(loc, code),
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: color),
-            ),
-          ),
-        ],
-      ),
+      child: _fillRefusalLine(lobbyErrorMessage(loc, code), code),
     );
   }
 
@@ -1525,6 +1627,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
         ),
         if (action.isNotEmpty)
           DecoratedBox(
+            key: const Key('lobby-dock'),
             decoration: BoxDecoration(
               boxShadow: _contentUnderAction
                   ? <BoxShadow>[
@@ -1675,29 +1778,38 @@ class _LobbyScreenState extends State<LobbyScreen> {
     if (!controller.isHost) {
       return <Widget>[
         _dockedWaiting(loc.lobbyWaitingForHost, const Key('lobby-waiting')),
-        const SizedBox(height: kSpace2),
-        AskStartControl(controller: controller),
         const SizedBox(height: kSpace1),
-        TextButton.icon(
-          key: const Key('lobby-join-another-button'),
-          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-          onPressed: _joinAnotherRoom,
-          icon: const Icon(Icons.travel_explore_rounded, size: 20),
-          label: Text(loc.lobbyJoinAnotherRoom),
+        // X243: Ask and Join share one row while both labels fit it, so the
+        // seats above keep the height; otherwise Join stacks under Ask.
+        AskStartControl(
+          controller: controller,
+          companionLabel: loc.lobbyJoinAnotherRoom,
+          companion: TextButton.icon(
+            key: const Key('lobby-join-another-button'),
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: _joinAnotherRoom,
+            icon: const Icon(Icons.travel_explore_rounded, size: 20),
+            label: Text(loc.lobbyJoinAnotherRoom, textAlign: TextAlign.center),
+          ),
         ),
       ];
     }
     // C-706: the fill control and its error line go above the host's start
     // control; when neither shows, nothing is reserved for them.
     final String? fillError = _fillErrorCode;
+    final bool fillOffered = _fillOffered(controller, room);
+    final bool fillErrorShown =
+        fillError != null &&
+        controller.phase == RoomPhase.connected &&
+        room.state == RoomState.lobby;
+    // X237: with the control offered, a refusal folds into its slot instead of
+    // adding a row above the start button.
     final List<Widget> fill = <Widget>[
-      if (_fillOffered(controller, room)) _fillComputerControl(loc),
-      if (fillError != null &&
-          controller.phase == RoomPhase.connected &&
-          room.state == RoomState.lobby)
+      if (fillOffered)
+        _fillComputerControl(loc, refusal: fillErrorShown ? fillError : null)
+      else if (fillErrorShown)
         _fillErrorLine(loc, fillError),
-      if (_fillOffered(controller, room) || fillError != null)
-        const SizedBox(height: kSpace2),
+      if (fillOffered || fillError != null) const SizedBox(height: kSpace2),
     ];
     // C-666 D2: a full room starts as before; two or three seated start with
     // whoever is present; the host alone waits for a friend.

@@ -204,9 +204,24 @@ class LobbyClosingBanner extends StatelessWidget {
 /// disabled state names the seconds left, so the guest is never left to guess.
 /// The line under it says how the last ask ended.
 class AskStartControl extends StatefulWidget {
-  const AskStartControl({super.key, required this.controller});
+  const AskStartControl({
+    super.key,
+    required this.controller,
+    this.companion,
+    this.companionLabel,
+  }) : assert(
+         (companion == null) == (companionLabel == null),
+         'companion and companionLabel come together',
+       );
 
   final RoomController controller;
+
+  /// A second action that shares the control's dock. When [companionLabel]
+  /// and the control's own label both fit on one line in half the width, the
+  /// two sit in one row, the control first; otherwise the companion stacks
+  /// under the control. The ask result line is under the row either way.
+  final Widget? companion;
+  final String? companionLabel;
 
   @override
   State<AskStartControl> createState() => _AskStartControlState();
@@ -301,48 +316,122 @@ class _AskStartControlState extends State<AskStartControl> {
       _AskResult.failed => loc.lobbyAskStartFailed,
       _AskResult.none => null,
     };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        OutlinedButton.icon(
-          key: const Key('lobby-ask-start-button'),
-          style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
-          onPressed: waiting || _inFlight ? null : _ask,
-          icon: Icon(
-            waiting ? Icons.schedule_rounded : Icons.notifications_active,
-            size: 20,
-          ),
-          label: Text(label, textAlign: TextAlign.center),
-        ),
-        AnimatedSize(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 200),
-          alignment: AlignmentDirectional.topCenter,
-          child: line == null
-              ? const SizedBox(width: double.infinity)
-              : Padding(
-                  padding: const EdgeInsets.only(top: kSpace1),
-                  child: Text(
-                    line,
-                    key: const Key('lobby-ask-start-result'),
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: _result == _AskResult.failed
-                          ? LudoColors.error
-                          : LudoColors.inkMuted,
-                    ),
-                  ),
+    final Widget button = OutlinedButton.icon(
+      key: const Key('lobby-ask-start-button'),
+      style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+      onPressed: waiting || _inFlight ? null : _ask,
+      icon: Icon(
+        waiting ? Icons.schedule_rounded : Icons.notifications_active,
+        size: 20,
+      ),
+      label: Text(label, textAlign: TextAlign.center),
+    );
+    final Widget result = AnimatedSize(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 200),
+      alignment: AlignmentDirectional.topCenter,
+      child: line == null
+          ? const SizedBox(width: double.infinity)
+          : Padding(
+              padding: const EdgeInsets.only(top: kSpace1),
+              child: Text(
+                line,
+                key: const Key('lobby-ask-start-result'),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: _result == _AskResult.failed
+                      ? LudoColors.error
+                      : LudoColors.inkMuted,
                 ),
-        ),
-      ],
+              ),
+            ),
+    );
+    final Widget? companion = widget.companion;
+    if (companion == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[button, result],
+      );
+    }
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final bool sideBySide = labelsFitOneLineEach(
+          context,
+          constraints.maxWidth,
+          <String>[label, widget.companionLabel!],
+        );
+        if (sideBySide) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Expanded(child: button),
+                  const SizedBox(width: kSpace2),
+                  Expanded(child: companion),
+                ],
+              ),
+              result,
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            button,
+            result,
+            const SizedBox(height: kSpace1),
+            companion,
+          ],
+        );
+      },
     );
   }
 }
 
+/// What a dock button spends beside its label: the button's own horizontal
+/// padding on both sides, the 20 dp glyph and the gap after it.
+const double kDockButtonChrome = 2 * kSpace4 + 20 + kSpace2;
+
+/// True while every one of [labels], measured in the button label style at the
+/// ambient text scale, lays out on one line in the width each of two buttons
+/// gets in a row of [maxWidth] with a [kSpace2] gap between them. The same
+/// question the seat grid asks of its names.
+bool labelsFitOneLineEach(
+  BuildContext context,
+  double maxWidth,
+  List<String> labels,
+) {
+  final double textWidth = (maxWidth - kSpace2) / 2 - kDockButtonChrome;
+  if (textWidth <= 0) {
+    return false;
+  }
+  final TextStyle? style = Theme.of(context).textTheme.labelLarge;
+  final TextDirection direction = Directionality.of(context);
+  final TextScaler scaler = MediaQuery.textScalerOf(context);
+  bool allFit = true;
+  for (final String text in labels) {
+    final TextPainter painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: direction,
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout(maxWidth: textWidth);
+    if (painter.didExceedMaxLines) {
+      allFit = false;
+    }
+    painter.dispose();
+  }
+  return allFit;
+}
+
 /// The host's transient notice that a guest asked for the game to start.
-/// Named for the asker; colour is not the only signal, the bell leads it.
+/// Named for the asker; colour is not the only signal, the bell leads it. A
+/// status card in the banner's own surface, never a button lookalike.
 class StartAskedNotice extends StatelessWidget {
   const StartAskedNotice({super.key, required this.name});
 
@@ -360,27 +449,35 @@ class StartAskedNotice extends StatelessWidget {
       ),
       child: Material(
         key: const Key('lobby-start-asked-notice'),
-        color: LudoColors.action,
-        elevation: 3,
+        color: LudoColors.paperElevated,
+        elevation: 2,
         borderRadius: BorderRadius.circular(kRadiusControl),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: kSpace3,
-            vertical: kSpace3,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(kRadiusControl),
+            border: BorderDirectional(
+              start: BorderSide(color: LudoColors.action, width: 4),
+            ),
+          ),
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            kSpace3,
+            kSpace3,
+            kSpace3,
+            kSpace3,
           ),
           child: Row(
             children: <Widget>[
               const Icon(
                 Icons.notifications_active,
                 size: 22,
-                color: LudoColors.actionOn,
+                color: LudoColors.action,
               ),
               const SizedBox(width: kSpace2),
               Expanded(
                 child: Text(
                   loc.lobbyStartAskedNotice(name),
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: LudoColors.actionOn,
+                    color: LudoColors.ink,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
