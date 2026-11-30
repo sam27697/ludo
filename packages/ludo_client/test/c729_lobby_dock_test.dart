@@ -22,6 +22,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart' hide testWidgets;
 import 'package:flutter_test/flutter_test.dart' as ft show testWidgets;
@@ -33,7 +34,7 @@ import 'package:ludo_client/src/lobby_closing_banner.dart' show AskStartControl;
 import 'package:ludo_client/src/lobby_screen.dart';
 import 'package:ludo_client/src/net/room_controller.dart';
 import 'package:ludo_client/src/net/transport.dart';
-import 'package:ludo_client/src/theme.dart' show LudoColors;
+import 'package:ludo_client/src/theme.dart' show LudoColors, buildAppTheme;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'net/fake_transport.dart';
@@ -201,6 +202,7 @@ class _Rig {
     _owned.add(controller);
     await tester.pumpWidget(
       MaterialApp(
+        theme: buildAppTheme(),
         locale: locale,
         supportedLocales: appSupportedLocales,
         localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
@@ -382,8 +384,35 @@ Color? _paintedColor(WidgetTester tester, Finder of) {
   fail('expected a paragraph render object for $of, got ${ro.runtimeType}');
 }
 
+/// The app's own faces, as test/header_fits_test.dart loads them: the dock's
+/// fit rule measures real label widths, which Ahem squares do not have.
+Future<void> _loadAppFonts() async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  final FontLoader poppins = FontLoader('Poppins');
+  for (final String asset in const <String>[
+    'fonts/Poppins-Regular.ttf',
+    'fonts/Poppins-Medium.ttf',
+    'fonts/Poppins-SemiBold.ttf',
+    'fonts/Poppins-Bold.ttf',
+  ]) {
+    poppins.addFont(rootBundle.load(asset));
+  }
+  await poppins.load();
+
+  final FontLoader notoSansArabic = FontLoader('Noto Sans Arabic');
+  for (final String asset in const <String>[
+    'fonts/NotoSansArabic-Regular.ttf',
+    'fonts/NotoSansArabic-Bold.ttf',
+  ]) {
+    notoSansArabic.addFont(rootBundle.load(asset));
+  }
+  await notoSansArabic.load();
+}
+
 void main() {
   late String install;
+  setUpAll(_loadAppFonts);
   setUpAll(() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     install = await installId();
