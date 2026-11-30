@@ -1642,12 +1642,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                   : null,
             ),
             child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                kSpace6,
-                kSpace2,
-                kSpace6,
-                compact ? kSpace4 : kSpace6,
-              ),
+              padding: EdgeInsets.fromLTRB(kSpace6, kSpace2, kSpace6, kSpace4),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: action,
