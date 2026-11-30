@@ -285,7 +285,7 @@ class _Rig {
   Future<void> askAndCooldown() async {
     final Finder ask = find.descendant(
       of: find.byType(AskStartControl),
-      matching: find.byType(ButtonStyleButton),
+      matching: find.byKey(const Key('lobby-ask-start-button')),
     );
     expect(ask, findsOneWidget, reason: 'fixture: no Ask button. $why');
     pushed.add('<tap ask>');
@@ -343,7 +343,7 @@ class _Rig {
   Rect askButton() {
     final Finder f = find.descendant(
       of: find.byType(AskStartControl),
-      matching: find.byType(ButtonStyleButton),
+      matching: find.byKey(const Key('lobby-ask-start-button')),
     );
     expect(f, findsOneWidget, reason: 'expected one Ask button. $why');
     return tester.getRect(f);
