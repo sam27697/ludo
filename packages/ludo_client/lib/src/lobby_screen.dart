@@ -731,9 +731,9 @@ class _LobbyScreenState extends State<LobbyScreen> {
             ],
           );
         }
-        // The robot glyph steps aside here: the refusal mark leads the line, and
-        // the width the glyph and its gap would take keeps the words on two
-        // lines, so the control stays 48 dp and the dock gains no height.
+        // The control keeps its label: the robot glyph and the caption on the
+        // first line, the refusal line (mark first) under it, so the control
+        // always says what it does and why it did nothing.
         return OutlinedButton(
           key: const Key('lobby-fill-computer'),
           style: OutlinedButton.styleFrom(
@@ -744,7 +744,26 @@ class _LobbyScreenState extends State<LobbyScreen> {
             ),
           ),
           onPressed: onPressed,
-          child: _fillRefusalLine(words, refusal),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  const Icon(Icons.smart_toy_rounded, size: 20),
+                  const SizedBox(width: kSpace2),
+                  Flexible(
+                    child: Text(
+                      loc.lobbyFillComputer,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
+              ),
+              _fillRefusalLine(words, refusal, small: true),
+            ],
+          ),
         );
       },
     );
@@ -766,8 +785,11 @@ class _LobbyScreenState extends State<LobbyScreen> {
   /// The refusal's words with their mark ahead of them: the refusal mark for
   /// the codes `_refusalCodes` names, the info mark for the rest, so colour is
   /// never the only signal (doctrine P9).
-  Widget _fillRefusalLine(String words, String code) {
+  Widget _fillRefusalLine(String words, String code, {bool small = false}) {
     final Color color = Theme.of(context).colorScheme.error;
+    final TextStyle? base = small
+        ? Theme.of(context).textTheme.bodySmall
+        : Theme.of(context).textTheme.bodyMedium;
     return Row(
       key: const Key('lobby-fill-computer-error'),
       mainAxisSize: MainAxisSize.min,
@@ -783,8 +805,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
           child: Text(
             words,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium
-                ?.copyWith(color: color),
+            style: base?.copyWith(color: color),
           ),
         ),
       ],
