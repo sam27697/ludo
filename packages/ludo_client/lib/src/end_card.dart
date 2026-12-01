@@ -1133,13 +1133,33 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
   Widget _fairness(BuildContext context, AppLocalizations loc) {
     final String? url = widget.verifyUrl;
     if (url == null || url.isEmpty) {
-      return Text(
-        loc.endRecordNotKept,
-        key: const Key('end-card-record-not-kept'),
-        style: const TextStyle(
-          color: LudoColors.inkMuted,
-          fontSize: kTypeLabel,
-        ),
+      const TextStyle recordStyle = TextStyle(
+        color: LudoColors.inkMuted,
+        fontSize: kTypeLabel,
+      );
+      if (widget.fairCheck == null) {
+        return Text(
+          loc.endRecordNotKept,
+          key: const Key('end-card-record-not-kept'),
+          style: recordStyle,
+        );
+      }
+      // No page to open, but the device still checks the rolls itself and
+      // says so. The record line says why there is no page, and goes back to
+      // the plain not-kept wording when the check could not run.
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          _fairRowText(context, loc, saved: false),
+          const SizedBox(height: kSpace1),
+          Text(
+            _fairLine == _FairLine.unavailable
+                ? loc.endRecordNotKept
+                : loc.endRecordNoPage,
+            key: const Key('end-card-record-not-kept'),
+            style: recordStyle,
+          ),
+        ],
       );
     }
     return Column(
@@ -1174,7 +1194,15 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
   /// a mismatch for the refusal mark and `endFairGameFailed` in the error
   /// colour. Neither mark rests on colour alone. A state change fades across
   /// rather than jumping. With no check to run the row is as it was.
-  Widget _fairRowText(BuildContext context, AppLocalizations loc) {
+  ///
+  /// With [saved] false (no verification page) the row never claims the rolls
+  /// are verifiable: checking says `endFairGameChecking`, and unavailable is
+  /// an empty row of the same height with no retry tap.
+  Widget _fairRowText(
+    BuildContext context,
+    AppLocalizations loc, {
+    bool saved = true,
+  }) {
     const TextStyle muted = TextStyle(
       color: LudoColors.inkMuted,
       fontSize: kTypeLabel,
@@ -1187,10 +1215,11 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
         .scale(kTypeLabel + 2);
     final Widget line = switch (state) {
       _FairLine.checking => Text(
-        loc.endFairLine,
+        saved ? loc.endFairLine : loc.endFairGameChecking,
         key: const Key('end-fair-checking'),
         style: muted,
       ),
+      _FairLine.unavailable when !saved => const SizedBox.shrink(),
       _FairLine.unavailable => InkWell(
         onTap: _runFairCheck,
         borderRadius: BorderRadius.circular(kRadiusControl),
@@ -1238,7 +1267,7 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
       index: 3,
       alignment: AlignmentDirectional.centerStart,
       children: <Widget>[
-        sizer(loc.endFairLine, 0),
+        sizer(saved ? loc.endFairLine : loc.endFairGameChecking, 0),
         sizer(loc.endFairGame, indent),
         sizer(loc.endFairGameFailed, indent),
         // One child at any time, keyed by the step: a new state fades in

@@ -725,6 +725,10 @@
   "@endRecordNotKept": {
     "description": "Shown on every end card in place of the fairness line, hint and Check button when the server sent no verification page for the game because its record failed to save. Plain text, no button."
   },
+  "endRecordNoPage": "This game's record could not be saved, so there is no page to check it on.",
+  "@endRecordNoPage": {
+    "description": "End card, under the device's own fair check, when the server sent no verification page because the game's record failed to save."
+  },
   "endRematch": "Play again",
   "@endRematch": {
     "description": "Primary action on the end card, and on the lobby screen for a joiner who has not yet accepted a rematch, that sends the rematch request. Also the label of the one-tap accept control a player sees when another seat has already asked for a rematch."
