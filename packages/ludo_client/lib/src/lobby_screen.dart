@@ -1440,6 +1440,16 @@ class _LobbyScreenState extends State<LobbyScreen> {
     // row and the cards and the seats take the height (doctrine P3). The
     // layout with no knock is the one it always was.
     final bool knocksOpen = controller.isHost && room.knocks.isNotEmpty;
+    // C-733: the closing banner and the start-asked notice each add a strip
+    // above the scroll area, so while either is up the code block folds into
+    // the same one-row strip and the seats keep the height (doctrine P3). Both
+    // strips follow their own state, so the full block returns with them.
+    final bool lobbyClosing =
+        room.state == RoomState.lobby &&
+        !controller.isDisposed &&
+        controller.lobbyClosesAt != null;
+    final bool startAsked = controller.isHost && _askedName != null;
+    final bool foldCode = knocksOpen || lobbyClosing || startAsked;
     final List<Widget> action = _lobbyAction(
       loc,
       controller,
@@ -1481,14 +1491,14 @@ class _LobbyScreenState extends State<LobbyScreen> {
                 // did not, so every optional compact gap below is trimmed to the
                 // smallest spacing unit. The start and waiting block is docked
                 // below the scroll (C-398), not kept in by these gaps.
-                compact || knocksOpen ? kSpace1 : kSpace6,
+                compact || foldCode ? kSpace1 : kSpace6,
                 kSpace6,
-                compact || knocksOpen ? kSpace4 : kSpace6,
+                compact || foldCode ? kSpace4 : kSpace6,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (knocksOpen) ...[
+                  if (foldCode) ...[
                     _knockCodeRow(loc, room, textTheme),
                   ] else ...[
                     Text(
