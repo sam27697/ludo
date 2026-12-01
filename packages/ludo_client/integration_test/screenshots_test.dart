@@ -25992,9 +25992,11 @@ Future<List<String>> _measureEndCardX167(
 /// wire. The card is shown past its dwell, scrolled until its fairness area is
 /// on screen, and one `X178` line names, from the live tree, whether
 /// `game-screen-verify-button`, `end-card-fair-hint` and
-/// `end-card-record-not-kept` are present and what the last one reads. The
-/// line is a reading, not an assertion: only the replay's own preconditions
-/// are asserted here.
+/// `end-card-record-not-kept` are present, what the last one reads and which
+/// fair-check row is on the card. Order 730 (X238) replaces C-620 D1 here:
+/// the shot waits for the device's verdict and asserts the row is exactly
+/// `end-fair-ok`, the record line reads `endRecordNoPage` for the locale,
+/// and neither the hint nor the verify button is present.
 Future<void> _shootEndNoRecord(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding, {
@@ -26121,11 +26123,17 @@ Future<void> _shootEndNoRecord(
         '$shotName ($scenario): expected one EndCard; reproduce with '
         '$reproduce',
   );
-  // C-620 D1: with an empty verify_url the card draws neither the fairness
-  // line, nor the hint, nor Check the rolls, only the not-kept line. The
-  // C-704 fair check lives in that fairness line, so this card never shows
-  // a verdict and the shot does not wait for one; the row's absence is
-  // checked on the frame that is shot, below.
+  // X238 (replacing C-620 D1 here): with an empty verify_url the card still
+  // draws no hint and no Check the rolls, but the device's own check runs
+  // and its verdict sits above the record line. The fixture is an honest
+  // recorded game whose frames the device holds whole, so the shot waits
+  // for the verdict and requires end-fair-ok alone.
+  await _awaitEndFairOk(
+    tester,
+    loc: loc,
+    what: '$shotName ($scenario)',
+    reproduce: reproduce,
+  );
   final Finder fairLine = find.descendant(
     of: cardFinder,
     matching: find.byKey(_endFairOkKey),
@@ -26157,6 +26165,15 @@ Future<void> _shootEndNoRecord(
   await _pumpRealDurationFrames(tester, frameCount: 4);
 
   String yn(bool v) => v ? 'yes' : 'no';
+  final List<String> fairRowShown = <String>[
+    for (final String k in <String>[
+      'end-fair-checking',
+      'end-fair-ok',
+      'end-fair-failed',
+      'end-fair-unavailable',
+    ])
+      if (find.byKey(Key(k)).evaluate().isNotEmpty) k,
+  ];
   String notKeptText = 'absent';
   if (notKept.evaluate().isNotEmpty) {
     final Widget w = notKept.evaluate().first.widget;
@@ -26179,24 +26196,38 @@ Future<void> _shootEndNoRecord(
     'end-card-fair-hint=${yn(fairHint.evaluate().isNotEmpty)} '
     'end-card-record-not-kept=${yn(notKept.evaluate().isNotEmpty)} '
     'record_not_kept_text="$notKeptText" '
-    'fair_line=${yn(fairLine.evaluate().isNotEmpty)} | $scenario',
+    'fair_line=${yn(fairLine.evaluate().isNotEmpty)} '
+    'fair_row=$fairRowShown | $scenario',
   );
-  final List<String> fairRowShown = <String>[
-    for (final String k in <String>[
-      'end-fair-checking',
-      'end-fair-ok',
-      'end-fair-failed',
-      'end-fair-unavailable',
-    ])
-      if (find.byKey(Key(k)).evaluate().isNotEmpty) k,
-  ];
   expect(
     fairRowShown,
-    isEmpty,
+    <String>['end-fair-ok'],
     reason:
-        '$shotName ($scenario): C-620 D1, a card whose record was not kept '
-        'has no fairness line, so no fair-check state may be on it; it shows '
+        '$shotName ($scenario): X238, a not-kept record with the frames held '
+        'whole shows the device verdict end-fair-ok alone; it shows '
         '$fairRowShown; reproduce with $reproduce',
+  );
+  expect(
+    notKeptText,
+    loc.endRecordNoPage,
+    reason:
+        '$shotName ($scenario): X238, the record line must read '
+        '"${loc.endRecordNoPage}" (locale ${loc.localeName}); it reads '
+        '"$notKeptText"; reproduce with $reproduce',
+  );
+  expect(
+    fairHint,
+    findsNothing,
+    reason:
+        '$shotName ($scenario): no end-card-fair-hint without a page; '
+        'reproduce with $reproduce',
+  );
+  expect(
+    verifyButton,
+    findsNothing,
+    reason:
+        '$shotName ($scenario): no game-screen-verify-button without a page; '
+        'reproduce with $reproduce',
   );
   await _capture(binding, tester, shotName, frames: 2);
 }
