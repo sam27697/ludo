@@ -1518,6 +1518,15 @@
   "@lobbyFillComputer": {
     "description": "Lobby, host only, shown after about a minute in an open room with empty seats: seats computer players and starts."
   },
+  "lobbyFillComputerIn": "Fill with computer in {time}",
+  "@lobbyFillComputerIn": {
+    "description": "Lobby, host only, in the slot of the fill control while its wait runs: says what is coming and counts down to it. {time} is a live minutes and seconds countdown.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "accountSignInButton": "Sign in with Google",
   "@accountSignInButton": {
     "description": "Home, beside the name field: starts the optional Google sign-in."

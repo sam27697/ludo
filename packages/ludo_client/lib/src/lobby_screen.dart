@@ -284,6 +284,10 @@ class _LobbyScreenState extends State<LobbyScreen> {
   int? _fillCountedMs;
   bool _fillDue = false;
 
+  /// The controller's clock at the start of the running count plus its
+  /// `fill_ms`: the waiting control reads its number from this.
+  DateTime? _fillDeadline;
+
   /// True from the tap on `lobby-fill-computer` until the server answers.
   bool _fillInFlight = false;
 
@@ -620,7 +624,11 @@ class _LobbyScreenState extends State<LobbyScreen> {
     _fillTimer = null;
     _fillCountedMs = fillMs;
     _fillDue = fillMs == 0;
+    _fillDeadline = null;
     if (fillMs != null && fillMs > 0) {
+      _fillDeadline = widget.controller.clockNow.add(
+        Duration(milliseconds: fillMs),
+      );
       _fillTimer = Timer(Duration(milliseconds: fillMs), () {
         _fillTimer = null;
         if (!mounted) {
@@ -644,6 +652,20 @@ class _LobbyScreenState extends State<LobbyScreen> {
         room.seats.length < room.players &&
         room.fillMs != null &&
         _fillDue;
+  }
+
+  /// Order 734: whether the host sees the waiting control right now: every
+  /// condition of [_fillOffered] but the run-out count, with the count still
+  /// running.
+  bool _fillWaiting(RoomController controller, RoomSnapshot room) {
+    return controller.isHost &&
+        controller.phase == RoomPhase.connected &&
+        room.state == RoomState.lobby &&
+        room.open &&
+        room.seats.length < room.players &&
+        room.fillMs != null &&
+        !_fillDue &&
+        _fillDeadline != null;
   }
 
   /// The tap handler for `lobby-fill-computer`: one `fill_computer`, and no
@@ -767,6 +789,11 @@ class _LobbyScreenState extends State<LobbyScreen> {
         );
       },
     );
+    return _fadeUpControl(control);
+  }
+
+  /// The fade-up the fill controls arrive with; none under reduced motion.
+  Widget _fadeUpControl(Widget control) {
     if (MediaQuery.disableAnimationsOf(context)) {
       return control;
     }
@@ -780,6 +807,32 @@ class _LobbyScreenState extends State<LobbyScreen> {
       ),
       child: control,
     );
+  }
+
+  /// Order 734: the fill control while its wait runs. The active control's
+  /// slot and shape, disabled, with the time left in its words so it is not
+  /// mistaken for the active one by colour alone. A tap does nothing and
+  /// plays nothing. The number refreshes each second without announcing.
+  Widget _fillWaitControl(AppLocalizations loc) {
+    final DateTime deadline = _fillDeadline!;
+    final Widget control = SecondTicker(
+      builder: (BuildContext context) {
+        final int seconds = secondsUntil(deadline, widget.controller.clockNow);
+        return OutlinedButton.icon(
+          key: const Key('lobby-fill-computer-wait'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+          ),
+          onPressed: null,
+          icon: const Icon(Icons.smart_toy_rounded, size: 20),
+          label: Text(
+            loc.lobbyFillComputerIn(formatCountdown(context, seconds)),
+            textAlign: TextAlign.center,
+          ),
+        );
+      },
+    );
+    return _fadeUpControl(control);
   }
 
   /// The refusal's words with their mark ahead of them: the refusal mark for
@@ -1832,12 +1885,15 @@ class _LobbyScreenState extends State<LobbyScreen> {
         room.state == RoomState.lobby;
     // X237: with the control offered, a refusal folds into its slot instead of
     // adding a row above the start button.
+    final bool fillWaiting = !fillOffered && _fillWaiting(controller, room);
     final List<Widget> fill = <Widget>[
       if (fillOffered)
         _fillComputerControl(loc, refusal: fillErrorShown ? fillError : null)
-      else if (fillErrorShown)
-        _fillErrorLine(loc, fillError),
-      if (fillOffered || fillError != null) const SizedBox(height: kSpace2),
+      else if (fillWaiting)
+        _fillWaitControl(loc),
+      if (!fillOffered && fillErrorShown) _fillErrorLine(loc, fillError),
+      if (fillOffered || fillWaiting || fillError != null)
+        const SizedBox(height: kSpace2),
     ];
     // C-666 D2: a full room starts as before; two or three seated start with
     // whoever is present; the host alone waits for a friend.

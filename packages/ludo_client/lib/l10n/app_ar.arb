@@ -333,6 +333,7 @@
   "botName5": "توتو",
   "botName6": "ميمي",
   "lobbyFillComputer": "كمّل بكومبيوتر",
+  "lobbyFillComputerIn": "كمّل بكومبيوتر بعد {time}",
   "accountSignInButton": "سجّل الدخول بحساب Google",
   "accountChipLabel": "مسجّل الدخول بحساب Google. افتح حسابك.",
   "accountSheetTitle": "حسابك",
