@@ -23,6 +23,7 @@ import 'package:flutter/foundation.dart';
 import '../code_ban_notice.dart';
 import '../install_id.dart';
 import '../session_memory.dart';
+import 'client_seed.dart';
 import 'connection.dart';
 import 'frame.dart';
 import 'snapshot.dart';
@@ -452,6 +453,77 @@ class RoomController extends ChangeNotifier {
       _askStartAvailableAt = null;
     }
     super.notifyListeners();
+    _maybeSendSeed();
+  }
+
+  /// The refusal code of the last `set_seed` the server answered with an
+  /// error (`WRONG_PHASE`, `SEED_ALREADY_SET`, `NO_SUCH_ROOM`, ...), or null
+  /// until one happens. The seed is a best-effort contribution (docs/PROTOCOL.md
+  /// section 11), so a refusal changes nothing else: [phase], [errorCode],
+  /// [errorMessage] and [room] stay as they were.
+  String? get seedRefusal => _seedRefusal;
+
+  String? _seedRefusal;
+
+  /// The connection, room code and chain a `set_seed` was already sent for.
+  /// One send per `(connection, code, chainIndex)`; a new connection after a
+  /// drop is a new key, so a still-empty seat sends once more.
+  RoomConnection? _seedSentOn;
+  String? _seedSentCode;
+  int? _seedSentChain;
+
+  /// Docs/PROTOCOL.md sections 11 and 16.5: this phone's own contribution to
+  /// the dice. Sent once per connection and chain, when a LOBBY snapshot
+  /// (which carries `chain_commit`, so the commit has arrived first,
+  /// section 11.2) shows this phone's seat with no seed, on an open
+  /// connection that is not blocked, closed or update-required. Never in
+  /// PLAYING or FINISHED, never without a seat. The answer, `seat_seed` with
+  /// `re` set, is reduced once by the ordinary frame path; only an error
+  /// answer is handled here.
+  void _maybeSendSeed() {
+    final RoomSnapshot? room = _room;
+    final RoomConnection? connection = _connection;
+    final int? mySeat = _cachedSeat;
+    if (_disposed ||
+        room == null ||
+        connection == null ||
+        mySeat == null ||
+        room.state != RoomState.lobby ||
+        _phase != RoomPhase.connected ||
+        _blocked ||
+        _updateRequired ||
+        _seatTakenOver ||
+        _selfRetired ||
+        _leftCalled ||
+        _resyncInFlight) {
+      return;
+    }
+    final int index = room.seats.indexWhere((SeatState s) => s.seat == mySeat);
+    if (index == -1 || room.seats[index].clientSeed != null) {
+      return;
+    }
+    if (identical(_seedSentOn, connection) &&
+        _seedSentCode == room.code &&
+        _seedSentChain == room.chainIndex) {
+      return;
+    }
+    _seedSentOn = connection;
+    _seedSentCode = room.code;
+    _seedSentChain = room.chainIndex;
+    unawaited(_sendSeed(connection));
+  }
+
+  Future<void> _sendSeed(RoomConnection connection) async {
+    try {
+      await connection.setSeed(newClientSeed());
+    } on ProtocolErrorException catch (error) {
+      if (!_disposed) {
+        _seedRefusal = error.code;
+      }
+    } catch (_) {
+      // A transport failure or a timeout is not a verdict on the seed: the
+      // reconnect path opens a new connection, which may send again.
+    }
   }
 
   /// C-310 rule 1: the snapshot as it stood in FINISHED for the current room,
