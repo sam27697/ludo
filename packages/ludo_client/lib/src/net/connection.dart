@@ -498,6 +498,23 @@ class RoomConnection {
     return _asRoomSnapshot(frame);
   }
 
+  /// Sends `{v:1, t:type, id:<fresh>, d:data}` and returns the id, without
+  /// waiting for an answer: no pending entry is registered and no timer is
+  /// started, so nothing is left running when the server never replies. The
+  /// answer, if any, arrives on [frames] with `re` equal to the returned id.
+  ///
+  /// Throws [ConnectionClosedException] when the connection is not open,
+  /// exactly as [request] does.
+  String sendOnly(String type, Map<String, Object?> data) {
+    if (_state != _ConnState.open || _transport == null) {
+      throw const ConnectionClosedException();
+    }
+    final String id = newMessageId();
+    final Frame frame = Frame(type: type, id: id, data: data);
+    _transport!.send(frame.encode());
+    return id;
+  }
+
   Future<Frame> setSeed(String clientSeed) {
     return request('set_seed', <String, Object?>{'client_seed': clientSeed});
   }
