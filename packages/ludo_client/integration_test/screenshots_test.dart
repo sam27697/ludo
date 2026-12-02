@@ -9202,7 +9202,9 @@ Future<_RealReplay> _replayRealGame(
   }
   expect(
     transport.sentRaw.map(_typeOf).toList(),
-    isHost ? <String>['create_room', 'start_game'] : <String>['join_room'],
+    isHost
+        ? <String>['create_room', 'set_seed', 'start_game']
+        : <String>['join_room', 'set_seed'],
     reason:
         '$where: the device must have sent only its own lobby requests; the '
         'replay plays every roll and move for it',
@@ -9587,8 +9589,8 @@ Future<_RealCaptureReplay> _replayRealGameToCapture(
   final String where = '${entry.where}; capture $found';
   final RoomController controller = entry.controller;
   final List<String> lobbyRequests = entry.isHost
-      ? <String>['create_room', 'start_game']
-      : <String>['join_room'];
+      ? <String>['create_room', 'set_seed', 'start_game']
+      : <String>['join_room', 'set_seed'];
 
   // The burst stops short of the roll the capture spends, and the throws it
   // queued land first. The capture's own roll then comes in about as long
@@ -10633,6 +10635,7 @@ Future<void> _captureReconnectLoser(
   }
   expect(first.sentRaw.map(_typeOf).toList(), <String>[
     'create_room',
+    'set_seed',
     'start_game',
   ], reason: '$where: the live prefix must send only the lobby requests');
   final int rePushedLive = entry.re.pushed;
@@ -22975,8 +22978,8 @@ Future<void> _shootWatcherDeadRoll(
   );
   final String where = '${entry.where}; dead roll: $found';
   final List<String> lobbyRequests = entry.isHost
-      ? <String>['create_room', 'start_game']
-      : <String>['join_room'];
+      ? <String>['create_room', 'set_seed', 'start_game']
+      : <String>['join_room', 'set_seed'];
   int seqOf(int index) =>
       (entry.view[index]['d']! as Map<String, Object?>)['seq']! as int;
 
@@ -23280,8 +23283,8 @@ Future<void> _shootCountdownWarning(
       '${entry.where}; turn of seat $turnSeat in await_roll at view index '
       '$turnIndex, deadline_ms $recordedDeadlineMs';
   final List<String> lobbyRequests = entry.isHost
-      ? <String>['create_room', 'start_game']
-      : <String>['join_room'];
+      ? <String>['create_room', 'set_seed', 'start_game']
+      : <String>['join_room', 'set_seed'];
   int seqOf(int index) =>
       (entry.view[index]['d']! as Map<String, Object?>)['seq']! as int;
   expect(
@@ -23599,7 +23602,7 @@ Future<void> _shootNextSeat(
   final String where =
       '${entry.where}; turn of seat $turnSeat in await_roll at view index '
       '$turnIndex (extra roll cause: $cause)';
-  final List<String> lobbyRequests = <String>['join_room'];
+  final List<String> lobbyRequests = <String>['join_room', 'set_seed'];
   int seqOf(int index) =>
       (entry.view[index]['d']! as Map<String, Object?>)['seq']! as int;
 
@@ -25352,7 +25355,8 @@ Future<void> _shootSharedCellThreeSeats(
   );
   expect(entry.transport.sentRaw.map(_typeOf).toList(), <String>[
     'join_room',
-  ], reason: '$where: the device must have sent only its own join');
+    'set_seed',
+  ], reason: '$where: the device must have sent only its own join and seed');
 
   // The truth the board is handed holds the three seats on the cell.
   final LudoBoard board = tester.widget<LudoBoard>(
