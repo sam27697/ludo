@@ -598,12 +598,24 @@ void main() {
     await first;
     await second;
 
+    // Order 731: the first resume lands in a LOBBY whose seat has no seed,
+    // so that resume is followed by its own set_seed. The second call must
+    // still have put nothing on the wire: one resume, for the first token,
+    // and nothing else but the first resume's seed.
+    final List<Map<String, Object?>> sent = transport.sentRaw
+        .map((String raw) => jsonDecode(raw) as Map<String, Object?>)
+        .toList();
     expect(
-      transport.sentRaw,
-      hasLength(1),
+      sent.map((Map<String, Object?> f) => f['t']).toList(),
+      <String>['resume', 'set_seed'],
       reason:
           'R2: the no-op second call must never have put anything on the '
           'wire',
+    );
+    expect(
+      (sent.first['d']! as Map<String, Object?>)['seat_token'],
+      'tok-first',
+      reason: 'R2: the only resume on the wire is the first call',
     );
     expect(controller.phase, RoomPhase.connected);
     expect(

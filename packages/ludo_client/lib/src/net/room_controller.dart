@@ -23,6 +23,7 @@ import 'package:flutter/foundation.dart';
 import '../code_ban_notice.dart';
 import '../install_id.dart';
 import '../session_memory.dart';
+import 'client_seed.dart';
 import 'connection.dart';
 import 'frame.dart';
 import 'snapshot.dart';
@@ -452,6 +453,97 @@ class RoomController extends ChangeNotifier {
       _askStartAvailableAt = null;
     }
     super.notifyListeners();
+    _maybeSendSeed();
+  }
+
+  /// The refusal code of the last `set_seed` the server answered with an
+  /// error (`WRONG_PHASE`, `SEED_ALREADY_SET`, `NO_SUCH_ROOM`, ...), or null
+  /// until one happens. The seed is a best-effort contribution (docs/PROTOCOL.md
+  /// section 11), so a refusal changes nothing else: [phase], [errorCode],
+  /// [errorMessage] and [room] stay as they were.
+  String? get seedRefusal => _seedRefusal;
+
+  String? _seedRefusal;
+
+  /// The connection, room code and chain a `set_seed` was already sent for.
+  /// One send per `(connection, code, chainIndex)`; a new connection after a
+  /// drop is a new key, so a still-empty seat sends once more.
+  RoomConnection? _seedSentOn;
+  String? _seedSentCode;
+  int? _seedSentChain;
+
+  /// Docs/PROTOCOL.md sections 11 and 16.5: this phone's own contribution to
+  /// the dice. Sent once per connection and chain, when a LOBBY snapshot
+  /// (which carries `chain_commit`, so the commit has arrived first,
+  /// section 11.2) shows this phone's seat with no seed, on an open
+  /// connection that is not blocked, closed or update-required. Never in
+  /// PLAYING or FINISHED, never without a seat. The answer, `seat_seed` with
+  /// `re` set, is reduced once by the ordinary frame path; only an error
+  /// answer is handled here.
+  void _maybeSendSeed() {
+    final RoomSnapshot? room = _room;
+    final RoomConnection? connection = _connection;
+    final int? mySeat = _cachedSeat;
+    if (_disposed ||
+        room == null ||
+        connection == null ||
+        mySeat == null ||
+        room.state != RoomState.lobby ||
+        _phase != RoomPhase.connected ||
+        _blocked ||
+        _updateRequired ||
+        _seatTakenOver ||
+        _selfRetired ||
+        _leftCalled ||
+        _resyncInFlight) {
+      return;
+    }
+    final int index = room.seats.indexWhere((SeatState s) => s.seat == mySeat);
+    if (index == -1 || room.seats[index].clientSeed != null) {
+      return;
+    }
+    if (identical(_seedSentOn, connection) &&
+        _seedSentCode == room.code &&
+        _seedSentChain == room.chainIndex) {
+      return;
+    }
+    _seedSentOn = connection;
+    _seedSentCode = room.code;
+    _seedSentChain = room.chainIndex;
+    _sendSeed(connection);
+  }
+
+  /// The id of the `set_seed` frame sent and not yet answered with an error,
+  /// matched against the `re` of an incoming `error` frame.
+  String? _seedRequestId;
+
+  /// Sends the seed fire-and-forget (docs/PROTOCOL.md section 11): no pending
+  /// entry and no timer, so a server that never answers leaves nothing
+  /// running and the seat's seed stays null (the server gives that seat its
+  /// own seed at start). A closed connection is not a verdict on the seed:
+  /// the reconnect path opens a new connection, which may send again.
+  void _sendSeed(RoomConnection connection) {
+    try {
+      _seedRequestId = connection.sendOnly('set_seed', <String, Object?>{
+        'client_seed': newClientSeed(),
+      });
+    } on ConnectionClosedException {
+      _seedRequestId = null;
+    }
+  }
+
+  /// An `error` frame answering the kept `set_seed` id records only its code
+  /// in [seedRefusal]; the room, [phase] and the error fields stay as they
+  /// were. Returns true when the frame was that answer.
+  bool _noteSeedRefusal(Frame frame) {
+    final String? re = frame.re;
+    if (frame.type != 'error' || re == null || re != _seedRequestId) {
+      return false;
+    }
+    _seedRequestId = null;
+    final Object? code = frame.data['code'];
+    _seedRefusal = code is String ? code : 'UNKNOWN';
+    return true;
   }
 
   /// C-310 rule 1: the snapshot as it stood in FINISHED for the current room,
@@ -2143,6 +2235,9 @@ class RoomController extends ChangeNotifier {
       _framesController.add(frame);
     }
     _syncSeatCache();
+    if (_noteSeedRefusal(frame)) {
+      return;
+    }
     if (frame.type == 'error' && frame.re == null) {
       // C3: an error frame the server sent unprompted, not a reply to
       // anything this controller asked. Section 7.1: the server sends
