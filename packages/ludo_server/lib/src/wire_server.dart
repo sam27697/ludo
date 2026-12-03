@@ -25,6 +25,7 @@ import 'client_build.dart';
 import 'clock.dart';
 import 'connection.dart';
 import 'envelope.dart' show logSafeError;
+import 'geo_country.dart';
 import 'google_token.dart';
 import 'link_id.dart';
 import 'link_pages.dart';
@@ -183,6 +184,7 @@ class WireServer {
     GoogleTokenVerifier? googleVerifier,
     AccountStore? accountStore,
     String? googleClientId,
+    GeoCountryTable? geo,
   })  : _privacyContactEmail = privacyContactEmail,
         _googleVerifier = googleVerifier,
         _accountStore = accountStore,
@@ -218,6 +220,9 @@ class WireServer {
     registry.onLobbiesClosed = _announceClosedLobbies;
     // Section 34 item 4: what the computer sweep does is published here.
     registry.onComputerAction = _publishComputerStep;
+    // Section 39: the registry resolves each seat's and knock's country from
+    // the socket IP it is already handed.
+    registry.geo = geo ?? GeoCountryTable.empty();
   }
 
   /// Section 36: sign-in is on only when all three of these are set and the
@@ -1035,6 +1040,7 @@ class WireServer {
       'rooms_playing': registry.playingRoomCount,
       'rooms_finished': registry.finishedRoomCount,
       'oldest_lobby_s': registry.oldestLobbyAgeSeconds,
+      'geo_rows': registry.geo.rows,
     };
     return shelf.Response.ok(
       jsonEncode(body),

@@ -162,6 +162,20 @@ StringBuffer _englishBody(String? trimmedEmail) {
       'you, are not sold, and are not shared with anyone except where the '
       'law requires it.</p>',
     )
+    ..writeln('<h2>Your country flag.</h2>')
+    ..writeln(
+      '<p>The server looks up the approximate country of the IP address you '
+      'connect from in an offline table that sits on our own server; no '
+      'outside service is asked. Only the two-letter country code is kept, '
+      'with your seat, for as long as the room exists, and it is shown as a '
+      'small flag to the players in the same room. The IP address itself is '
+      'not shown to anyone and is not kept for this. The lookup can be '
+      'wrong: a VPN or a mobile network may show another country. When the '
+      'country is unknown, no flag is shown.</p>',
+    )
+    ..writeln(
+      '<p><a href="https://db-ip.com">IP geolocation by DB-IP</a></p>',
+    )
     ..writeln('<h2>Stopping repeated unwanted joins.</h2>')
     ..writeln(
       '<p>The app makes a random install id the first time it is opened '
@@ -294,6 +308,21 @@ StringBuffer _arabicBody(String? trimmedEmail) {
       'ومعلومات الأخطاء. تُحفظ هذه السجلات لفترة قصيرة، ولا '
       'تُستخدم لبناء ملف عنك، ولا تُباع، ولا تُشارك مع أحد إلا '
       'حيث يفرض القانون ذلك.</p>',
+    )
+    ..writeln(
+      '<h2>علم بلدك.</h2>',
+    )
+    ..writeln(
+      '<p>يبحث الخادم عن البلد التقريبي لعنوان IP الذي تتصل منه في جدول '
+      'محلي موجود على خادمنا نفسه، ولا يُسأل أي طرف خارجي. يُحفظ رمز '
+      'البلد المكوّن من حرفين فقط، مع مقعدك، ما دامت الغرفة قائمة، '
+      'ويظهر على شكل علم صغير للاعبين في الغرفة نفسها. أما عنوان IP '
+      'نفسه فلا يظهر لأحد ولا يُحفظ لهذا الغرض. قد يخطئ البحث: فقد '
+      'تُظهر شبكة VPN أو شبكة الجوال بلدًا آخر. وإذا كان البلد '
+      'غير معروف فلا يظهر أي علم.</p>',
+    )
+    ..writeln(
+      '<p dir="ltr"><a href="https://db-ip.com">IP geolocation by DB-IP</a></p>',
     )
     ..writeln(
       '<h2>منع تكرار الانضمام غير المرغوب فيه.</h2>',

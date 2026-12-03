@@ -100,7 +100,14 @@ class Seat {
     this.via = 'code',
     this.barKey,
     this.bot,
+    this.country,
   });
+
+  /// Section 39 item 3: the two-letter country of the socket that took this
+  /// seat, resolved once at seating and fixed like [via]. Null when unknown,
+  /// and always for a computer seat. Room state and wire value; the IP it was
+  /// read from is never kept.
+  final String? country;
 
   /// Section 34 item 1: which of the six characters this computer seat is,
   /// 1 to 6. Null for a human seat, which has no `bot` key on the wire.
@@ -188,6 +195,7 @@ class Knock {
     required this.barKey,
     required this.requestId,
     this.owner,
+    this.country,
   });
 
   final String id;
@@ -204,6 +212,10 @@ class Knock {
   /// Whatever the wire layer attached to identify the knocker's socket. The
   /// registry never looks inside it.
   final Object? owner;
+
+  /// Section 39 item 3: the knocking socket's country, resolved when the
+  /// knock opened. The seat an accepted knock becomes carries it.
+  final String? country;
 }
 
 /// A room, from creation to reap. `state`, `hostSeat`, `seats` and `game`

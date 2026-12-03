@@ -91,13 +91,15 @@ Map<String, Object?> buildRoomSnapshot(
   };
 }
 
-/// Section 31 item 3: `{ knock_id, name, expires_ms }`, `expires_ms` being the
-/// time left of the knock's 60 s at [now], 1 to 60000.
+/// Section 31 item 3: `{ knock_id, name, country, expires_ms }`, `expires_ms`
+/// being the time left of the knock's 60 s at [now], 1 to 60000; `country` is
+/// section 39's, null when unknown.
 Map<String, Object?> knockPayload(Knock knock, DateTime now) {
   final int left = 60000 - now.difference(knock.createdAt).inMilliseconds;
   return <String, Object?>{
     'knock_id': knock.id,
     'name': knock.name,
+    'country': knock.country,
     'expires_ms': left < 1 ? 1 : left,
   };
 }
@@ -119,6 +121,8 @@ Map<String, Object?> _seatSnapshot(Room room, Seat seat) {
     'seat': seat.seat,
     'name': seat.name,
     'via': seat.via,
+    // Section 39 item 4: always present, two upper case letters or null.
+    'country': seat.country,
     // Section 34 item 1: which of the six characters a computer seat is; a
     // human seat has no such key.
     if (seat.bot != null) 'bot': seat.bot,
@@ -318,6 +322,7 @@ Map<String, Object?> buildPlayerJoined(Seat seat, int seq) {
     'name': seat.name,
     // Section 34 item 1: a computer seat's join carries its character.
     if (seat.bot != null) 'bot': seat.bot,
+    'country': seat.country,
     'seq': seq,
   };
 }

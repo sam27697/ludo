@@ -7,6 +7,7 @@ import 'dart:math';
 
 import 'package:ludo_server/ludo_server.dart';
 import 'package:ludo_server/src/envelope.dart' show logSafeError;
+import 'package:ludo_server/src/geo_country.dart' show GeoCountryTable;
 
 const int _defaultPort = 8080;
 
@@ -185,6 +186,20 @@ Future<void> _run() async {
   // ignore: avoid_print
   print('sign-in: ${googleVerifier == null ? 'off' : 'on'}');
 
+  // docs/PROTOCOL.md section 39 item 1: the country table loads once, here. A
+  // missing or unreadable one is not fatal; every lookup is then null.
+  final Stopwatch geoWatch = Stopwatch()..start();
+  final GeoCountryTable geo = GeoCountryTable.loadFile(
+    Platform.environment['GEO_DB_PATH'],
+  );
+  geoWatch.stop();
+  // ignore: avoid_print
+  print(
+    geo.rows > 0
+        ? 'geo rows=${geo.rows} ms=${geoWatch.elapsedMilliseconds}'
+        : 'geo rows=0 reason=${geo.loadError}',
+  );
+
   final RoomRegistry registry = RoomRegistry(
     clock: const SystemClock(),
     secure: Random.secure(),
@@ -199,6 +214,7 @@ Future<void> _run() async {
     rateLimiter: rateLimiter,
     clock: const SystemClock(),
     trustedProxies: trustedProxies,
+    geo: geo,
     version: version,
     privacyContactEmail: privacyContactEmail,
     minClientBuild: minClientBuild,

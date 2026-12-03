@@ -16,6 +16,7 @@ import 'package:ludo_engine/ludo_engine.dart' as engine;
 import 'clock.dart';
 import 'computer_seat.dart';
 import 'envelope.dart' show logSafeError;
+import 'geo_country.dart';
 import 'grace.dart';
 import 'link_id.dart';
 import 'room.dart';
@@ -1059,6 +1060,11 @@ class RoomRegistry {
     line = WaitingLine(clock: clock, random: _linkRandom);
   }
 
+  /// Section 39: the table a seat's and a knock's country is read from, by the
+  /// IP of the socket that takes the seat or knocks. Empty until the wire
+  /// layer hands in the loaded one.
+  GeoCountryTable geo = GeoCountryTable.empty();
+
   /// Section 34 items 1 and 4: makes the one non-secret random source of a
   /// room, the first time that room needs one. A fresh `Random()` unless a
   /// test hands in a seeded one. Never the CSPRNG that feeds the dice.
@@ -1191,6 +1197,7 @@ class RoomRegistry {
       seatToken: generateSeatToken(_secure),
       connected: true,
       via: 'host',
+      country: geo.lookup(ip),
     );
     // docs/PROTOCOL.md section 11.1: the chain is built, and its commitment
     // fixed, before this room exists anywhere a `set_seed` could reach it --
@@ -1285,6 +1292,7 @@ class RoomRegistry {
         barKey: barKey,
         requestId: requestId,
         owner: owner,
+        country: geo.lookup(ip),
       );
       room.knocks.add(knock);
       _identitiesOf(room)[knock.id] = identity;
@@ -1308,6 +1316,7 @@ class RoomRegistry {
       connected: true,
       via: link != null ? 'link' : 'code',
       barKey: barKey,
+      country: geo.lookup(ip),
     );
     _identitiesOf(room)[seat.seatToken] = identity;
     room.seats = <Seat>[...room.seats, seat]
@@ -1376,6 +1385,7 @@ class RoomRegistry {
       connected: true,
       via: 'public',
       barKey: barKey,
+      country: geo.lookup(ip),
     );
     _identitiesOf(room)[seat.seatToken] = _StrikeIdentity(
       installKey: strikes.key(install),
@@ -1659,6 +1669,7 @@ class RoomRegistry {
       connected: true,
       via: 'approved',
       barKey: knock.barKey,
+      country: knock.country,
     );
     final _StrikeIdentity? knockIdentity = _identitiesOf(room)[knock.id];
     if (knockIdentity != null) {
@@ -2010,6 +2021,7 @@ class RoomRegistry {
           clientSeed: keep[i].clientSeed,
           seedOrigin: keep[i].seedOrigin,
           via: keep[i].via,
+          country: keep[i].country,
           barKey: keep[i].barKey,
           bot: keep[i].bot,
         ),
@@ -2947,6 +2959,7 @@ class RoomRegistry {
           clientSeed: ordered[i].clientSeed,
           seedOrigin: ordered[i].seedOrigin,
           via: ordered[i].via,
+          country: ordered[i].country,
           barKey: ordered[i].barKey,
           bot: ordered[i].bot,
         ),

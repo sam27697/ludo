@@ -275,6 +275,7 @@ void publishKnockEvents(
         toHost('knock', <String, Object?>{
           'knock_id': event.knock.id,
           'name': event.knock.name,
+          'country': event.knock.country,
           'expires_ms': knockLifetimeMs,
           'seq': event.seq,
         });
