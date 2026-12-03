@@ -120,6 +120,17 @@ const String _arPLogs =
     'ومعلومات الأخطاء. تُحفظ هذه السجلات لفترة قصيرة، ولا '
     'تُستخدم لبناء ملف عنك، ولا تُباع، ولا تُشارك مع أحد إلا '
     'حيث يفرض القانون ذلك.';
+const String _arH2Flag = 'علم بلدك.';
+const String _arPFlag =
+    'يبحث الخادم عن البلد التقريبي لعنوان IP الذي تتصل منه في جدول '
+    'محلي موجود على خادمنا نفسه، ولا يُسأل أي طرف خارجي. يُحفظ رمز '
+    'البلد المكوّن من حرفين فقط، مع مقعدك، ما دامت الغرفة قائمة، '
+    'ويظهر على شكل علم صغير للاعبين في الغرفة نفسها. أما عنوان IP '
+    'نفسه فلا يظهر لأحد ولا يُحفظ لهذا الغرض. قد يخطئ البحث: فقد '
+    'تُظهر شبكة VPN أو شبكة الجوال بلدًا آخر. وإذا كان البلد '
+    'غير معروف فلا يظهر أي علم.';
+const String _arAttribution =
+    '<p dir="ltr"><a href="https://db-ip.com">IP geolocation by DB-IP</a></p>';
 const String _arH2Joins = 'منع تكرار الانضمام غير المرغوب فيه.';
 const String _arPJoins =
     'ينشئ التطبيق معرّف تثبيت عشوائيًا عند أول تشغيل ويرسله إلى '
@@ -217,6 +228,18 @@ const String _enPLogs =
     'kept for a short period and are not used to build a profile of '
     'you, are not sold, and are not shared with anyone except where the '
     'law requires it.';
+const String _enH2Flag = 'Your country flag.';
+const String _enPFlag =
+    'The server looks up the approximate country of the IP address you '
+    'connect from in an offline table that sits on our own server; no '
+    'outside service is asked. Only the two-letter country code is kept, '
+    'with your seat, for as long as the room exists, and it is shown as a '
+    'small flag to the players in the same room. The IP address itself is '
+    'not shown to anyone and is not kept for this. The lookup can be '
+    'wrong: a VPN or a mobile network may show another country. When the '
+    'country is unknown, no flag is shown.';
+const String _enAttribution =
+    '<p><a href="https://db-ip.com">IP geolocation by DB-IP</a></p>';
 const String _enH2Joins = 'Stopping repeated unwanted joins.';
 const String _enPJoins =
     'The app makes a random install id the first time it is opened '
@@ -277,6 +300,9 @@ List<String> _expectedEnglish({String? escapedEmail}) => <String>[
       '<p>$_enPTyped</p>',
       '<h2>$_enH2Logs</h2>',
       '<p>$_enPLogs</p>',
+      '<h2>$_enH2Flag</h2>',
+      '<p>$_enPFlag</p>',
+      _enAttribution,
       '<h2>$_enH2Joins</h2>',
       '<p>$_enPJoins</p>',
       '<h2>$_enH2Rolls</h2>',
@@ -308,6 +334,9 @@ List<String> _expectedArabic({String? escapedEmail}) => <String>[
       '<p>$_arPTyped</p>',
       '<h2>$_arH2Logs</h2>',
       '<p>$_arPLogs</p>',
+      '<h2>$_arH2Flag</h2>',
+      '<p>$_arPFlag</p>',
+      _arAttribution,
       '<h2>$_arH2Joins</h2>',
       '<p>$_arPJoins</p>',
       '<h2>$_arH2Rolls</h2>',
@@ -594,11 +623,19 @@ void main() {
           reason: 'found $tag in the Arabic document. ${_repro(scenario)}',
         );
       }
+      // Section 39 item 6: the one hyperlink the page may carry is the
+      // DB-IP attribution, as an <a href>, exactly once. Any other URL fails.
       expect(
-        lower.contains('http://') || lower.contains('https://'),
+        RegExp(r'<a href="https://db-ip\.com">').allMatches(lower).length,
+        1,
+        reason: 'the Arabic document must carry exactly one <a href> to '
+            'https://db-ip.com. ${_repro(scenario)}',
+      );
+      expect(
+        lower.replaceAll('<a href="https://db-ip.com">', '').contains('http'),
         isFalse,
-        reason: 'the Arabic document names an external URL. '
-            '${_repro(scenario)}',
+        reason: 'the Arabic document names an external URL other than the '
+            'DB-IP attribution. ${_repro(scenario)}',
       );
     });
 

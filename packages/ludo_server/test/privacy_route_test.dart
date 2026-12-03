@@ -63,7 +63,7 @@ const String _ninetyDaySentenceFragment =
 /// The exact "Last updated" line, at the date work order 711 sets. The
 /// literal date, not `privacyLastUpdated`, so a source that forgets to bump
 /// the constant is caught the same as one that bumps it to the wrong value.
-const String _expectedLastUpdatedLine = 'Last updated: 2026-11-25';
+const String _expectedLastUpdatedLine = 'Last updated: 2026-12-03';
 
 /// The "No advertising, no analytics, no tracking." paragraph's closing
 /// sentences, as work order 711 rewrote them (one sentence became two).
@@ -421,8 +421,19 @@ void main() {
           'load an <img>; full body: $body',
     );
 
+    // Section 39 item 6: the one external URL allowed is the DB-IP
+    // attribution, as an <a href>, exactly once.
+    const String attribution = '<a href="https://db-ip.com">';
+    expect(
+      attribution.allMatches(body).length,
+      1,
+      reason: 'section 39 item 6: exactly one <a href> to https://db-ip.com; '
+          'full body: $body',
+    );
     final Iterable<RegExpMatch> urlMatches =
-        RegExp(r'''https?://[^\s"'<>)]+''').allMatches(body);
+        RegExp(r'''https?://[^\s"'<>)]+''').allMatches(
+      body.replaceAll(attribution, '<a href="">'),
+    );
     for (final RegExpMatch match in urlMatches) {
       final String raw = match.group(0)!;
       final Uri parsed = Uri.parse(raw);
@@ -1238,7 +1249,7 @@ void main() {
       );
     });
 
-    test('Last updated: 2026-11-25 appears exactly once', () {
+    test('Last updated: 2026-12-03 appears exactly once', () {
       final int occurrences = RegExp(RegExp.escape(_expectedLastUpdatedLine))
           .allMatches(body)
           .length;

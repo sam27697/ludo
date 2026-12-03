@@ -172,7 +172,9 @@ void main() {
     );
   });
 
-  test('the body has exactly the eight keys of section 37 item 4', () async {
+  test(
+      'the body has exactly the nine keys of section 37 item 4 and section 39 item 5',
+      () async {
     final _Harness harness = _Harness.build();
     active = harness;
     await harness.start();

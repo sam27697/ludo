@@ -4,9 +4,9 @@
 //
 // The fixture is `test/fixtures/geo/country_fixture.csv`, hand written, with
 // documentation ranges and made-up two-letter codes. Its good rows, in file
-// order (a "good" row has three columns and two addresses that parse, so the
-// ZZ, lower-case and three-letter rows count: their code is judged at lookup,
-// item 2):
+// order (a "good" row has three columns, two addresses that parse and a code
+// of two ASCII letters in either case, item 1; the ZZ row is good and never
+// answers, item 2):
 //
 //   192.0.2.0        - 192.0.2.255        AA
 //   198.51.100.0     - 198.51.100.255     BB
@@ -15,16 +15,15 @@
 //   (malformed: start is not an address, "not.an.ip")
 //   203.0.115.0      - 203.0.115.255      ZZ
 //   203.0.116.0      - 203.0.116.255      dd
-//   203.0.117.0      - 203.0.117.255      USA
+//   (malformed: code of three letters, 203.0.117.0 - 203.0.117.255 USA)
 //   2001:db8::       - 2001:db8::ffff     EE
 //   2001:db8:1::     - 2001:db8:1::ffff   FF
 //   2001:db8:2:0:8000:: - 2001:db8:2:0:ffff::   II  (low half has its top bit set)
 //   f000::           - f000::ffff         HH  (high half has its top bit set)
 //
-// That is ten good rows. Two readings of section 39 are made here and are
-// reported with the order: a lower-case two-letter code is upper-cased and
-// returned (item 2: "two-letter code, upper case"), and a row whose code is
-// ZZ or three letters is loaded and counted in `rows` but never answers.
+// That is nine good rows. A lower-case two-letter code loads and is stored
+// upper case; a code of any other shape (USA) is a malformed row, skipped
+// and not counted (item 1, ruling of commit 79610dd).
 //
 // The gzipped twin is written in `setUp` with `dart:io`'s `gzip` into a
 // temporary directory, so no binary is committed.
@@ -41,7 +40,7 @@ const String _file = 'test/c736_geo_country_test.dart';
 const String _fixturePath = 'test/fixtures/geo/country_fixture.csv';
 
 /// The number of good rows in the fixture, see the table above.
-const int _goodRows = 10;
+const int _goodRows = 9;
 
 String _repro(String probe) =>
     'probe: "$probe". Deterministic, no seed. Re-run from packages/ludo_server: '
@@ -140,7 +139,7 @@ void main() {
     test('the fixture loads its good rows and no others', () {
       final GeoCountryTable t = _fixture();
       expect(t.rows, _goodRows,
-          reason: 'fixture has $_goodRows good rows and two malformed lines '
+          reason: 'fixture has $_goodRows good rows and three malformed lines '
               'that must be skipped; got rows=${t.rows}. ${_repro('rows')}');
       expect(t.loadError, isNull,
           reason: 'a table with rows has no loadError; got ${t.loadError}');

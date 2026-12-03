@@ -5,7 +5,7 @@
 // `X-Forwarded-For` header, the way `client_ip_test.dart` does, so each one
 // "comes from" the address its test gives it (section 7).
 //
-// The table is `test/fixtures/geo/country_fixture.csv` (ten good rows, see
+// The table is `test/fixtures/geo/country_fixture.csv` (nine good rows, see
 // `c736_geo_country_test.dart`). The addresses used here and their codes:
 //
 //   192.0.2.10     AA   country A, the host
@@ -45,7 +45,7 @@ import 'support/wire_harness.dart';
 
 const String _file = 'test/c736_country_wire_test.dart';
 const String _fixturePath = 'test/fixtures/geo/country_fixture.csv';
-const int _goodRows = 10;
+const int _goodRows = 9;
 
 const String _ipA = '192.0.2.10';
 const String _ipB = '198.51.100.20';
