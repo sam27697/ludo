@@ -456,6 +456,22 @@ names the variable. The image must create `/data/accounts` owned by
 write there. Deleting the volume forgets every account; changing the salt
 makes the existing ones unfindable.
 
+## The country table
+
+The server shows a small flag per player, taken from the connecting IP
+address with an offline table (docs/PROTOCOL.md section 39). The table is
+DB-IP's "IP to Country Lite", licensed CC BY 4.0 (the attribution is on the
+privacy page). It is not in the repository: `deploy.sh` keeps one copy per
+environment at `<env root>/geo/dbip-country-lite.csv.gz`, mounts that
+directory read-only at `/geo`, and compose sets
+`GEO_DB_PATH=/geo/dbip-country-lite.csv.gz`. A file younger than 35 days is
+reused; otherwise the current month's file is fetched, then last month's if
+that fails, checked, and moved into place. The deploy prints one line:
+`geo reused age_days=N`, `geo fetched YYYY-MM lines=N`, `geo kept old file
+(fetch failed)` or `geo none (fetch failed)`. A failed fetch never fails the
+deploy; without a table every flag is simply absent, and `/health` reports
+`geo_rows` of 0. To force a refresh, delete the file and deploy.
+
 ## Out of scope here
 
 TLS, the reverse proxy configuration, and the Android release build are

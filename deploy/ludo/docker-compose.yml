@@ -71,6 +71,10 @@ services:
       # sign-in is off and the server starts and plays as before; with a
       # client id set and a salt under 32 characters it stops at start.
       LUDO_ACCOUNT_DIR: /data/accounts
+      # docs/PROTOCOL.md section 39: the country table, always this container
+      # path for the same reason as LUDO_VERIFY_DIR. deploy.sh keeps the file
+      # fresh in ./geo; a missing file means no table, not a failed start.
+      GEO_DB_PATH: /geo/dbip-country-lite.csv.gz
 
     # One record per finished game (docs/VERIFY.md), kept 90 days and purged
     # by the server itself, nothing else. A named volume rather than a bind
@@ -94,6 +98,12 @@ services:
       # for the same reason as strike-data: an account has to outlive a
       # redeploy, or every player would be forgotten with the container.
       - account-data:/data/accounts
+      # The country table (section 39 item 7). The directory is mounted, not
+      # the file, so compose still starts when deploy.sh could not fetch one.
+      # ./geo is relative to the project directory, which deploy.sh pins to
+      # the environment's own root, so staging and production each read their
+      # own copy. Read-only: the server only ever loads it.
+      - ./geo:/geo:ro
 
     # A structured-log-per-event server can fill a 4 GB disk if nothing
     # caps it. 10 MB per file, 5 files kept: 50 MB ceiling for this
