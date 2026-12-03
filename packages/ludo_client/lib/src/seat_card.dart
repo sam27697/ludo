@@ -362,10 +362,12 @@ class OpenSeatCard extends StatelessWidget {
           ),
           const SizedBox(width: kSpace2),
           Expanded(
+            // An app string, not a player name: it wraps to as many lines as
+            // the half-width card needs at the ambient text scale and is never
+            // cut. The card (minHeight only) and the two-up row's
+            // IntrinsicHeight grow to it.
             child: Text(
               label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: LudoColors.inkMuted),
             ),
           ),
