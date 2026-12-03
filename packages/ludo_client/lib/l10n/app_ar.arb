@@ -48,7 +48,7 @@
   "seatYou": "أنت",
   "lobbyErrorNoSuchRoom": "هذه الغرفة غير موجودة. تحقق من الرمز وحاول مرة أخرى.",
   "lobbyErrorLinkRoomGone": "هذه اللعبة لم تعد مفتوحة. اطلب من صديقك رابطاً جديداً.",
-  "lobbyErrorRoomFull": "هذه الغرفة ممتلئة بالفعل.",
+  "lobbyErrorRoomFull": "الغرفة ممتلئة.",
   "lobbyErrorRoomStarted": "هذه الغرفة لم تعد تستقبل لاعبين.",
   "lobbyBackToHomeButton": "العودة إلى الرئيسية",
   "lobbyErrorRateLimited": "محاولات كثيرة من هذه الشبكة. حاول مرة أخرى لاحقًا.",
