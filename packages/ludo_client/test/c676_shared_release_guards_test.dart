@@ -45,29 +45,29 @@ const Locale _ar = Locale('ar');
 
 const String _shared = '2026-12';
 
-String _pillText(Locale l) => l == _ar ? 'خليهم بالبيت' : 'Keep them home';
+String _pillText(Locale l) => l == _ar ? 'أبقِها في البيت' : 'Keep them home';
 
 String _myOfferText(Locale l) => l == _ar
-    ? 'ما طلع 6 بعشر رميات. بتطلع قطعة؟ وكل واحد تاني بياخد 6.'
+    ? 'لم يظهر 6 في عشر رميات. هل تُخرج قطعة؟ وكل لاعب آخر يأخذ 6.'
     : 'No 6 in 10 rolls. Bring one piece out? Everyone else gets a 6.';
 
 String _theirOfferText(Locale l, String n) => l == _ar
-    ? '$n: ما طلع 6 بعشر رميات. عم يقرر...'
+    ? '$n: لم يظهر 6 في عشر رميات. يقرر الآن...'
     : '$n: no 6 in 10 rolls. Choosing...';
 
 String _declinedText(Locale l, String n) =>
-    l == _ar ? '$n خلّى قطعه بالبيت.' : '$n kept their pieces home.';
+    l == _ar ? '$n أبقى قطعه في البيت.' : '$n kept their pieces home.';
 
 String _tookText(Locale l, String n) => l == _ar
-    ? '$n طلّع قطعة. وكل واحد تاني بياخد 6.'
+    ? '$n أخرج قطعة. وكل لاعب آخر يأخذ 6.'
     : '$n brought a piece out. Everyone else gets a 6.';
 
 String _tookGrantedText(Locale l, String n) => l == _ar
-    ? '$n طلّع قطعة. إنت بتاخد 6.'
+    ? '$n أخرج قطعة. ستأخذ 6.'
     : '$n brought a piece out. You get a 6.';
 
 String _bankedText(Locale l) =>
-    l == _ar ? 'معك 6 زيادة.' : 'You have a bonus 6.';
+    l == _ar ? 'لديك 6 إضافية.' : 'You have a bonus 6.';
 
 const Map<int, String> _names = <int, String>{
   0: 'Ann',

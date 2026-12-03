@@ -69,7 +69,7 @@ const Key _startWithPresentKey = Key('lobby-start-with-present-button');
 const Key _waitingKey = Key('lobby-waiting');
 
 const String _friendsEn = 'Waiting for friends to join';
-const String _friendsAr = 'عم نستنى أصحابك يفوتوا';
+const String _friendsAr = 'ننتظر انضمام أصدقائك';
 const String _questionEn = 'How many players?';
 const String _questionAr = 'كم لاعب؟';
 const String _oldWaitingEn = 'Waiting for players';

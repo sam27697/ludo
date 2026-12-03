@@ -60,11 +60,11 @@ const Map<String, String> _openFriendWords = <String, String>{
 };
 const Map<String, String> _keepWords = <String, String>{
   'en': 'Keep',
-  'ar': 'خليه',
+  'ar': 'أبقِه',
 };
 const Map<String, String> _waitWords = <String, String>{
   'en': 'Wait',
-  'ar': 'استنى',
+  'ar': 'انتظر',
 };
 
 // --- reading new getters before they exist -----------------------------------

@@ -44,16 +44,16 @@ import 'support/roll_tray_harness.dart';
 const List<(String, String, String)> kLines = <(String, String, String)>[
   ('hi', 'Hi all', 'مرحبا يا جماعة'),
   ('good_luck', 'Good luck', 'بالتوفيق'),
-  ('your_move', 'Come on, your move!', 'يلا، دورك!'),
-  ('nice', 'Nice move', 'حلوة منك'),
-  ('lucky', 'So lucky!', 'شو هالحظ!'),
+  ('your_move', 'Come on, your move!', 'هيا، دورك!'),
+  ('nice', 'Nice move', 'أحسنت!'),
+  ('lucky', 'So lucky!', 'يا له من حظ!'),
   ('oops', 'Oops', 'أوبس'),
   ('ha_ha', 'Ha ha ha', 'هههههه'),
-  ('revenge', 'I\'ll get you back', 'رح ردّلك ياها'),
-  ('coming', 'Run, I\'m coming!', 'اهرب، جايّك!'),
-  ('back_home', 'Back home you go', 'عالبيت يا حلو'),
+  ('revenge', 'I\'ll get you back', 'سأردّها لك!'),
+  ('coming', 'Run, I\'m coming!', 'اهرب، أنا قادم!'),
+  ('back_home', 'Back home you go', 'إلى البيت يا بطل'),
   ('no_way', 'No way!', 'مستحيل!'),
-  ('good_game', 'Good game', 'لعبة حلوة'),
+  ('good_game', 'Good game', 'لعبة رائعة'),
 ];
 
 const List<String> kIds = <String>[
@@ -284,7 +284,7 @@ void main() {
             'Quick messages',
             'Hide the others\' messages',
           ),
-          ('ar', 'رسايل سريعة', 'رسايل سريعة', 'خبّي رسايل الباقين'),
+          ('ar', 'رسائل سريعة', 'رسائل سريعة', 'أخفِ رسائل الآخرين'),
         ]) {
       test('the four extra D3 strings in ${row.$1}', () async {
         final AppLocalizations loc = await AppLocalizations.delegate.load(
@@ -619,7 +619,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(kSheetKey),
-          matching: find.text('رسايل سريعة'),
+          matching: find.text('رسائل سريعة'),
         ),
         findsOneWidget,
         reason: host.why('Arabic title'),
@@ -627,7 +627,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(kSheetKey),
-          matching: find.text('خبّي رسايل الباقين'),
+          matching: find.text('أخفِ رسائل الآخرين'),
         ),
         findsOneWidget,
         reason: host.why('Arabic switch label'),
@@ -863,7 +863,7 @@ void main() {
       );
       try {
         expect(
-          find.byTooltip('رسايل سريعة'),
+          find.byTooltip('رسائل سريعة'),
           findsOneWidget,
           reason: s.why('Arabic chatButtonTooltip'),
         );

@@ -56,14 +56,14 @@ const int _exitMs = 250;
 
 /// T1: the pool exactly as the contract's table gives it, en then ar.
 const List<(String, String)> _table = <(String, String)>[
-  ('Back to the yard!', 'رجعتك عالبيت!'),
-  ('From the top!', 'يلا، من الأول!'),
-  ('Not this time!', 'مش هالمرة!'),
-  ('Where are you off to?', 'وين رايح؟'),
-  ('Say hi to the yard!', 'سلّملي عالبيت!'),
-  ('This road is mine!', 'هالطريق إلي!'),
-  ('Too slow!', 'بطيء كتير!'),
-  ('See you at the start!', 'منشوفك بالبداية!'),
+  ('Back to the yard!', 'أعدتك إلى البيت!'),
+  ('From the top!', 'هيا، من البداية!'),
+  ('Not this time!', 'ليس هذه المرة!'),
+  ('Where are you off to?', 'إلى أين؟'),
+  ('Say hi to the yard!', 'سلّم على البيت!'),
+  ('This road is mine!', 'هذا الطريق لي!'),
+  ('Too slow!', 'بطيء جدًا!'),
+  ('See you at the start!', 'نراك في البداية!'),
 ];
 
 const String _lineDescription =

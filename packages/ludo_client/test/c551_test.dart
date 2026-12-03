@@ -399,7 +399,7 @@ Future<String> _mountLine(
   final Text text = tester.widget<Text>(find.byKey(line.key));
   if (line == _hostShort) {
     return locale.languageCode == 'ar'
-        ? 'عم نستنى أصحابك يفوتوا'
+        ? 'ننتظر انضمام أصدقائك'
         : 'Waiting for friends to join';
   }
   if (line == _guestShort || line == _guestFull) {

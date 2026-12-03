@@ -760,30 +760,30 @@ Future<void> _finishAndPass(_G g, int seat, int place, int next) async {
 }
 
 String _finishedOther(Locale l, String name, int place) => l == _ar
-    ? '$name خلّص ${_ord(l, place)}'
+    ? '$name حلّ ${_ord(l, place)}'
     : '$name finished ${_ord(l, place)}';
 
 String _finishedMine(Locale l, int place) =>
-    l == _ar ? 'خلّصت ${_ord(l, place)}!' : 'You finished ${_ord(l, place)}!';
+    l == _ar ? 'حللت ${_ord(l, place)}!' : 'You finished ${_ord(l, place)}!';
 
 String _watchingBanner(Locale l, int place) => l == _ar
-    ? 'خلّصت ${_ord(l, place)}. عم تتفرج عالباقي.'
+    ? 'حللت ${_ord(l, place)}. تشاهد الباقين.'
     : 'You finished ${_ord(l, place)}. Watching the rest.';
 
 String _releaseOther(Locale l, String name) => l == _ar
-    ? '$name: ما طلع 6 بعشر رميات. بتطلع قطعة وحدة.'
+    ? '$name: لم يظهر 6 في عشر رميات. ستخرج قطعة واحدة.'
     : '$name: no 6 in 10 rolls. One piece comes out.';
 
 String _releaseMine(Locale l) => l == _ar
-    ? 'ما طلع معك 6 بعشر رميات. طلّع قطعة وحدة.'
+    ? 'لم يظهر معك 6 في عشر رميات. أخرج قطعة واحدة.'
     : 'No 6 in 10 rolls. Bring one piece out.';
 
 String _retiredLine(Locale l, String reason, String name) {
   if (l == _ar) {
     return switch (reason) {
       'left' => '$name ترك اللعبة',
-      'absent' => '$name غاب دقيقتين وطلع',
-      _ => 'المضيف شال $name',
+      'absent' => '$name غاب دقيقتين وخرج',
+      _ => 'أزال المضيف $name',
     };
   }
   return switch (reason) {
@@ -794,29 +794,29 @@ String _retiredLine(Locale l, String reason, String name) {
 }
 
 String _outBanner(Locale l) => l == _ar
-    ? 'طلعت من هالجولة. عم تتفرج.'
+    ? 'خرجت من الجولة. تشاهد الآن.'
     : 'You are out of this game. Watching.';
 
-String _outWord(Locale l) => l == _ar ? 'طلع' : 'out';
+String _outWord(Locale l) => l == _ar ? 'خرج' : 'out';
 
 String _youCame(Locale l, int place) =>
-    l == _ar ? 'طلعت ${_ord(l, place)}' : 'You came ${_ord(l, place)}';
+    l == _ar ? 'حللت ${_ord(l, place)}' : 'You came ${_ord(l, place)}';
 
 String _endedLine(Locale l) =>
-    l == _ar ? 'طلعت من هالجولة.' : 'You were out of this game.';
+    l == _ar ? 'خرجت من هذه الجولة.' : 'You were out of this game.';
 
 String _kickQuestion(Locale l, String name) =>
-    l == _ar ? 'بدك تشيل $name من هاللعبة؟' : 'Remove $name from this game?';
+    l == _ar ? 'إزالة $name من اللعبة؟' : 'Remove $name from this game?';
 
-String _removeWord(Locale l) => l == _ar ? 'شيل' : 'Remove';
+String _removeWord(Locale l) => l == _ar ? 'أزل' : 'Remove';
 
-String _waitWord(Locale l) => l == _ar ? 'استنى' : 'Wait';
+String _waitWord(Locale l) => l == _ar ? 'انتظر' : 'Wait';
 
 String _backLine(Locale l, String name) =>
-    l == _ar ? '$name رجع' : '$name is back';
+    l == _ar ? '$name عاد' : '$name is back';
 
 String _couldNot(Locale l, String name) =>
-    l == _ar ? 'ما قدرنا نشيل $name' : 'Could not remove $name';
+    l == _ar ? 'تعذرت إزالة $name' : 'Could not remove $name';
 
 /// A tap on the away chip of [seat], when the screen draws one.
 Future<void> _tapAway(_G g, int seat) async {
