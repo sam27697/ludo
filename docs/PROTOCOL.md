@@ -2624,7 +2624,8 @@ for this section.
 
 1. **The table.** DB-IP "IP to Country Lite" (CC BY 4.0), the CSV form, gzipped or plain:
    one row per range, `start,end,CC`, IPv4 and IPv6 rows in one file, `start` and `end`
-   inclusive. The server loads it once at start from the path in the environment variable
+   inclusive. A row's code is two ASCII letters in either case and is kept upper case (`dd` loads as
+   `DD`); a row whose code is anything else (`USA`, `D1`, empty) is malformed. The server loads it once at start from the path in the environment variable
    `GEO_DB_PATH` (a name ending `.gz` is gunzipped on load). Unset, empty, missing or unreadable
    means no table: the server starts and runs normally and every lookup gives null. A malformed
    row is skipped, never fatal; a file in which no row parses is the same as no table. Loading
