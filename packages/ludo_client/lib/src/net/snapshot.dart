@@ -32,19 +32,45 @@ enum SeatVia { host, link, code, approved, public, bot, unknown }
 /// snapshot lists it. [expiresMs] is the time remaining when the snapshot
 /// was made.
 class Knock {
-  const Knock({required this.id, required this.name, required this.expiresMs});
+  const Knock({
+    required this.id,
+    required this.name,
+    required this.expiresMs,
+    this.country,
+  });
 
   final String id;
   final String name;
   final int expiresMs;
+
+  /// docs/PROTOCOL.md section 39 item 4: the knocker's country, two upper
+  /// case letters, or null.
+  final String? country;
 
   factory Knock.fromJson(Map<String, Object?> json) {
     return Knock(
       id: _reqString(json, 'knock_id'),
       name: _reqString(json, 'name'),
       expiresMs: _reqInt(json, 'expires_ms'),
+      country: countryCodeOf(json['country']),
     );
   }
+}
+
+/// docs/PROTOCOL.md section 39 item 1, read leniently: a value that is not a
+/// string of exactly two ASCII letters is null, never an error, because the
+/// key is decoration and must not break a snapshot.
+String? countryCodeOf(Object? value) {
+  if (value is! String || value.length != 2) {
+    return null;
+  }
+  final String upper = value.toUpperCase();
+  for (final int unit in upper.codeUnits) {
+    if (unit < 0x41 || unit > 0x5A) {
+      return null;
+    }
+  }
+  return upper;
 }
 
 class RulesConfig {
@@ -133,6 +159,7 @@ class SeatState {
     this.banked = 0,
     this.via = SeatVia.unknown,
     this.bot,
+    this.country,
   });
 
   final int seat;
@@ -169,6 +196,10 @@ class SeatState {
   /// plays this seat (1..6). Null for a human seat, which carries no key.
   final int? bot;
 
+  /// docs/PROTOCOL.md section 39 item 4: the seat's country, two upper case
+  /// letters, or null (unknown, a computer seat, an older server).
+  final String? country;
+
   factory SeatState.fromJson(Map<String, Object?> json) {
     final int seat = _reqInt(json, 'seat');
     if (seat < 0 || seat > 3) {
@@ -203,6 +234,7 @@ class SeatState {
       banked: banked,
       via: via,
       bot: bot,
+      country: countryCodeOf(json['country']),
     );
   }
 
@@ -222,6 +254,7 @@ class SeatState {
     int? banked,
     SeatVia? via,
     int? bot,
+    String? country,
   }) {
     return SeatState(
       seat: seat ?? this.seat,
@@ -235,6 +268,7 @@ class SeatState {
       banked: banked ?? this.banked,
       via: via ?? this.via,
       bot: bot ?? this.bot,
+      country: country ?? this.country,
     );
   }
 }

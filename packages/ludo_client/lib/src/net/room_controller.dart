@@ -2548,7 +2548,12 @@ class RoomController extends ChangeNotifier {
     final List<Knock> knocks = <Knock>[
       for (final Knock k in room.knocks)
         if (k.id != id) k,
-      Knock(id: id, name: name, expiresMs: expiresMs),
+      Knock(
+        id: id,
+        name: name,
+        expiresMs: expiresMs,
+        country: countryCodeOf(frame.data['country']),
+      ),
     ];
     _room = room.copyWith(knocks: knocks, seq: seqValue);
     notifyListeners();
@@ -2733,11 +2738,16 @@ class RoomController extends ChangeNotifier {
           seedOrigin: null,
           via: bot != null ? SeatVia.bot : SeatVia.unknown,
           bot: bot,
+          country: countryCodeOf(frame.data['country']),
         ),
       );
       seats.sort((SeatState a, SeatState b) => a.seat.compareTo(b.seat));
     } else {
-      seats[index] = seats[index].copyWith(name: nameValue, connected: true);
+      seats[index] = seats[index].copyWith(
+        name: nameValue,
+        connected: true,
+        country: countryCodeOf(frame.data['country']),
+      );
     }
     _room = room.copyWith(seats: seats, seq: seqValue);
     notifyListeners();

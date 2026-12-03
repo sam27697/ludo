@@ -6963,6 +6963,10 @@ class _GameScreenState extends State<GameScreen> {
                   for (final SeatState s in room.seats)
                     if (s.bot != null) s.seat,
                 },
+                seatCountries: <int, String>{
+                  for (final SeatState s in room.seats)
+                    if (s.country != null) s.seat: s.country!,
+                },
                 youLabel: loc.seatYou,
                 turnSeat: lost || gateShut ? null : turn?.seat,
                 mySeat: seat,
@@ -8823,6 +8827,10 @@ class _GameScreenState extends State<GameScreen> {
         computerSeats: <int>{
           for (final SeatState s in finished.seats)
             if (s.bot != null) s.seat,
+        },
+        seatCountries: <int, String>{
+          for (final SeatState s in finished.seats)
+            if (s.country != null) s.seat: s.country!,
         },
         computerReadySeats: <int>{
           for (final SeatState s in room.seats)
