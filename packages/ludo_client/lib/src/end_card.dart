@@ -20,6 +20,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:share_plus/share_plus.dart';
 
 import '../l10n/gen/app_localizations.dart';
 import 'board.dart' show placeWord;
@@ -275,6 +277,10 @@ class EndCard extends StatefulWidget {
   /// carry the robot mark; a person who took a computer's seat does not.
   final Set<int> computerReadySeats;
 
+  /// Hands the share pill's text to the system share sheet. Null uses
+  /// `SharePlus`; a caller (or a test) passes one to see the text instead.
+  final Future<void> Function(String text)? shareText;
+
   const EndCard({
     super.key,
     required this.mySeat,
@@ -310,6 +316,7 @@ class EndCard extends StatefulWidget {
     this.fairCheck,
     this.computerSeats = const <int>{},
     this.computerReadySeats = const <int>{},
+    this.shareText,
   });
 
   @override
@@ -1179,12 +1186,100 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
         ),
         const SizedBox(height: kSpace1),
         Center(
-          child: VerifyRollsButton(
-            key: const Key('game-screen-verify-button'),
-            onPressed: widget.onVerify,
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: kSpace2,
+            runSpacing: kSpace2,
+            children: <Widget>[
+              VerifyRollsButton(
+                key: const Key('game-screen-verify-button'),
+                onPressed: widget.onVerify,
+              ),
+              _shareButton(context, loc, url),
+            ],
           ),
         ),
       ],
+    );
+  }
+
+  /// The words the share pill sends, by variant. [url] goes in exactly as
+  /// the server sent it. A win names the win, a second place or later names
+  /// the place, and every other card (spectator, out, a loss with no places
+  /// list) says only that a game was played.
+  String _shareLine(AppLocalizations loc, String url) {
+    final int? myPlace = widget.myPlace;
+    if (widget.mySeat != null && !widget.iAmOut) {
+      final bool won =
+          myPlace == 1 ||
+          (myPlace == null && widget.winnerSeat == widget.mySeat);
+      if (won) {
+        return loc.endShareWin(url);
+      }
+      if (myPlace != null && myPlace >= 2) {
+        return loc.endSharePlace(placeWord(loc, myPlace), url);
+      }
+    }
+    return loc.endSharePlayed(url);
+  }
+
+  /// Meta action: no haptic, no sound, no feedback cue. A share that throws
+  /// is logged with its stack and leaves the player holding the link.
+  Future<void> _share(String text, String url, AppLocalizations loc) async {
+    try {
+      final Future<void> Function(String text)? custom = widget.shareText;
+      if (custom != null) {
+        await custom(text);
+      } else {
+        await SharePlus.instance.share(ShareParams(text: text));
+      }
+    } catch (error, stackTrace) {
+      debugPrint(
+        'end card share failed, copying the link instead: $error\n$stackTrace',
+      );
+      if (!mounted) {
+        return;
+      }
+      await Clipboard.setData(ClipboardData(text: url));
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(loc.lobbyLinkCopied)));
+    }
+  }
+
+  Widget _shareButton(BuildContext context, AppLocalizations loc, String url) {
+    final String label = loc.endShareButton;
+    return Semantics(
+      label: label,
+      button: true,
+      excludeSemantics: true,
+      child: OutlinedButton(
+        key: const Key('end-card-share-button'),
+        onPressed: () => _share(_shareLine(loc, url), url, loc),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: LudoColors.feltMid,
+          side: const BorderSide(color: LudoColors.feltMid),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(kRadiusControl),
+          ),
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: kSpace4,
+            vertical: kSpace3,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Icon(Icons.share_outlined, size: 20),
+            const SizedBox(width: kSpace2),
+            Flexible(child: Text(label, textAlign: TextAlign.center)),
+          ],
+        ),
+      ),
     );
   }
 
