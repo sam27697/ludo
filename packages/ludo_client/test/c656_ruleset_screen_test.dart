@@ -797,7 +797,7 @@ String _outBanner(Locale l) => l == _ar
     ? 'خرجت من الجولة. تشاهد الآن.'
     : 'You are out of this game. Watching.';
 
-String _outWord(Locale l) => l == _ar ? 'طلع' : 'out';
+String _outWord(Locale l) => l == _ar ? 'خرج' : 'out';
 
 String _youCame(Locale l, int place) =>
     l == _ar ? 'حللت ${_ord(l, place)}' : 'You came ${_ord(l, place)}';
@@ -808,12 +808,12 @@ String _endedLine(Locale l) =>
 String _kickQuestion(Locale l, String name) =>
     l == _ar ? 'إزالة $name من اللعبة؟' : 'Remove $name from this game?';
 
-String _removeWord(Locale l) => l == _ar ? 'شيل' : 'Remove';
+String _removeWord(Locale l) => l == _ar ? 'أزل' : 'Remove';
 
 String _waitWord(Locale l) => l == _ar ? 'انتظر' : 'Wait';
 
 String _backLine(Locale l, String name) =>
-    l == _ar ? '$name رجع' : '$name is back';
+    l == _ar ? '$name عاد' : '$name is back';
 
 String _couldNot(Locale l, String name) =>
     l == _ar ? 'تعذرت إزالة $name' : 'Could not remove $name';
