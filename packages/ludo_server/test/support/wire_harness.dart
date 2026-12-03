@@ -18,6 +18,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:ludo_server/ludo_server.dart';
+import 'package:ludo_server/src/geo_country.dart';
 import 'package:test/test.dart';
 
 /// One running server for the lifetime of a single test: a fresh
@@ -59,10 +60,18 @@ class ServerHarness {
   /// anyone. A caller that supplies a non-empty set -- `client_ip_test.dart`,
   /// so far the only one -- gets a server that believes that header, but
   /// only from a peer address in the set, per `docs/PROTOCOL.md` section 7.
+  ///
+  /// [geo] is additive, order 736t: `WireServer` takes `GeoCountryTable? geo`
+  /// (`docs/PROTOCOL.md` section 39), and every existing call site of this
+  /// method calls it with no argument and gets a server with no table, so
+  /// every seat's `country` is null. A caller that supplies a table --
+  /// `c736_country_wire_test.dart`, so far the only one -- gets countries
+  /// resolved from the client address of section 7.
   static ServerHarness build({
     Random? secure,
     bool automaticTurnExpiry = true,
     Set<String> trustedProxies = const <String>{},
+    GeoCountryTable? geo,
   }) {
     final FakeClock clock = FakeClock(DateTime.utc(2026, 8, 28));
     final RoomRegistry registry =
@@ -74,6 +83,7 @@ class ServerHarness {
       clock: clock,
       automaticTurnExpiry: automaticTurnExpiry,
       trustedProxies: trustedProxies,
+      geo: geo,
     );
     return ServerHarness._(clock, registry, server);
   }

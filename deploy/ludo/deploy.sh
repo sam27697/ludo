@@ -298,6 +298,78 @@ roll_back_and_fail() {
   exit 1
 }
 
+# docs/PROTOCOL.md section 39 item 7: the country table is a monthly download
+# kept in $ENV_ROOT/geo, never in the repository, and mounted read-only into
+# the container by docker-compose.yml. Nothing here may fail the deploy: the
+# server runs without a table, and every outcome is one log line. The checks
+# are explicit rather than left to set -e, which does not apply inside a
+# function called from an `||` list.
+GEO_DIR="$ENV_ROOT/geo"
+GEO_FILE="$GEO_DIR/dbip-country-lite.csv.gz"
+GEO_MAX_AGE_DAYS=35
+GEO_MIN_LINES=100000
+GEO_BASE_URL="https://download.db-ip.com/free"
+
+# Succeeds only for a complete gzip whose first line is a start,end,CC row and
+# which holds at least GEO_MIN_LINES lines. Prints the line count on success.
+geo_check() {
+  local file="$1" first lines
+  gzip -t "$file" 2>/dev/null || return 1
+  first="$(gzip -dc "$file" 2>/dev/null | head -n 1 || true)"
+  [[ "$first" =~ ^[0-9a-fA-F:.]+,[0-9a-fA-F:.]+,[A-Z]{2}$ ]] || return 1
+  lines="$(gzip -dc "$file" 2>/dev/null | wc -l)" || return 1
+  lines="${lines//[[:space:]]/}"
+  [[ "$lines" =~ ^[0-9]+$ ]] && [[ "$lines" -ge "$GEO_MIN_LINES" ]] || return 1
+  printf '%s\n' "$lines"
+}
+
+ensure_geo() {
+  local now mtime age_days month tmp lines
+  now="$(date -u +%s)"
+
+  if [[ ! -d "$GEO_DIR" ]]; then
+    mkdir -p "$GEO_DIR" || { log "geo none (fetch failed)"; return 0; }
+  fi
+  # The container's user is not this account: it must be able to read what
+  # lands here, and mktemp below creates files mode 0600.
+  chmod 755 "$GEO_DIR" 2>/dev/null || true
+
+  if [[ -f "$GEO_FILE" ]]; then
+    mtime="$(stat -c %Y "$GEO_FILE" 2>/dev/null || printf '0')"
+    age_days=$(( (now - mtime) / 86400 ))
+    if [[ "$age_days" -ge 0 && "$age_days" -lt "$GEO_MAX_AGE_DAYS" ]]; then
+      log "geo reused age_days=$age_days"
+      return 0
+    fi
+  fi
+
+  # Current UTC month first, then last month's file, which DB-IP keeps
+  # published while the new one is still being built.
+  for month in "$(date -u +%Y-%m)" \
+               "$(date -u -d "$(date -u +%Y-%m-01) -1 month" +%Y-%m)"; do
+    tmp="$(mktemp "$GEO_DIR/.dbip-country-lite.XXXXXX")" || break
+    if curl --fail --silent --show-error --max-time 120 \
+         -o "$tmp" "$GEO_BASE_URL/dbip-country-lite-$month.csv.gz" 2>/dev/null \
+       && lines="$(geo_check "$tmp")"; then
+      chmod 644 "$tmp"
+      if mv -f "$tmp" "$GEO_FILE"; then
+        log "geo fetched $month lines=$lines"
+        return 0
+      fi
+    fi
+    rm -f -- "$tmp"
+  done
+
+  if [[ -f "$GEO_FILE" ]]; then
+    log "geo kept old file (fetch failed)"
+  else
+    log "geo none (fetch failed)"
+  fi
+  return 0
+}
+
+ensure_geo || true
+
 log "bringing up $NEW_TAG"
 bring_up "$NEW_TAG" "$SHA"
 

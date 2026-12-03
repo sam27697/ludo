@@ -68,6 +68,17 @@ write_stubs() {
   cat > "$sandbox/bin/git" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$SANDBOX/git.log"
+# With a sandbox file "full_run" the whole deploy is allowed to run, so the
+# cases past the build step can be observed: fetch succeeds and the short sha
+# is abc1234.
+if [[ -f "$SANDBOX/full_run" ]]; then
+  for arg in "$@"; do
+    if [[ "$arg" == "--short" ]]; then
+      printf 'abc1234\n'
+    fi
+  done
+  exit 0
+fi
 for arg in "$@"; do
   if [[ "$arg" == "fetch" ]]; then
     exit 1
@@ -92,6 +103,30 @@ STUB
   cat > "$sandbox/bin/curl" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$SANDBOX/curl.log"
+# The country table download: serves $SANDBOX/geo_src/YYYY-MM if present,
+# otherwise fails like curl --fail on a 404 (exit 22). A sandbox file
+# "geo_partial" makes it leave a half-written output file and exit 56.
+geo_url=""
+geo_out=""
+prev=""
+for arg in "$@"; do
+  [[ "$arg" == https://download.db-ip.com/* ]] && geo_url="$arg"
+  [[ "$prev" == "-o" ]] && geo_out="$arg"
+  prev="$arg"
+done
+if [[ -n "$geo_url" ]]; then
+  month="${geo_url##*dbip-country-lite-}"
+  month="${month%.csv.gz}"
+  if [[ -f "$SANDBOX/geo_partial" ]]; then
+    printf 'half' > "$geo_out"
+    exit 56
+  fi
+  if [[ -f "$SANDBOX/geo_src/$month" ]]; then
+    cp "$SANDBOX/geo_src/$month" "$geo_out"
+    exit 0
+  fi
+  exit 22
+fi
 for arg in "$@"; do
   if [[ "$arg" == "-w" ]]; then
     printf '200'
@@ -630,6 +665,241 @@ case_13_default_poll_seconds_applied() {
   finish_case "$name" "$why"
 }
 
+
+# ---- country table cases (docs/PROTOCOL.md section 39 item 7) -------------
+# These run the whole deploy.sh against the stand-ins (sandbox file
+# "full_run"), with the stub curl serving the table from $SANDBOX/geo_src.
+# No case touches the network.
+
+GEO_FIXTURES=""
+GEO_THIS_MONTH="$(date -u +%Y-%m)"
+GEO_LAST_MONTH="$(date -u -d "$(date -u +%Y-%m-01) -1 month" +%Y-%m)"
+
+make_geo_fixtures() {
+  GEO_FIXTURES="$(mktemp -d)"
+  SANDBOXES+=("$GEO_FIXTURES")
+  awk 'BEGIN { for (i = 0; i < 100000; i++) printf "10.%d.%d.0,10.%d.%d.255,SY\n", int(i / 256) % 256, i % 256, int(i / 256) % 256, i % 256 }' \
+    | gzip -n > "$GEO_FIXTURES/good.gz"
+  awk 'BEGIN { print "<html>not a table</html>"; for (i = 0; i < 100000; i++) printf "10.0.0.0,10.0.0.255,SY\n" }' \
+    | gzip -n > "$GEO_FIXTURES/badfirst.gz"
+  awk 'BEGIN { for (i = 0; i < 99999; i++) printf "10.0.0.0,10.0.0.255,SY\n" }' \
+    | gzip -n > "$GEO_FIXTURES/short.gz"
+  head -c 2000 "$GEO_FIXTURES/good.gz" > "$GEO_FIXTURES/truncated.gz"
+}
+
+# A sandbox set up to run the whole deploy.sh on the stand-ins.
+make_full_sandbox() {
+  make_sandbox
+  local sandbox="$CURRENT_SANDBOX"
+  : > "$sandbox/full_run"
+  mkdir -p "$sandbox/repo/deploy/ludo"
+  : > "$sandbox/repo/deploy/ludo/docker-compose.yml"
+  mkdir -p "$sandbox/geo_src"
+  printf '{"status":"ok","version":"abc1234","rooms":0}' > "$sandbox/health_body"
+}
+
+geo_file_of() { printf '%s/staging/geo/dbip-country-lite.csv.gz' "$1"; }
+
+geo_leftovers() {
+  local d="$1/staging/geo" f
+  [[ -d "$d" ]] || return 0
+  for f in "$d"/.dbip-country-lite.*; do
+    [[ -e "$f" ]] && printf '%s ' "$f"
+  done
+  return 0
+}
+
+geo_curl_calls() {
+  local n=0 line
+  while IFS= read -r line; do
+    [[ "$line" == *download.db-ip.com* ]] && n=$((n + 1))
+  done < "$1/curl.log"
+  printf '%d' "$n"
+}
+
+case_14_geo_fresh_file_reused() {
+  local name="14_geo_fresh_file_reused"
+  make_full_sandbox
+  local sandbox="$CURRENT_SANDBOX" f
+  f="$(geo_file_of "$sandbox")"
+  mkdir -p "$(dirname "$f")"
+  printf 'old' > "$f"
+  touch -d '10 days ago' "$f"
+  cp "$GEO_FIXTURES/good.gz" "$sandbox/geo_src/$GEO_THIS_MONTH"
+
+  timed_run_deploy "$sandbox" 20
+
+  local why=""
+  [[ "$DEPLOY_EXIT" -eq 0 ]] || why+="expected exit 0, got $DEPLOY_EXIT. "
+  output_has "geo reused age_days=10" || why+="missing 'geo reused age_days=10'. "
+  [[ "$(geo_curl_calls "$sandbox")" -eq 0 ]] || why+="fetched although the file was fresh. "
+  [[ "$(cat "$f")" == "old" ]] || why+="the fresh file was replaced. "
+  output_has "sha=abc1234 health=ok" || why+="the deploy did not finish healthy. "
+
+  finish_case "$name" "$why"
+}
+
+case_15_geo_stale_file_replaced() {
+  local name="15_geo_stale_file_replaced"
+  make_full_sandbox
+  local sandbox="$CURRENT_SANDBOX" f
+  f="$(geo_file_of "$sandbox")"
+  mkdir -p "$(dirname "$f")"
+  printf 'old' > "$f"
+  touch -d '40 days ago' "$f"
+  cp "$GEO_FIXTURES/good.gz" "$sandbox/geo_src/$GEO_THIS_MONTH"
+
+  timed_run_deploy "$sandbox" 20
+
+  local why=""
+  [[ "$DEPLOY_EXIT" -eq 0 ]] || why+="expected exit 0, got $DEPLOY_EXIT. "
+  output_has "geo fetched $GEO_THIS_MONTH lines=100000" || why+="missing 'geo fetched $GEO_THIS_MONTH lines=100000'. "
+  cmp -s "$f" "$GEO_FIXTURES/good.gz" || why+="the stale file was not replaced by the download. "
+  curl_log_has_substr "$sandbox/curl.log" "--fail --silent --show-error --max-time 120" \
+    || why+="download curl call lacks --fail --silent --show-error --max-time 120. "
+  curl_log_has_substr "$sandbox/curl.log" "https://download.db-ip.com/free/dbip-country-lite-$GEO_THIS_MONTH.csv.gz" \
+    || why+="download did not ask for this month's URL. "
+  [[ -z "$(geo_leftovers "$sandbox")" ]] || why+="temp file left behind: $(geo_leftovers "$sandbox"). "
+  [[ "$(stat -c %a "$f")" == "644" ]] || why+="file mode is $(stat -c %a "$f"), the container user could not read it. "
+
+  finish_case "$name" "$why"
+}
+
+case_16_geo_no_file_directory_created() {
+  local name="16_geo_no_file_directory_created"
+  make_full_sandbox
+  local sandbox="$CURRENT_SANDBOX" f
+  f="$(geo_file_of "$sandbox")"
+  cp "$GEO_FIXTURES/good.gz" "$sandbox/geo_src/$GEO_THIS_MONTH"
+
+  timed_run_deploy "$sandbox" 20
+
+  local why=""
+  [[ "$DEPLOY_EXIT" -eq 0 ]] || why+="expected exit 0, got $DEPLOY_EXIT. "
+  [[ -f "$f" ]] || why+="no table at $f. "
+  output_has "geo fetched $GEO_THIS_MONTH lines=100000" || why+="missing the fetched line. "
+
+  finish_case "$name" "$why"
+}
+
+case_17_geo_falls_back_to_last_month() {
+  local name="17_geo_falls_back_to_last_month"
+  make_full_sandbox
+  local sandbox="$CURRENT_SANDBOX" f
+  f="$(geo_file_of "$sandbox")"
+  cp "$GEO_FIXTURES/good.gz" "$sandbox/geo_src/$GEO_LAST_MONTH"
+
+  timed_run_deploy "$sandbox" 20
+
+  local why=""
+  [[ "$DEPLOY_EXIT" -eq 0 ]] || why+="expected exit 0, got $DEPLOY_EXIT. "
+  output_has "geo fetched $GEO_LAST_MONTH lines=100000" || why+="missing 'geo fetched $GEO_LAST_MONTH lines=100000'. "
+  [[ "$(geo_curl_calls "$sandbox")" -eq 2 ]] || why+="expected two download attempts, got $(geo_curl_calls "$sandbox"). "
+  [[ -f "$f" ]] || why+="no table in place. "
+
+  finish_case "$name" "$why"
+}
+
+case_18_geo_fetch_failure_keeps_old() {
+  local name="18_geo_fetch_failure_keeps_old"
+  make_full_sandbox
+  local sandbox="$CURRENT_SANDBOX" f
+  f="$(geo_file_of "$sandbox")"
+  mkdir -p "$(dirname "$f")"
+  printf 'old' > "$f"
+  touch -d '60 days ago' "$f"
+
+  timed_run_deploy "$sandbox" 20
+
+  local why=""
+  [[ "$DEPLOY_EXIT" -eq 0 ]] || why+="a failed fetch failed the deploy (exit $DEPLOY_EXIT). "
+  output_has "geo kept old file (fetch failed)" || why+="missing 'geo kept old file (fetch failed)'. "
+  [[ "$(cat "$f")" == "old" ]] || why+="the old file was not kept. "
+  [[ -z "$(geo_leftovers "$sandbox")" ]] || why+="temp file left behind: $(geo_leftovers "$sandbox"). "
+  output_has "sha=abc1234 health=ok" || why+="the deploy did not finish healthy. "
+
+  finish_case "$name" "$why"
+}
+
+case_19_geo_fetch_failure_none_continues() {
+  local name="19_geo_fetch_failure_none_continues"
+  make_full_sandbox
+  local sandbox="$CURRENT_SANDBOX" f
+  f="$(geo_file_of "$sandbox")"
+
+  timed_run_deploy "$sandbox" 20
+
+  local why=""
+  [[ "$DEPLOY_EXIT" -eq 0 ]] || why+="a failed fetch with no table failed the deploy (exit $DEPLOY_EXIT). "
+  output_has "geo none (fetch failed)" || why+="missing 'geo none (fetch failed)'. "
+  [[ ! -e "$f" ]] || why+="a table appeared from nowhere. "
+  [[ -d "$sandbox/staging/geo" ]] || why+="the geo directory was not created, so the mount would be made by docker as root. "
+  [[ -z "$(geo_leftovers "$sandbox")" ]] || why+="temp file left behind: $(geo_leftovers "$sandbox"). "
+  output_has "sha=abc1234 health=ok" || why+="the deploy did not finish healthy. "
+
+  finish_case "$name" "$why"
+}
+
+case_20_geo_partial_download_cleaned_up() {
+  local name="20_geo_partial_download_cleaned_up"
+  make_full_sandbox
+  local sandbox="$CURRENT_SANDBOX"
+  : > "$sandbox/geo_partial"
+
+  timed_run_deploy "$sandbox" 20
+
+  local why=""
+  [[ "$DEPLOY_EXIT" -eq 0 ]] || why+="expected exit 0, got $DEPLOY_EXIT. "
+  output_has "geo none (fetch failed)" || why+="missing 'geo none (fetch failed)'. "
+  [[ -z "$(geo_leftovers "$sandbox")" ]] || why+="temp file left behind: $(geo_leftovers "$sandbox"). "
+
+  finish_case "$name" "$why"
+}
+
+# One case per way a download can be wrong: the old file must survive, the
+# temp file must go, and the deploy must still succeed.
+geo_rejected_case() {
+  local name="$1" fixture="$2" f
+  make_full_sandbox
+  local sandbox="$CURRENT_SANDBOX"
+  f="$(geo_file_of "$sandbox")"
+  mkdir -p "$(dirname "$f")"
+  printf 'old' > "$f"
+  touch -d '60 days ago' "$f"
+  cp "$GEO_FIXTURES/$fixture" "$sandbox/geo_src/$GEO_THIS_MONTH"
+  cp "$GEO_FIXTURES/$fixture" "$sandbox/geo_src/$GEO_LAST_MONTH"
+
+  timed_run_deploy "$sandbox" 20
+
+  local why=""
+  [[ "$DEPLOY_EXIT" -eq 0 ]] || why+="expected exit 0, got $DEPLOY_EXIT. "
+  output_has "geo kept old file (fetch failed)" || why+="missing 'geo kept old file (fetch failed)'. "
+  ! output_has "geo fetched" || why+="a bad download was accepted. "
+  [[ "$(cat "$f")" == "old" ]] || why+="the old file was replaced by a bad download. "
+  [[ -z "$(geo_leftovers "$sandbox")" ]] || why+="temp file left behind: $(geo_leftovers "$sandbox"). "
+
+  finish_case "$name" "$why"
+}
+
+case_21_geo_bad_first_line_rejected() { geo_rejected_case "21_geo_bad_first_line_rejected" badfirst.gz; }
+case_22_geo_too_few_lines_rejected()  { geo_rejected_case "22_geo_too_few_lines_rejected" short.gz; }
+case_23_geo_truncated_gzip_rejected() { geo_rejected_case "23_geo_truncated_gzip_rejected" truncated.gz; }
+
+case_24_geo_runs_before_bring_up() {
+  local name="24_geo_runs_before_bring_up"
+  make_full_sandbox
+  local sandbox="$CURRENT_SANDBOX" geo_line up_line
+  timed_run_deploy "$sandbox" 20
+
+  local why=""
+  geo_line="$(grep -n '^geo ' <<< "$DEPLOY_OUTPUT" | head -n1 | cut -d: -f1)"
+  up_line="$(grep -n '^bringing up ' <<< "$DEPLOY_OUTPUT" | head -n1 | cut -d: -f1)"
+  [[ -n "$geo_line" && -n "$up_line" && "$geo_line" -lt "$up_line" ]] \
+    || why+="the geo line (${geo_line:-none}) does not come before 'bringing up' (${up_line:-none}). "
+
+  finish_case "$name" "$why"
+}
+
 main() {
   case_01_refuse_no_knobs
   case_02_force_proceeds
@@ -649,6 +919,19 @@ main() {
   case_11_realistic_body_extracts_correct_field
   case_12_missing_checkout_before_guard
   case_13_default_poll_seconds_applied
+
+  make_geo_fixtures
+  case_14_geo_fresh_file_reused
+  case_15_geo_stale_file_replaced
+  case_16_geo_no_file_directory_created
+  case_17_geo_falls_back_to_last_month
+  case_18_geo_fetch_failure_keeps_old
+  case_19_geo_fetch_failure_none_continues
+  case_20_geo_partial_download_cleaned_up
+  case_21_geo_bad_first_line_rejected
+  case_22_geo_too_few_lines_rejected
+  case_23_geo_truncated_gzip_rejected
+  case_24_geo_runs_before_bring_up
 
   printf '%d passed, %d failed\n' "$PASS_COUNT" "$FAIL_COUNT"
   [[ "$FAIL_COUNT" -eq 0 ]]

@@ -2613,3 +2613,72 @@ All of this is additive. The protocol version stays; old clients ignore the two 
    the ladder (no seat, PLAYING room, host asking, a lone host, an extra key); no frame reaches other
    guests. Client: banner and countdown, the two lobby buttons, the cooldown label, the host notice
    with the fake haptic asserting `your_turn`, the room-closed screen, in both locales and under RTL.
+
+## 39. The player's country, 2026-12-03 (X227)
+
+Sam's order X200 as restated in X227: a small flag on each player, taken from the connection, so a
+host can tell a friend from a stranger. The server resolves a country from the client IP of
+section 7 with an offline table; the IP itself never reaches another client, a log line or the
+snapshot. Additive only: an older client ignores the new key, so `MIN_CLIENT_BUILD` is not raised
+for this section.
+
+1. **The table.** DB-IP "IP to Country Lite" (CC BY 4.0), the CSV form, gzipped or plain:
+   one row per range, `start,end,CC`, IPv4 and IPv6 rows in one file, `start` and `end`
+   inclusive. A row's code is two ASCII letters in either case and is kept upper case (`dd` loads as
+   `DD`); a row whose code is anything else (`USA`, `D1`, empty) is malformed. The server loads it once at start from the path in the environment variable
+   `GEO_DB_PATH` (a name ending `.gz` is gunzipped on load). Unset, empty, missing or unreadable
+   means no table: the server starts and runs normally and every lookup gives null. A malformed
+   row is skipped, never fatal; a file in which no row parses is the same as no table. Loading
+   writes one log line, `geo rows=<n> ms=<load time>`, or `geo rows=0 reason=<short reason>`.
+2. **A lookup.** `lookup(ip)` returns the row's two-letter code, upper case, when the address falls
+   inside a row's range, else null. Null also for: `ZZ` (DB-IP's reserved/unknown code), a code
+   that is not two ASCII letters, an address that does not parse, `unknown`. An IPv4-mapped IPv6
+   address (`::ffff:a.b.c.d`) is looked up as the IPv4 address `a.b.c.d`. A lookup is a binary
+   search over sorted ranges: no allocation per call beyond parsing the address, no I/O.
+3. **When it is taken.** A seat's country is resolved once, from the IP of the socket that takes the
+   seat, at the moment it takes it (`create_room`, `join_room` by link or code, `find_game`,
+   `play_computer` for the human seat, an approved knock), and is then fixed like `via`
+   (section 31 item 1): kept across `resume`, a reseat by `set_players` and a rematch, even when the
+   resuming socket comes from another network. A knock's country is resolved from the knocking
+   socket when the knock opens; an approved knock's seat carries the knock's country, not the
+   host's. A computer seat's country is null.
+4. **On the wire.** Every seat object in the `room` snapshot gains `country`: a string of two upper
+   case ASCII letters, or null. The key is always present on every seat, human or computer, in
+   every state. `player_joined` gains `country` with the same value. The `knock` push to the host
+   and each entry of the snapshot's knock list (`knockPayload`) gain `country` with the knocker's
+   value. Nothing else changes, and no frame anywhere carries the IP.
+5. **Health.** `GET /health` gains `geo_rows` (int, 0 when no table is loaded), so a deploy check
+   can tell a server without its table from one with it. Nothing else in the health body changes.
+6. **Privacy page.** `/privacy` and its Arabic twin gain, after "What the server records
+   automatically", a section "Your country flag." / its Arabic equivalent in Modern Standard
+   Arabic, saying: the server looks up the approximate country of the connecting IP address in an
+   offline table on our own server, no outside service is asked; only the two-letter country code
+   is kept, with the seat, for as long as the room exists, and it is shown as a small flag to the
+   players in the same room; the IP address is not shown to anyone or kept for this; the lookup can
+   be wrong (a VPN or a mobile network may show another country) and an unknown country shows no
+   flag. And the attribution DB-IP's licence requires, as a link: "IP geolocation by DB-IP"
+   (`https://db-ip.com`), in both languages (the link text stays in English in the Arabic page).
+7. **Deploy.** The table is fetched by `deploy/ludo/deploy.sh` on the server, never committed (it is
+   20+ MB unpacked and changes monthly): kept at `<env root>/geo/dbip-country-lite.csv.gz`, mounted
+   read-only into the container at `/geo`, with `GEO_DB_PATH=/geo/dbip-country-lite.csv.gz`. A file
+   younger than 35 days is reused; otherwise the current month's file is fetched from
+   `https://download.db-ip.com/free/dbip-country-lite-YYYY-MM.csv.gz`, falling back to last month's,
+   checked (gzip integrity, first line has the `start,end,CC` shape, at least 100000 lines) and moved
+   into place atomically. A failed fetch keeps the old file, or with none deploys without a table;
+   it never fails the deploy.
+8. **Client (spec for the client order, not wire).** A small flag on each seat's avatar in the
+   lobby, in play and on the end card, and beside the name in the host's knock bar; drawn from the
+   code (regional-indicator emoji or a bundled set, the client order decides), never fetched from a
+   network. Null shows nothing at all, never a placeholder or a "?" flag. The flag is decoration
+   next to the name and never the only way to tell two seats apart.
+9. **Tests this section requires.** Unit, on a small fixture table: IPv4 and IPv6 hits on the first,
+   last and a middle address of a range; the address one past a range's end; a gap between ranges;
+   `ZZ`; a lower-case or three-letter code; a malformed row skipped while the rows around it load;
+   an empty and a missing file; `.gz` and plain files giving the same answers; `::ffff:` mapping;
+   `unknown` and garbage input. Wire, through a trusted proxy and `X-Forwarded-For`: host and joiner
+   from two countries each see both codes on both seats; an unknown address gives `country: null`
+   with the key present; a resume from another country keeps the first code; `player_joined`
+   carries it; a knock from one country shows that code in the `knock` push and the knock list and
+   the approved seat keeps it; a computer seat has `country: null`; no frame of a whole game contains
+   the IP string; `/health` reports `geo_rows`; the privacy page in both languages carries the new
+   section and the DB-IP link.

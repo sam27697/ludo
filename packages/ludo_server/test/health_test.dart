@@ -34,6 +34,7 @@ const Set<String> _healthKeys = <String>{
   'rooms_playing',
   'rooms_finished',
   'oldest_lobby_s',
+  'geo_rows',
 };
 
 /// A base64-encoded 16 byte nonce, the shape `Sec-WebSocket-Key` requires.
@@ -171,7 +172,9 @@ void main() {
     );
   });
 
-  test('the body has exactly the eight keys of section 37 item 4', () async {
+  test(
+      'the body has exactly the nine keys of section 37 item 4 and section 39 item 5',
+      () async {
     final _Harness harness = _Harness.build();
     active = harness;
     await harness.start();
