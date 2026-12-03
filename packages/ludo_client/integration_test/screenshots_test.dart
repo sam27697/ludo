@@ -236,14 +236,21 @@ String _frame({
 
 // --- a minimal valid docs/PROTOCOL.md section 6 room snapshot --------------
 
+/// docs/PROTOCOL.md section 39: the stills give seats 0, 1 and 3 a country and leave seat 2
+/// without one, so every frame with three or more seats shows both cases.
+String? _fixtureCountry(int seat) =>
+    const <String?>['AE', 'SY', null, 'TR'][seat % 4];
+
 Map<String, Object?> _seatJson(
   int seat, {
   String name = '',
   bool connected = true,
   List<int> tokens = const <int>[-1, -1, -1, -1],
+  bool countryless = false,
 }) => <String, Object?>{
   'seat': seat,
   'name': name,
+  'country': countryless ? null : _fixtureCountry(seat),
   'connected': connected,
   'tokens': tokens,
   'client_seed': null,
@@ -10280,6 +10287,7 @@ Map<String, Object?> _recordedResumeSnapshot(
         <String, Object?>{
           'seat': seat,
           'name': entry.game.nameOf(seat),
+          'country': _fixtureCountry(seat),
           'connected': true,
           'tokens': folded.tokens[seat],
           'client_seed': seeds[seat]!['client_seed'],
@@ -26628,6 +26636,7 @@ Future<void> _shootX202HostLobby(
           <String, Object?>{
             'knock_id': 'k-shot-166a',
             'name': ar ? 'سام' : 'Sam',
+            'country': 'TR',
             'expires_ms': 47000,
           },
           <String, Object?>{
@@ -26635,6 +26644,7 @@ Future<void> _shootX202HostLobby(
             'name': ar
                 ? 'عبد الرحمن بن محمد الفياض الحمصي'
                 : 'Alexandrina Montgomery-Hargreaves',
+            'country': null,
             'expires_ms': 29000,
           },
         ]
@@ -29092,6 +29102,7 @@ enum _C712Lobby { fillShown, fillRefused, computerSeats, fillWait }
 Map<String, Object?> _c712BotSeat(int seat, int bot) => <String, Object?>{
   ..._x202Seat(seat, _c712WireBotNames[bot]!, 'bot'),
   'bot': bot,
+  'country': null,
   'seed_origin': 'server',
 };
 
