@@ -277,7 +277,7 @@ class EndCard extends StatefulWidget {
   /// carry the robot mark; a person who took a computer's seat does not.
   final Set<int> computerReadySeats;
 
-  /// Hands the share pill's text to the system share sheet. Null uses
+  /// Hands the share button's text to the system share sheet. Null uses
   /// `SharePlus`; a caller (or a test) passes one to see the text instead.
   final Future<void> Function(String text)? shareText;
 
@@ -1204,7 +1204,7 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
     );
   }
 
-  /// The words the share pill sends, by variant. [url] goes in exactly as
+  /// The words the share button sends, by variant. [url] goes in exactly as
   /// the server sent it. A win names the win, a second place or later names
   /// the place, and every other card (spectator, out, a loss with no places
   /// list) says only that a game was played.
@@ -1250,34 +1250,32 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
     }
   }
 
+  /// Icon-only so it stays on the verify button's row at 360 dp and the
+  /// fairness block keeps its height. The label is the tooltip and the one
+  /// semantics node.
   Widget _shareButton(BuildContext context, AppLocalizations loc, String url) {
     final String label = loc.endShareButton;
     return Semantics(
       label: label,
       button: true,
       excludeSemantics: true,
-      child: OutlinedButton(
-        key: const Key('end-card-share-button'),
-        onPressed: () => _share(_shareLine(loc, url), url, loc),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: LudoColors.feltMid,
-          side: const BorderSide(color: LudoColors.feltMid),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(kRadiusControl),
+      child: Tooltip(
+        message: label,
+        excludeFromSemantics: true,
+        child: OutlinedButton(
+          key: const Key('end-card-share-button'),
+          onPressed: () => _share(_shareLine(loc, url), url, loc),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: LudoColors.feltMid,
+            side: const BorderSide(color: LudoColors.feltMid),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(kRadiusControl),
+            ),
+            minimumSize: const Size(48, 48),
+            fixedSize: const Size(48, 48),
+            padding: EdgeInsets.zero,
           ),
-          minimumSize: const Size(48, 48),
-          padding: const EdgeInsetsDirectional.symmetric(
-            horizontal: kSpace4,
-            vertical: kSpace3,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            const Icon(Icons.share_outlined, size: 20),
-            const SizedBox(width: kSpace2),
-            Flexible(child: Text(label, textAlign: TextAlign.center)),
-          ],
+          child: const Icon(Icons.share_outlined, size: 20),
         ),
       ),
     );
