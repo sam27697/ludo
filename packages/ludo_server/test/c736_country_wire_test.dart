@@ -44,7 +44,14 @@ import 'package:test/test.dart';
 import 'support/wire_harness.dart';
 
 const String _file = 'test/c736_country_wire_test.dart';
-const String _fixturePath = 'test/fixtures/geo/country_fixture.csv';
+
+/// Relative to the package root, or to the repository root when the runner
+/// starts there, as CI does.
+String get _fixturePath {
+  const String local = 'test/fixtures/geo/country_fixture.csv';
+  return File(local).existsSync() ? local : 'packages/ludo_server/$local';
+}
+
 const int _goodRows = 9;
 
 const String _ipA = '192.0.2.10';

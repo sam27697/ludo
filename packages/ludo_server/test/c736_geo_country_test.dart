@@ -37,7 +37,13 @@ import 'package:ludo_server/src/geo_country.dart';
 import 'package:test/test.dart';
 
 const String _file = 'test/c736_geo_country_test.dart';
-const String _fixturePath = 'test/fixtures/geo/country_fixture.csv';
+
+/// Relative to the package root, or to the repository root when the runner
+/// starts there, as CI does.
+String get _fixturePath {
+  const String local = 'test/fixtures/geo/country_fixture.csv';
+  return File(local).existsSync() ? local : 'packages/ludo_server/$local';
+}
 
 /// The number of good rows in the fixture, see the table above.
 const int _goodRows = 9;
