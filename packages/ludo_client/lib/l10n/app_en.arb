@@ -1646,5 +1646,43 @@
   "roomClosedBody": "Rooms wait ten minutes for a game to begin. Your seat is free again.",
   "@roomClosedBody": {
     "description": "Second line of the room-closed screen."
+  },
+  "endShareButton": "Share result",
+  "@endShareButton": {
+    "description": "Label of the outlined pill beside the Check the rolls pill on the end card. One tap opens the system share sheet with the result and the game's verify link."
+  },
+  "endShareWin": "I won a game of Ludo RNG. Every roll is verifiable, check them here: {link}",
+  "@endShareWin": {
+    "description": "Text placed in the share sheet by the end card's share pill when the player won. link is the game's verify link.",
+    "placeholders": {
+      "link": {
+        "type": "String",
+        "example": "https://ludo.provefair.app/v/abc123"
+      }
+    }
+  },
+  "endSharePlace": "I came {ordinal} in a game of Ludo RNG. Every roll is verifiable, check them here: {link}",
+  "@endSharePlace": {
+    "description": "Text placed in the share sheet by the end card's share pill when the player finished second or later. ordinal is the place word, link is the game's verify link.",
+    "placeholders": {
+      "ordinal": {
+        "type": "String",
+        "example": "2nd"
+      },
+      "link": {
+        "type": "String",
+        "example": "https://ludo.provefair.app/v/abc123"
+      }
+    }
+  },
+  "endSharePlayed": "We played a game of Ludo RNG. Every roll is verifiable, check them here: {link}",
+  "@endSharePlayed": {
+    "description": "Text placed in the share sheet by the end card's share pill for a spectator, a seat that left, or a loss with no places list. link is the game's verify link.",
+    "placeholders": {
+      "link": {
+        "type": "String",
+        "example": "https://ludo.provefair.app/v/abc123"
+      }
+    }
   }
 }
