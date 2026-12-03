@@ -8854,6 +8854,14 @@ class _GameScreenState extends State<GameScreen> {
                 retiredSeats: finished.retired.toSet(),
                 seatPlaces: _placesOf(finished),
                 seatNames: finishedNames,
+                computerSeats: <int>{
+                  for (final SeatState s in finished.seats)
+                    if (s.bot != null) s.seat,
+                },
+                seatCountries: <int, String>{
+                  for (final SeatState s in finished.seats)
+                    if (s.country != null) s.seat: s.country!,
+                },
                 youLabel: loc.seatYou,
                 turnSeat: null,
                 mySeat: mySeat,
