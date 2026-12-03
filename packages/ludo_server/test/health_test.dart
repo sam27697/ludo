@@ -34,6 +34,7 @@ const Set<String> _healthKeys = <String>{
   'rooms_playing',
   'rooms_finished',
   'oldest_lobby_s',
+  'geo_rows',
 };
 
 /// A base64-encoded 16 byte nonce, the shape `Sec-WebSocket-Key` requires.
