@@ -16464,16 +16464,16 @@ const Map<String, String> _chatLinesEn = <String, String>{
 const Map<String, String> _chatLinesAr = <String, String>{
   'hi': 'مرحبا يا جماعة',
   'good_luck': 'بالتوفيق',
-  'your_move': 'يلا، دورك!',
-  'nice': 'حلوة منك',
-  'lucky': 'شو هالحظ!',
+  'your_move': 'هيا، دورك!',
+  'nice': 'أحسنت!',
+  'lucky': 'يا له من حظ!',
   'oops': 'أوبس',
   'ha_ha': 'هههههه',
-  'revenge': 'رح ردّلك ياها',
-  'coming': 'اهرب، جايّك!',
-  'back_home': 'عالبيت يا حلو',
+  'revenge': 'سأردّها لك!',
+  'coming': 'اهرب، أنا قادم!',
+  'back_home': 'إلى البيت يا بطل',
   'no_way': 'مستحيل!',
-  'good_game': 'لعبة حلوة',
+  'good_game': 'لعبة رائعة',
 };
 
 /// Held after the emote pushes land: past the 160 ms pop-in, well inside
@@ -26257,20 +26257,20 @@ String _releaseText(Locale l, String key, [String name = '']) {
   switch (key) {
     case 'offerMine':
       return ar
-          ? 'ما طلع 6 بعشر رميات. بتطلع قطعة؟ وكل واحد تاني بياخد 6.'
+          ? 'لم يظهر 6 في عشر رميات. هل تُخرج قطعة؟ وكل لاعب آخر يأخذ 6.'
           : 'No 6 in 10 rolls. Bring one piece out? Everyone else gets a 6.';
     case 'offerOther':
       return ar
-          ? '$name: ما طلع 6 بعشر رميات. عم يقرر...'
+          ? '$name: لم يظهر 6 في عشر رميات. يقرر الآن...'
           : '$name: no 6 in 10 rolls. Choosing...';
     case 'takenGranted':
       return ar
-          ? '$name طلّع قطعة. إنت بتاخد 6.'
+          ? '$name أخرج قطعة. ستأخذ 6.'
           : '$name brought a piece out. You get a 6.';
     case 'banked':
-      return ar ? 'معك 6 زيادة.' : 'You have a bonus 6.';
+      return ar ? 'لديك 6 إضافية.' : 'You have a bonus 6.';
     case 'decline':
-      return ar ? 'خليهم بالبيت' : 'Keep them home';
+      return ar ? 'أبقِها في البيت' : 'Keep them home';
   }
   throw ArgumentError('unknown release text $key');
 }

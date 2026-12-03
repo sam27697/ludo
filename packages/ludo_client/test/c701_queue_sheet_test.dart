@@ -162,7 +162,7 @@ void main() {
         );
       } else {
         expect(
-          shown!.contains('قدّامك'),
+          shown!.contains('أمامك'),
           isTrue,
           reason: 'Arabic wording, got "$shown". ${r.repro}',
         );

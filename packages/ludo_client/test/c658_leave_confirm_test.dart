@@ -81,13 +81,13 @@ const Map<String, String> _bodyOut = <String, String>{
   'en':
       'You will be out of this game for good, and your pieces still in play '
       'leave the board.',
-  'ar': 'رح تطلع من هاللعبة نهائياً، وقطعك اللي ما وصلت بتنشال عن اللوحة.',
+  'ar': 'ستخرج من هذه اللعبة نهائيًا، وتُزال قطعك التي لم تصل من اللوحة.',
 };
 
 /// gameLeaveConfirmBodyWatching (L3).
 const Map<String, String> _bodyWatching = <String, String>{
   'en': 'The game goes on without you.',
-  'ar': 'اللعبة بتكمل بلاك.',
+  'ar': 'تستمر اللعبة بدونك.',
 };
 
 // --- wire frames, shaped as PROTOCOL 28 sends them -------------------------------

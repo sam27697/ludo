@@ -71,7 +71,7 @@ const Key _ringKey = Key('game-chat-rest-ring');
 
 /// chatResting, typed out from the contract's table on purpose.
 const String _hintEn = 'Available again in a moment';
-const String _hintAr = 'بترجع بعد لحظات';
+const String _hintAr = 'تتوفر بعد لحظات';
 
 /// The ids the sheet offers, used in turn so ten sends are ten different taps.
 const List<String> _ids = <String>[

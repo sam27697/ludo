@@ -1279,9 +1279,9 @@ void main() {
             'used': 'Hint used this game',
           },
           'ar': <String, String>{
-            'ready': 'تلميح: اقترح نقلة جيدة (مرة وحدة باللعبة)',
-            'waiting': 'تلميح، مرة وحدة باللعبة، وقت دورك',
-            'used': 'استعملت التلميح بهاللعبة',
+            'ready': 'تلميح: اقترح نقلة جيدة (مرة واحدة في اللعبة)',
+            'waiting': 'تلميح، مرة واحدة في اللعبة، في دورك',
+            'used': 'استعملت التلميح في اللعبة',
           },
         };
     for (final MapEntry<String, Map<String, String>> lang in labels.entries) {

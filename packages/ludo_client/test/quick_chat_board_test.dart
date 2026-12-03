@@ -71,16 +71,16 @@ import 'support/roll_tray_harness.dart';
 const List<(String, String, String)> kLines = <(String, String, String)>[
   ('hi', 'Hi all', 'مرحبا يا جماعة'),
   ('good_luck', 'Good luck', 'بالتوفيق'),
-  ('your_move', 'Come on, your move!', 'يلا، دورك!'),
-  ('nice', 'Nice move', 'حلوة منك'),
-  ('lucky', 'So lucky!', 'شو هالحظ!'),
+  ('your_move', 'Come on, your move!', 'هيا، دورك!'),
+  ('nice', 'Nice move', 'أحسنت!'),
+  ('lucky', 'So lucky!', 'يا له من حظ!'),
   ('oops', 'Oops', 'أوبس'),
   ('ha_ha', 'Ha ha ha', 'هههههه'),
-  ('revenge', 'I\'ll get you back', 'رح ردّلك ياها'),
-  ('coming', 'Run, I\'m coming!', 'اهرب، جايّك!'),
-  ('back_home', 'Back home you go', 'عالبيت يا حلو'),
+  ('revenge', 'I\'ll get you back', 'سأردّها لك!'),
+  ('coming', 'Run, I\'m coming!', 'اهرب، أنا قادم!'),
+  ('back_home', 'Back home you go', 'إلى البيت يا بطل'),
   ('no_way', 'No way!', 'مستحيل!'),
-  ('good_game', 'Good game', 'لعبة حلوة'),
+  ('good_game', 'Good game', 'لعبة رائعة'),
 ];
 
 const int _lifeMs = 2500;
