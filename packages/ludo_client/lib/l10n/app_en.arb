@@ -216,7 +216,7 @@
   "@lobbyBackToHomeButton": {
     "description": "The button that leaves the lobby error body when this lobby never held a seat for the player."
   },
-  "lobbyErrorRoomFull": "That room is already full.",
+  "lobbyErrorRoomFull": "This room is full.",
   "@lobbyErrorRoomFull": {
     "description": "Error shown on the lobby screen when the server reports ROOM_FULL."
   },
