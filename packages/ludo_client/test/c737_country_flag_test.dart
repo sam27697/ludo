@@ -221,7 +221,23 @@ String _allSemanticsText(WidgetTester tester) {
     });
   }
 
-  walk(tester.binding.rootPipelineOwner.semanticsOwner!.rootSemanticsNode!);
+  // The semantics tree lives on each render view's own pipeline owner, not
+  // on the binding's root owner. Walk every view; finding none is a rig
+  // failure, never an empty (and so passing) text.
+  int roots = 0;
+  for (final view in tester.binding.renderViews) {
+    final SemanticsNode? root = view.owner?.semanticsOwner?.rootSemanticsNode;
+    if (root != null) {
+      roots += 1;
+      walk(root);
+    }
+  }
+  expect(
+    roots,
+    greaterThan(0),
+    reason:
+        'rig: no semantics tree found; testWidgets semantics must be enabled',
+  );
   return out.toString();
 }
 
@@ -237,6 +253,7 @@ class _Rig {
   final String setup;
   late FakeTransport transport;
   late RoomController controller;
+  RollTrayDrive? drive;
 
   List<String> get sentTypes => <String>[
     for (final String raw in transport.sentRaw) _typeOf(raw),
@@ -305,8 +322,6 @@ Future<_Rig> _lobby(
   double dpr = 1.0,
 }) async {
   _surface(tester, size, dpr);
-  final SemanticsHandle semantics = tester.ensureSemantics();
-  addTearDown(semantics.dispose);
   final FakeTransport transport = FakeTransport();
   final RoomController controller = _controller(transport, 'lobby');
   addTearDown(controller.dispose);
@@ -387,8 +402,6 @@ Future<_Rig> _table(
   List<int> placings = const <int>[],
 }) async {
   _surface(tester, size, dpr);
-  final SemanticsHandle semantics = tester.ensureSemantics();
-  addTearDown(semantics.dispose);
   final FakeTransport transport = FakeTransport();
   final RoomController controller = _controller(transport, 'table');
   final Future<void> created = controller.createRoom(
@@ -420,7 +433,12 @@ Future<_Rig> _table(
     enqueueTransport: (FakeTransport t) {},
   );
   await mountGame(tester, drive, locale: locale, textScale: textScale);
-  addTearDown(() => releaseGame(tester, drive));
+  // A case that released the table in its body has disposed the controller.
+  addTearDown(() async {
+    if (!controller.isDisposed) {
+      await releaseGame(tester, drive);
+    }
+  });
   final _Rig rig = _Rig(
     tester,
     name,
@@ -431,6 +449,7 @@ Future<_Rig> _table(
   );
   rig.transport = transport;
   rig.controller = controller;
+  rig.drive = drive;
   await rig.pump(state == 'FINISHED' ? 2000 : 1000);
   return rig;
 }
@@ -955,6 +974,10 @@ void main() {
             'end card: no regional-indicator character in the semantics tree',
           ),
         );
+        // The finished table and its controller run their own timers;
+        // release in the body, before the pending-timer check, as
+        // support/roll_tray_harness.dart releaseGame asks.
+        await releaseGame(tester, rig.drive!);
       });
     }
   });
