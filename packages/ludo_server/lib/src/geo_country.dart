@@ -323,8 +323,11 @@ _Ip? _parseV6(List<int> text, int from, int to) {
   return _Ip(true, hi, lo);
 }
 
-/// A row's code: two upper case ASCII letters, else null.
-bool _isCode(int a, int b) => a >= 0x41 && a <= 0x5A && b >= 0x41 && b <= 0x5A;
+/// A row's code is two ASCII letters in either case, stored upper case.
+bool _isLetter(int c) => (c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A);
+
+/// Upper case form of an ASCII letter.
+int _upper(int c) => c >= 0x61 ? c - 0x20 : c;
 
 class _ChunkSink extends ByteConversionSinkBase {
   _ChunkSink(this._onChunk);
@@ -408,7 +411,8 @@ class _Builder {
       codeTo--;
     }
     if (codeTo - codeFrom != 2 ||
-        !_isCode(bytes[codeFrom], bytes[codeFrom + 1])) {
+        !_isLetter(bytes[codeFrom]) ||
+        !_isLetter(bytes[codeFrom + 1])) {
       return;
     }
     final _Ip? start = _parseIp(bytes, begin, first, mapped: false);
@@ -416,7 +420,9 @@ class _Builder {
     if (start == null || end == null || start.v6 != end.v6) {
       return;
     }
-    final int key = (bytes[codeFrom] << 8) | bytes[codeFrom + 1];
+    final int c1 = _upper(bytes[codeFrom]);
+    final int c2 = _upper(bytes[codeFrom + 1]);
+    final int key = (c1 << 8) | c2;
     int index = codeIndex[key] ?? -1;
     if (index < 0) {
       if (codes.length >= 255) {
@@ -424,8 +430,7 @@ class _Builder {
       }
       index = codes.length;
       codeIndex[key] = index;
-      codes.add(
-          String.fromCharCodes(<int>[bytes[codeFrom], bytes[codeFrom + 1]]));
+      codes.add(String.fromCharCodes(<int>[c1, c2]));
     }
     if (start.v6) {
       final int sHi = start.hi + _bias;
