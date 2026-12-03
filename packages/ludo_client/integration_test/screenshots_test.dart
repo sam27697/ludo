@@ -7536,6 +7536,16 @@ void main() {
         textScale: 1.6,
       );
     });
+
+    testWidgets('capture 208-lobby-fill-wait-$lang', (tester) async {
+      await _shootC712Lobby(
+        tester,
+        binding,
+        shotName: '208-lobby-fill-wait-$lang',
+        locale: locale,
+        shape: _C712Lobby.fillWait,
+      );
+    });
   }
 }
 
@@ -29075,7 +29085,7 @@ Future<void> _shootC712VsComputer(
   }
 }
 
-enum _C712Lobby { fillShown, fillRefused, computerSeats }
+enum _C712Lobby { fillShown, fillRefused, computerSeats, fillWait }
 
 /// A computer seat as section 34 item 1 writes one: the wire name, `via`
 /// "bot", `bot`, connected, its seed set by the server.
@@ -29105,6 +29115,7 @@ Future<void> _shootC712Lobby(
     _C712Lobby.fillShown => 'PB7K2W',
     _C712Lobby.fillRefused => 'RF9M3X',
     _C712Lobby.computerSeats => 'CB4N6Q',
+    _C712Lobby.fillWait => 'WT5H8D',
   };
   final String hostName = ar ? 'ديمة' : 'Dee';
   final String publicName = ar ? 'ليلى' : 'Lina';
@@ -29121,11 +29132,12 @@ Future<void> _shootC712Lobby(
           _x202Seat(1, publicName, 'public'),
           _x202Seat(2, linkName, 'link'),
         ];
-  final int? fillMs = computers ? null : 0;
+  final bool waiting = shape == _C712Lobby.fillWait;
+  final int? fillMs = computers ? null : (waiting ? 42000 : 0);
   final String scenario =
       'room $roomCode, locale ${locale.languageCode}, host lobby, '
       '${computers ? 'open false: host, a link seat, computer seats bot 1 '
-                'and bot 4 (via bot)' : 'open true, fill_ms 0: host, a public '
+                'and bot 4 (via bot)' : 'open true, fill_ms ${waiting ? 42000 : 0}: host, a public '
                 'seat, a link seat, seat 3 free'}'
       '${refused ? ', fill_computer answered WRONG_PHASE' : ''}';
   final String repro = _x203Repro(shotName);
@@ -29302,6 +29314,74 @@ Future<void> _shootC712Lobby(
         'capture $shotName ($scenario): seat 3 is free, so no lobby-seat-3 '
         'card. Reproduce: $repro',
   );
+  if (waiting) {
+    const Key waitKey = Key('lobby-fill-computer-wait');
+    await _pumpUntilFound(
+      tester,
+      find.byKey(waitKey),
+      '$shotName: lobby-fill-computer-wait with fill_ms 42000. $scenario',
+    );
+    await _pumpRealDurationFrames(tester, frameCount: 12);
+    final Finder wait = find.byKey(waitKey);
+    expect(
+      wait,
+      findsOneWidget,
+      reason:
+          'capture $shotName ($scenario): expected one lobby-fill-computer-wait '
+          'with fill_ms 42000. Reproduce: $repro',
+    );
+    expect(
+      find.byKey(_c712Fill),
+      findsNothing,
+      reason:
+          'capture $shotName ($scenario): lobby-fill-computer must be absent '
+          'while the wait runs. Reproduce: $repro',
+    );
+    final BuildContext waitContext = tester.element(wait);
+    final List<String> accepted = <String>[
+      for (final int s in const <int>[42, 41])
+        loc.lobbyFillComputerIn(formatCountdown(waitContext, s)),
+    ];
+    final String shownWords = tester
+        .widgetList<Text>(
+          find.descendant(of: wait, matching: find.byType(Text)),
+        )
+        .map((Text t) => t.data ?? t.textSpan?.toPlainText() ?? '')
+        .join(' ');
+    expect(
+      accepted,
+      contains(shownWords),
+      reason:
+          'capture $shotName ($scenario): expected the wait text to be one of '
+          '$accepted, got "$shownWords". Reproduce: $repro',
+    );
+    _expectAtLeast48(
+      tester,
+      wait,
+      'capture $shotName: lobby-fill-computer-wait',
+    );
+    _expectRectInsideView(
+      tester,
+      wait,
+      label: 'lobby-fill-computer-wait',
+      context: 'before capture $shotName ($scenario). Reproduce: $repro',
+    );
+    _c712ExpectNoLayoutError(
+      tester,
+      shotName: shotName,
+      scenario: scenario,
+      repro: repro,
+    );
+    _c712Print(
+      shotName,
+      'lobby-fill-computer-wait',
+      tester.getRect(wait),
+      'text="$shownWords"',
+      scenario,
+    );
+    await _capture(binding, tester, shotName);
+    return;
+  }
   await _pumpUntilFound(
     tester,
     find.byKey(_c712Fill),

@@ -33,16 +33,16 @@ String formatCountdown(BuildContext context, int seconds) {
 }
 
 /// Rebuilds [builder] once a second while mounted.
-class _SecondTicker extends StatefulWidget {
-  const _SecondTicker({required this.builder});
+class SecondTicker extends StatefulWidget {
+  const SecondTicker({super.key, required this.builder});
 
   final WidgetBuilder builder;
 
   @override
-  State<_SecondTicker> createState() => _SecondTickerState();
+  State<SecondTicker> createState() => _SecondTickerState();
 }
 
-class _SecondTickerState extends State<_SecondTicker> {
+class _SecondTickerState extends State<SecondTicker> {
   Timer? _timer;
 
   @override
@@ -94,7 +94,7 @@ class LobbyClosingBanner extends StatelessWidget {
       alignment: AlignmentDirectional.topCenter,
       child: closesAt == null
           ? const SizedBox(width: double.infinity)
-          : _SecondTicker(
+          : SecondTicker(
               builder: (BuildContext context) =>
                   _strip(context, secondsUntil(closesAt, controller.clockNow)),
             ),
@@ -288,7 +288,7 @@ class _AskStartControlState extends State<AskStartControl> {
         if (until == null) {
           return _body(context, null);
         }
-        return _SecondTicker(
+        return SecondTicker(
           builder: (BuildContext context) {
             final DateTime? still = widget.controller.askStartAvailableAt;
             return _body(
