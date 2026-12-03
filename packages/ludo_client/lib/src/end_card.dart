@@ -27,6 +27,7 @@ import '../l10n/gen/app_localizations.dart';
 import 'board.dart' show placeWord;
 import 'chat_bubble.dart';
 import 'code_ban_notice.dart' show RefusalNoticeMark;
+import 'country_flag.dart';
 import 'fair_check.dart';
 import 'feedback.dart';
 import 'game_stats.dart';
@@ -273,6 +274,11 @@ class EndCard extends StatefulWidget {
   /// is never taken for a person. Empty draws no mark.
   final Set<int> computerSeats;
 
+  /// X227: each finished seat's country code, where the server sent one. A
+  /// seat without an entry, or with a code that is not two letters, draws no
+  /// flag on its places row.
+  final Map<int, String> seatCountries;
+
   /// C-708: the seats a computer holds in the room now. Their ready chips
   /// carry the robot mark; a person who took a computer's seat does not.
   final Set<int> computerReadySeats;
@@ -315,6 +321,7 @@ class EndCard extends StatefulWidget {
     this.iAmOut = false,
     this.fairCheck,
     this.computerSeats = const <int>{},
+    this.seatCountries = const <int, String>{},
     this.computerReadySeats = const <int>{},
     this.shareText,
   });
@@ -948,6 +955,10 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
     final Color disc = first ? LudoColors.gold : seatColor;
     final Color ink = contrastingInk(disc);
     final bool mine = row.seat == widget.mySeat;
+    final String? flagCode =
+        countryFlagEmoji(widget.seatCountries[row.seat]) == null
+        ? null
+        : widget.seatCountries[row.seat];
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: kSpace1),
       child: Semantics(
@@ -979,6 +990,14 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
                     ),
             ),
             const SizedBox(width: kSpace2),
+            if (flagCode != null) ...<Widget>[
+              CountryFlag(
+                key: Key('end-card-flag-${row.seat}'),
+                code: flagCode,
+                fontSize: DefaultTextStyle.of(context).style.fontSize ?? 14,
+              ),
+              const SizedBox(width: kCountryFlagGap),
+            ],
             Flexible(
               child: Text(
                 row.name,

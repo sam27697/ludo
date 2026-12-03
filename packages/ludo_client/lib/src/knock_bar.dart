@@ -9,6 +9,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../l10n/gen/app_localizations.dart';
+import 'country_flag.dart';
 import 'feedback.dart';
 import 'net/snapshot.dart' show Knock;
 import 'theme.dart';
@@ -298,6 +299,9 @@ class _KnockCardState extends State<KnockCard>
     final MaterialLocalizations material = MaterialLocalizations.of(context);
     final TextTheme textTheme = Theme.of(context).textTheme;
     final String id = widget.knock.id;
+    final String? flagCode = countryFlagEmoji(widget.knock.country) == null
+        ? null
+        : widget.knock.country;
     return Material(
       color: LudoColors.paperElevated,
       elevation: 3,
@@ -351,14 +355,28 @@ class _KnockCardState extends State<KnockCard>
                   child: Semantics(
                     label: loc.knockWantsToJoin(widget.knock.name),
                     excludeSemantics: true,
-                    child: Text(
-                      widget.knock.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleMedium?.copyWith(
-                        color: LudoColors.ink,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    child: Row(
+                      children: <Widget>[
+                        if (flagCode != null) ...<Widget>[
+                          CountryFlag(
+                            key: Key('knock-flag-$id'),
+                            code: flagCode,
+                            fontSize: textTheme.titleMedium?.fontSize ?? 16,
+                          ),
+                          const SizedBox(width: kCountryFlagGap),
+                        ],
+                        Expanded(
+                          child: Text(
+                            widget.knock.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.titleMedium?.copyWith(
+                              color: LudoColors.ink,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

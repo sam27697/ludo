@@ -2265,6 +2265,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
               halfCardWidth,
               offline: offline,
               marked: seatOriginLabel(loc, seatOriginOf(seat)) != null,
+              flagWidth: seatCardFlagWidth(context, seat),
             ),
           );
       if (painter.didExceedMaxLines) {

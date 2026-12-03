@@ -6,6 +6,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/gen/app_localizations.dart';
+import 'country_flag.dart';
 import 'net/snapshot.dart' show SeatState;
 import 'seat_mark.dart';
 import 'seat_names.dart';
@@ -59,6 +60,7 @@ double seatCardNameWidth(
   double cardWidth, {
   required bool offline,
   bool marked = false,
+  double flagWidth = 0,
 }) {
   double width =
       cardWidth -
@@ -71,7 +73,21 @@ double seatCardNameWidth(
   if (offline) {
     width -= kSeatCardOfflineIconGap + kSeatCardOfflineIconWidth;
   }
+  if (flagWidth > 0) {
+    width -= flagWidth + kCountryFlagGap;
+  }
   return width < 0 ? 0 : width;
+}
+
+/// The width a seat's flag takes beside its name in the card, 0 for a seat
+/// that shows none. The flag is set at the name's own font size.
+double seatCardFlagWidth(BuildContext context, SeatState seat) {
+  if (countryFlagEmoji(seat.country) == null) {
+    return 0;
+  }
+  final double fontSize =
+      seatCardNameStyle(context, offline: false).fontSize ?? 14;
+  return countryFlagBoxWidth(fontSize, MediaQuery.textScalerOf(context));
 }
 
 /// The style the name `Text` actually paints in: the ambient
@@ -123,6 +139,10 @@ class SeatCard extends StatelessWidget {
         : seatColor.withValues(alpha: 0.16);
 
     final String? origin = originLabel;
+    final TextStyle nameStyle = seatCardNameStyle(context, offline: offline);
+    final String? flag = countryFlagEmoji(seat.country) == null
+        ? null
+        : seat.country;
     final Widget card = Container(
       key: Key('lobby-seat-${seat.seat}'),
       constraints: const BoxConstraints(minHeight: kSeatCardMinHeight),
@@ -226,11 +246,25 @@ class SeatCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  displayName ?? _shownName(context),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: seatCardNameStyle(context, offline: offline),
+                Row(
+                  children: [
+                    if (flag != null) ...[
+                      CountryFlag(
+                        key: Key('lobby-seat-flag-${seat.seat}'),
+                        code: flag,
+                        fontSize: nameStyle.fontSize ?? 14,
+                      ),
+                      const SizedBox(width: kCountryFlagGap),
+                    ],
+                    Expanded(
+                      child: Text(
+                        displayName ?? _shownName(context),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: nameStyle,
+                      ),
+                    ),
+                  ],
                 ),
                 if (isMine) ...[
                   const SizedBox(height: kSpaceTight),

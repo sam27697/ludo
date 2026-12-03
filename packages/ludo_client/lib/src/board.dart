@@ -24,6 +24,7 @@ import 'package:flutter/widgets.dart';
 import '../l10n/gen/app_localizations.dart';
 import 'board_geometry.dart';
 import 'capture_gloat.dart';
+import 'country_flag.dart';
 import 'landing_marks.dart';
 import 'move_hint.dart';
 import 'refusal_mark.dart';
@@ -768,6 +769,7 @@ class LudoBoard extends StatefulWidget {
     this.onNameTap,
     this.nameTapSeats = const <int>{},
     this.computerSeats = const <int>{},
+    this.seatCountries = const <int, String>{},
   }) : assert(
          seatsInPlay.length >= 2 && seatsInPlay.length <= 4,
          'seatsInPlay must have 2, 3 or 4 entries',
@@ -957,6 +959,11 @@ class LudoBoard extends StatefulWidget {
   /// the robot mark beside the name, with its spoken words, so a computer is
   /// never taken for a person. The name gives up room before the mark does.
   final Set<int> computerSeats;
+
+  /// X227: each seat's country code (two upper case letters) where the
+  /// server sent one. A seat without an entry, or with a code that is not two
+  /// letters, shows no flag and gives up no room.
+  final Map<int, String> seatCountries;
 
   @override
   State<LudoBoard> createState() => _LudoBoardState();
@@ -1790,6 +1797,10 @@ class _LudoBoardState extends State<LudoBoard> {
     final String? awayLine = widget.awaySeats[seat];
     final int? place = widget.seatPlaces[seat];
     final bool retired = widget.retiredSeats.contains(seat);
+    final String? flagCode =
+        countryFlagEmoji(widget.seatCountries[seat]) == null
+        ? null
+        : widget.seatCountries[seat];
     final bool computer = widget.computerSeats.contains(seat);
     final bool nameTappable =
         widget.onNameTap != null && widget.nameTapSeats.contains(seat);
@@ -1810,6 +1821,11 @@ class _LudoBoardState extends State<LudoBoard> {
           (you != null ? cellSize * 0.15 : 0.0) -
           (awayLine != null ? nameDiscSize + cellSize * 0.15 : 0.0) -
           (computer ? nameDiscSize + cellSize * 0.15 : 0.0) -
+          // X227: the flag is set at the name's fitted size, which is never
+          // above the base size, so the base size is the room it can take.
+          (flagCode != null
+              ? baseNameFontSize * kCountryFlagWidthFactor + cellSize * 0.15
+              : 0.0) -
           (place != null || retired ? nameDiscSize + cellSize * 0.15 : 0.0),
     );
     final ({double name, double? you}) fittedFontSizes = _fittedChipFontSizes(
@@ -1881,6 +1897,15 @@ class _LudoBoardState extends State<LudoBoard> {
                           SizedBox(width: cellSize * 0.15),
                           if (computer) ...<Widget>[
                             _computerMark(seat, nameDiscSize, ink),
+                            SizedBox(width: cellSize * 0.15),
+                          ],
+                          if (flagCode != null) ...<Widget>[
+                            CountryFlag(
+                              key: Key('board-seat-flag-$seat'),
+                              code: flagCode,
+                              fontSize: nameFontSize,
+                              scaled: false,
+                            ),
                             SizedBox(width: cellSize * 0.15),
                           ],
                           Flexible(
