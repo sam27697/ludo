@@ -155,7 +155,9 @@ bash repo/deploy/ludo/deploy.sh v0.3.1
 bash repo/deploy/ludo/deploy.sh 1c9e072
 ```
 
-The script fetches, hard-resets `repo/` to the resolved ref, builds an image
+The script fetches, hard-resets `repo/` to the resolved ref (and, if that
+reset changed `deploy.sh` itself, runs the new copy once from the top, live-room
+check included), builds an image
 tagged `ludo-server:staging-<short-sha>`, brings it up with `LUDO_VERSION`
 set to that same short sha, and polls `GET /health` over the loopback port
 for the environment being deployed -- `127.0.0.1:8199` for staging,
@@ -470,7 +472,9 @@ that fails, checked, and moved into place. The deploy prints one line:
 `geo reused age_days=N`, `geo fetched YYYY-MM lines=N`, `geo kept old file
 (fetch failed)` or `geo none (fetch failed)`. A failed fetch never fails the
 deploy; without a table every flag is simply absent, and `/health` reports
-`geo_rows` of 0. To force a refresh, delete the file and deploy.
+`geo_rows` of 0. A table fetched by a deploy recreates the container, even
+when the image tag is unchanged, because the server reads the file only at
+start. To force a refresh, delete the file and deploy.
 
 ## Out of scope here
 

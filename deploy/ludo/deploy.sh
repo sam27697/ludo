@@ -38,6 +38,12 @@
 
 set -euo pipefail
 
+# The reset below can replace this very file. Remember where it is and how it
+# was called so a deploy whose checkout changed deploy.sh can run the new text
+# from the top instead of finishing on the old one.
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+SELF_ARGS=("$@")
+
 ROOT="${LUDO_ROOT:-/srv/apps/ludo}"
 REPO_DIR="$ROOT/repo"
 COMPOSE_FILE="$REPO_DIR/deploy/ludo/docker-compose.yml"
@@ -68,6 +74,16 @@ require_file() {
 require_command() {
   local cmd="$1"
   command -v "$cmd" >/dev/null 2>&1 || fail "required command not found: $cmd"
+}
+
+# sha256 of a file, or cksum where sha256sum is absent; only ever compared
+# with itself, so the two forms never meet. Prints nothing for a missing file.
+file_hash() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" 2>/dev/null | cut -d' ' -f1 || true
+  else
+    cksum "$1" 2>/dev/null | cut -d' ' -f1,2 || true
+  fi
 }
 
 require_command git
@@ -225,7 +241,21 @@ if git -C "$REPO_DIR" rev-parse --verify --quiet "origin/$REF" >/dev/null; then
 else
   RESET_TARGET="$REF"
 fi
+SELF_HASH_BEFORE="$(file_hash "$SELF")"
 git -C "$REPO_DIR" reset --hard --quiet "$RESET_TARGET"
+
+# bash reads a script as it runs, so after a reset that rewrote this file the
+# rest of this run would be old text against new state. Run the new file once;
+# LUDO_DEPLOY_REEXEC=1 makes a second hop impossible. The re-run repeats the
+# live-room guard on purpose.
+if [[ "${LUDO_DEPLOY_REEXEC:-}" != "1" ]]; then
+  if [[ ! -f "$SELF" ]]; then
+    log "deploy.sh missing after reset, continuing"
+  elif [[ "$(file_hash "$SELF")" != "$SELF_HASH_BEFORE" ]]; then
+    log "deploy.sh changed by reset, re-running"
+    exec env LUDO_DEPLOY_REEXEC=1 bash "$SELF" "${SELF_ARGS[@]}"
+  fi
+fi
 
 # COMPOSE_FILE lives inside $REPO_DIR, so it only exists to be checked once
 # the reset above has put the right ref's copy on disk; checking it earlier
@@ -260,7 +290,13 @@ docker build \
   "$REPO_DIR"
 
 bring_up() {
-  local tag="$1" version="$2"
+  local tag="$1" version="$2" recreate="${3:-0}"
+  local up_args=(up -d --remove-orphans)
+  # A table fetched by this deploy is only read when the container starts, and
+  # compose leaves a container alone when the tag is the same as before.
+  if [[ "$recreate" == "1" ]]; then
+    up_args+=(--force-recreate)
+  fi
   LUDO_IMAGE_TAG="$tag" LUDO_VERSION="$version" \
   LUDO_ENVIRONMENT="$LUDO_ENVIRONMENT" LUDO_PORT="$LUDO_PORT" \
   docker compose \
@@ -268,7 +304,7 @@ bring_up() {
     --project-directory "$ENV_ROOT" \
     "${COMPOSE_ARGS[@]}" \
     --env-file "$ENV_FILE" \
-    up -d --remove-orphans
+    "${up_args[@]}"
 }
 
 # Rolls back to whatever was running before (if anything was), prints the
@@ -354,6 +390,7 @@ ensure_geo() {
       chmod 644 "$tmp"
       if mv -f "$tmp" "$GEO_FILE"; then
         log "geo fetched $month lines=$lines"
+        GEO_FETCHED=1
         return 0
       fi
     fi
@@ -368,10 +405,11 @@ ensure_geo() {
   return 0
 }
 
+GEO_FETCHED=0
 ensure_geo || true
 
 log "bringing up $NEW_TAG"
-bring_up "$NEW_TAG" "$SHA"
+bring_up "$NEW_TAG" "$SHA" "$GEO_FETCHED"
 
 healthy="no"
 attempt=1
