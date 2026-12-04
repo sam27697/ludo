@@ -2761,8 +2761,8 @@ changes nothing else about the quick messages.
    | `race_me` | سبقيني لاحقك | Catch me if you can |
    | `sparrow` | عصفوور | Little bird! |
    | `sakhnoo` | سخنووو | Sakhnooo |
-   | `qalo` | قلو لاطيلك - قلو صاحيلك | Tell him I'm coming for him |
-   | `whose_are_you` | تبع مين انت ياعمي | Whose side are you on, man? |
+   | `qalo` | قلو لاطيلك - قلو صاحيلك | Tell him I'm after him |
+   | `whose_are_you` | تبع مين انت ياعمي | Whose side are you on? |
 
 3. **Old clients.** A client that does not know an id ignores the push (section 25 rule 6). The
    next mandatory release raises the floor (X209) so the five reach everyone; until then an old
