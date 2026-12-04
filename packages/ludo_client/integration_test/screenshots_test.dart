@@ -134,6 +134,13 @@
 //   206-room-closed-{en,ar}.png  the room-closed card after room_closed
 //                             with reason lobby_timeout
 //   207-lobby-closing-host-large-{en,ar}.png  202 at system text scale 1.6
+//   208-home-update-banner-en.png  order 744t, the X247 update floor: home,
+//                             English, the server floor 610 and this build
+//                             603 given by fakes: the banner first, Create,
+//                             Join and Rejoin disabled
+//   209-home-update-banner-ar.png  the same home in Arabic
+//   210-home-update-banner-ar-2x.png  the same home in Arabic at system text
+//                             scale 2.0
 //   (114 stays unused: dropped in run 124, a 360 x 640 surface hung the
 //   emulator. 117, the lobby closed card with no room held, is not built:
 //   the controller cannot be left in that state by any frame sequence.)
@@ -7554,6 +7561,37 @@ void main() {
       );
     });
   }
+
+  // ==========================================================================
+  // 208-210: order 744t, the update floor banner of section 40 on home.
+  // ==========================================================================
+  testWidgets('capture 208-home-update-banner-en', (tester) async {
+    await _shootHomeUpdateBanner(
+      tester,
+      binding,
+      shotName: '208-home-update-banner-en',
+      locale: const Locale('en'),
+    );
+  });
+
+  testWidgets('capture 209-home-update-banner-ar', (tester) async {
+    await _shootHomeUpdateBanner(
+      tester,
+      binding,
+      shotName: '209-home-update-banner-ar',
+      locale: const Locale('ar'),
+    );
+  });
+
+  testWidgets('capture 210-home-update-banner-ar-2x', (tester) async {
+    await _shootHomeUpdateBanner(
+      tester,
+      binding,
+      shotName: '210-home-update-banner-ar-2x',
+      locale: const Locale('ar'),
+      textScale: 2.0,
+    );
+  });
 
   // ==========================================================================
   // 209-212: order 743, a rematch LOBBY that is closing or closed, seen from
@@ -18927,6 +18965,88 @@ Future<void> _shootHomeLargeText(
     reason:
         'capture $shotName: the Create label is clipped at text scale 2.0 '
         '(${_viewText(tester)}); it exceeds its line limit',
+  );
+  await _capture(binding, tester, shotName, frames: 0);
+}
+
+/// 208-210: home below the server's update floor. The floor (610) and this
+/// build (603) come from fakes, so nothing touches the network. The banner
+/// must be the first thing on home and inside the view without scrolling; the
+/// three gated controls are on screen and the shot shows them disabled.
+Future<void> _shootHomeUpdateBanner(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding, {
+  required String shotName,
+  required Locale locale,
+  double? textScale,
+}) async {
+  binding.testTextInput.register();
+  _stubScreenshotChannel(tester);
+  await binding.convertFlutterSurfaceToImage();
+  await (await SharedPreferences.getInstance()).clear();
+  tester.platformDispatcher.clearTextScaleFactorTestValue();
+  if (textScale != null) {
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  }
+
+  final String scenario =
+      'capture $shotName (floor 610, build 603, locale '
+      '${locale.languageCode}, text scale ${textScale ?? 1.0})';
+  final _ScreenshotControllerFactory factory = _ScreenshotControllerFactory();
+  await tester.pumpWidget(
+    _reconnectingCaptureHarness(
+      HomeScreen(
+        controllerFactory: factory.call,
+        onToggleLocale: () {},
+        appFloorFetcher: () async => 610,
+        appBuildReader: () => 603,
+        updateLauncher: (Uri url) async => true,
+      ),
+      locale: locale,
+    ),
+  );
+  await tester.pumpAndSettle();
+  await _expectHomeScreen(tester, localeName: locale.languageCode);
+
+  final Finder banner = find.byKey(const Key('home-update-banner'));
+  expect(
+    banner,
+    findsOneWidget,
+    reason:
+        '$scenario: expected the update banner on home after the floor '
+        'answered 610 for build 603, found none (${_viewText(tester)})',
+  );
+  final AppLocalizations loc = AppLocalizations.of(
+    tester.element(find.byType(HomeScreen)),
+  );
+  expect(
+    find.descendant(of: banner, matching: find.text(loc.homeUpdateBannerTitle)),
+    findsOneWidget,
+    reason:
+        '$scenario: expected the banner title "${loc.homeUpdateBannerTitle}"',
+  );
+  expect(
+    tester.takeException(),
+    isNull,
+    reason: '$scenario: home laid out with the banner without an exception',
+  );
+  _expectRectInsideView(
+    tester,
+    banner,
+    label: 'home-update-banner',
+    context: 'before $scenario',
+  );
+  _expectRectInsideView(
+    tester,
+    find.byKey(const Key('home-update-banner-button')),
+    label: 'home-update-banner-button',
+    context: 'before $scenario',
+  );
+  expect(
+    tester.getTopLeft(banner).dy,
+    lessThan(tester.getTopLeft(find.byKey(const Key('home-name-field'))).dy),
+    reason: '$scenario: the banner must sit above home-name-field',
   );
   await _capture(binding, tester, shotName, frames: 0);
 }
