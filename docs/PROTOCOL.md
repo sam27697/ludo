@@ -2743,3 +2743,36 @@ what the socket does.
    `MIN_CLIENT_BUILD` in the server's `.env` after the mandatory build is live on the testers'
    track (X209), never before, or the banner would send players to a store page that has no
    update for them.
+
+## 41. Five more quick messages, 2026-12-05 (X248)
+
+Section 25 rule 1 fixed twelve preset ids. This section adds five, in Syrian street speech, and
+changes nothing else about the quick messages.
+
+1. **The set.** `emote` accepts the twelve ids of section 25 rule 1 and these five, appended in
+   this order: `race_me`, `sparrow`, `sakhnoo`, `qalo`, `whose_are_you`. The set is now seventeen.
+   No id is retired: ids are permanent (section 25), and the server keeps no count of which
+   lines are used, so there is nothing to retire by. The sheet shows all seventeen in this order,
+   the five new ones last.
+2. **Words.** The client owns them, the server never sees them:
+
+   | id | ar | en |
+   |---|---|---|
+   | `race_me` | سبقيني لاحقك | Catch me if you can |
+   | `sparrow` | عصفوور | Little bird! |
+   | `sakhnoo` | سخنووو | Sakhnooo |
+   | `qalo` | قلو لاطيلك - قلو صاحيلك | Tell him I'm coming for him |
+   | `whose_are_you` | تبع مين انت ياعمي | Whose side are you on, man? |
+
+3. **Old clients.** A client that does not know an id ignores the push (section 25 rule 6). The
+   next mandatory release raises the floor (X209) so the five reach everyone; until then an old
+   build simply shows nothing for them.
+4. **Unchanged.** Cadence (rule 3 of section 25), the answer shape, the states that admit an
+   `emote`, `BAD_FIELD` for any id outside the seventeen, the verify record, the snapshot.
+5. **Tests this section requires.** Every one of the seventeen ids is admitted (clock advanced
+   between them); an eighteenth value, an upper-cased new id and an empty string are `BAD_FIELD`;
+   the client's `kQuickChatIds` equals the server's `emoteIds` in content and the sheet order is
+   as rule 1; `quickChatLine` gives the rule 2 text for all seventeen in both locales and null
+   for anything else; the sheet shows seventeen chips and the mute row, both locales, at 360x640
+   without overflow at text scale 2.0 (it scrolls); a push with an id outside the set is ignored
+   by the game screen without an exception.
