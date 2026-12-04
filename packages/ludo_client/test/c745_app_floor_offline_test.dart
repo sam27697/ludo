@@ -14,6 +14,8 @@ import 'package:ludo_client/src/app.dart';
 import 'package:ludo_client/src/app_floor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../integration_test/support/offline_seams.dart';
+
 /// Every request the recording client saw, as (method, url).
 class _Recorder {
   final List<Uri> urls = <Uri>[];
@@ -118,6 +120,14 @@ Directory _clientRoot() {
   );
 }
 
+/// [source] with block comments and whole-line or trailing `//` comments
+/// removed, so a commented-out statement does not count as code.
+String _code(String source) => source
+    .replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '')
+    .split('\n')
+    .map((String l) => l.replaceFirst(RegExp(r'//.*$'), ''))
+    .join('\n');
+
 void main() {
   tearDown(() {
     appFloorFetcherOverride = null;
@@ -212,7 +222,10 @@ void main() {
     );
     final List<String> missing = <String>[
       for (final File f in tests)
-        if (!f.readAsStringSync().contains('installOfflineSeams()'))
+        if (!RegExp(
+          r'^\s*installOfflineSeams\(\)\s*;',
+          multiLine: true,
+        ).hasMatch(_code(f.readAsStringSync())))
           f.uri.pathSegments.last,
     ];
     expect(
@@ -220,7 +233,8 @@ void main() {
       isEmpty,
       reason:
           'c745 case 3: these integration tests never call '
-          'installOfflineSeams(): $missing',
+          'installOfflineSeams() on a code line (comments do not count): '
+          '$missing',
     );
 
     final File seams = File(
@@ -233,9 +247,14 @@ void main() {
           'c745 case 3: integration_test/support/offline_seams.dart missing',
     );
     expect(
-      seams.existsSync() ? seams.readAsStringSync() : '',
-      contains('appFloorFetcherOverride'),
-      reason: 'c745 case 3: offline_seams.dart does not set appFloorFetcherOverride',
+      RegExp(
+        r'^\s*appFloorFetcherOverride\s*=\s*\(\)\s*async\s*=>\s*null\s*;',
+        multiLine: true,
+      ).hasMatch(_code(seams.existsSync() ? seams.readAsStringSync() : '')),
+      isTrue,
+      reason:
+          'c745 case 3: offline_seams.dart has no real (uncommented) '
+          'statement `appFloorFetcherOverride = () async => null;`',
     );
   });
 
@@ -243,7 +262,7 @@ void main() {
       '/app-floor', (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final _Recorder recorder = _Recorder();
-    appFloorFetcherOverride = () async => null;
+    installOfflineSeams();
     await HttpOverrides.runWithHttpOverrides(() async {
       await tester.pumpWidget(const LudoApp());
       for (int i = 0; i < 6; i += 1) {
