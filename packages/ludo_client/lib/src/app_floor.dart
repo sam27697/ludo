@@ -78,8 +78,19 @@ Future<int?> _get(HttpClient client, Uri url) async {
   return parseAppFloorBody(await response.transform(utf8.decoder).join());
 }
 
-/// The fetcher the home screen uses unless a test hands it another.
-Future<int?> defaultAppFloorFetcher() => fetchAppFloor();
+/// Set by test entry points so no test reaches the production `/app-floor`.
+/// Null in production.
+AppFloorFetcher? appFloorFetcherOverride;
+
+/// The fetcher the home screen uses unless a test hands it another. When
+/// [appFloorFetcherOverride] is set it answers instead of the network.
+Future<int?> defaultAppFloorFetcher() {
+  final AppFloorFetcher? override = appFloorFetcherOverride;
+  if (override != null) {
+    return override();
+  }
+  return fetchAppFloor();
+}
 
 /// The reader the home screen uses unless a test hands it another.
 int? defaultAppBuildReader() => server_config.clientBuild;
