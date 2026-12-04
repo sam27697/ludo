@@ -49,6 +49,9 @@ const Key _closedNewRoom = Key('room-closed-new-room');
 const Key _closedJoinAnother = Key('room-closed-join-another');
 const String _connectionLost = 'Connection lost.';
 
+/// Bound of [_Rig.awaitRequest]: 500 turns of at least 10 ms real time each.
+const int _requestTurns = 500;
+
 int _serverIdSeq = 0;
 String _nextServerId() {
   _serverIdSeq += 1;
@@ -170,6 +173,31 @@ class _Rig {
     await tester.pump(Duration(milliseconds: ms));
   }
 
+  /// Waits for the client to put a request on the wire and returns its id.
+  /// Real event-loop turns plus a pump, repeated until the request is in
+  /// [FakeTransport.sentRaw]; fails by name after [_requestTurns] turns.
+  Future<String> awaitRequest(String wantType) async {
+    for (int turn = 0; turn < _requestTurns; turn++) {
+      await tester.runAsync(() => pumpEventQueue());
+      await tester.pump();
+      for (final String raw in transport.sentRaw) {
+        if (_typeOf(raw) == wantType) {
+          steps.add('request $wantType seen after ${turn + 1} turn(s)');
+          return _idOf(raw);
+        }
+      }
+      // Real time for the connect future to resolve on a loaded machine.
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+    }
+    fail(
+      'the client never sent a "$wantType" request within $_requestTurns '
+      'turns (about ${_requestTurns * 10} ms real time); sent so far: '
+      '${transport.sentRaw.map(_typeOf).toList()}. $why',
+    );
+  }
+
   Future<void> settle(int ms) async {
     int left = ms;
     while (left > 0) {
@@ -272,9 +300,9 @@ Future<void> _scenario(
     final Future<void> opened = host
         ? controller.createRoom(name: 'Sam', players: 4)
         : controller.joinRoom(code: _roomCode, name: 'Bob');
-    await tester.runAsync(() => pumpEventQueue());
-    await tester.pump();
-    final String requestId = _idOf(transport.sentRaw.last);
+    final String requestId = await rig.awaitRequest(
+      host ? 'create_room' : 'join_room',
+    );
     transport.pushText(
       _frame(
         type: 'seat_assigned',
