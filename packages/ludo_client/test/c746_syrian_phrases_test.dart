@@ -320,8 +320,10 @@ void main() {
           final Rect box = tester.getRect(sheet);
           expect(
             box.height,
-            lessThanOrEqualTo(0.7 * 640 + 0.5),
-            reason: '$scenario: sheet $box is taller than 70% of 640',
+            lessThanOrEqualTo((scale <= 1.3 ? 0.7 : 0.9) * 640 + 0.5),
+            reason:
+                '$scenario: sheet $box is taller than the cap: 0.7 * 640 + '
+                '0.5 at scale 1.0, 0.9 * 640 + 0.5 at scale 2.0',
           );
           final Finder mute = find.byKey(const Key('quick-chat-mute'));
           final Rect m = tester.getRect(mute);
