@@ -44,6 +44,7 @@ import 'feedback.dart';
 import 'game_die.dart';
 import 'game_stats.dart';
 import 'hint_button.dart';
+import 'lobby_closing_banner.dart';
 import 'lobby_screen.dart'
     show kFriendJoinedLineHold, lobbyErrorMessage, seatLabelsFor;
 import 'move_hint.dart';
@@ -53,6 +54,7 @@ import 'net/room_controller.dart';
 import 'net/snapshot.dart';
 import 'no_move_reason.dart';
 import 'quick_chat.dart';
+import 'room_closed_view.dart';
 import 'refusal_mark.dart';
 import 'roll_tray.dart';
 import 'safe_cue.dart';
@@ -4411,6 +4413,33 @@ class _GameScreenState extends State<GameScreen> {
             (room.state == RoomState.lobby && controller.lastFinished != null));
   }
 
+  /// Order 743: the rematch lobby is closing in its last minutes and nothing
+  /// else owns the body.
+  bool _showsRematchClosingBanner(
+    RoomController controller,
+    RoomSnapshot? room,
+  ) {
+    return room != null &&
+        room.state == RoomState.lobby &&
+        room.rematch != null &&
+        controller.lobbyClosesAt != null &&
+        !controller.lobbyTimedOut &&
+        !controller.updateRequired &&
+        !_seatRefused;
+  }
+
+  /// Order 743: same wiring as the lobby's own new-room action.
+  void _leaveToNewRoom() {
+    final bool open = widget.controller.room?.open ?? false;
+    _leaveGameRoute(
+      open ? GameScreenResult.lobbyNewOpenRoom : GameScreenResult.lobbyNewRoom,
+    );
+  }
+
+  void _leaveToJoinAnother() {
+    _leaveGameRoute(GameScreenResult.lobbyJoinAnother);
+  }
+
   /// A1.1: hands [result] to Home whatever sits above this route. A bare pop
   /// would close the leave confirm, the quick chat or the face picker instead
   /// and strand the player on the dimmed table, so everything above this
@@ -4884,6 +4913,10 @@ class _GameScreenState extends State<GameScreen> {
     // C-540 D1: a refused seat has no card; the route is leaving. Section 27
     // rule 6: a refused build has the update card, not this one.
     if (_seatRefused || controller.updateRequired) {
+      return false;
+    }
+    // Order 743: a lobby the server closed has its own card, never this one.
+    if (controller.lobbyTimedOut) {
       return false;
     }
 
@@ -5887,6 +5920,14 @@ class _GameScreenState extends State<GameScreen> {
               ),
             )
           : const SizedBox.expand(key: Key('game-screen-seat-refused'));
+    } else if (controller.lobbyTimedOut) {
+      // Order 743: the server closed the lobby (a rematch lobby included) for
+      // want of a start. The calm closed card outranks the end card, the
+      // stale table and the connection-lost body, whatever the phase.
+      body = RoomClosedView(
+        onMakeNewRoom: _leaveToNewRoom,
+        onJoinAnother: _leaveToJoinAnother,
+      );
     } else if (roomGonePlaying) {
       // C-529 D3: the route is already leaving with gameGone. The frames of
       // the pop keep the last table, dimmed, and never a card that says the
@@ -6075,6 +6116,18 @@ class _GameScreenState extends State<GameScreen> {
                         !controller.updateRequired &&
                         !_seatLost)
                       _desyncBanner(context, loc),
+                    // Order 743: a rematch lobby is a lobby, so the closing
+                    // banner of section 38 sits above the end card.
+                    if (_showsRematchClosingBanner(controller, room))
+                      LobbyClosingBanner(
+                        controller: controller,
+                        onMakeNewRoom: controller.isHost
+                            ? _leaveToNewRoom
+                            : null,
+                        onJoinAnother: controller.isHost
+                            ? null
+                            : _leaveToJoinAnother,
+                      ),
                     Expanded(child: RepaintBoundary(child: body)),
                   ],
                 ),
