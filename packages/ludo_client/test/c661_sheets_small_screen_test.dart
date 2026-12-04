@@ -167,12 +167,12 @@ const Map<String, List<Rect>> _baseline = <String, List<Rect>>{
     Rect.fromLTRB(0.00, 560.00, 360.00, 640.00),
   ],
   'quick chat sheet|en': <Rect>[
-    Rect.fromLTRB(20.00, 184.00, 79.14, 240.00),
-    Rect.fromLTRB(0.00, 116.00, 360.00, 640.00),
+    Rect.fromLTRB(20.00, 260.00, 79.14, 316.00),
+    Rect.fromLTRB(0.00, 192.00, 360.00, 640.00),
   ],
   'quick chat sheet|ar': <Rect>[
-    Rect.fromLTRB(229.76, 304.00, 340.00, 360.00),
-    Rect.fromLTRB(0.00, 235.00, 360.00, 640.00),
+    Rect.fromLTRB(229.76, 261.00, 340.00, 317.00),
+    Rect.fromLTRB(0.00, 192.00, 360.00, 640.00),
   ],
   'end card|en': <Rect>[
     Rect.fromLTRB(16.00, 576.00, 344.00, 624.00),

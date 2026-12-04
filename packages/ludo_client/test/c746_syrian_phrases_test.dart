@@ -83,6 +83,7 @@ Future<void> _openSheet(
   WidgetTester tester, {
   required Locale locale,
   required double scale,
+  List<String>? picks,
 }) async {
   tester.view.physicalSize = const Size(360, 640);
   tester.view.devicePixelRatio = 1.0;
@@ -99,7 +100,7 @@ Future<void> _openSheet(
               key: const Key('c746-open'),
               onPressed: () => showQuickChatSheet(
                 context,
-                onPick: (String id) {},
+                onPick: (String id) => picks?.add(id),
                 muted: ValueNotifier<bool>(false),
               ),
               child: const Text('open'),
@@ -298,6 +299,120 @@ void main() {
             }
           },
         );
+      }
+    }
+  });
+
+  group('746 sheet cap at 360x640', () {
+    for (final String code in const <String>['en', 'ar']) {
+      for (final double scale in const <double>[1.0, 2.0]) {
+        final String scenario = '746 cap $code scale $scale 360x640';
+        testWidgets('height cap, barrier, pinned mute row, last chip: '
+            '$code scale $scale', (tester) async {
+          final List<String> picks = <String>[];
+          await _openSheet(
+            tester,
+            locale: Locale(code),
+            scale: scale,
+            picks: picks,
+          );
+          final Finder sheet = find.byKey(const Key('quick-chat-sheet'));
+          final Rect box = tester.getRect(sheet);
+          expect(
+            box.height,
+            lessThanOrEqualTo(0.7 * 640 + 0.5),
+            reason: '$scenario: sheet $box is taller than 70% of 640',
+          );
+          final Finder mute = find.byKey(const Key('quick-chat-mute'));
+          final Rect m = tester.getRect(mute);
+          expect(
+            (Offset.zero & const Size(360, 640)).contains(m.center) &&
+                m.bottom <= 640.01 &&
+                m.top >= box.top,
+            isTrue,
+            reason:
+                '$scenario: mute row $m is not on screen inside the '
+                'sheet $box without scrolling',
+          );
+          // The last chip is reachable by dragging the chips, then tapped.
+          final Finder last = find.byKey(const Key('quick-chat-whose_are_you'));
+          final Finder scroller = find.ancestor(
+            of: find.byKey(const Key('quick-chat-hi')),
+            matching: find.byType(Scrollable),
+          );
+          expect(
+            scroller,
+            findsWidgets,
+            reason: '$scenario: no scrollable holds the chips',
+          );
+          final Finder drag = scroller.first;
+          int drags = 0;
+          while (drags < 40 &&
+              !(tester.getRect(last).bottom <=
+                      tester.getRect(drag).bottom + 0.5 &&
+                  tester.getRect(last).top >= tester.getRect(drag).top - 0.5)) {
+            await tester.drag(drag, const Offset(0, -80));
+            await tester.pump();
+            drags++;
+          }
+          expect(
+            tester.getRect(last).bottom,
+            lessThanOrEqualTo(tester.getRect(drag).bottom + 0.5),
+            reason: '$scenario: last chip not reached after $drags drags',
+          );
+          expect(
+            (Offset.zero & const Size(360, 640)).contains(
+              tester.getRect(mute).center,
+            ),
+            isTrue,
+            reason: '$scenario: mute row left the screen while scrolling',
+          );
+          expect(
+            tester.getRect(drag).height,
+            greaterThanOrEqualTo(48.0),
+            reason:
+                '$scenario: the chip viewport is only '
+                '${tester.getRect(drag).height} dp tall, under one chip; '
+                'the pinned rows leave no room for the chips (viewport '
+                '${tester.getRect(drag)}, mute row $m, sheet $box)',
+          );
+          await tester.tap(last);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          expect(picks, <String>[
+            'whose_are_you',
+          ], reason: '$scenario: tapping the last chip picked $picks');
+        });
+
+        testWidgets('barrier tap above the sheet closes it: $code '
+            'scale $scale', (tester) async {
+          final List<String> picks = <String>[];
+          await _openSheet(
+            tester,
+            locale: Locale(code),
+            scale: scale,
+            picks: picks,
+          );
+          final Rect box = tester.getRect(
+            find.byKey(const Key('quick-chat-sheet')),
+          );
+          expect(
+            box.top,
+            greaterThan(1.0),
+            reason: '$scenario: no barrier above the sheet $box',
+          );
+          await tester.tapAt(Offset(180, box.top / 2));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          expect(
+            find.byKey(const Key('quick-chat-sheet')),
+            findsNothing,
+            reason:
+                '$scenario: barrier tap at y=${box.top / 2} left the '
+                'sheet open',
+          );
+          expect(picks, isEmpty, reason: '$scenario: barrier tap picked');
+        });
       }
     }
   });
