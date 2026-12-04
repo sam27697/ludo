@@ -34,6 +34,7 @@ import 'package:ludo_client/src/net/room_controller.dart';
 import 'package:ludo_client/src/net/snapshot.dart';
 import 'package:ludo_client/src/net/transport.dart';
 import 'package:ludo_client/src/theme.dart' show buildAppTheme;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'net/fake_transport.dart';
 
@@ -455,6 +456,10 @@ void _expectBannerInView(WidgetTester tester, _Rig rig) {
 }
 
 void main() {
+  // A typed-code join waits for the install id, which lives in
+  // SharedPreferences: without a mock store the guest's join never leaves.
+  setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
+
   group('A. rematch lobby, host, lobby_closing', () {
     for (final bool open in <bool>[false, true]) {
       final String tag = open ? 'open room' : 'closed room';
