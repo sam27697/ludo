@@ -68,15 +68,15 @@ List<String> _serverIds() {
     ),
   );
   final String src = file.readAsStringSync();
-  final RegExpMatch? m = RegExp(
-    r'emoteIds\s*=\s*<String>\{([^}]*)\}',
-  ).firstMatch(src);
+  final RegExpMatch? m = RegExp(r'emoteIds\s*=\s*<String>\{([^}]*)\}')
+      .firstMatch(src);
   if (m == null) {
     throw StateError('c746: no emoteIds set literal in ${file.path}');
   }
-  return RegExp(
-    r"'([^']*)'",
-  ).allMatches(m.group(1)!).map((RegExpMatch x) => x.group(1)!).toList();
+  return RegExp(r"'([^']*)'")
+      .allMatches(m.group(1)!)
+      .map((RegExpMatch x) => x.group(1)!)
+      .toList();
 }
 
 Future<void> _openSheet(
@@ -123,7 +123,8 @@ void main() {
       expect(
         _serverIds(),
         _seventeen,
-        reason: 'c746 server emoteIds: expected the twelve then race_me, '
+        reason:
+            'c746 server emoteIds: expected the twelve then race_me, '
             'sparrow, sakhnoo, qalo, whose_are_you',
       );
     });
@@ -133,7 +134,8 @@ void main() {
       expect(
         kQuickChatIds,
         server,
-        reason: 'c746 parity: client kQuickChatIds $kQuickChatIds, server '
+        reason:
+            'c746 parity: client kQuickChatIds $kQuickChatIds, server '
             'emoteIds $server; they must be the same seventeen ids in the '
             'same order',
       );
@@ -143,11 +145,9 @@ void main() {
         17,
         reason: 'c746: no id repeated in $kQuickChatIds',
       );
-      expect(
-        kQuickChatIds.sublist(12),
-        <String>[for (final (String, String, String) r in _newFive) r.$1],
-        reason: 'c746: the five new ids come last, in rule 1 order',
-      );
+      expect(kQuickChatIds.sublist(12), <String>[
+        for (final (String, String, String) r in _newFive) r.$1,
+      ], reason: 'c746: the five new ids come last, in rule 1 order');
     });
   });
 
@@ -162,7 +162,8 @@ void main() {
           expect(
             quickChatLine(loc, r.$1),
             ar ? r.$3 : r.$2,
-            reason: 'c746 quickChatLine($code, ${r.$1}) must be '
+            reason:
+                'c746 quickChatLine($code, ${r.$1}) must be '
                 '"${ar ? r.$3 : r.$2}"',
           );
         }
@@ -197,20 +198,22 @@ void main() {
         }
       });
 
-      test('every one of the seventeen has a non-empty line in $code',
-          () async {
-        final AppLocalizations loc = await AppLocalizations.delegate.load(
-          Locale(code),
-        );
-        for (final String id in _seventeen) {
-          final String? line = quickChatLine(loc, id);
-          expect(
-            line == null || line.trim().isEmpty,
-            isFalse,
-            reason: 'c746 quickChatLine($code, $id) is "$line"',
+      test(
+        'every one of the seventeen has a non-empty line in $code',
+        () async {
+          final AppLocalizations loc = await AppLocalizations.delegate.load(
+            Locale(code),
           );
-        }
-      });
+          for (final String id in _seventeen) {
+            final String? line = quickChatLine(loc, id);
+            expect(
+              line == null || line.trim().isEmpty,
+              isFalse,
+              reason: 'c746 quickChatLine($code, $id) is "$line"',
+            );
+          }
+        },
+      );
     }
   });
 
@@ -229,18 +232,19 @@ void main() {
               reason: '$scenario: the sheet is on screen',
             );
             final List<String> ids = <String>[
-              for (final Element e in find
-                  .byWidgetPredicate(
-                    (Widget w) =>
-                        w.key is ValueKey<String> &&
-                        (w.key! as ValueKey<String>).value.startsWith(
-                          'quick-chat-',
-                        ) &&
-                        _seventeen.contains(
-                          (w.key! as ValueKey<String>).value.substring(11),
-                        ),
-                  )
-                  .evaluate())
+              for (final Element e
+                  in find
+                      .byWidgetPredicate(
+                        (Widget w) =>
+                            w.key is ValueKey<String> &&
+                            (w.key! as ValueKey<String>).value.startsWith(
+                              'quick-chat-',
+                            ) &&
+                            _seventeen.contains(
+                              (w.key! as ValueKey<String>).value.substring(11),
+                            ),
+                      )
+                      .evaluate())
                 (e.widget.key! as ValueKey<String>).value.substring(11),
             ];
             expect(

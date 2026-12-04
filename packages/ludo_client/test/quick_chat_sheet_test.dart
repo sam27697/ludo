@@ -404,7 +404,11 @@ void main() {
     testWidgets('shows the seventeen chips in kQuickChatIds order with the D3 '
         'text, in one Wrap', (tester) async {
       final _SheetHost host = await _openSheet(tester);
-      expect(chipIds(tester), kIds, reason: host.why('seventeen chips in order'));
+      expect(
+        chipIds(tester),
+        kIds,
+        reason: host.why('seventeen chips in order'),
+      );
       final Finder wraps = find.descendant(
         of: find.byKey(kSheetKey),
         matching: find.byType(Wrap),
@@ -558,6 +562,7 @@ void main() {
         reason: host.why('the switch row is below the chips'),
       );
       host.steps.add('tap switch');
+      await tester.ensureVisible(_muteSwitch(tester));
       await tester.tap(_muteSwitch(tester));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
@@ -569,6 +574,7 @@ void main() {
       );
       expect(host.picks, isEmpty, reason: host.why('no pick from a switch'));
       host.steps.add('tap switch');
+      await tester.ensureVisible(_muteSwitch(tester));
       await tester.tap(_muteSwitch(tester));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
