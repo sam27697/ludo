@@ -4,7 +4,7 @@
 // implementation (order 480) was being written in another tree and has not
 // been read.
 //
-// The twelve lines and the four extra strings below are typed out from the
+// The seventeen lines (section 41 rule 2) and the four extra strings below are typed out from the
 // contract's D3 tables, on purpose: a test that read its expectation from
 // the same ARB the product writes would prove nothing about the text.
 //
@@ -54,6 +54,11 @@ const List<(String, String, String)> kLines = <(String, String, String)>[
   ('back_home', 'Back home you go', 'إلى البيت يا بطل'),
   ('no_way', 'No way!', 'مستحيل!'),
   ('good_game', 'Good game', 'لعبة رائعة'),
+  ('race_me', 'Catch me if you can', 'سبقيني لاحقك'),
+  ('sparrow', 'Little bird!', 'عصفوور'),
+  ('sakhnoo', 'Sakhnooo', 'سخنووو'),
+  ('qalo', 'Tell him I\'m after him', 'قلو لاطيلك - قلو صاحيلك'),
+  ('whose_are_you', 'Whose side are you on?', 'تبع مين انت ياعمي'),
 ];
 
 const List<String> kIds = <String>[
@@ -69,6 +74,11 @@ const List<String> kIds = <String>[
   'back_home',
   'no_way',
   'good_game',
+  'race_me',
+  'sparrow',
+  'sakhnoo',
+  'qalo',
+  'whose_are_you',
 ];
 
 const Key kSheetKey = Key('quick-chat-sheet');
@@ -215,7 +225,7 @@ void main() {
       expect(
         kQuickChatIds,
         kIds,
-        reason: 'kQuickChatIds is the twelve D3 ids in the sheet\'s order',
+        reason: 'kQuickChatIds is the seventeen ids of PROTOCOL 25 and 41 in the sheet\'s order',
       );
       expect(kQuickChatCooldown, const Duration(milliseconds: 3000));
       expect(kChatBubbleLife, const Duration(milliseconds: 2500));
@@ -227,7 +237,7 @@ void main() {
     ]) {
       final bool ar = row.$1 == 'ar';
       test(
-        'quickChatLine gives the D3 text for all twelve ids in ${row.$1}',
+        'quickChatLine gives the D3 text for all seventeen ids in ${row.$1}',
         () async {
           final AppLocalizations loc = await AppLocalizations.delegate.load(
             Locale(row.$1),
@@ -245,7 +255,7 @@ void main() {
       );
 
       test(
-        'quickChatLine gives null for anything not in the twelve (${row.$1})',
+        'quickChatLine gives null for anything not in the seventeen (${row.$1})',
         () async {
           final AppLocalizations loc = await AppLocalizations.delegate.load(
             Locale(row.$1),
@@ -391,10 +401,14 @@ void main() {
   // Item 2 and the sheet half of 8.
   // -------------------------------------------------------------------
   group('2. the sheet', () {
-    testWidgets('shows the twelve chips in kQuickChatIds order with the D3 '
+    testWidgets('shows the seventeen chips in kQuickChatIds order with the D3 '
         'text, in one Wrap', (tester) async {
       final _SheetHost host = await _openSheet(tester);
-      expect(chipIds(tester), kIds, reason: host.why('twelve chips in order'));
+      expect(
+        chipIds(tester),
+        kIds,
+        reason: host.why('seventeen chips in order'),
+      );
       final Finder wraps = find.descendant(
         of: find.byKey(kSheetKey),
         matching: find.byType(Wrap),
@@ -539,13 +553,34 @@ void main() {
         reason: host.why('label chatMuteOthers'),
       );
       expect(_switchOn(tester), isFalse, reason: host.why('starts off'));
-      final double lowestChip = kIds
-          .map((String id) => tester.getRect(find.byKey(chipKey(id))).bottom)
-          .reduce((double a, double b) => a > b ? a : b);
+      final Finder viewport = find.ancestor(
+        of: find.byKey(chipKey('hi')),
+        matching: find.byType(SingleChildScrollView),
+      );
       expect(
-        tester.getRect(_muteSwitch(tester)).top,
-        greaterThanOrEqualTo(lowestChip - 0.5),
-        reason: host.why('the switch row is below the chips'),
+        viewport,
+        findsOneWidget,
+        reason: host.why('one scroll view holds the chips'),
+      );
+      final Rect view = tester.getRect(viewport);
+      final Rect sw = tester.getRect(_muteSwitch(tester));
+      final Size screen =
+          tester.view.physicalSize / tester.view.devicePixelRatio;
+      expect(
+        Offset.zero & screen,
+        predicate<Rect>(
+          (Rect r) => r.contains(sw.topLeft) && r.contains(sw.bottomRight),
+          'contains the switch',
+        ),
+        reason: host.why('the switch $sw is fully inside the screen $screen'),
+      );
+      expect(
+        sw.top,
+        greaterThanOrEqualTo(view.bottom - 0.5),
+        reason: host.why(
+          'the switch top ${sw.top} is at or below the chip viewport '
+          'bottom ${view.bottom}',
+        ),
       );
       host.steps.add('tap switch');
       await tester.tap(_muteSwitch(tester));

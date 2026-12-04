@@ -1,11 +1,11 @@
-// docs/PROTOCOL.md section 25. The quick messages: twelve preset ids sent
+// docs/PROTOCOL.md section 25. The quick messages: seventeen preset ids sent
 // as ids, never as text, and the per-seat cadence that keeps them a rule of
 // the table rather than a way to flood it.
 //
 // The server knows only the ids. The words in each language belong to the
 // client, so nothing here stores or forwards anything a player typed.
 
-/// The twelve ids of section 25 rule 1, in the sheet's order. Ids are
+/// The seventeen ids of section 25 rule 1 and section 41, in the sheet's order. Ids are
 /// permanent: one is never renamed or reused for a different line.
 const Set<String> emoteIds = <String>{
   'hi',
@@ -20,6 +20,11 @@ const Set<String> emoteIds = <String>{
   'back_home',
   'no_way',
   'good_game',
+  'race_me',
+  'sparrow',
+  'sakhnoo',
+  'qalo',
+  'whose_are_you',
 };
 
 /// Section 25 rule 3: the least time between two admitted emotes from one

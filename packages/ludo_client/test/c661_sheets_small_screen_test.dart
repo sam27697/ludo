@@ -8,7 +8,7 @@
 //   leave        the leave confirm sheet           test/c658_leave_confirm_test.dart
 //   kick         the host's remove sheet           test/c656_ruleset_screen_test.dart
 //   fair hint    the end card's fair-dice sheet    test/c656_ruleset_screen_test.dart (endedGame)
-//   quick chat   the twelve lines and the mute row test/quick_chat_sheet_test.dart
+//   quick chat   the seventeen lines and the mute row test/quick_chat_sheet_test.dart
 //   end card     the finished card and its actions test/c656_ruleset_screen_test.dart (endedGame)
 //   update       the update-required view          test/c635_update_required_test.dart (V5.b)
 // and two surfaces the grep of lib/ added beyond the contract's list, both
@@ -84,7 +84,7 @@ Key _kickSheetKey(int seat) => Key('kick-sheet-$seat');
 Key _awayKey(int seat) => Key('board-seat-away-$seat');
 Key _chipKey(String id) => Key('quick-chat-$id');
 
-/// The twelve ids of PROTOCOL 25, in the sheet's order. Permanent.
+/// The seventeen ids of PROTOCOL 25 and 41, in the sheet's order. Permanent.
 const List<String> _chatIds = <String>[
   'hi',
   'good_luck',
@@ -98,6 +98,11 @@ const List<String> _chatIds = <String>[
   'back_home',
   'no_way',
   'good_game',
+  'race_me',
+  'sparrow',
+  'sakhnoo',
+  'qalo',
+  'whose_are_you',
 ];
 
 const String _marketUrl = 'market://details?id=app.fayad.ludo';
@@ -162,12 +167,12 @@ const Map<String, List<Rect>> _baseline = <String, List<Rect>>{
     Rect.fromLTRB(0.00, 560.00, 360.00, 640.00),
   ],
   'quick chat sheet|en': <Rect>[
-    Rect.fromLTRB(20.00, 184.00, 79.14, 240.00),
-    Rect.fromLTRB(0.00, 116.00, 360.00, 640.00),
+    Rect.fromLTRB(20.00, 260.00, 79.14, 316.00),
+    Rect.fromLTRB(0.00, 192.00, 360.00, 640.00),
   ],
   'quick chat sheet|ar': <Rect>[
-    Rect.fromLTRB(229.76, 304.00, 340.00, 360.00),
-    Rect.fromLTRB(0.00, 235.00, 360.00, 640.00),
+    Rect.fromLTRB(229.76, 261.00, 340.00, 317.00),
+    Rect.fromLTRB(0.00, 192.00, 360.00, 640.00),
   ],
   'end card|en': <Rect>[
     Rect.fromLTRB(16.00, 576.00, 344.00, 624.00),

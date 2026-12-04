@@ -596,6 +596,11 @@ const Map<String, Map<String, (double, double)>> _baseSizeAt1 =
         'back_home': (148.78, 32.00),
         'no_way': (116.27, 32.00),
         'good_game': (144.10, 32.00),
+        'race_me': (160.14, 32.00),
+        'sparrow': (129.27, 32.00),
+        'sakhnoo': (130.69, 32.00),
+        'qalo': (165.35, 32.00),
+        'whose_are_you': (185.40, 32.00),
       },
       'ar': <String, (double, double)>{
         'hi': (138.47, 32.00),
@@ -610,6 +615,11 @@ const Map<String, Map<String, (double, double)>> _baseSizeAt1 =
         'back_home': (151.90, 32.00),
         'no_way': (112.54, 32.00),
         'good_game': (111.38, 32.00),
+        'race_me': (142.12, 32.00),
+        'sparrow': (104.48, 32.00),
+        'sakhnoo': (103.04, 32.00),
+        'qalo': (160.13, 32.00),
+        'whose_are_you': (165.45, 32.00),
       },
     };
 

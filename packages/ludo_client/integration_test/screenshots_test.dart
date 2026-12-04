@@ -16534,7 +16534,7 @@ Future<void> _shootNoMoveReason(
 // Order 482 (captures 79-83): quick messages (C-478 D5.2, D5.4).
 // ============================================================================
 
-/// The twelve presets of C-478 D3, quoted here and not looked up through
+/// The seventeen presets of C-478 D3 and PROTOCOL 41, quoted here and not looked up through
 /// AppLocalizations, so a wrong ARB line fails the capture instead of being
 /// photographed. Ids in the sheet's order.
 const List<String> _chatIds = <String>[
@@ -16550,6 +16550,11 @@ const List<String> _chatIds = <String>[
   'back_home',
   'no_way',
   'good_game',
+  'race_me',
+  'sparrow',
+  'sakhnoo',
+  'qalo',
+  'whose_are_you',
 ];
 
 const Map<String, String> _chatLinesEn = <String, String>{
@@ -16565,6 +16570,11 @@ const Map<String, String> _chatLinesEn = <String, String>{
   'back_home': 'Back home you go',
   'no_way': 'No way!',
   'good_game': 'Good game',
+  'race_me': 'Catch me if you can',
+  'sparrow': 'Little bird!',
+  'sakhnoo': 'Sakhnooo',
+  'qalo': 'Tell him I\'m after him',
+  'whose_are_you': 'Whose side are you on?',
 };
 
 const Map<String, String> _chatLinesAr = <String, String>{
@@ -16580,6 +16590,11 @@ const Map<String, String> _chatLinesAr = <String, String>{
   'back_home': 'إلى البيت يا بطل',
   'no_way': 'مستحيل!',
   'good_game': 'لعبة رائعة',
+  'race_me': 'سبقيني لاحقك',
+  'sparrow': 'عصفوور',
+  'sakhnoo': 'سخنووو',
+  'qalo': 'قلو لاطيلك - قلو صاحيلك',
+  'whose_are_you': 'تبع مين انت ياعمي',
 };
 
 /// Held after the emote pushes land: past the 160 ms pop-in, well inside
