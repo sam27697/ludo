@@ -87,6 +87,11 @@ const String _privacyPathWithSlash = '/privacy/';
 /// key's, never the upload key's.
 const String _assetLinksPath = '/.well-known/assetlinks.json';
 
+/// The exact, case-sensitive path of the update floor route (section 40).
+/// Matched before the WebSocket upgrade like [_healthPath]; no trailing-slash
+/// form.
+const String _appFloorPath = '/app-floor';
+
 /// Section 36.4 and 36.5: the sign-in routes and the deletion page.
 const String _authConfigPath = '/auth/config';
 const String _authGooglePath = '/auth/google';
@@ -314,6 +319,9 @@ class WireServer {
       }
       if (path == _assetLinksPath) {
         return _handleAssetLinks(request);
+      }
+      if (path == _appFloorPath) {
+        return _handleAppFloor(request);
       }
       if (path == _authConfigPath) {
         return _handleAuthConfig(request);
@@ -1105,6 +1113,31 @@ class WireServer {
         return shelf.Response.ok(
           request.method == 'HEAD' ? '' : body,
           headers: headers,
+        );
+      default:
+        return shelf.Response(405, headers: const <String, String>{
+          'allow': 'GET, HEAD',
+        });
+    }
+  }
+
+  /// `GET /app-floor` and `HEAD /app-floor` (section 40 rule 1): the
+  /// `minClientBuild` this server runs with, `0` when the check is off, so
+  /// the home screen can tell an old build before it opens a socket. `HEAD`
+  /// has the headers of `GET` and no body; any other method is a `405`
+  /// naming `GET` and `HEAD`. `/health` still does not report the minimum.
+  shelf.Response _handleAppFloor(shelf.Request request) {
+    switch (request.method) {
+      case 'GET':
+      case 'HEAD':
+        return shelf.Response.ok(
+          request.method == 'HEAD'
+              ? ''
+              : jsonEncode(<String, Object?>{'min_build': minClientBuild}),
+          headers: const <String, String>{
+            'content-type': 'application/json',
+            'cache-control': 'no-store',
+          },
         );
       default:
         return shelf.Response(405, headers: const <String, String>{
