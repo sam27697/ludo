@@ -26,8 +26,11 @@ import 'package:ludo_client/l10n/gen/app_localizations.dart';
 import 'package:ludo_client/src/app.dart';
 import 'package:ludo_client/src/home_screen.dart';
 
+import 'support/offline_seams.dart';
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  installOfflineSeams();
 
   testWidgets('the app launches, reaches HomeScreen, in both locales, with '
       'no unhandled framework exception', (tester) async {

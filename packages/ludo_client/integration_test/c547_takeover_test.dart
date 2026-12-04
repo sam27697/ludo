@@ -33,6 +33,7 @@ import 'package:ludo_client/src/net/room_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test/net/fake_transport.dart';
+import 'support/offline_seams.dart';
 
 const String _enMoved = 'Your seat moved to another phone.';
 const String _arMoved = 'انتقل مقعدك إلى هاتف آخر.';
@@ -246,6 +247,7 @@ Future<void> _takeoverOnGameScreen(
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  installOfflineSeams();
 
   testWidgets('takeover en: a game screen mid-game that loses its seat to '
       'another phone shows the takeover card', (tester) async {

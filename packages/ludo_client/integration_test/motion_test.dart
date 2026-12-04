@@ -43,6 +43,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test/net/fake_transport.dart';
 import 'support/home_flow.dart';
+import 'support/offline_seams.dart';
 
 const String _testUrl = 'wss://motion-test.invalid/ws';
 
@@ -1982,6 +1983,7 @@ void _expectScript(List<_Turn> turns) {
 void main() {
   final IntegrationTestWidgetsFlutterBinding binding =
       IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  installOfflineSeams();
 
   testWidgets('records one two-seat game with motion on', (tester) async {
     final int? parsedSeat = int.tryParse(_motionSeatRaw);

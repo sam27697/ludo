@@ -206,6 +206,7 @@ import '../test/net/fake_transport.dart';
 import '../test/support/c721_fakes.dart';
 import 'fixtures/real_games_fixture.dart' show realGamesJson;
 import 'support/home_flow.dart';
+import 'support/offline_seams.dart';
 
 const String _testUrl = 'wss://screenshots-test.invalid/ws';
 
@@ -853,6 +854,7 @@ Future<void> _expectGameScreenMidGame(
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  installOfflineSeams();
 
   // On a device SharedPreferences persist between captures, so the game an
   // earlier capture played leaves a fresh session.seat and session.seatSavedAt
