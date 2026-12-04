@@ -26,6 +26,8 @@
   "updateRequiredTitle": "حدّث اللعبة لتكمل اللعب",
   "updateRequiredBody": "هذه الطاولة تحتاج أحدث نسخة من Ludo RNG. حدّثها من Google Play، ثم افتح الرابط أو الرمز نفسه مرة أخرى.",
   "updateRequiredStoreButton": "حدّث من Google Play",
+  "homeUpdateBannerTitle": "طلعت نسخة جديدة",
+  "homeUpdateBannerBody": "حدّث Ludo RNG لتقدر تفتح غرفة أو تفوت على لعبة.",
   "updateRequiredHomeButton": "العودة إلى الشاشة الرئيسية",
   "connectionSlowLine": "يستغرق الأمر وقتاً أطول من المعتاد. تحقّق من اتصال الإنترنت.",
   "gameCatchingUp": "جارٍ تحديث الطاولة...",

@@ -3,12 +3,14 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
+import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/gen/app_localizations.dart';
 import 'account.dart';
 import 'account_sheet.dart';
+import 'app_floor.dart';
 import 'code_ban_notice.dart';
 import 'create_room_sheet.dart';
 import 'deep_link.dart';
@@ -30,6 +32,7 @@ import 'server_config.dart';
 import 'session_memory.dart';
 import 'sound_toggle.dart';
 import 'theme.dart';
+import 'update_required_view.dart' show UpdateLauncher, openUpdateStore;
 import 'verify_link.dart';
 import 'verify_rolls_button.dart';
 
@@ -48,6 +51,9 @@ class HomeScreen extends StatefulWidget {
     this.initialLinkReader = noInitialLink,
     this.linkStream = noLinkStream,
     this.clock,
+    this.appFloorFetcher = defaultAppFloorFetcher,
+    this.appBuildReader = defaultAppBuildReader,
+    this.updateLauncher,
   });
 
   /// Flips the app between its two supported locales.
@@ -73,6 +79,17 @@ class HomeScreen extends StatefulWidget {
   /// inject a fixed time instead of depending on the wall clock.
   /// Null means the wall clock.
   final DateTime Function()? clock;
+
+  /// Section 40 rule 2: asks the server for its update floor. Defaults to the
+  /// real request; a test substitutes a fake.
+  final AppFloorFetcher appFloorFetcher;
+
+  /// Section 40 rule 4: this app's own build, compared with the floor.
+  final AppBuildReader appBuildReader;
+
+  /// How the update banner's button opens a store address. Null means
+  /// `url_launcher`.
+  final UpdateLauncher? updateLauncher;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -213,11 +230,19 @@ class _HomeScreenState extends State<HomeScreen>
   // `mounted`, synchronously true from the top of dispose() rather than
   // depending on the framework's own unmount bookkeeping.
   bool _screenDisposed = false;
+  // Section 40 rule 3: the floor the server last gave. Null until one answer
+  // was read, and a later request that gives none leaves it as it is.
+  int? _floor;
+  // Section 40 rule 2: at most one request for the floor in flight.
+  bool _floorInFlight = false;
+  // True while a store open is in flight, so a double tap opens it once.
+  bool _updateOpening = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refreshFloor());
     _codeController.addListener(_clearErrorOnEdit);
     _nameController.addListener(_onNameEdited);
     _account = accountService;
@@ -501,6 +526,9 @@ class _HomeScreenState extends State<HomeScreen>
   /// Runs a link-driven join, guarding against duplicate pushes while the
   /// route is in flight (rule 6).
   Future<void> _joinFromLink(String linkId) async {
+    if (_belowFloor) {
+      return;
+    }
     _linkJoinInFlight = true;
     try {
       await _joinByLink(linkId);
@@ -928,12 +956,52 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _refreshFloor();
       _ownedController?.onAppResumed();
       // C-669 r2 D2: a phone back after more than the trust age shows no
       // Rejoin for a seat the server has long since played on.
       if (mounted && _seatIsStale()) {
         setState(_trustedSeat);
       }
+    }
+  }
+
+  /// Section 40 rule 1: below the floor, this app cannot play on the server.
+  /// The server's refusal at the socket (section 27) is the authority; this
+  /// is the same test, made early.
+  bool get _belowFloor =>
+      isBelowAppFloor(build: widget.appBuildReader(), floor: _floor);
+
+  /// Asks for the floor once. A request in flight, a screen that is gone and
+  /// an answer that gives no floor all change nothing.
+  Future<void> _refreshFloor() async {
+    if (_screenDisposed || _floorInFlight) {
+      return;
+    }
+    _floorInFlight = true;
+    int? answer;
+    try {
+      answer = await widget.appFloorFetcher();
+    } catch (error, stackTrace) {
+      _reportLinkError(error, stackTrace, 'reading the update floor');
+    } finally {
+      _floorInFlight = false;
+    }
+    if (_screenDisposed || !mounted || answer == null || answer == _floor) {
+      return;
+    }
+    setState(() => _floor = answer);
+  }
+
+  Future<void> _openUpdateStore() async {
+    if (_updateOpening) {
+      return;
+    }
+    _updateOpening = true;
+    try {
+      await openUpdateStore(widget.updateLauncher);
+    } finally {
+      _updateOpening = false;
     }
   }
 
@@ -1167,6 +1235,9 @@ class _HomeScreenState extends State<HomeScreen>
   /// C-701: Create room. With a name, opens the create sheet; a tile there
   /// creates the room at once. With no name, nothing opens.
   Future<void> _onCreateTapped() async {
+    if (_belowFloor) {
+      return;
+    }
     if (_typedName.isEmpty) {
       _refuseForName();
       return;
@@ -1181,6 +1252,9 @@ class _HomeScreenState extends State<HomeScreen>
   /// C-701: Join a game. With a name, opens the join sheet: the code tile
   /// leads to the typed-code join, the random tile to the waiting line.
   Future<void> _onJoinTapped() async {
+    if (_belowFloor) {
+      return;
+    }
     if (_typedName.isEmpty) {
       _refuseForName();
       return;
@@ -1322,6 +1396,9 @@ class _HomeScreenState extends State<HomeScreen>
   /// [open] is section 33 item 1's flag: true lets the server seat strangers
   /// from the waiting line. Every other step is the create flow as it was.
   Future<void> _createRoom({required bool open}) async {
+    if (_belowFloor) {
+      return;
+    }
     final String name = _typedName;
     if (name.isEmpty) {
       _refuseForName();
@@ -1412,6 +1489,11 @@ class _HomeScreenState extends State<HomeScreen>
     bool fromLink = false,
     void Function(bool bannedInSheet)? onRouteReturned,
   }) async {
+    if (_belowFloor) {
+      // The join sheet may be up when the floor arrives; let it close.
+      onRouteReturned?.call(false);
+      return;
+    }
     final AppLocalizations loc = AppLocalizations.of(context);
     final String normalized = normalizeRoomCode(_codeController.text);
     if (!isValidRoomCode(normalized)) {
@@ -1511,6 +1593,9 @@ class _HomeScreenState extends State<HomeScreen>
   /// route and the same bookkeeping as [_joinRoom], with no code to check or
   /// remember until the server has answered with the room.
   Future<void> _joinByLink(String linkId) async {
+    if (_belowFloor) {
+      return;
+    }
     final String name = _typedName;
     if (name.isEmpty) {
       _waitForNameThenJoin(linkId);
@@ -1585,6 +1670,9 @@ class _HomeScreenState extends State<HomeScreen>
   /// home notice for that class of failure). A computer game started from the
   /// window lands the same way as a seat from the line.
   Future<void> _findGame() async {
+    if (_belowFloor) {
+      return;
+    }
     final String name = _typedName;
     if (name.isEmpty) {
       _refuseForName();
@@ -1691,6 +1779,10 @@ class _HomeScreenState extends State<HomeScreen>
     SeatRecord record, {
     void Function(bool bannedInSheet)? onRouteReturned,
   }) async {
+    if (_belowFloor) {
+      onRouteReturned?.call(false);
+      return;
+    }
     if (_hasNotice) {
       setState(_clearNotices);
     }
@@ -1760,7 +1852,7 @@ class _HomeScreenState extends State<HomeScreen>
   /// one an [OutlinedButton] on the light frame.
   Widget _homeButton({
     required Key key,
-    required VoidCallback onPressed,
+    required VoidCallback? onPressed,
     required String label,
     required Widget icon,
     required bool primary,
@@ -1791,7 +1883,20 @@ class _HomeScreenState extends State<HomeScreen>
             icon: icon,
             label: labelWidget,
           );
-    return HomeGoldFrame(strong: primary, child: button);
+    // A control that is off (section 40: below the update floor) is dimmed as
+    // a whole, frame included, so it reads as unavailable by more than its
+    // colour: the banner above it says why.
+    return _dimmedWhenOff(
+      off: onPressed == null,
+      child: HomeGoldFrame(strong: primary, child: button),
+    );
+  }
+
+  Widget _dimmedWhenOff({required bool off, required Widget child}) {
+    if (!off) {
+      return child;
+    }
+    return Opacity(opacity: 0.45, child: child);
   }
 
   void _onAccountChanged() {
@@ -2086,10 +2191,37 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  /// The slot at the top of the home content. The banner grows into it and
+  /// folds away again, so the wordmark below moves rather than jumps.
+  Widget _updateBannerSlot(AppLocalizations loc, bool gated, bool compact) {
+    final Widget content = gated
+        ? Padding(
+            padding: EdgeInsets.only(bottom: compact ? kSpace3 : kSpace4),
+            child: _HomeUpdateBanner(
+              key: const Key('home-update-banner'),
+              title: loc.homeUpdateBannerTitle,
+              body: loc.homeUpdateBannerBody,
+              buttonLabel: loc.updateRequiredStoreButton,
+              onUpdate: _openUpdateStore,
+            ),
+          )
+        : const SizedBox(width: double.infinity);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return content;
+    }
+    return AnimatedSize(
+      duration: kMotionShort,
+      curve: Curves.easeOut,
+      alignment: Alignment.topCenter,
+      child: content,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final AppLocalizations loc = AppLocalizations.of(context);
     final SeatRecord? seatRecord = _trustedSeat();
+    final bool gated = _belowFloor;
     final TextTheme textTheme = Theme.of(context).textTheme;
     final MediaQueryData media = MediaQuery.of(context);
     // C-398: compact is the height inside the safe area, not the raw screen
@@ -2238,6 +2370,9 @@ class _HomeScreenState extends State<HomeScreen>
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          // Section 40 rule 5: first in the content, above the
+                          // wordmark, so it is in view without scrolling.
+                          _updateBannerSlot(loc, gated, compact),
                           FadeTransition(
                             opacity: brandOpacity,
                             child: SlideTransition(
@@ -2312,14 +2447,19 @@ class _HomeScreenState extends State<HomeScreen>
                                     ),
                                   ],
                                   if (seatRecord != null) ...[
-                                    ElevatedButton.icon(
-                                      key: const Key('home-rejoin-button'),
-                                      onPressed: () => _rejoinRoom(seatRecord),
-                                      icon: const Icon(
-                                        Icons.play_arrow_rounded,
-                                      ),
-                                      label: Text(
-                                        loc.homeRejoinButton(seatRecord.code),
+                                    _dimmedWhenOff(
+                                      off: gated,
+                                      child: ElevatedButton.icon(
+                                        key: const Key('home-rejoin-button'),
+                                        onPressed: gated
+                                            ? null
+                                            : () => _rejoinRoom(seatRecord),
+                                        icon: const Icon(
+                                          Icons.play_arrow_rounded,
+                                        ),
+                                        label: Text(
+                                          loc.homeRejoinButton(seatRecord.code),
+                                        ),
                                       ),
                                     ),
                                     SizedBox(
@@ -2330,7 +2470,7 @@ class _HomeScreenState extends State<HomeScreen>
                                   SizedBox(height: beforeCreate),
                                   _homeButton(
                                     key: const Key('create-room-button'),
-                                    onPressed: _onCreateTapped,
+                                    onPressed: gated ? null : _onCreateTapped,
                                     label: loc.homeCreateRoomButton,
                                     icon: const Icon(Icons.add_rounded),
                                     primary: true,
@@ -2338,7 +2478,7 @@ class _HomeScreenState extends State<HomeScreen>
                                   SizedBox(height: betweenButtons),
                                   _homeButton(
                                     key: const Key('join-game-button'),
-                                    onPressed: _onJoinTapped,
+                                    onPressed: gated ? null : _onJoinTapped,
                                     label: loc.homeJoinGameButton,
                                     icon: const DirectionalIcon(
                                       Icons.login_rounded,
@@ -2640,6 +2780,157 @@ class _HomeNoticeState extends State<_HomeNotice> {
     }
     // The notice fades in; it never pops. Layout is not animated so the
     // controls inside are in their final place on the first frame.
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+      builder: (context, value, child) => Opacity(opacity: value, child: child),
+      child: card,
+    );
+  }
+}
+
+/// The title and the button stop growing at this text scale, as the update
+/// card's do (C-339); the body keeps the system scale.
+const double _kBannerLabelMaxScale = 1.5;
+
+/// Section 40 rule 5: the card at the top of home while this app is below the
+/// server's floor. It wears the game's own gold frame, the family of the home
+/// buttons and the tagline, not a grey strip and not the red of a refusal: it
+/// invites an update, it does not report a failure. An icon and words carry
+/// the meaning, the frame only dresses it. The row is directional, so in
+/// Arabic the icon sits at the right and the text reads from it. It plays no
+/// cue (it is not a game event); it is a live region and is spoken once when it
+/// appears.
+class _HomeUpdateBanner extends StatefulWidget {
+  const _HomeUpdateBanner({
+    super.key,
+    required this.title,
+    required this.body,
+    required this.buttonLabel,
+    required this.onUpdate,
+  });
+
+  final String title;
+  final String body;
+  final String buttonLabel;
+  final VoidCallback onUpdate;
+
+  @override
+  State<_HomeUpdateBanner> createState() => _HomeUpdateBannerState();
+}
+
+class _HomeUpdateBannerState extends State<_HomeUpdateBanner> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onShown());
+  }
+
+  /// Speaks the title once and, when the player had scrolled away before the
+  /// banner appeared, brings it back into view without a jump.
+  void _onShown() {
+    if (!mounted) {
+      return;
+    }
+    SemanticsService.sendAnnouncement(
+      View.of(context),
+      widget.title,
+      Directionality.of(context),
+    );
+    final ScrollableState? scrollable = Scrollable.maybeOf(context);
+    if (scrollable != null && scrollable.position.pixels > 0.5) {
+      Scrollable.ensureVisible(
+        context,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 250),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final Widget card = HomeGoldFrame(
+      strong: true,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          kSpace4,
+          kSpace3,
+          kSpace4,
+          kSpace3,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: Icon(
+                    Icons.system_update_rounded,
+                    color: LudoColors.ink,
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(width: kSpace3),
+                Expanded(
+                  child: Semantics(
+                    liveRegion: true,
+                    container: true,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        MediaQuery.withClampedTextScaling(
+                          maxScaleFactor: _kBannerLabelMaxScale,
+                          child: Text(
+                            widget.title,
+                            textAlign: TextAlign.start,
+                            style: textTheme.titleMedium?.copyWith(
+                              color: LudoColors.ink,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: kSpace1),
+                        Text(
+                          widget.body,
+                          textAlign: TextAlign.start,
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: LudoColors.ink,
+                            height: 1.3,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: kSpace3),
+            MediaQuery.withClampedTextScaling(
+              maxScaleFactor: _kBannerLabelMaxScale,
+              child: ElevatedButton(
+                key: const Key('home-update-banner-button'),
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                onPressed: widget.onUpdate,
+                child: Text(widget.buttonLabel, textAlign: TextAlign.center),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return card;
+    }
+    // Fades in; it never pops. The slot above grows to hold it.
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: 1),
       duration: const Duration(milliseconds: 220),
