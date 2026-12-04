@@ -652,10 +652,13 @@ void main() {
       ], reason: p.why('exactly one tap cue on open'));
       await p.tapOption(6);
       p.expectOneMove(2, 6, 'the pick sends token 2 face 6');
-      expect(p.cues, <FeedbackCue>[
-        FeedbackCue.tap,
-        FeedbackCue.tap,
-      ], reason: p.why('one more tap cue on the pick that sends'));
+      // C-742: the sent move walks at once, so its step cues follow; this
+      // test counts the tap cues only.
+      expect(
+        p.cues.where((FeedbackCue c) => c != FeedbackCue.step),
+        <FeedbackCue>[FeedbackCue.tap, FeedbackCue.tap],
+        reason: p.why('one more tap cue on the pick that sends'),
+      );
     } finally {
       await releaseGame(tester, drive);
     }
@@ -686,9 +689,13 @@ void main() {
       final _Probe p = _Probe(tester, drive, 'feedback single face');
       await p.tapToken(0);
       p.expectOneMove(0, 6, 'token 0 face 6');
-      expect(p.cues, <FeedbackCue>[
-        FeedbackCue.tap,
-      ], reason: p.why('one tap cue for a move that sends at once'));
+      // C-742: the sent move walks at once, so its step cues follow; this
+      // test counts the tap cues only.
+      expect(
+        p.cues.where((FeedbackCue c) => c != FeedbackCue.step),
+        <FeedbackCue>[FeedbackCue.tap],
+        reason: p.why('one tap cue for a move that sends at once'),
+      );
     } finally {
       await releaseGame(tester, drive);
     }

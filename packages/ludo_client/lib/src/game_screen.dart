@@ -401,6 +401,22 @@ class _GameScreenState extends State<GameScreen> {
   // one.
   int? _moveSentToken;
 
+  // C-742: the walk the mover's own tap started before the server answered.
+  // `from` is the token's progress in the snapshot at the tap, `to` where its
+  // legal move ends (geometry only), `k` the turn it was sent for. The board
+  // is handed the token at `to` while this holds ([_tokensForBoard]); it
+  // rides on the move guard and clears on the same routes, and the moment
+  // truth shows the token off `from` or the turn is no longer `k`.
+  ({int token, int from, int to, int k})? _localWalk;
+
+  // C-742: the same walk as seen by the landing cues. `landed` flips when the
+  // board reports the local walk's last step, so a `moved` that comes in
+  // after it can play its landing cues on the frame instead of waiting for a
+  // landing that will not come again. Not cleared when truth arrives (that
+  // is what it is for); cleared by the `moved` it answers, a newer walk or
+  // a snap.
+  ({int token, int to, bool landed})? _ownWalkLanding;
+
   // The die's "waiting for my roll result" state. Set together with the
   // turn.k a rolling tap was sent under; cleared when the snapshot shows my
   // seat with a later k and a non-null value (the roll landed), when the
@@ -1221,6 +1237,30 @@ class _GameScreenState extends State<GameScreen> {
       _clearSafeCue();
     } else {
       _considerSafeCue(frame);
+    }
+    _landOwnWalkedMove(frame);
+  }
+
+  /// C-742: a `moved` of my own token whose local walk already landed on the
+  /// frame's `to`. The board has nothing left to walk, so no landing will be
+  /// reported for it: the landing is taken here, on the frame, which plays the
+  /// held landing cues, starts the gloat and the capture flight wait.
+  void _landOwnWalkedMove(Frame frame) {
+    if (frame.type != 'moved') {
+      return;
+    }
+    final own = _ownWalkLanding;
+    final int? seat = _intAt(frame.data, 'seat');
+    final int? token = _intAt(frame.data, 'token');
+    if (own == null ||
+        seat == null ||
+        seat != widget.controller.seat ||
+        token != own.token) {
+      return;
+    }
+    _ownWalkLanding = null;
+    if (own.landed && _intAt(frame.data, 'to') == own.to) {
+      _onBoardMoveLanded(seat, own.token);
     }
   }
 
@@ -2247,6 +2287,13 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   void _onBoardMoveLanded(int seat, int token) {
+    final own = _ownWalkLanding;
+    if (own != null &&
+        own.token == token &&
+        seat == widget.controller.seat &&
+        !own.landed) {
+      _ownWalkLanding = (token: own.token, to: own.to, landed: true);
+    }
     _markLegLanded(seat, token);
     _maybeStartAutoMoveAfterWalk(seat, token);
     if (_travelCount > 0) {
@@ -2276,6 +2323,7 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   void _onBoardTravelReset() {
+    _ownWalkLanding = null;
     _travelCount = 0;
     _safeCueLandingsToIgnore = 0;
     // C-657: a snap draws every token at truth at once, so no flight is
@@ -3180,6 +3228,7 @@ class _GameScreenState extends State<GameScreen> {
     _moveSentForQueue = null;
     _moveGuardSerial = null;
     _moveSentToken = null;
+    _localWalk = null;
     _rollNoAnswerTimer?.cancel();
     _rollNoAnswerTimer = null;
     _rollWaitK = null;
@@ -3655,6 +3704,7 @@ class _GameScreenState extends State<GameScreen> {
     _moveSentForQueue = null;
     _moveGuardSerial = null;
     _moveSentToken = null;
+    _localWalk = null;
   }
 
   /// Drops the guard when the `controller.move` call numbered [serial]
@@ -3675,6 +3725,7 @@ class _GameScreenState extends State<GameScreen> {
       _moveSentForQueue = null;
       _moveGuardSerial = null;
       _moveSentToken = null;
+      _localWalk = null;
       return;
     }
     setState(() {
@@ -3682,6 +3733,7 @@ class _GameScreenState extends State<GameScreen> {
       _moveSentForQueue = null;
       _moveGuardSerial = null;
       _moveSentToken = null;
+      _localWalk = null;
     });
   }
 
@@ -5294,6 +5346,7 @@ class _GameScreenState extends State<GameScreen> {
     // C-471 D4: a move sent by me takes the marker down. It is not shown
     // again in this game, even when the move was a different token.
     _shownHint = null;
+    _startLocalWalk(token, k, face, turn);
     unawaited(
       widget.controller.move(token, face: face).whenComplete(() {
         _dropMoveGuardFor(serial);
@@ -5301,6 +5354,60 @@ class _GameScreenState extends State<GameScreen> {
       }),
     );
     return true;
+  }
+
+  /// C-742 L1: records the walk for a move just put on the wire. Nothing is
+  /// predicted when the face is not known or the step would pass home.
+  void _startLocalWalk(int token, int k, int? face, TurnState turn) {
+    _localWalk = null;
+    _ownWalkLanding = null;
+    final int? spent =
+        face ?? (turn.queue.length == 1 ? turn.queue.first : null);
+    final RoomSnapshot? room = widget.controller.room;
+    if (spent == null || room == null) {
+      return;
+    }
+    final int seat = turn.seat;
+    for (final SeatState seatState in room.seats) {
+      if (seatState.seat != seat) {
+        continue;
+      }
+      final int from = seatState.tokens[token];
+      final int to = from == -1 ? 0 : from + spent;
+      if (to > 57) {
+        return;
+      }
+      _localWalk = (token: token, from: from, to: to, k: k);
+      _ownWalkLanding = (token: token, to: to, landed: false);
+      return;
+    }
+  }
+
+  /// C-742 L2: the tokens the board draws. Truth, except the mover's token
+  /// at its local destination while [_localWalk] still holds: the snapshot
+  /// has that token on `from` and the turn is still the one it was sent for.
+  Map<int, List<int>> _tokensForBoard(RoomSnapshot room) {
+    final Map<int, List<int>> truth = _tokensOf(room);
+    final walk = _localWalk;
+    if (walk == null) {
+      return truth;
+    }
+    final int? seat = widget.controller.seat;
+    final List<int>? mine = seat == null ? null : truth[seat];
+    if (seat == null ||
+        mine == null ||
+        mine[walk.token] != walk.from ||
+        room.turn?.k != walk.k) {
+      _localWalk = null;
+      return truth;
+    }
+    return <int, List<int>>{
+      ...truth,
+      seat: <int>[
+        for (var i = 0; i < mine.length; i++)
+          i == walk.token ? walk.to : mine[i],
+      ],
+    };
   }
 
   /// A token tap is an explicit move: drop the hold silently, then let the
@@ -6940,7 +7047,7 @@ class _GameScreenState extends State<GameScreen> {
               key: _boardHostKey,
               child: LudoBoard(
                 key: const Key('game-screen-board'),
-                tokens: _tokensOf(room),
+                tokens: _tokensForBoard(room),
                 seatsInPlay: _seatedSeatsOf(room),
                 seatNames: names,
                 awaySeats: <int, String>{

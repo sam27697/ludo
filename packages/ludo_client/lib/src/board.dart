@@ -1103,6 +1103,30 @@ class _LudoBoardState extends State<LudoBoard> {
       return;
     }
 
+    // C-742: a diff that is only one token going home from a square is a
+    // capture whose mover is already drawn on its landing (the screen walked
+    // it at the tap). It flies once the move now playing, and every move
+    // queued before it, have landed.
+    if (diffs.length == 1 &&
+        diffs.single.oldP >= 0 &&
+        diffs.single.newP == -1 &&
+        diffs.single.seat != widget.mySeat) {
+      final _TokenDiff victim = diffs.single;
+      _enqueueOrStart(
+        _Move(
+          seat: victim.seat,
+          token: victim.token,
+          oldProgress: victim.oldP,
+          newProgress: -1,
+          capturedSeat: victim.seat,
+          capturedToken: victim.token,
+          capturedOldProgress: victim.oldP,
+          captureOnly: true,
+        ),
+      );
+      return;
+    }
+
     final List<_TokenDiff> moverDiffs = diffs
         .where(
           (d) =>
@@ -1176,9 +1200,19 @@ class _LudoBoardState extends State<LudoBoard> {
     if (_playingMove == null) {
       _playingMove = move;
       _playingStepIndex = 0;
-      _scheduleNextStep();
+      _beginMove(move);
     } else {
       _queue.add(move);
+    }
+  }
+
+  /// Starts [move] as the one playing: its steps, or, for a capture with no
+  /// mover of its own (C-742), the flight home straight away.
+  void _beginMove(_Move move) {
+    if (move.captureOnly) {
+      _startFlight(move);
+    } else {
+      _scheduleNextStep();
     }
   }
 
@@ -1208,7 +1242,7 @@ class _LudoBoardState extends State<LudoBoard> {
     final Duration base = reduced
         ? kTokenStepDurationReduced
         : kTokenStepDuration;
-    final Duration stepDuration = _queue.isNotEmpty
+    final Duration stepDuration = _queue.any((_Move m) => !m.captureOnly)
         ? Duration(microseconds: base.inMicroseconds ~/ 2)
         : base;
     _stepTimer = Timer(stepDuration, () => _onStepElapsed(move));
@@ -1259,23 +1293,29 @@ class _LudoBoardState extends State<LudoBoard> {
       });
     }
     if (capturedSeat != null) {
-      final int capturedToken = move.capturedToken!;
-      final int fromProgress =
-          _override.remove(_key(capturedSeat, capturedToken)) ??
-          move.capturedOldProgress!;
-      setState(() {
-        // Rule 5: a ring still fading from an earlier capture of this same
-        // token is replaced by the flight's own, never stacked beside it.
-        _flashLinger.remove(_key(capturedSeat, capturedToken));
-        _flying = _FlyingCapture(
-          seat: capturedSeat,
-          token: capturedToken,
-          fromProgress: fromProgress,
-        );
-      });
+      _startFlight(move);
     } else {
       _finishPlaying();
     }
+  }
+
+  /// Sends [move]'s captured token home from the square it was held on.
+  void _startFlight(_Move move) {
+    final int capturedSeat = move.capturedSeat!;
+    final int capturedToken = move.capturedToken!;
+    final int fromProgress =
+        _override.remove(_key(capturedSeat, capturedToken)) ??
+        move.capturedOldProgress!;
+    setState(() {
+      // Rule 5: a ring still fading from an earlier capture of this same
+      // token is replaced by the flight's own, never stacked beside it.
+      _flashLinger.remove(_key(capturedSeat, capturedToken));
+      _flying = _FlyingCapture(
+        seat: capturedSeat,
+        token: capturedToken,
+        fromProgress: fromProgress,
+      );
+    });
   }
 
   /// The captured token's flight landed: drop it, and move the queue on.
@@ -1308,7 +1348,7 @@ class _LudoBoardState extends State<LudoBoard> {
     if (_queue.isNotEmpty) {
       _playingMove = _queue.removeAt(0);
       _playingStepIndex = 0;
-      _scheduleNextStep();
+      _beginMove(_playingMove!);
     }
   }
 
@@ -1331,7 +1371,10 @@ class _LudoBoardState extends State<LudoBoard> {
   /// are not crossing, so they count where they stand.
   bool _isCrossing(int seat, int token) {
     final _Move? move = _playingMove;
-    if (move == null || move.seat != seat || move.token != token) {
+    if (move == null ||
+        move.captureOnly ||
+        move.seat != seat ||
+        move.token != token) {
       return false;
     }
     final int? drawn = _override[_key(seat, token)];
@@ -3479,7 +3522,12 @@ class _Move {
     this.capturedSeat,
     this.capturedToken,
     this.capturedOldProgress,
+    this.captureOnly = false,
   });
+
+  /// C-742: true for a capture seen with no mover in the same diff. Its
+  /// `seat`/`token` name the victim and it has no steps of its own.
+  final bool captureOnly;
 
   final int seat;
   final int token;
