@@ -11201,7 +11201,7 @@ Future<void> _captureReconnectLoser(
     '$partsServed game_log parts carry the request id',
   );
 
-  await _capture(binding, tester, shotName);
+  await _capture(binding, tester, shotName, frames: 0);
 }
 
 // --- captures 27 through 32: C-316 end card and home screen states ---------
@@ -11361,7 +11361,7 @@ Future<void> _captureFriendLeft(
     momentDescription: 'after settle',
   );
 
-  await _capture(binding, tester, shotName);
+  await _capture(binding, tester, shotName, frames: 0);
 }
 
 void _expectFriendLeftState(
@@ -11581,7 +11581,7 @@ Future<void> _captureEveryoneLeft(
     momentDescription: 'after settle',
   );
 
-  await _capture(binding, tester, shotName);
+  await _capture(binding, tester, shotName, frames: 0);
 }
 
 void _expectEveryoneLeftState(
@@ -11778,7 +11778,7 @@ Future<void> _captureEndOffline(
     momentDescription: 'after settle',
   );
 
-  await _capture(binding, tester, shotName);
+  await _capture(binding, tester, shotName, frames: 0);
 }
 
 void _expectEndOfflineState(
@@ -12006,7 +12006,7 @@ Future<void> _captureHomeRemoved(
     momentDescription: 'after settle',
   );
 
-  await _capture(binding, tester, shotName);
+  await _capture(binding, tester, shotName, frames: 0);
 }
 
 void _expectHomeRemovedState(
@@ -12168,7 +12168,7 @@ Future<void> _captureHomeGameGone(
     momentDescription: 'after settle',
   );
 
-  await _capture(binding, tester, shotName);
+  await _capture(binding, tester, shotName, frames: 0);
 }
 
 void _expectHomeGameGoneState(
@@ -12960,7 +12960,7 @@ Future<void> _shootLiveTray(
           'reading order',
     );
 
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -13205,7 +13205,7 @@ Future<void> _shootPickedTray(
       scenario: 'queue [6, 6, 3, 2], ${_viewText(tester)}',
     );
 
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -13390,7 +13390,7 @@ Future<void> _shootCompactTray(
     );
     _expectDieRowClearOfHint(tester, shotName: shotName, scenario: scenario);
 
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
     if (textScale != null) {
@@ -13620,7 +13620,7 @@ Future<void> _shootDeadTray(
           'the big die',
     );
 
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -14056,7 +14056,7 @@ Future<void> _shootViewerBoard(
           'quarter of ludo-board ${_rectText(boardRect)}',
     );
 
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -14196,7 +14196,7 @@ Future<void> _shootTimerPlayedMine(
           'notice stays up once the turn has passed to seat 2',
     );
 
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -14524,7 +14524,7 @@ Future<void> _shootTimerPlayedOther(
           'seat ("$opponentName"); read "${otherNoticeText.data}"',
     );
 
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -14802,7 +14802,7 @@ Future<void> _shootSeatDieTwoSeats(
           '6x6 yard quadrant ${_rectText(topRightYard)}',
     );
 
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
     if (textScale != null) {
@@ -15226,7 +15226,7 @@ Future<void> _shootSeatDieFourSeats(
           'idle in viewer seat 1\'s colour',
     );
 
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -15360,7 +15360,7 @@ Future<void> _shootCaptureRollAgain(
     'immediately before capture $shotName',
   );
 
-  await _capture(binding, tester, shotName);
+  await _capture(binding, tester, shotName, frames: 0);
 }
 
 /// Captures 69 and 70. Two seats `[0, 2]`, the device at seat 0 (Priya, the
@@ -15524,7 +15524,7 @@ Future<void> _shootCaptureGloat(
     'immediately before capture $shotName',
   );
 
-  await _capture(binding, tester, shotName);
+  await _capture(binding, tester, shotName, frames: 0);
 }
 
 /// Capture 71. Two seats `[0, 2]`, viewer seat 0, English. Seat 2 holds the
@@ -15660,7 +15660,7 @@ Future<void> _shootIdleDieFaded(
           'seat holds the turn, got ${nearestOpacity.opacity}',
     );
 
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -15857,7 +15857,7 @@ Future<void> _shootHintReady(
           'tapping game-hint-button',
     );
 
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -15984,7 +15984,7 @@ Future<void> _shootHintShown(
           'spending the hint',
     );
 
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -16202,7 +16202,7 @@ Future<void> _shootHintQueue(
           'wrap face option 6 in the open picker',
     );
 
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -16336,7 +16336,7 @@ Future<void> _shootHintUsedLarge(
           'on a fresh turn after the hint was spent earlier in the game',
     );
 
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
     tester.platformDispatcher.clearTextScaleFactorTestValue();
@@ -16522,7 +16522,7 @@ Future<void> _shootNoMoveReason(
           '"$expectedLine"',
     );
 
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -16992,7 +16992,7 @@ Future<void> _shootChatSheet(
           'the quick-chat-mute switch',
     );
 
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -18399,7 +18399,7 @@ Future<void> _shootChatResting(
       reason: 'capture $shotName ($scenario): the sheet closed after the pick',
     );
 
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -18579,7 +18579,7 @@ Future<void> _shootRefusalReduced(
           'cover the tapped object, whose centre is $centre',
     );
 
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
     tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
@@ -18827,7 +18827,7 @@ Future<void> _shootHomePlain(
       context: 'on the plain home before capture $shotName',
     );
   }
-  await _capture(binding, tester, shotName);
+  await _capture(binding, tester, shotName, frames: 0);
 }
 
 /// 103: six characters typed, Join in the tree.
@@ -18897,7 +18897,7 @@ Future<void> _shootHomeJoinShown(
     label: 'join-room-button',
     context: 'with Join shown before capture $shotName',
   );
-  await _capture(binding, tester, shotName);
+  await _capture(binding, tester, shotName, frames: 0);
 }
 
 /// 104: system text scale 2.0, Create scrolled onto the screen.
@@ -18966,7 +18966,7 @@ Future<void> _shootHomeLargeText(
         'capture $shotName: the Create label is clipped at text scale 2.0 '
         '(${_viewText(tester)}); it exceeds its line limit',
   );
-  await _capture(binding, tester, shotName);
+  await _capture(binding, tester, shotName, frames: 0);
 }
 
 /// 208-210: home below the server's update floor. The floor (610) and this
@@ -19171,7 +19171,7 @@ Future<void> _shootGameMuted(
           'capture $shotName: expected locale ${locale.languageCode}, got '
           '${loc.localeName}',
     );
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -19511,7 +19511,7 @@ Future<void> _shootRefusalDieMyTurn(
           'sent ${opened.transport.sentRaw.map(_typeOf).toList()}',
     );
 
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
     tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
@@ -19740,7 +19740,7 @@ Future<void> _shootHomeRoomClosed(
       label: 'home-room-closed-notice',
       context: 'on Home before capture $shotName',
     );
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _finishShot(tester, factory);
   }
@@ -19948,7 +19948,7 @@ Future<void> _shootLobbyJoinRefused(
       retry: retry,
       leaveText: leaveText,
     );
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _finishShot(tester, factory);
   }
@@ -20253,7 +20253,7 @@ Future<void> _shootLobbyJoinTransport(
       findsNothing,
       reason: 'capture $shotName ($scenario): only the error card is built',
     );
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _finishShot(tester, factory);
   }
@@ -20410,7 +20410,7 @@ Future<void> _shootGameConnectionLost(
           'capture $shotName ($scenario): $genericCode maps to the '
           'generic line, so game-screen-error-message and its gap are absent',
     );
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -20582,7 +20582,7 @@ Future<void> _shootEndResumedNoRolls(
           'capture $shotName ($scenario): the verify link stays the way to '
           'the rolls',
     );
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _finishShot(tester, factory);
   }
@@ -20797,7 +20797,7 @@ Future<void> _shootEndLoseZero(
       home: 0,
       momentDescription: 'capture $shotName ($scenario), before the shot',
     );
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -21042,7 +21042,7 @@ Future<void> _shootEndLoseSomeZero(
       home: 0,
       momentDescription: 'capture $shotName ($scenario), before the shot',
     );
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -21235,7 +21235,7 @@ Future<void> _shootLobbySameNames(
       what: 'lobby-seat-2',
       scenario: scenario,
     );
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -21312,7 +21312,7 @@ Future<void> _shootGameSameNames(
       what: 'board-seat-name-2',
       scenario: scenario,
     );
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -21438,7 +21438,7 @@ Future<void> _shootEndSameNames(
       expectedText: loc.endLoseTitle('$player ${material.formatDecimal(2)}'),
       momentDescription: scenario,
     );
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -21657,7 +21657,7 @@ Future<void> _shootGameSeatMoved(
     expectCard('right after the close');
     await _pumpRealDurationFrames(tester);
     expectCard('after the settle, before the capture');
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -21825,7 +21825,7 @@ Future<void> _shootLobbySeatMoved(
     expectCard('right after the close');
     await _pumpRealDurationFrames(tester);
     expectCard('after the settle, before the capture');
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -22020,7 +22020,7 @@ Future<void> _shootGameUpdateRequired(
         context: 'in capture $shotName ($scenario)',
       );
     }
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     tester.platformDispatcher.clearTextScaleFactorTestValue();
     await _releaseTrayGame(tester, controller);
@@ -22127,7 +22127,7 @@ Future<void> _shootLobbyUpdateRequired(
     expectCard('right after the close');
     await _pumpRealDurationFrames(tester);
     expectCard('after the settle, before the capture');
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -22275,7 +22275,7 @@ Future<void> _shootGameReconnectingSlow(
     expectSlowRow('after 4.5 s');
     await _pumpRealDurationFrames(tester);
     expectSlowRow('after the settle, before the capture');
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -22365,7 +22365,7 @@ Future<void> _shootGameCatchingUp(
     expectBanner('right after the gap');
     await _pumpRealDurationFrames(tester);
     expectBanner('after the settle, before the capture');
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -22505,7 +22505,7 @@ Future<void> _shootGameTimeUp(
     );
     await _pumpRealDurationFrames(tester);
     expectTimeUp('after the settle, before the capture');
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -22763,7 +22763,7 @@ Future<void> _shootLobbyResyncing(
     );
     await _pumpRealDurationFrames(tester);
     expectResyncing('after the settle, before the capture');
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     // The second resume is still out; ending the socket fails it and cancels
     // its timer before the controller goes.
@@ -22957,7 +22957,7 @@ Future<void> _shootLobbyConnectingLarge(
     expectConnecting('after 4.5 s');
     await _pumpRealDurationFrames(tester);
     expectConnecting('after the settle, before the capture');
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     tester.platformDispatcher.clearTextScaleFactorTestValue();
     await _releaseTrayGame(tester, controller);
@@ -23421,7 +23421,7 @@ Future<void> _shootWatcherDeadRoll(
     'frames pushed',
   );
 
-  await _capture(binding, tester, shotName);
+  await _capture(binding, tester, shotName, frames: 0);
 }
 
 /// Captures 139 and 140 (order 587, C-586 D6). The device is [viewerSeat] of
@@ -23660,7 +23660,7 @@ Future<void> _shootCountdownWarning(
     '${entry.re.pushed} frames pushed',
   );
 
-  await _capture(binding, tester, shotName);
+  await _capture(binding, tester, shotName, frames: 0);
 }
 
 /// The first `turn` of [turnSeat] in `await_roll` after the first `moved` of
@@ -23946,7 +23946,7 @@ Future<void> _shootNextSeat(
     '${entry.re.pushed} frames pushed',
   );
 
-  await _capture(binding, tester, shotName);
+  await _capture(binding, tester, shotName, frames: 0);
 }
 
 /// Captures 144 and 145 (order 593, C-591 D2 and D3). The device is
@@ -24331,7 +24331,7 @@ Future<void> _shootRematchWarning(
     await _pumpRealDurationFrames(tester);
   }
 
-  await _capture(binding, tester, shotName);
+  await _capture(binding, tester, shotName, frames: 0);
 }
 
 /// Captures 146a, 146 and 147 (order 594, C-592 D2 and C-591). The device is
@@ -24511,7 +24511,7 @@ Future<void> _shootSeatMoved(
       'game_over and ${seq - replay.gameOverSeq} frames after it (rematch '
       'rooms with ready [0], [0, 1])',
     );
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
     return;
   }
 
@@ -24750,7 +24750,7 @@ Future<void> _shootSeatMoved(
     '$ageMs ms after the start order',
   );
 
-  await _capture(binding, tester, shotName);
+  await _capture(binding, tester, shotName, frames: 0);
 }
 
 // ============================================================================
@@ -25134,7 +25134,7 @@ Future<void> _shootFriendJoined(
         '${entrance.scale.value.toStringAsFixed(3)}, glow on, line '
         '"$expectedLine", cues ${cues.played.map((FeedbackCue c) => c.name).toList()}',
       );
-      await _capture(binding, tester, shotName);
+      await _capture(binding, tester, shotName, frames: 0);
     }
   } finally {
     await _releaseTrayGame(tester, controller);
@@ -26805,7 +26805,7 @@ Future<void> _shootRelease(
         );
     }
 
-    await _capture(binding, tester, shotName);
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }
@@ -27675,7 +27675,7 @@ Future<void> _shootHomeShortCode(
     label: 'join-room-button',
     context: 'with a one-symbol code before capture $shotName',
   );
-  await _capture(binding, tester, shotName);
+  await _capture(binding, tester, shotName, frames: 0);
 }
 
 /// 173 and 174: a typed code answered `CODE_BANNED` with a `ban` object, and
