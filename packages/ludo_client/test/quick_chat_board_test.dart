@@ -84,8 +84,8 @@ const List<(String, String, String)> kLines = <(String, String, String)>[
   ('race_me', 'Catch me if you can', 'سبقيني لاحقك'),
   ('sparrow', 'Little bird!', 'عصفوور'),
   ('sakhnoo', 'Sakhnooo', 'سخنووو'),
-  ('qalo', 'Tell him I\'m coming for him', 'قلو لاطيلك - قلو صاحيلك'),
-  ('whose_are_you', 'Whose side are you on, man?', 'تبع مين انت ياعمي'),
+  ('qalo', 'Tell him I\'m after him', 'قلو لاطيلك - قلو صاحيلك'),
+  ('whose_are_you', 'Whose side are you on?', 'تبع مين انت ياعمي'),
 ];
 
 const int _lifeMs = 2500;

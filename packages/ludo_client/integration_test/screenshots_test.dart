@@ -16573,8 +16573,8 @@ const Map<String, String> _chatLinesEn = <String, String>{
   'race_me': 'Catch me if you can',
   'sparrow': 'Little bird!',
   'sakhnoo': 'Sakhnooo',
-  'qalo': 'Tell him I\'m coming for him',
-  'whose_are_you': 'Whose side are you on, man?',
+  'qalo': 'Tell him I\'m after him',
+  'whose_are_you': 'Whose side are you on?',
 };
 
 const Map<String, String> _chatLinesAr = <String, String>{

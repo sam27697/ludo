@@ -599,8 +599,8 @@ const Map<String, Map<String, (double, double)>> _baseSizeAt1 =
         'race_me': (160.14, 32.00),
         'sparrow': (129.27, 32.00),
         'sakhnoo': (130.69, 32.00),
-        'qalo': (188.00, 32.00),
-        'whose_are_you': (188.00, 32.00),
+        'qalo': (165.35, 32.00),
+        'whose_are_you': (185.40, 32.00),
       },
       'ar': <String, (double, double)>{
         'hi': (138.47, 32.00),

@@ -21,9 +21,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ludo_client/l10n/gen/app_localizations.dart';
+import 'package:ludo_client/src/chat_bubble.dart' show EndCardChatBubble;
 import 'package:ludo_client/src/quick_chat.dart';
 
 import 'support/c468_harness.dart';
+import 'support/end_card_chat_harness.dart' show loadAppFonts;
 import 'support/roll_tray_harness.dart';
 
 const List<String> _oldTwelve = <String>[
@@ -45,8 +47,8 @@ const List<(String, String, String)> _newFive = <(String, String, String)>[
   ('race_me', 'Catch me if you can', 'سبقيني لاحقك'),
   ('sparrow', 'Little bird!', 'عصفوور'),
   ('sakhnoo', 'Sakhnooo', 'سخنووو'),
-  ('qalo', 'Tell him I\'m coming for him', 'قلو لاطيلك - قلو صاحيلك'),
-  ('whose_are_you', 'Whose side are you on, man?', 'تبع مين انت ياعمي'),
+  ('qalo', 'Tell him I\'m after him', 'قلو لاطيلك - قلو صاحيلك'),
+  ('whose_are_you', 'Whose side are you on?', 'تبع مين انت ياعمي'),
 ];
 
 List<String> get _seventeen => <String>[
@@ -119,6 +121,10 @@ Future<void> _openSheet(
 }
 
 void main() {
+  // The bubble widths are only real with the app fonts, as in the other
+  // chat width proofs.
+  setUpAll(loadAppFonts);
+
   group('746 ids', () {
     test('the server set is the seventeen of section 41 rule 1, in order', () {
       expect(
@@ -416,6 +422,46 @@ void main() {
           expect(picks, isEmpty, reason: '$scenario: barrier tap picked');
         });
       }
+    }
+  });
+
+  group('746 no phrase ellipsizes at scale 1.0', () {
+    for (final String code in const <String>['en', 'ar']) {
+      testWidgets('all seventeen bubbles are narrower than their cap: $code', (
+        tester,
+      ) async {
+        phoneSurface(tester);
+        final RollTrayDrive drive = await connectPlaying(
+          tester,
+          turn: awaitRollTurn(2),
+          seats: quadSeats(mySeat: 0),
+          mySeat: 0,
+          players: 4,
+        );
+        await mountGame(tester, drive, locale: Locale(code));
+        final Scn s = Scn('746 natural width $code', tester, drive);
+        for (final String id in _seventeen) {
+          await s.pushEmote(2, id);
+          await s.pump(const Duration(milliseconds: 400));
+          final Finder bubble = find.byKey(const Key('end-card-chat-2'));
+          expect(
+            bubble,
+            findsOneWidget,
+            reason: '746 natural width $code $id: no bubble is up',
+          );
+          final double cap = tester.widget<EndCardChatBubble>(bubble).maxWidth;
+          final double width = tester.getRect(bubble).width;
+          expect(
+            width,
+            lessThan(cap),
+            reason:
+                '746 natural width $code $id: bubble is $width wide and the '
+                'cap is $cap, so the line is cut with an ellipsis at scale 1.0',
+          );
+          await s.pump(const Duration(milliseconds: 2500));
+        }
+        await releaseGame(tester, drive);
+      });
     }
   });
 
