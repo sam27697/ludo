@@ -1,4 +1,4 @@
-// Quick messages: twelve preset lines, sent as ids, never as text. The
+// Quick messages: seventeen preset lines, sent as ids, never as text. The
 // sheet that offers them lives here; the bubble that shows one in the header
 // band is in chat_bubble.dart and GameScreen decides when it exists. Contract
 // C-478 D3 to D5, docs/PROTOCOL.md section 25.
@@ -25,6 +25,11 @@ const List<String> kQuickChatIds = <String>[
   'back_home',
   'no_way',
   'good_game',
+  'race_me',
+  'sparrow',
+  'sakhnoo',
+  'qalo',
+  'whose_are_you',
 ];
 
 /// How long this device's own button rests after a send that came back.
@@ -69,6 +74,11 @@ String? quickChatLine(AppLocalizations loc, String id) {
     'back_home' => loc.chatBackHome,
     'no_way' => loc.chatNoWay,
     'good_game' => loc.chatGoodGame,
+    'race_me' => loc.chatRaceMe,
+    'sparrow' => loc.chatSparrow,
+    'sakhnoo' => loc.chatSakhnoo,
+    'qalo' => loc.chatQalo,
+    'whose_are_you' => loc.chatWhoseAreYou,
     _ => null,
   };
 }
@@ -115,60 +125,68 @@ class _QuickChatSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppLocalizations loc = AppLocalizations.of(context);
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final double maxHeight = MediaQuery.sizeOf(context).height * 0.7;
     return SafeArea(
       top: false,
-      child: Material(
-        key: const Key('quick-chat-sheet'),
-        color: LudoColors.paper,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(kRadiusControl * 2),
-        ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            kSpace5,
-            kSpace3,
-            kSpace5,
-            kSpace6,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: Material(
+          key: const Key('quick-chat-sheet'),
+          color: LudoColors.paper,
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(kRadiusControl * 2),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: kSpace7,
-                  height: kSpace1,
-                  margin: const EdgeInsets.only(bottom: kSpace4),
-                  decoration: BoxDecoration(
-                    color: LudoColors.inkMuted.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(kSpace1),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              kSpace5,
+              kSpace3,
+              kSpace5,
+              kSpace6,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: kSpace7,
+                    height: kSpace1,
+                    margin: const EdgeInsets.only(bottom: kSpace4),
+                    decoration: BoxDecoration(
+                      color: LudoColors.inkMuted.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(kSpace1),
+                    ),
                   ),
                 ),
-              ),
-              Text(
-                loc.chatSheetTitle,
-                textAlign: TextAlign.start,
-                style: textTheme.titleMedium?.copyWith(
-                  color: LudoColors.ink,
-                  fontWeight: FontWeight.w700,
+                Text(
+                  loc.chatSheetTitle,
+                  textAlign: TextAlign.start,
+                  style: textTheme.titleMedium?.copyWith(
+                    color: LudoColors.ink,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              const SizedBox(height: kSpace3),
-              Wrap(
-                spacing: kSpace2,
-                runSpacing: kSpace1,
-                children: [
-                  for (final String id in kQuickChatIds)
-                    _QuickChatChip(
-                      id: id,
-                      line: quickChatLine(loc, id) ?? '',
-                      onTap: () => onPick(id),
+                const SizedBox(height: kSpace3),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Wrap(
+                      spacing: kSpace2,
+                      runSpacing: kSpace1,
+                      children: [
+                        for (final String id in kQuickChatIds)
+                          _QuickChatChip(
+                            id: id,
+                            line: quickChatLine(loc, id) ?? '',
+                            onTap: () => onPick(id),
+                          ),
+                      ],
                     ),
-                ],
-              ),
-              const SizedBox(height: kSpace3),
-              _MuteRow(muted: muted, label: loc.chatMuteOthers),
-            ],
+                  ),
+                ),
+                const SizedBox(height: kSpace3),
+                _MuteRow(muted: muted, label: loc.chatMuteOthers),
+              ],
+            ),
           ),
         ),
       ),
