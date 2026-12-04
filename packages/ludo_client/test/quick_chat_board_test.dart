@@ -81,6 +81,11 @@ const List<(String, String, String)> kLines = <(String, String, String)>[
   ('back_home', 'Back home you go', 'إلى البيت يا بطل'),
   ('no_way', 'No way!', 'مستحيل!'),
   ('good_game', 'Good game', 'لعبة رائعة'),
+  ('race_me', 'Catch me if you can', 'سبقيني لاحقك'),
+  ('sparrow', 'Little bird!', 'عصفوور'),
+  ('sakhnoo', 'Sakhnooo', 'سخنووو'),
+  ('qalo', 'Tell him I\'m coming for him', 'قلو لاطيلك - قلو صاحيلك'),
+  ('whose_are_you', 'Whose side are you on, man?', 'تبع مين انت ياعمي'),
 ];
 
 const int _lifeMs = 2500;
@@ -929,7 +934,7 @@ void main() {
 
   for (final bool ar in const <bool>[false, true]) {
     testWidgets(
-      '1/8. each of the twelve ids shows its ${ar ? 'Arabic' : 'English'} '
+      '1/8. each of the seventeen ids shows its ${ar ? 'Arabic' : 'English'} '
       'line (one replacing the next)',
       (tester) async {
         final _Fix f = await _fix(
