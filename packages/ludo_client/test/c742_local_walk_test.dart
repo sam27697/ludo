@@ -847,8 +847,11 @@ void main() {
         );
         final String move = await rig.tap(0);
         await rig.steps_(4);
-        rig.expectAt(0, 0, 7, 'the local walk has landed');
-        rig.expectAt(1, 2, 46, 'the victim waits for truth');
+        // The mover and the victim share square 7 until truth arrives, so the
+        // board fans them: each sits off the centre by less than half a
+        // square, never on 6 or 8.
+        rig.expectAt(0, 0, 7, 'the local walk has landed', tolerance: 12);
+        rig.expectAt(1, 2, 46, 'the victim waits for truth', tolerance: 12);
         expect(
           rig.fake.count(FeedbackCue.capturedOther),
           0,
@@ -865,7 +868,13 @@ void main() {
           to: 7,
           captured: const <(int, int)>[(1, 2)],
         );
-        rig.expectAt(1, 2, 46, 'one frame after the capture frame');
+        rig.expectAt(
+          1,
+          2,
+          46,
+          'one frame after the capture frame',
+          tolerance: 12,
+        );
         await tester.pump(kCaptureFlightDuration ~/ 2);
         rig.expectInFlight(1, 2, 46, 'half a flight after the frame');
         await tester.pump(kCaptureFlightDuration);
