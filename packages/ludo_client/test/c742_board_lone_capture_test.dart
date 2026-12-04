@@ -76,6 +76,7 @@ void _expectAt(
   required int tokenIndex,
   required int progress,
   required String because,
+  double tolerance = 0.5,
 }) {
   final double distance = _distanceTo(
     tester,
@@ -84,7 +85,7 @@ void _expectAt(
     progress: progress,
   );
   expect(
-    distance <= 0.5,
+    distance <= tolerance,
     isTrue,
     reason:
         '$because: token-$seat-$tokenIndex should be drawn on the square of '
@@ -509,6 +510,10 @@ void main() {
             because:
                 'the queued token 1 has not landed on 12 yet, the victim '
                 'must still be on its square',
+            // Token 0 has landed on the victim's square (7 for seat 0 is 46
+            // for seat 1), so the board fans the two: under half a square
+            // (26.7 px) off the centre, never on a neighbouring square.
+            tolerance: 13,
           );
           guard += 1;
           expect(
