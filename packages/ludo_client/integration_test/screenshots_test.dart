@@ -7554,7 +7554,65 @@ void main() {
       );
     });
   }
+
+  // ==========================================================================
+  // 209-212: order 743, a rematch LOBBY that is closing or closed, seen from
+  // GameScreen (the end card with ready chips). The frames are the ones
+  // test/c743_rematch_lobby_closed_test.dart pushes.
+  // ==========================================================================
+  testWidgets('capture 209-rematch-closing-host-en', (tester) async {
+    await _shootRematchWarning(
+      tester,
+      binding,
+      shotName: '209-rematch-closing-host-en',
+      locale: const Locale('en'),
+      viewerSeat: 0,
+      readySeats: const <int>[0, 2],
+      closing: _RematchClosing.banner,
+    );
+  });
+
+  testWidgets('capture 210-rematch-closing-guest-ar', (tester) async {
+    await _shootRematchWarning(
+      tester,
+      binding,
+      shotName: '210-rematch-closing-guest-ar',
+      locale: const Locale('ar'),
+      viewerSeat: 1,
+      readySeats: const <int>[0, 2],
+      closing: _RematchClosing.banner,
+    );
+  });
+
+  testWidgets('capture 211-rematch-closed-guest-en', (tester) async {
+    await _shootRematchWarning(
+      tester,
+      binding,
+      shotName: '211-rematch-closed-guest-en',
+      locale: const Locale('en'),
+      viewerSeat: 1,
+      readySeats: const <int>[0, 2],
+      closing: _RematchClosing.closed,
+    );
+  });
+
+  testWidgets('capture 212-rematch-closed-host-ar', (tester) async {
+    await _shootRematchWarning(
+      tester,
+      binding,
+      shotName: '212-rematch-closed-host-ar',
+      locale: const Locale('ar'),
+      viewerSeat: 0,
+      readySeats: const <int>[0, 2],
+      closing: _RematchClosing.closedThenSocketEnded,
+    );
+  });
 }
+
+/// What 209-212 push on top of the rematch LOBBY that [_shootRematchWarning]
+/// builds: `lobby_closing {closes_in_s: 120}`, `room_closed {reason:
+/// lobby_timeout}`, or the latter followed by the socket ending.
+enum _RematchClosing { banner, closed, closedThenSocketEnded }
 
 enum _X241Scene {
   hostBanner,
@@ -23791,6 +23849,7 @@ Future<void> _shootRematchWarning(
   required Locale locale,
   required int viewerSeat,
   required List<int> readySeats,
+  _RematchClosing? closing,
 }) async {
   binding.testTextInput.register();
   _stubScreenshotChannel(tester);
@@ -23980,7 +24039,10 @@ Future<void> _shootRematchWarning(
       for (final int s in seats)
         if (!readySeats.contains(s)) game.nameOf(s),
     ];
-    final String expected = loc.endRematchSitsOut(sitOut.join(', '));
+    // The Arabic list separator is the Arabic comma; 144 is English and 145 is
+    // a guest, so only the host in Arabic (212) reaches the other form.
+    final String separator = locale.languageCode == 'ar' ? '\u060c ' : ', ';
+    final String expected = loc.endRematchSitsOut(sitOut.join(separator));
     expect(
       find.byKey(const Key('end-card-rematch-start')),
       findsOneWidget,
@@ -24070,6 +24132,84 @@ Future<void> _shootRematchWarning(
     '(host seat $hostSeat) to game_over, then a rematch LOBBY with ready '
     '$readySeats; ${replay.re.pushed} recorded frames pushed',
   );
+
+  if (closing != null) {
+    final String step = closing == _RematchClosing.banner
+        ? 'lobby_closing 120'
+        : 'room_closed lobby_timeout';
+    final String closingWhere = '$capture after $step. $where';
+    if (closing == _RematchClosing.banner) {
+      transport.pushText(
+        _frame(
+          type: 'lobby_closing',
+          data: const <String, Object?>{'closes_in_s': 120},
+        ),
+      );
+    } else {
+      transport.pushText(
+        _frame(
+          type: 'room_closed',
+          data: const <String, Object?>{'reason': 'lobby_timeout'},
+        ),
+      );
+    }
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    if (closing == _RematchClosing.closedThenSocketEnded) {
+      transport.endFromFarSide();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        controller.phase,
+        RoomPhase.closed,
+        reason: 'expected phase closed after the socket ended; $closingWhere',
+      );
+    }
+    expect(
+      find.byType(GameScreen),
+      findsOneWidget,
+      reason: 'expected the rematch lobby to stay on GameScreen; $closingWhere',
+    );
+    final String aboutKey = closing == _RematchClosing.banner
+        ? 'lobby-closing-banner'
+        : 'room-closed-view';
+    expect(
+      controller.lobbyClosesAt != null || controller.lobbyTimedOut,
+      isTrue,
+      reason: 'the controller kept no closing state; $closingWhere',
+    );
+    expect(
+      find.byKey(Key(aboutKey)),
+      findsOneWidget,
+      reason:
+          'expected $aboutKey on screen before the shot; the wrong screen '
+          'would be photographed; $closingWhere',
+    );
+    final String actionKey = closing == _RematchClosing.banner
+        ? (viewerIsHost
+              ? 'lobby-closing-new-room'
+              : 'lobby-closing-join-another')
+        : 'room-closed-join-another';
+    expect(
+      find.byKey(Key(actionKey)),
+      findsOneWidget,
+      reason: 'expected $actionKey on screen; $closingWhere',
+    );
+    if (closing != _RematchClosing.banner) {
+      expect(
+        controller.lobbyTimedOut,
+        isTrue,
+        reason: 'room_closed must set lobbyTimedOut; $closingWhere',
+      );
+      expect(
+        find.text('Connection lost.'),
+        findsNothing,
+        reason: 'the closed card must not read connection lost; $closingWhere',
+      );
+    }
+    expect(tester.takeException(), isNull, reason: closingWhere);
+    await _pumpRealDurationFrames(tester);
+  }
 
   await _capture(binding, tester, shotName, frames: 0);
 }
