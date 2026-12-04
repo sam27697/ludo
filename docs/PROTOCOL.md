@@ -2682,3 +2682,64 @@ for this section.
    the approved seat keeps it; a computer seat has `country: null`; no frame of a whole game contains
    the IP string; `/health` reports `geo_rows`; the privacy page in both languages carries the new
    section and the DB-IP link.
+
+## 40. The update floor on the home screen, 2026-12-04 (X247)
+
+Sam's note X247: when a release is mandatory, the player should learn it on the home screen,
+with a link to the store, and should not be able to create or join a game until the app is
+updated. Section 27 already refuses an old build, but only after it opens a socket, so the
+player meets the refusal in the middle of creating or joining. This section tells the app the
+floor before it tries. Section 27 stays the authority and the backstop: nothing here changes
+what the socket does.
+
+1. **The route.** `GET /app-floor` (and `HEAD /app-floor`) answers `200` with
+   `content-type: application/json`, `cache-control: no-store` and the body
+
+       {"min_build":<N>}
+
+   exactly one key, where `<N>` is the `MIN_CLIENT_BUILD` the server is running with
+   (section 27 rule 3), `0` when the check is off. `HEAD` carries the same status and headers
+   and no body. Any other method is `405` with `allow: GET, HEAD`. The path is exact (no
+   trailing-slash form, no query handling: a query string is ignored). Like `/health`, it is
+   matched before the WebSocket upgrade path, so a request carrying upgrade headers still gets
+   the HTTP answer. The value is not sensitive: it is the build number of a public release.
+   Section 27 rule 8 ("`/health` does not report the minimum") still holds; this is a
+   separate route, not a health field.
+
+2. **When the app asks.** The home screen asks once when it is first shown and again every
+   time the app comes back to the foreground (`AppLifecycleState.resumed`), against the HTTPS
+   origin of the game server (`accountOrigin()` in `server_config.dart`) with a 5 second
+   timeout. At most one request is in flight; a resume while one is in flight starts none.
+
+3. **Reading the answer.** The floor is `min_build` when the status is `200` and the body is
+   a JSON object whose `min_build` is an integer `>= 0`. Anything else (another status, a
+   timeout, no network, a body that is not that shape) gives no floor, and a request that gives
+   no floor changes nothing the screen already shows: a known floor stays known, an unknown one
+   stays unknown. A floor that was never learned blocks nothing; section 27 refuses at the
+   socket if it must.
+
+4. **Below the floor.** The app is below the floor when the floor is above `0` and either its
+   own build (section 27 rule 1, `server_config.clientBuild`) is unknown or the build is lower
+   than the floor. That is the same test the server applies, so the banner shows exactly when
+   the socket would be refused.
+
+5. **What the player sees while below.** At the top of the home screen, before any other
+   content and in view without scrolling at 360x640 in both locales, an update banner
+   (key `home-update-banner`) with a title, one line of body and one primary action
+   (key `home-update-banner-button`) that opens the store exactly as section 27 rule 6 does
+   (`market:` first, the `https` listing when that is not handled). Creating a room
+   (`create-room-button`), opening the join sheet (`join-game-button`) and rejoining a saved seat
+   (`home-rejoin-button`) are visibly disabled and do nothing when tapped. A room link that
+   arrives while below (cold start or warm) opens no socket; the banner stays. The saved seat
+   record is kept, as section 27 rule 6 keeps it, so the same seat can be rejoined after the
+   update. The banner is a live region for TalkBack and is announced once when it appears.
+
+6. **Leaving the state.** A later answer that puts the app at or above the floor (the floor
+   lowered, or `0`) removes the banner and enables the controls at once. Updating the app
+   restarts it, so the new build asks afresh.
+
+7. **What does not change.** Every frame and close code, section 27's refusal and its update
+   screen, `/health`, and the deploy procedure: the floor is still raised only by editing
+   `MIN_CLIENT_BUILD` in the server's `.env` after the mandatory build is live on the testers'
+   track (X209), never before, or the banner would send players to a store page that has no
+   update for them.

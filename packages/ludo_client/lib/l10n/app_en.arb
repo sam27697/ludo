@@ -109,6 +109,14 @@
   "@updateRequiredStoreButton": {
     "description": "The one filled action of the update card: opens the app's Google Play page."
   },
+  "homeUpdateBannerTitle": "A new version is out",
+  "@homeUpdateBannerTitle": {
+    "description": "Title of the banner at the top of home when the server's published minimum build is above this app's build (section 40). Spoken once when the banner appears."
+  },
+  "homeUpdateBannerBody": "Update Ludo RNG to create or join a game.",
+  "@homeUpdateBannerBody": {
+    "description": "The one line under the update banner's title: creating and joining are off until the app is updated."
+  },
   "updateRequiredHomeButton": "Back to home",
   "@updateRequiredHomeButton": {
     "description": "The quiet action of the update card: leaves it for the home screen."
