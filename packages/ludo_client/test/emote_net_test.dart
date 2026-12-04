@@ -119,7 +119,7 @@ void main() {
     }
   });
 
-  testWidgets('7. every one of the twelve ids goes out as sent', (
+  testWidgets('7. every one of the seventeen ids goes out as sent', (
     tester,
   ) async {
     final RollTrayDrive d = await _open(tester);
@@ -137,6 +137,11 @@ void main() {
         'back_home',
         'no_way',
         'good_game',
+        'race_me',
+        'sparrow',
+        'sakhnoo',
+        'qalo',
+        'whose_are_you',
       ]) {
         final int from = d.transport.sentRaw.length;
         final _Slot slot = _Slot(d.controller.sendEmote(id));

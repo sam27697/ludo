@@ -25,7 +25,7 @@ import 'package:test/test.dart';
 import 'support/queue_injection.dart';
 import 'support/wire_harness.dart';
 
-/// Section 25 rule 1, in the sheet order. Permanent ids.
+/// Section 25 rule 1 plus section 41 rule 1, in the sheet order. Permanent ids.
 const List<String> _ids = <String>[
   'hi',
   'good_luck',
@@ -39,6 +39,11 @@ const List<String> _ids = <String>[
   'back_home',
   'no_way',
   'good_game',
+  'race_me',
+  'sparrow',
+  'sakhnoo',
+  'qalo',
+  'whose_are_you',
 ];
 
 /// Section 25 rule 3. An emote is admitted only when at least this long
@@ -325,7 +330,7 @@ void main() {
     });
 
     test(
-        'every one of the twelve ids is admitted, clock advanced between '
+        'every one of the seventeen ids is admitted, clock advanced between '
         'them', () async {
       final _Playing game = await playing();
       // A 3000 ms gap admits only ten inside one window (the eleventh
@@ -354,10 +359,32 @@ void main() {
         game.lobby.host.client,
         requestId,
         'BAD_FIELD',
-        because: 'section 25 rule 1: an id outside the twelve is '
+        because: 'section 25 rule 1: an id outside the seventeen is '
             'BAD_FIELD',
       );
     });
+
+    for (final (String, String) bad in const <(String, String)>[
+      ('an eighteenth value', 'whose_are_you_2'),
+      ('an upper-cased new id', 'RACE_ME'),
+      ('a capitalised new id', 'Sparrow'),
+      ('an empty string', ''),
+    ]) {
+      test('BAD_FIELD for ${bad.$1} (section 41 rule 5)', () async {
+        final _Playing game = await playing();
+        final String requestId =
+            game.lobby.host.client.send('emote', <String, Object?>{
+          'emote': bad.$2,
+        });
+        await expectEmoteError(
+          game.lobby.host.client,
+          requestId,
+          'BAD_FIELD',
+          because: 'section 41 rule 4: "${bad.$2}" is outside the seventeen '
+              'ids and must be BAD_FIELD',
+        );
+      });
+    }
 
     test('BAD_FIELD for a number', () async {
       final _Playing game = await playing();
