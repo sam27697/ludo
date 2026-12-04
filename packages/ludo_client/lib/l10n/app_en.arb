@@ -911,6 +911,26 @@
   "@chatGoodGame": {
     "description": "Quick message line for the preset id `good_game` (C-478 D3). Sent as an id, never as text; each player sees it in their own language."
   },
+  "chatRaceMe": "Catch me if you can",
+  "@chatRaceMe": {
+    "description": "Quick message line for the preset id `race_me` (order 746, section 41). Sent as an id, never as text; each player sees it in their own language."
+  },
+  "chatSparrow": "Little bird!",
+  "@chatSparrow": {
+    "description": "Quick message line for the preset id `sparrow` (order 746, section 41). Sent as an id, never as text; each player sees it in their own language."
+  },
+  "chatSakhnoo": "Sakhnooo",
+  "@chatSakhnoo": {
+    "description": "Quick message line for the preset id `sakhnoo` (order 746, section 41). Sent as an id, never as text; each player sees it in their own language."
+  },
+  "chatQalo": "Tell him I'm coming for him",
+  "@chatQalo": {
+    "description": "Quick message line for the preset id `qalo` (order 746, section 41). Sent as an id, never as text; each player sees it in their own language."
+  },
+  "chatWhoseAreYou": "Whose side are you on, man?",
+  "@chatWhoseAreYou": {
+    "description": "Quick message line for the preset id `whose_are_you` (order 746, section 41). Sent as an id, never as text; each player sees it in their own language."
+  },
   "chatButtonTooltip": "Quick messages",
   "@chatButtonTooltip": {
     "description": "Tooltip and semantics label for the game header button that opens the quick messages sheet (C-478 D5.1)."

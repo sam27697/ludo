@@ -1,4 +1,4 @@
-// Quick messages: twelve preset lines, sent as ids, never as text. The
+// Quick messages: seventeen preset lines, sent as ids, never as text. The
 // sheet that offers them lives here; the bubble that shows one in the header
 // band is in chat_bubble.dart and GameScreen decides when it exists. Contract
 // C-478 D3 to D5, docs/PROTOCOL.md section 25.
@@ -25,6 +25,11 @@ const List<String> kQuickChatIds = <String>[
   'back_home',
   'no_way',
   'good_game',
+  'race_me',
+  'sparrow',
+  'sakhnoo',
+  'qalo',
+  'whose_are_you',
 ];
 
 /// How long this device's own button rests after a send that came back.
@@ -69,6 +74,11 @@ String? quickChatLine(AppLocalizations loc, String id) {
     'back_home' => loc.chatBackHome,
     'no_way' => loc.chatNoWay,
     'good_game' => loc.chatGoodGame,
+    'race_me' => loc.chatRaceMe,
+    'sparrow' => loc.chatSparrow,
+    'sakhnoo' => loc.chatSakhnoo,
+    'qalo' => loc.chatQalo,
+    'whose_are_you' => loc.chatWhoseAreYou,
     _ => null,
   };
 }
