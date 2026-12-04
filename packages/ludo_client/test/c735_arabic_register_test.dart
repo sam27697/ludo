@@ -130,6 +130,34 @@ List<String> registerOffences(String value) {
   return offences;
 }
 
+/// The five quick messages written in Syrian street speech on purpose.
+/// Sam's X248 (his note of 2026-12-04) reverses order 735's register for
+/// player-facing strings: Arabic is the Syrian dialect, and these five
+/// (PROTOCOL section 41) are the first of it. They are exempt from the
+/// colloquial-token loop of case 1 and from nothing else. Order 747 sweeps the
+/// rest of app_ar.arb to the dialect and then inverts this guard, at which
+/// point this set goes away.
+const Set<String> dialectKeys = {
+  'chatRaceMe',
+  'chatSparrow',
+  'chatSakhnoo',
+  'chatQalo',
+  'chatWhoseAreYou',
+};
+
+/// One failure line per register offence in [messages], skipping only the
+/// keys in [dialectKeys]. Case 1 runs this over the real ARB.
+List<String> registerFailures(Map<String, String> messages) {
+  final failures = <String>[];
+  for (final e in messages.entries) {
+    if (dialectKeys.contains(e.key)) continue;
+    for (final offence in registerOffences(e.value)) {
+      failures.add('${e.key}: $offence in value "${e.value}"');
+    }
+  }
+  return failures;
+}
+
 Directory _findPackageRoot() {
   bool isLudoClient(Directory dir) {
     final pubspec = File(p.join(dir.path, 'pubspec.yaml'));
@@ -182,12 +210,7 @@ void main() {
   test('case 1: no colloquial token in any Arabic value', () {
     final file = _arabicFile();
     final ar = _messages(file);
-    final failures = <String>[];
-    for (final e in ar.entries) {
-      for (final offence in registerOffences(e.value)) {
-        failures.add('${e.key}: $offence in value "${e.value}"');
-      }
-    }
+    final failures = registerFailures(ar);
     expect(
       failures,
       isEmpty,
@@ -238,6 +261,51 @@ void main() {
       isEmpty,
       reason: 'scenario: self-test; clean plural must pass',
     );
+  });
+
+  test('case 1b: the dialect exemption is exactly the five X248 keys', () {
+    expect(dialectKeys, <String>{
+      'chatRaceMe',
+      'chatSparrow',
+      'chatSakhnoo',
+      'chatQalo',
+      'chatWhoseAreYou',
+    }, reason: 'scenario: exemption set; expected exactly the five X248 keys');
+    const colloquial = 'تبع مين انت';
+    // Each exempt key is skipped, on a synthetic map and not on the ARB.
+    for (final k in dialectKeys) {
+      expect(
+        registerFailures(<String, String>{k: colloquial}),
+        isEmpty,
+        reason: 'scenario: synthetic map; expected exempt key $k skipped',
+      );
+    }
+    // A sixth key with the same words still fails, as do near-miss names.
+    for (final k in <String>[
+      'chatHi',
+      'chatRaceMe2',
+      'chatracame',
+      'ChatQalo',
+      'chatWhoseAreYou ',
+      'someOtherKey',
+    ]) {
+      expect(
+        registerFailures(<String, String>{k: colloquial}),
+        isNotEmpty,
+        reason:
+            'scenario: synthetic map; expected non-exempt key "$k" with a '
+            'colloquial value to fail, it passed',
+      );
+    }
+    // The five exempt keys must exist in the shipped ARB.
+    final ar = _messages(_arabicFile());
+    for (final k in dialectKeys) {
+      expect(
+        ar.containsKey(k),
+        isTrue,
+        reason: 'scenario: exempt key $k is not in ${_arabicFile().path}',
+      );
+    }
   });
 
   // Case 3 (key parity) is skipped on purpose: arb_placeholder_parity_test.dart
