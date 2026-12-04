@@ -40,6 +40,30 @@ const double _kMinCardHeight = 380;
 Future<bool> _launchExternal(Uri url) =>
     launchUrl(url, mode: LaunchMode.externalApplication);
 
+/// Opens the app's Google Play page: the Play Store app first, the web
+/// listing when nothing handles `market:` (section 27 rule 6). The update
+/// card and the home banner (section 40 rule 5) both call this. A null
+/// [launcher] means `url_launcher`.
+Future<void> openUpdateStore([UpdateLauncher? launcher]) async {
+  final UpdateLauncher open = launcher ?? _launchExternal;
+  bool opened;
+  try {
+    opened = await open(kUpdateMarketUri);
+  } catch (_) {
+    // A phone with no handler for market: reports it as false or as a
+    // platform error, and both mean the same thing here: use the web page.
+    opened = false;
+  }
+  if (!opened) {
+    try {
+      await open(kUpdateWebUri);
+    } catch (_) {
+      // Nothing opens a web page either, whatever the reason. The caller
+      // keeps its button, so the player can tap again.
+    }
+  }
+}
+
 class UpdateRequiredView extends StatefulWidget {
   const UpdateRequiredView({super.key, required this.onHome, this.launcher});
 
@@ -58,30 +82,13 @@ class _UpdateRequiredViewState extends State<UpdateRequiredView> {
   /// True while an open is in flight, so a double tap opens the store once.
   bool _opening = false;
 
-  UpdateLauncher get _launcher => widget.launcher ?? _launchExternal;
-
   Future<void> _openStore() async {
     if (_opening) {
       return;
     }
     _opening = true;
     try {
-      bool opened;
-      try {
-        opened = await _launcher(kUpdateMarketUri);
-      } catch (_) {
-        // A phone with no handler for market: reports it as false or as a
-        // platform error, and both mean the same thing here: use the web page.
-        opened = false;
-      }
-      if (!opened) {
-        try {
-          await _launcher(kUpdateWebUri);
-        } catch (_) {
-          // Nothing opens a web page either, whatever the reason. The card
-          // stays as it is, with its button, so the player can tap again.
-        }
-      }
+      await openUpdateStore(widget.launcher);
     } finally {
       _opening = false;
     }
