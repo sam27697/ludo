@@ -1109,7 +1109,8 @@ class _LudoBoardState extends State<LudoBoard> {
     // queued before it, have landed.
     if (diffs.length == 1 &&
         diffs.single.oldP >= 0 &&
-        diffs.single.newP == -1) {
+        diffs.single.newP == -1 &&
+        diffs.single.seat != widget.mySeat) {
       final _TokenDiff victim = diffs.single;
       _enqueueOrStart(
         _Move(
@@ -1241,7 +1242,7 @@ class _LudoBoardState extends State<LudoBoard> {
     final Duration base = reduced
         ? kTokenStepDurationReduced
         : kTokenStepDuration;
-    final Duration stepDuration = _queue.isNotEmpty
+    final Duration stepDuration = _queue.any((_Move m) => !m.captureOnly)
         ? Duration(microseconds: base.inMicroseconds ~/ 2)
         : base;
     _stepTimer = Timer(stepDuration, () => _onStepElapsed(move));

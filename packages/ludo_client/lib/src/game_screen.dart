@@ -409,6 +409,14 @@ class _GameScreenState extends State<GameScreen> {
   // truth shows the token off `from` or the turn is no longer `k`.
   ({int token, int from, int to, int k})? _localWalk;
 
+  // C-742: the same walk as seen by the landing cues. `landed` flips when the
+  // board reports the local walk's last step, so a `moved` that comes in
+  // after it can play its landing cues on the frame instead of waiting for a
+  // landing that will not come again. Not cleared when truth arrives (that
+  // is what it is for); cleared by the `moved` it answers, a newer walk or
+  // a snap.
+  ({int token, int to, bool landed})? _ownWalkLanding;
+
   // The die's "waiting for my roll result" state. Set together with the
   // turn.k a rolling tap was sent under; cleared when the snapshot shows my
   // seat with a later k and a non-null value (the roll landed), when the
@@ -1229,6 +1237,30 @@ class _GameScreenState extends State<GameScreen> {
       _clearSafeCue();
     } else {
       _considerSafeCue(frame);
+    }
+    _landOwnWalkedMove(frame);
+  }
+
+  /// C-742: a `moved` of my own token whose local walk already landed on the
+  /// frame's `to`. The board has nothing left to walk, so no landing will be
+  /// reported for it: the landing is taken here, on the frame, which plays the
+  /// held landing cues, starts the gloat and the capture flight wait.
+  void _landOwnWalkedMove(Frame frame) {
+    if (frame.type != 'moved') {
+      return;
+    }
+    final own = _ownWalkLanding;
+    final int? seat = _intAt(frame.data, 'seat');
+    final int? token = _intAt(frame.data, 'token');
+    if (own == null ||
+        seat == null ||
+        seat != widget.controller.seat ||
+        token != own.token) {
+      return;
+    }
+    _ownWalkLanding = null;
+    if (own.landed && _intAt(frame.data, 'to') == own.to) {
+      _onBoardMoveLanded(seat, own.token);
     }
   }
 
@@ -2255,6 +2287,13 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   void _onBoardMoveLanded(int seat, int token) {
+    final own = _ownWalkLanding;
+    if (own != null &&
+        own.token == token &&
+        seat == widget.controller.seat &&
+        !own.landed) {
+      _ownWalkLanding = (token: own.token, to: own.to, landed: true);
+    }
     _markLegLanded(seat, token);
     _maybeStartAutoMoveAfterWalk(seat, token);
     if (_travelCount > 0) {
@@ -2284,6 +2323,7 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   void _onBoardTravelReset() {
+    _ownWalkLanding = null;
     _travelCount = 0;
     _safeCueLandingsToIgnore = 0;
     // C-657: a snap draws every token at truth at once, so no flight is
@@ -5320,6 +5360,7 @@ class _GameScreenState extends State<GameScreen> {
   /// predicted when the face is not known or the step would pass home.
   void _startLocalWalk(int token, int k, int? face, TurnState turn) {
     _localWalk = null;
+    _ownWalkLanding = null;
     final int? spent =
         face ?? (turn.queue.length == 1 ? turn.queue.first : null);
     final RoomSnapshot? room = widget.controller.room;
@@ -5337,6 +5378,7 @@ class _GameScreenState extends State<GameScreen> {
         return;
       }
       _localWalk = (token: token, from: from, to: to, k: k);
+      _ownWalkLanding = (token: token, to: to, landed: false);
       return;
     }
   }
