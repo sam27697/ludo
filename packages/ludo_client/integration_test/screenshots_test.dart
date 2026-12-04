@@ -134,12 +134,12 @@
 //   206-room-closed-{en,ar}.png  the room-closed card after room_closed
 //                             with reason lobby_timeout
 //   207-lobby-closing-host-large-{en,ar}.png  202 at system text scale 1.6
-//   208-home-update-banner-en.png  order 744t, the X247 update floor: home,
+//   213-home-update-banner-en.png  order 744t, the X247 update floor: home,
 //                             English, the server floor 610 and this build
 //                             603 given by fakes: the banner first, Create,
 //                             Join and Rejoin disabled
-//   209-home-update-banner-ar.png  the same home in Arabic
-//   210-home-update-banner-ar-2x.png  the same home in Arabic at system text
+//   214-home-update-banner-ar.png  the same home in Arabic
+//   215-home-update-banner-ar-2x.png  the same home in Arabic at system text
 //                             scale 2.0
 //   (114 stays unused: dropped in run 124, a 360 x 640 surface hung the
 //   emulator. 117, the lobby closed card with no room held, is not built:
@@ -7565,29 +7565,29 @@ void main() {
   // ==========================================================================
   // 208-210: order 744t, the update floor banner of section 40 on home.
   // ==========================================================================
-  testWidgets('capture 208-home-update-banner-en', (tester) async {
+  testWidgets('capture 213-home-update-banner-en', (tester) async {
     await _shootHomeUpdateBanner(
       tester,
       binding,
-      shotName: '208-home-update-banner-en',
+      shotName: '213-home-update-banner-en',
       locale: const Locale('en'),
     );
   });
 
-  testWidgets('capture 209-home-update-banner-ar', (tester) async {
+  testWidgets('capture 214-home-update-banner-ar', (tester) async {
     await _shootHomeUpdateBanner(
       tester,
       binding,
-      shotName: '209-home-update-banner-ar',
+      shotName: '214-home-update-banner-ar',
       locale: const Locale('ar'),
     );
   });
 
-  testWidgets('capture 210-home-update-banner-ar-2x', (tester) async {
+  testWidgets('capture 215-home-update-banner-ar-2x', (tester) async {
     await _shootHomeUpdateBanner(
       tester,
       binding,
-      shotName: '210-home-update-banner-ar-2x',
+      shotName: '215-home-update-banner-ar-2x',
       locale: const Locale('ar'),
       textScale: 2.0,
     );
