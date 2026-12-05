@@ -77,9 +77,9 @@ const String _seatPrefsKey = 'session.seat';
 const String _savedAtPrefsKey = 'session.seatSavedAt';
 
 const String _enGameGone = 'That game has ended.';
-const String _arGameGone = 'انتهت تلك اللعبة.';
+const String _arGameGone = 'هاللعبة خلصت.';
 const String _enBackHome = 'Back to home';
-const String _arBackHome = 'العودة إلى الرئيسية';
+const String _arBackHome = 'رجوع للرئيسية';
 
 int _serverIdSeq = 0;
 String _nextServerId() {

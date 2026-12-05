@@ -915,7 +915,7 @@ void main() {
   group('case 5 (D4): the banner says the token will move by itself', () {
     for (final (String code, String expected) in const <(String, String)>[
       ('en', 'Only one move. Playing it for you.'),
-      ('ar', 'حركة وحيدة. سنلعبها عنك.'),
+      ('ar', 'في حركة وحدة بس. رح نلعبها عنك.'),
     ]) {
       testWidgets(
         '$code: during the visible hold the banner is exactly the new '
@@ -1057,7 +1057,7 @@ void main() {
     const List<double> scales = <double>[1.0, 1.3, 2.0];
     const Map<String, String> expected = <String, String>{
       'en': 'Only one move. Playing it for you.',
-      'ar': 'حركة وحيدة. سنلعبها عنك.',
+      'ar': 'في حركة وحدة بس. رح نلعبها عنك.',
     };
 
     for (final Size size in sizes) {
@@ -1154,7 +1154,7 @@ void main() {
       'announces gameTokenButton', () {
     for (final (String code, String expectedArm) in const <(String, String)>[
       ('en', 'Only one move. Token 1 moves by itself.'),
-      ('ar', 'حركة وحيدة. القطعة 1 ستتحرك وحدها.'),
+      ('ar', 'في حركة وحدة. القطعة 1 رح تتحرك لحالها.'),
     ]) {
       testWidgets(
         '$code: arming announces the new string once; the send announces '

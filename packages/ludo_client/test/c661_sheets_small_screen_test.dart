@@ -195,16 +195,16 @@ const Map<String, List<Rect>> _baseline = <String, List<Rect>>{
     Rect.fromLTRB(93.54, 234.00, 266.46, 458.00),
   ],
   'connection lost card|ar': <Rect>[
-    Rect.fromLTRB(114.39, 329.50, 245.61, 387.50),
-    Rect.fromLTRB(94.39, 228.50, 265.61, 463.50),
+    Rect.fromLTRB(108.64, 329.50, 251.36, 387.50),
+    Rect.fromLTRB(88.64, 228.50, 271.36, 463.50),
   ],
   'seat moved card|en': <Rect>[
     Rect.fromLTRB(136.24, 374.00, 223.76, 422.00),
     Rect.fromLTRB(20.00, 250.00, 340.00, 442.00),
   ],
   'seat moved card|ar': <Rect>[
-    Rect.fromLTRB(137.53, 357.50, 222.47, 415.50),
-    Rect.fromLTRB(71.54, 256.50, 288.46, 435.50),
+    Rect.fromLTRB(144.61, 357.50, 215.39, 415.50),
+    Rect.fromLTRB(77.91, 256.50, 282.09, 435.50),
   ],
 };
 

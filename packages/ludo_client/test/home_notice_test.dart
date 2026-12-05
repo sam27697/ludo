@@ -803,10 +803,10 @@ void main() {
         final String label = _spokenName(tester);
         expect(
           label,
-          contains('إغلاق'),
+          contains('سكّر'),
           reason:
               '$scenario: the dismiss control label is "$label"; the '
-              'contract names homeNoticeDismiss, ar "إغلاق"',
+              'contract names homeNoticeDismiss, ar "سكّر"',
         );
       });
     } finally {

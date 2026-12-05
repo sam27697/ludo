@@ -872,7 +872,7 @@ void main() {
 
         final AppLocalizations loc = _locOf(tester);
         expect(loc.boardSafeSquareCue, 'مربع آمن');
-        expect(loc.boardSafePairCue, 'قطعتان آمنتان');
+        expect(loc.boardSafePairCue, 'قطعتين آمنتين');
 
         // 1. Top row of the viewed board: token 0 moves 23 -> 26 (safe square).
         await _pushMovedAndNextTurn(

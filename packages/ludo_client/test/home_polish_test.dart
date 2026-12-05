@@ -57,7 +57,7 @@ const Key _shotKey = Key('home-polish-shot');
 const String _taglineEn =
     'Every roll can be checked: independent random rolls, open source code.';
 const String _taglineAr =
-    'كل رمية يمكن التحقق منها: رميات عشوائية مستقلة وكود مفتوح المصدر.';
+    'كل رمية قابلة للتحقق: رميات عشوائية مستقلة وكود مفتوح المصدر.';
 
 const Locale _en = Locale('en');
 const Locale _ar = Locale('ar');

@@ -36,7 +36,7 @@ import '../test/net/fake_transport.dart';
 import 'support/offline_seams.dart';
 
 const String _enMoved = 'Your seat moved to another phone.';
-const String _arMoved = 'انتقل مقعدك إلى هاتف آخر.';
+const String _arMoved = 'مقعدك انتقل لتلفون تاني.';
 
 const String _testUrl = 'wss://c547-device.invalid/ws';
 const String _code = 'K7M2QP';

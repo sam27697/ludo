@@ -40,8 +40,8 @@ import 'support/roll_tray_harness.dart';
 
 const String _needSixEn = 'You need a 6 to come out';
 const String _needExactEn = 'Home needs an exact roll';
-const String _needSixAr = 'تحتاج 6 لإخراج قطعة';
-const String _needExactAr = 'تحتاج الرقم بالضبط للبيت';
+const String _needSixAr = 'بدك 6 لتطلّع قطعة';
+const String _needExactAr = 'بدك الرقم بالضبط للبيت';
 
 enum _Reason { needSix, needExact, plain }
 

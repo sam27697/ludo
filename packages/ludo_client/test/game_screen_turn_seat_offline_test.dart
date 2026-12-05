@@ -713,8 +713,8 @@ void main() {
   // its own locale's ARB entry actually specifies. A hardcoded English
   // literal shipped in place of an ARB lookup would still render
   // "Cy is offline" under Locale('ar') while that tree's own
-  // loc.gameSeatOffline('Cy') resolves app_ar.arb's "انقطع اتصال {name}"
-  // to "انقطع اتصال Cy", and P6ar's equality assertion fails on exactly
+  // loc.gameSeatOffline('Cy') resolves app_ar.arb's "{name} انقطع اتصاله"
+  // to "Cy انقطع اتصاله", and P6ar's equality assertion fails on exactly
   // that mismatch. Split into two cases (rather than the single
   // two-mount case this order returned once) because GameScreen has no
   // didUpdateWidget: a second tester.pumpWidget inside one body updates
@@ -807,7 +807,7 @@ void main() {
             'hardcoded English literal shipped in place of an ARB lookup '
             'would render "Cy is offline" here while this tree\'s own '
             'loc.gameSeatOffline(\'Cy\') resolves app_ar.arb\'s '
-            '"انقطع اتصال {name}" to "${loc.gameSeatOffline('Cy')}", so '
+            '"{name} انقطع اتصاله" to "${loc.gameSeatOffline('Cy')}", so '
             'this is exactly the mismatch that catches it; got "$arText"',
       );
     },

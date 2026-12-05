@@ -25,7 +25,7 @@
 // loc.seatYou does not exist on this base (no AppLocalizations member of
 // that name was generated here) even though C-257 rule 1 names it as the
 // youLabel to pass; this file does not call it, and compares the chip's own
-// "You" tag against the plain literals "You" and "أنت" instead, exactly
+// "You" tag against the plain literals "You" and "إنت" instead, exactly
 // as this order's own text asks, rather than against a getter that would
 // fail to compile.
 //
@@ -415,7 +415,7 @@ void main() {
     );
 
     // Kills: a youLabel hardcoded to the English word regardless of locale.
-    testWidgets('under Locale(ar), board-seat-you reads the Arabic "أنت"', (
+    testWidgets('under Locale(ar), board-seat-you reads the Arabic "إنت"', (
       tester,
     ) async {
       await _connectAndMount(
@@ -435,9 +435,9 @@ void main() {
       final Text youText = tester.widget<Text>(find.byKey(_youKey));
       expect(
         youText.data,
-        'أنت',
+        'إنت',
         reason:
-            'board-seat-you must read the literal Arabic "أنت" under '
+            'board-seat-you must read the literal Arabic "إنت" under '
             'Locale(ar) (loc.seatYou does not exist on this base, see '
             'this file\'s header); got "${youText.data}"',
       );

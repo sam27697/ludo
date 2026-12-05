@@ -61,7 +61,7 @@ const Locale _ar = Locale('ar');
 
 // The two texts D1 fixes for gameYourTurnTimeUp.
 const String _timeUpLineEn = 'Time is up. Playing for you.';
-const String _timeUpLineAr = 'انتهى الوقت. نلعب عنك.';
+const String _timeUpLineAr = 'خلص الوقت. عم نلعب عنك.';
 
 String _timeUpLineFor(Locale l) =>
     l.languageCode == 'ar' ? _timeUpLineAr : _timeUpLineEn;

@@ -298,19 +298,19 @@ Future<RoomController> _playingController(
 
 AppLocalizations _locFor(Locale l) => lookupAppLocalizations(l);
 
-const String _arHome = 'في البيت';
+const String _arHome = 'بالبيت';
 
 // gameTurnCountdown, per count: the "=0", "=1", "=2", few (3-10) and other
 // (11+, including 100) branches.
 const Map<int, String> _arCountdown = <int, String>{
-  0: 'انتهى الوقت',
-  1: 'بقيت ثانية واحدة',
-  2: 'بقيت ثانيتان',
-  3: 'بقيت 3 ثوانٍ',
-  10: 'بقيت 10 ثوانٍ',
-  11: 'بقيت 11 ثانية',
-  45: 'بقيت 45 ثانية',
-  100: 'بقيت 100 ثانية',
+  0: 'خلص الوقت',
+  1: 'باقي ثانية',
+  2: 'باقي ثانيتين',
+  3: 'باقي 3 ثواني',
+  10: 'باقي 10 ثواني',
+  11: 'باقي 11 ثانية',
+  45: 'باقي 45 ثانية',
+  100: 'باقي 100 ثانية',
 };
 
 // Run 130 RESPEC: C-325 rule 4 stands. The stat tile is a scoreboard
@@ -1248,7 +1248,7 @@ void main() {
   // ===========================================================================
   group('C-565 8: the Arabic countdown semantics', () {
     testWidgets(
-      'C-565 8: ar: from 10 s down, 3-10 s say ثوانٍ and 2 s says ثانيتان',
+      'C-565 8: ar: from 10 s down, 3-10 s say ثواني and 2 s says ثانيتين',
       (WidgetTester tester) async {
         const String scenario =
             'createRoom seat 0 of 2, PLAYING, await_roll, deadline_ms 10000, '
@@ -1296,7 +1296,7 @@ void main() {
             final String? got = label();
             expect(
               got,
-              left >= 3 ? 'بقيت $left ثوانٍ' : _arCountdown[left],
+              left >= 3 ? 'باقي $left ثواني' : _arCountdown[left],
               reason:
                   'D4: the countdown label at $left s must be the D4 text. '
                   'Seen "$got". Scenario: $scenario',
@@ -1304,17 +1304,17 @@ void main() {
             if (left >= 3) {
               expect(
                 got,
-                contains('ثوانٍ'),
+                contains('ثواني'),
                 reason:
-                    'D4: at $left s (3-10) the label must contain ثوانٍ. '
+                    'D4: at $left s (3-10) the label must contain ثواني. '
                     'Seen "$got". Scenario: $scenario',
               );
             } else {
               expect(
                 got,
-                contains('ثانيتان'),
+                contains('ثانيتين'),
                 reason:
-                    'D4: at 2 s the label must contain ثانيتان. Seen '
+                    'D4: at 2 s the label must contain ثانيتين. Seen '
                     '"$got". Scenario: $scenario',
               );
             }
@@ -1368,9 +1368,9 @@ void main() {
           );
           expect(
             label(),
-            isNot(contains('ثوانٍ')),
+            isNot(contains('ثواني')),
             reason:
-                'D4: 12 s takes the "other" noun, not ثوانٍ. Seen '
+                'D4: 12 s takes the "other" noun, not ثواني. Seen '
                 '"${label()}". $scenario',
           );
           await tester.pump(const Duration(seconds: 1));

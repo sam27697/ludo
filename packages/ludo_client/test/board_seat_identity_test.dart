@@ -1175,7 +1175,7 @@ void main() {
       'RTL and the tag reads the given Arabic string',
       (tester) async {
         const String arabicName = 'سامر';
-        const String arabicYou = 'أنت';
+        const String arabicYou = 'إنت';
 
         await tester.pumpWidget(
           _fixedHarness(

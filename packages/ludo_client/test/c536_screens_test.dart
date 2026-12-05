@@ -64,7 +64,7 @@ class _Lang {
 
 const List<_Lang> _langs = <_Lang>[
   _Lang('en', 'Player', 'You'),
-  _Lang('ar', 'لاعب', 'أنت'),
+  _Lang('ar', 'لاعب', 'إنت'),
 ];
 
 /// [base] for the first holder, "[base] [n]" with n drawn by the framework's
@@ -338,16 +338,16 @@ void _expectChip(EndGame g, int seat, String label) {
   );
 }
 
-/// The words an end card title wears: "{name} took this one" / "فاز {name}
+/// The words an end card title wears: "{name} took this one" / "{name} فاز
 /// هذه المرة", typed from the existing strings.
 String _tookThisOne(_Lang lang, String name) =>
-    lang.tag == 'ar' ? 'فاز $name هذه المرة' : '$name took this one';
+    lang.tag == 'ar' ? '$name فاز هالمرة' : '$name took this one';
 
 String _wantsAgain(_Lang lang, String name) =>
-    lang.tag == 'ar' ? 'دعوة من $name لجولة أخرى' : '$name wants to play again';
+    lang.tag == 'ar' ? '$name بدو جولة تانية' : '$name wants to play again';
 
 String _wins(_Lang lang, String name) =>
-    lang.tag == 'ar' ? 'فاز $name' : '$name wins';
+    lang.tag == 'ar' ? '$name فاز' : '$name wins';
 
 void main() {
   // Section 32 item 6: a typed-code join waits for the install id. A launched

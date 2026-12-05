@@ -107,17 +107,17 @@ const String _enHostClosed =
     'Your room closed while you were away. Create a new one and send the new '
     'link.';
 const String _arHostClosed =
-    'أُغلقت غرفتك أثناء غيابك. أنشئ غرفة جديدة وأرسل الرابط الجديد.';
+    'انسكّرت غرفتك وإنت غايب. افتح غرفة جديدة وابعت الرابط الجديد.';
 const String _enGuestClosed =
     'That room closed while you were away. Ask your friend for a new link.';
 const String _arGuestClosed =
-    'أُغلقت الغرفة أثناء غيابك. اطلب من صديقك رابطاً جديداً.';
+    'انسكّرت الغرفة وإنت غايب. اطلب من صاحبك رابط جديد.';
 const String _enGameGone = 'That game has ended.';
-const String _arGameGone = 'انتهت تلك اللعبة.';
+const String _arGameGone = 'هاللعبة خلصت.';
 const String _enRoomStarted = 'That room is no longer taking players.';
-const String _arRoomStarted = 'هذه الغرفة لم تعد تستقبل لاعبين.';
+const String _arRoomStarted = 'هالغرفة ما عادت تقبل لاعبين.';
 const String _enBackHome = 'Back to home';
-const String _arBackHome = 'العودة إلى الرئيسية';
+const String _arBackHome = 'رجوع للرئيسية';
 const String _serverEnglish = 'seat token does not match a live seat';
 
 int _serverIdSeq = 0;

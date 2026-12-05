@@ -68,11 +68,11 @@ const Map<int, String> _names = <int, String>{
 // --- D4, as literals --------------------------------------------------------
 
 String _noMoveOtherEn(String name) => '$name: no move with this roll';
-String _noMoveOtherAr(String name) => '$name: لا حركة بهذه الرمية';
+String _noMoveOtherAr(String name) => '$name: ما في حركة بهالرمية';
 String _threeSixesOtherEn(String name) =>
     '$name: three sixes in a row. Turn over.';
 String _threeSixesOtherAr(String name) =>
-    '$name: ثلاث ستّات متتالية. انتهى الدور.';
+    '$name: تلات ستّات ورا بعض. خلص الدور.';
 
 String _noMoveOther(Locale locale, String name) =>
     locale.languageCode == 'ar' ? _noMoveOtherAr(name) : _noMoveOtherEn(name);
@@ -356,7 +356,7 @@ Future<void> _earlierThrowThenDead(
 bool _isDeadLine(String m) =>
     m.contains('no move with this roll') ||
     m.contains('three sixes in a row') ||
-    m.contains('لا حركة بهذه الرمية') ||
+    m.contains('ما في حركة بهالرمية') ||
     m.contains('ثلاث ستّات');
 
 List<String> _deadLines(_Announcements said) => <String>[
@@ -1029,7 +1029,7 @@ void main() {
                 if (m != line &&
                     (m.contains('no move with this roll') ||
                         m.contains('three sixes in a row') ||
-                        m.contains('لا حركة بهذه الرمية') ||
+                        m.contains('ما في حركة بهالرمية') ||
                         m.contains('ثلاث ستّات')))
                   m,
             ];

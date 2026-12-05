@@ -38,8 +38,7 @@ const Key _lostKey = Key('game-screen-connection-lost');
 const Key _reconnectingKey = Key('game-screen-reconnecting');
 
 const String _slowEn = 'Taking longer than usual. Check your internet.';
-const String _slowAr =
-    'يستغرق الأمر وقتاً أطول من المعتاد. تحقّق من اتصال الإنترنت.';
+const String _slowAr = 'الموضوع عم ياخد وقت أكتر من العادة. تأكد من الإنترنت.';
 
 int _serverIdSeq = 0;
 

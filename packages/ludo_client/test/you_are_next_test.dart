@@ -41,10 +41,10 @@ import 'support/roll_tray_harness.dart';
 // --- the texts the contract fixes, verbatim ---------------------------------
 
 const String _afterEn = "You're next, after Bob";
-const String _afterAr = 'أنت التالي بعد Bob';
+const String _afterAr = 'إنت الجاي بعد Bob';
 const String _goesAgainEn = "You're next. Bob goes again";
 const String _announceEn = "You're next";
-const String _announceAr = 'أنت التالي';
+const String _announceAr = 'إنت الجاي';
 
 const Locale _en = Locale('en');
 const Locale _ar = Locale('ar');
@@ -616,7 +616,7 @@ void main() {
       t.expectBanner("after Bob's six", t.loc.gameYouAreNextGoesAgain('Bob'));
       expect(
         t.loc.gameYouAreNextGoesAgain('Bob'),
-        'أنت التالي. دور Bob مجددًا',
+        'إنت الجاي. دور Bob كمان مرة',
         reason: t.why('the literal Arabic goes-again line'),
       );
     } finally {
@@ -1688,7 +1688,7 @@ void main() {
       );
       expect(
         t.banner,
-        contains('أنت'),
+        contains('إنت'),
         reason: t.why('the line is the Arabic one'),
       );
     } finally {

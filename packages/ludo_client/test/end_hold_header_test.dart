@@ -360,7 +360,7 @@ void main() {
   );
 
   testWidgets(
-    'ar, local seat wins: during the end hold the banner is انتهت اللعبة '
+    'ar, local seat wins: during the end hold the banner is خلصت اللعبة '
     'and nothing contains بانتظار',
     (tester) async {
       final List<Map<String, Object?>> seats = <Map<String, Object?>>[
@@ -386,7 +386,7 @@ void main() {
         await _pushGameOver(tester, transport, winner: 0, seq: 3);
         _expectHoldBanner(
           tester,
-          bannerText: 'انتهت اللعبة',
+          bannerText: 'خلصت اللعبة',
           absentFragment: 'بانتظار',
           label: 'ar local win',
         );

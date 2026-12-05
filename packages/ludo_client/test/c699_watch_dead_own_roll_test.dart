@@ -40,11 +40,11 @@ const List<int> _yard = <int>[-1, -1, -1, -1];
 const List<Locale> _locales = <Locale>[Locale('en'), Locale('ar')];
 
 String _noMoveOther(Locale locale) => locale.languageCode == 'ar'
-    ? 'Karim: لا حركة بهذه الرمية'
+    ? 'Karim: ما في حركة بهالرمية'
     : 'Karim: no move with this roll';
 
 String _threeSixesOther(Locale locale) => locale.languageCode == 'ar'
-    ? 'Karim: ثلاث ستّات متتالية. انتهى الدور.'
+    ? 'Karim: تلات ستّات ورا بعض. خلص الدور.'
     : 'Karim: three sixes in a row. Turn over.';
 
 class _Scn {

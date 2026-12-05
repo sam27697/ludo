@@ -448,13 +448,13 @@ void main() {
             expect(loc.endStatRolls(0), 'الرميات');
             expect(loc.endStatSixes(0), 'الستّات');
             expect(loc.endStatCaptures(0), 'الضربات');
-            expect(loc.endStatHome(0), 'في البيت');
+            expect(loc.endStatHome(0), 'بالبيت');
             return;
           }
           await expectTileWord(tester, 'end-card-stat-rolls', 'الرميات');
           await expectTileWord(tester, 'end-card-stat-sixes', 'الستّات');
           await expectTileWord(tester, 'end-card-stat-captures', 'الضربات');
-          await expectTileWord(tester, 'end-card-stat-home', 'في البيت');
+          await expectTileWord(tester, 'end-card-stat-home', 'بالبيت');
         },
       );
     }

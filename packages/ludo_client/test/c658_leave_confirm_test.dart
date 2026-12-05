@@ -59,21 +59,21 @@ const String _ruleset = '2026-11';
 /// lib/l10n/app_en.arb and app_ar.arb, the keys this contract leaves alone.
 const Map<String, String> _title = <String, String>{
   'en': 'Leave the game?',
-  'ar': 'مغادرة اللعبة؟',
+  'ar': 'بدك تطلع من اللعبة؟',
 };
 const Map<String, String> _stay = <String, String>{
   'en': 'Keep playing',
-  'ar': 'تابع اللعب',
+  'ar': 'كمّل اللعب',
 };
 const Map<String, String> _leave = <String, String>{
   'en': 'Leave',
-  'ar': 'مغادرة',
+  'ar': 'اطلع',
 };
 
 /// gameLeaveConfirmBody as it is today (L2: byte-identical).
 const Map<String, String> _bodyOld = <String, String>{
   'en': 'Your tokens stay on the board and the timer plays your turns.',
-  'ar': 'تبقى قطعك على اللوحة ويلعب المؤقت أدوارك.',
+  'ar': 'قطعك بتضل عاللوحة والمؤقت بيلعب أدوارك.',
 };
 
 /// gameLeaveConfirmBodyOut (L1).
@@ -81,13 +81,13 @@ const Map<String, String> _bodyOut = <String, String>{
   'en':
       'You will be out of this game for good, and your pieces still in play '
       'leave the board.',
-  'ar': 'ستخرج من هذه اللعبة نهائيًا، وتُزال قطعك التي لم تصل من اللوحة.',
+  'ar': 'رح تطلع من هاللعبة نهائياً، وقطعك اللي ما وصلت بتنشال عن اللوحة.',
 };
 
 /// gameLeaveConfirmBodyWatching (L3).
 const Map<String, String> _bodyWatching = <String, String>{
   'en': 'The game goes on without you.',
-  'ar': 'تستمر اللعبة بدونك.',
+  'ar': 'اللعبة بتكمل بلاك.',
 };
 
 // --- wire frames, shaped as PROTOCOL 28 sends them -------------------------------

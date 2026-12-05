@@ -88,16 +88,14 @@ const Duration _kStale = Duration(minutes: 61);
 // getters do not exist on main, so these literals are what keeps the file
 // compiling there.
 const String _enGone = 'That game has ended.';
-const String _arGone = 'انتهت تلك اللعبة.';
+const String _arGone = 'هاللعبة خلصت.';
 const String _enRemoved = 'The next game started without you';
 const String _enLinkGone =
     'This game is no longer open. Ask your friend for a new link.';
-const String _arLinkGone =
-    'هذه اللعبة لم تعد مفتوحة. اطلب من صديقك رابطاً جديداً.';
+const String _arLinkGone = 'هاللعبة ما عادت مفتوحة. اطلب من صاحبك رابط جديد.';
 const String _enNoSuchRoom =
     'That room does not exist. Check the code and try again.';
-const String _arNoSuchRoom =
-    'هذه الغرفة غير موجودة. تحقق من الرمز وحاول مرة أخرى.';
+const String _arNoSuchRoom = 'ما في غرفة هيك. تأكد من الكود وجرّب مرة تانية.';
 
 int _serverIdSeq = 0;
 String _nextServerId() {

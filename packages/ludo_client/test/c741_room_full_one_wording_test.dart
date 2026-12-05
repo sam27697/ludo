@@ -73,7 +73,7 @@ void main() {
     );
     expect(
       lookupAppLocalizations(const Locale('ar')).knockOutcomeFull,
-      'الغرفة ممتلئة',
+      'الغرفة ملانة',
       reason: 'ar wording chosen in order 741 (as pinned by 735p). $_repro',
     );
   });

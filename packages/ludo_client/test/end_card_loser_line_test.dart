@@ -37,14 +37,14 @@ const Key _loseLineKey = Key('end-card-lose-line');
 const Size _phoneSize = Size(360, 640);
 
 const String _enNudge = 'Good game. One more?';
-const String _arNudge = 'لعبة جيدة. جولة أخرى؟';
+const String _arNudge = 'لعبة حلوة. جولة تانية؟';
 const String _enNear1 = 'One square from home. One more?';
 const String _enNear7 = 'Only 7 squares from home. One more?';
 const String _enNear12 = 'Only 12 squares from home. One more?';
-const String _arNear1 = 'على بُعد مربع واحد من البيت. جولة أخرى؟';
-const String _arNear2 = 'على بُعد مربعين من البيت. جولة أخرى؟';
-const String _arNear7 = 'على بُعد 7 مربعات فقط من البيت. جولة أخرى؟';
-const String _arNear12 = 'على بُعد 12 مربعًا فقط من البيت. جولة أخرى؟';
+const String _arNear1 = 'باقيلك مربع واحد عالبيت. جولة تانية؟';
+const String _arNear2 = 'باقيلك مربعين عالبيت. جولة تانية؟';
+const String _arNear7 = 'باقيلك 7 مربعات بس عالبيت. جولة تانية؟';
+const String _arNear12 = 'باقيلك 12 مربع بس عالبيت. جولة تانية؟';
 
 Future<void> _loadAppFonts() async {
   TestWidgetsFlutterBinding.ensureInitialized();

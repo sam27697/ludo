@@ -210,7 +210,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('إنشاء غرفة'),
+      find.text('افتح غرفة'),
       findsOneWidget,
       reason: 'fixture is broken: locale toggle must have switched to Arabic',
     );
@@ -347,7 +347,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('إنشاء غرفة'),
+      find.text('افتح غرفة'),
       findsOneWidget,
       reason: 'fixture is broken: locale toggle must have switched to Arabic',
     );

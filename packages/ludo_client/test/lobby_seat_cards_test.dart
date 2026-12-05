@@ -30,7 +30,7 @@
 // lookup itself throws `NoSuchMethodError` at run time until C-254 adds
 // the getters, which is exactly the red this file is written to show.
 // Chosen over comparing against the bare literals ("Waiting for a friend" /
-// "بانتظار صديق" and "You" / "أنت") so this file keeps proving the right
+// "عم نستنى صاحب" and "You" / "إنت") so this file keeps proving the right
 // thing (the getter exists and reads the frame's own locale) once C-254
 // lands, rather than freezing today's wording.
 //
@@ -1048,7 +1048,7 @@ void main() {
   // are not longer: en "Blocks: on" (11 chars) vs "Blocks: off" (12,
   // +1), "Capture bonus: on" (18) vs "Capture bonus: off" (19, +1); ar
   // "الحواجز: مفعّلة" vs "الحواجز: معطّلة" and "مكافأة الأكل: مفعّلة" vs
-  // "مكافأة الأكل: معطّلة" are the same length letter-for-letter in both
+  // "مكافأة الأكل: مطفية" are the same length letter-for-letter in both
   // states (lib/l10n/app_ar.arb). The "off" strike itself
   // (`_RuleOffStrikePainter`) paints over the existing icon box and adds no
   // width. So the "on" cases already measure at or above the "off" width

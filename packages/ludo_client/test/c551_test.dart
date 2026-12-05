@@ -399,7 +399,7 @@ Future<String> _mountLine(
   final Text text = tester.widget<Text>(find.byKey(line.key));
   if (line == _hostShort) {
     return locale.languageCode == 'ar'
-        ? 'ننتظر انضمام أصدقائك'
+        ? 'عم نستنى أصحابك يفوتوا'
         : 'Waiting for friends to join';
   }
   if (line == _guestShort || line == _guestFull) {
@@ -528,7 +528,7 @@ void main() {
       final Map<String, dynamic> ar = readArb('app_ar.arb');
       expect(
         ar['endRematchStartReady'],
-        '{count, plural, =2{ابدأ بلاعبَين} other{ابدأ بـ {count} لاعبين}}',
+        '{count, plural, =2{بلّش بلاعبَين} other{بلّش بـ {count} لاعبين}}',
         reason:
             'C-551 D1: ar endRematchStartReady must be the ICU plural of the '
             'spec; got ${ar['endRematchStartReady']}',
@@ -571,17 +571,17 @@ void main() {
       );
       expect(
         ar.endRematchStartReady(2),
-        'ابدأ بلاعبَين',
+        'بلّش بلاعبَين',
         reason: 'C-551 D1: generated ar endRematchStartReady(2)',
       );
       expect(
         ar.endRematchStartReady(3),
-        'ابدأ بـ 3 لاعبين',
+        'بلّش بـ 3 لاعبين',
         reason: 'C-551 D1: generated ar endRematchStartReady(3)',
       );
       expect(
         ar.endRematchStartReady(4),
-        'ابدأ بـ 4 لاعبين',
+        'بلّش بـ 4 لاعبين',
         reason: 'C-551 D1: generated ar endRematchStartReady(4)',
       );
     });
@@ -609,14 +609,14 @@ void main() {
             const Locale('ar'),
             3,
             <int>[0, 1],
-            'ابدأ بلاعبَين',
+            'بلّش بلاعبَين',
           ),
           (
             'ar, 3 ready of 4',
             const Locale('ar'),
             4,
             <int>[0, 1, 2],
-            'ابدأ بـ 3 لاعبين',
+            'بلّش بـ 3 لاعبين',
           ),
         ];
     for (final (String, Locale, int, List<int>, String) c in cases) {

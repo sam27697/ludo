@@ -394,7 +394,7 @@ void main() {
   ) async {
     const Map<String, String> expected = <String, String>{
       'en': 'Capture bonus: off',
-      'ar': 'مكافأة الأكل: معطّلة',
+      'ar': 'مكافأة الأكل: مطفية',
     };
     for (final Locale locale in const <Locale>[Locale('en'), Locale('ar')]) {
       final AppLocalizations loc = await AppLocalizations.delegate.load(locale);

@@ -751,7 +751,7 @@ void main() {
   // --- L6 -------------------------------------------------------------
   group('L6: ar locale, 2 occupied of 4', () {
     testWidgets(
-      'the label is the =2 plural form "ابدأ بلاعبَين", under Directionality '
+      'the label is the =2 plural form "بلّش بلاعبَين", under Directionality '
       'rtl',
       (tester) async {
         final connector = _Connector();
@@ -794,7 +794,7 @@ void main() {
         final expected = loc.lobbyStartWithPresent(2);
         expect(
           expected,
-          'ابدأ بلاعبَين',
+          'بلّش بلاعبَين',
           reason:
               'L6 pins the exact ar =2 string from order 206\'s ARB table; '
               'got "$expected"',

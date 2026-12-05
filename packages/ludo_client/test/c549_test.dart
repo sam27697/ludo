@@ -92,10 +92,9 @@ const Key _resyncKey = Key('lobby-resync-button');
 
 // The contract's exact texts (D5).
 const String _slowEn = 'Taking longer than usual. Check your internet.';
-const String _slowAr =
-    'يستغرق الأمر وقتاً أطول من المعتاد. تحقّق من اتصال الإنترنت.';
+const String _slowAr = 'الموضوع عم ياخد وقت أكتر من العادة. تأكد من الإنترنت.';
 const String _catchEn = 'Updating the table...';
-const String _catchAr = 'جارٍ تحديث الطاولة...';
+const String _catchAr = 'عم نحدّث الطاولة...';
 
 const Locale _en = Locale('en');
 const Locale _ar = Locale('ar');

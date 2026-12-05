@@ -432,7 +432,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Create Room'), findsNothing);
-    expect(find.text('إنشاء غرفة'), findsOneWidget);
+    expect(find.text('افتح غرفة'), findsOneWidget);
   });
 
   group('the name field, order 080 rule 11', () {

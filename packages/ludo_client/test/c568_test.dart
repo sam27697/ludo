@@ -35,15 +35,15 @@ import 'support/roll_tray_harness.dart';
 // --- the texts the spec fixes, verbatim (Arabic copied from the spec file) -----
 
 const String _gameRollAgainSixEn = 'Six! Roll again.';
-const String _gameRollAgainSixAr = 'ستّة! ارمِ مرة أخرى.';
+const String _gameRollAgainSixAr = 'ستّة! ارمي كمان مرة.';
 const String _gameRollAgainCaptureEn = 'You captured. Roll again.';
-const String _gameRollAgainCaptureAr = 'ضربت قطعة. ارمِ مرة أخرى.';
+const String _gameRollAgainCaptureAr = 'ضربت قطعة. ارمي كمان مرة.';
 const String _gameRollAgainHomeEn = 'Token home. Roll again.';
-const String _gameRollAgainHomeAr = 'قطعة في البيت. ارمِ مرة أخرى.';
+const String _gameRollAgainHomeAr = 'قطعة وصلت عالبيت. ارمي كمان مرة.';
 const String _gameGoesAgainEn = '{name} goes again';
-const String _gameGoesAgainAr = 'دور {name} مجددًا';
+const String _gameGoesAgainAr = 'دور {name} كمان مرة';
 const String _gameNoMoveThreeSixesEn = 'Three sixes in a row. Turn over.';
-const String _gameNoMoveThreeSixesAr = 'ثلاث ستّات متتالية. انتهى الدور.';
+const String _gameNoMoveThreeSixesAr = 'تلات ستّات ورا بعض. خلص الدور.';
 
 const Locale _en = Locale('en');
 const Locale _ar = Locale('ar');

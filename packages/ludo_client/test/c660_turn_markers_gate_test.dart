@@ -1204,7 +1204,7 @@ void main() {
   // 4. M3 in Arabic: the contract's own words.
   // ============================================================================
   _case(
-    '4 arabic, case 1: the banner reads «أنت التالي بعد Bob» while shut and the '
+    '4 arabic, case 1: the banner reads «إنت الجاي بعد Bob» while shut and the '
     'Arabic roll line once open',
     (_G g) async {
       await _captureThenMyTurn(g);
@@ -1212,8 +1212,8 @@ void main() {
       await g.advanceSampled(100, 'to +100 ms');
       expect(
         g.banner,
-        contains('أنت التالي بعد'),
-        reason: g.why('+100 ms', 'the banner «أنت التالي بعد Bob» while shut'),
+        contains('إنت الجاي بعد'),
+        reason: g.why('+100 ms', 'the banner «إنت الجاي بعد Bob» while shut'),
       );
       expect(
         g.banner,
@@ -1223,8 +1223,8 @@ void main() {
       await g.advanceSampled(1100, 'to +1100 ms');
       expect(
         g.banner,
-        contains('أنت التالي بعد'),
-        reason: g.why('+1100 ms', 'the banner «أنت التالي بعد Bob» still'),
+        contains('إنت الجاي بعد'),
+        reason: g.why('+1100 ms', 'the banner «إنت الجاي بعد Bob» still'),
       );
       final int? at = await g.advanceUntilOpen(1700 + _frameMs, 'to 1700 ms');
       expect(
@@ -1234,10 +1234,10 @@ void main() {
       );
       expect(
         g.banner,
-        contains('دورك. ارمِ النرد.'),
+        contains('دورك. ارمي النرد.'),
         reason: g.why(
           'the opening',
-          'the Arabic roll line «دورك. ارمِ النرد.»',
+          'the Arabic roll line «دورك. ارمي النرد.»',
         ),
       );
     },

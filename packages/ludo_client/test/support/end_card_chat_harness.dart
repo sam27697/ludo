@@ -90,11 +90,11 @@ const List<String> kEndedReplies = <String>['good_game'];
 /// would prove nothing about the text.
 const List<(String, String, String)> kEndLines = <(String, String, String)>[
   ('hi', 'Hi all', 'مرحبا يا جماعة'),
-  ('lucky', 'So lucky!', 'يا له من حظ!'),
+  ('lucky', 'So lucky!', 'شو هالحظ!'),
   ('oops', 'Oops', 'أوبس'),
   ('ha_ha', 'Ha ha ha', 'هههههه'),
-  ('revenge', 'I\'ll get you back', 'سأردّها لك!'),
-  ('good_game', 'Good game', 'لعبة رائعة'),
+  ('revenge', 'I\'ll get you back', 'رح ردّلك ياها'),
+  ('good_game', 'Good game', 'لعبة حلوة'),
 ];
 
 String endLine(String id, {required bool ar}) {

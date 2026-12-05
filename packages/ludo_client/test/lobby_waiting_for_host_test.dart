@@ -45,7 +45,7 @@ const String _testUrl = 'wss://example.test/ws';
 
 // The host-starts-it literals, the en and ar texts of lobbyWaitingForHost.
 const String _kWaitingForHostEn = 'Waiting for the host to start the game';
-const String _kWaitingForHostAr = 'بانتظار المضيف لبدء اللعبة';
+const String _kWaitingForHostAr = 'عم نستنى المضيف يبلّش اللعبة';
 const String _kOldCountEn = 'Waiting for players';
 const String _kOldCountAr = 'بانتظار اللاعبين';
 

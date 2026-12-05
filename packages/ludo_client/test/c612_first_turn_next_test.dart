@@ -39,7 +39,7 @@ import 'support/roll_tray_harness.dart';
 // --- the texts the contract fixes, verbatim ---------------------------------
 
 const String _announceEn = "You're next";
-const String _announceAr = 'أنت التالي';
+const String _announceAr = 'إنت الجاي';
 
 const Locale _en = Locale('en');
 const Locale _ar = Locale('ar');

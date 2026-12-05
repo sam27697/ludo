@@ -49,9 +49,9 @@ const String _enBody =
     'Your tokens stay on the board and the timer plays your turns.';
 const String _enStay = 'Keep playing';
 
-const String _arTitle = 'مغادرة اللعبة؟';
-const String _arBody = 'تبقى قطعك على اللوحة ويلعب المؤقت أدوارك.';
-const String _arStay = 'تابع اللعب';
+const String _arTitle = 'بدك تطلع من اللعبة؟';
+const String _arBody = 'قطعك بتضل عاللوحة والمؤقت بيلعب أدوارك.';
+const String _arStay = 'كمّل اللعب';
 
 int _serverIdSeq = 0;
 String _nextServerId() {

@@ -2120,7 +2120,7 @@ void main() {
         expect(loc.localeName, 'ar', reason: 'fixture is broken');
         expect(
           loc.endRematchAsk('Sam'),
-          'دعوة من Sam لجولة أخرى',
+          'Sam بدو جولة تانية',
           reason:
               'endRematchAsk(name) under ar must be the contract\'s own '
               'wording; got "${loc.endRematchAsk('Sam')}"',
@@ -2167,7 +2167,7 @@ void main() {
         final AppLocalizations loc = _locOf(tester);
         expect(
           loc.endRematchWaiting,
-          'بانتظار الآخرين',
+          'عم نستنى الباقي',
           reason:
               'endRematchWaiting under ar must be the contract\'s own '
               'wording; got "${loc.endRematchWaiting}"',

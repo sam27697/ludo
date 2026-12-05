@@ -96,8 +96,8 @@ const String _expectedShareTextEn =
 /// The exact Arabic share line for code PLAY42, spelled out as a literal
 /// copied from app_ar.arb's lobbyShareText entry the same way.
 const String _expectedShareTextAr =
-    'تعال نلعب لودو! ادخل غرفتي من هذا الرابط: '
-    'https://ludo.provefair.app/r/PLAY42 أو اكتب الرمز PLAY42 في Ludo RNG.';
+    'تعا نلعب لودو! فوت عغرفتي من هالرابط: '
+    'https://ludo.provefair.app/r/PLAY42 أو اكتب الكود PLAY42 بـ Ludo RNG.';
 
 /// Doctrine P7's forbidden words, checked case-insensitively in both
 /// locales' share lines.

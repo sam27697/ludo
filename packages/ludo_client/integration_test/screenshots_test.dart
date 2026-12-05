@@ -2367,7 +2367,7 @@ void main() {
           'is false',
     );
 
-    const String expectedWaitingText = 'بانتظار المضيف لبدء اللعبة';
+    const String expectedWaitingText = 'عم نستنى المضيف يبلّش اللعبة';
     final Finder waitingFinder = find.byKey(const Key('lobby-waiting'));
     expect(
       waitingFinder,
@@ -8357,7 +8357,7 @@ void _expectLobbyHostStartWith(
         'nothing has tapped it, so _startWithPresentInFlight should still '
         'be false',
   );
-  const String expectedStartWithText = 'ابدأ بلاعبَين';
+  const String expectedStartWithText = 'بلّش بلاعبَين';
   final Text startWithText = startWithWidget.child! as Text;
   expect(
     startWithText.data,
@@ -8385,7 +8385,7 @@ void _expectLobbyHostStartWith(
         'must not exist either',
   );
 
-  const String expectedRuleCaptureBonusText = 'مكافأة الأكل: معطّلة';
+  const String expectedRuleCaptureBonusText = 'مكافأة الأكل: مطفية';
   final Text ruleCaptureBonusText = tester.widget<Text>(
     find.byKey(const Key('lobby-rule-capture-bonus')),
   );
@@ -16580,16 +16580,16 @@ const Map<String, String> _chatLinesEn = <String, String>{
 const Map<String, String> _chatLinesAr = <String, String>{
   'hi': 'مرحبا يا جماعة',
   'good_luck': 'بالتوفيق',
-  'your_move': 'هيا، دورك!',
-  'nice': 'أحسنت!',
-  'lucky': 'يا له من حظ!',
+  'your_move': 'يلا، دورك!',
+  'nice': 'حلوة منك',
+  'lucky': 'شو هالحظ!',
   'oops': 'أوبس',
   'ha_ha': 'هههههه',
-  'revenge': 'سأردّها لك!',
-  'coming': 'اهرب، أنا قادم!',
-  'back_home': 'إلى البيت يا بطل',
+  'revenge': 'رح ردّلك ياها',
+  'coming': 'اهرب، جايّك!',
+  'back_home': 'عالبيت يا حلو',
   'no_way': 'مستحيل!',
-  'good_game': 'لعبة رائعة',
+  'good_game': 'لعبة حلوة',
   'race_me': 'سبقيني لاحقك',
   'sparrow': 'عصفوور',
   'sakhnoo': 'سخنووو',
@@ -18608,7 +18608,7 @@ Future<void> _shootRefusalReduced(
 const String _plainTaglineEn =
     'Every roll can be checked: independent random rolls, open source code.';
 const String _plainTaglineAr =
-    'كل رمية يمكن التحقق منها: رميات عشوائية مستقلة وكود مفتوح المصدر.';
+    'كل رمية قابلة للتحقق: رميات عشوائية مستقلة وكود مفتوح المصدر.';
 const String _playersQuestionEn = 'How many players?';
 const String _playersQuestionAr = 'كم لاعب؟';
 
@@ -19200,11 +19200,11 @@ const String _closedHostEn =
     'Your room closed while you were away. Create a new one and send the new '
     'link.';
 const String _closedGuestAr =
-    'أُغلقت الغرفة أثناء غيابك. اطلب من صديقك رابطاً جديداً.';
+    'انسكّرت الغرفة وإنت غايب. اطلب من صاحبك رابط جديد.';
 const String _roomStartedEn = 'That room is no longer taking players.';
-const String _roomStartedAr = 'هذه الغرفة لم تعد تستقبل لاعبين.';
+const String _roomStartedAr = 'هالغرفة ما عادت تقبل لاعبين.';
 const String _backHomeEn = 'Back to home';
-const String _backHomeAr = 'العودة إلى الرئيسية';
+const String _backHomeAr = 'رجوع للرئيسية';
 const String _serverWords = 'seat token does not match a live seat';
 
 Map<String, Object?> _dataOfSent(String sentText) =>
@@ -19553,7 +19553,7 @@ Future<void> _shootHomeRoomClosed(
   final String expected = host
       ? (en
             ? _closedHostEn
-            : 'أُغلقت غرفتك أثناء غيابك. أنشئ غرفة جديدة وأرسل الرابط '
+            : 'أُغلقت غرفتك أثناء غيابك. افتح غرفة جديدة وأرسل الرابط '
                   'الجديد.')
       : (en
             ? 'That room closed while you were away. Ask your friend for a '
@@ -26542,20 +26542,20 @@ String _releaseText(Locale l, String key, [String name = '']) {
   switch (key) {
     case 'offerMine':
       return ar
-          ? 'لم يظهر 6 في عشر رميات. هل تُخرج قطعة؟ وكل لاعب آخر يأخذ 6.'
+          ? 'ما طلع 6 بعشر رميات. بتطلع قطعة؟ وكل واحد تاني بياخد 6.'
           : 'No 6 in 10 rolls. Bring one piece out? Everyone else gets a 6.';
     case 'offerOther':
       return ar
-          ? '$name: لم يظهر 6 في عشر رميات. يقرر الآن...'
+          ? '$name: ما طلع 6 بعشر رميات. عم يقرر...'
           : '$name: no 6 in 10 rolls. Choosing...';
     case 'takenGranted':
       return ar
-          ? '$name أخرج قطعة. ستأخذ 6.'
+          ? '$name طلّع قطعة. إنت بتاخد 6.'
           : '$name brought a piece out. You get a 6.';
     case 'banked':
-      return ar ? 'لديك 6 إضافية.' : 'You have a bonus 6.';
+      return ar ? 'معك 6 زيادة.' : 'You have a bonus 6.';
     case 'decline':
-      return ar ? 'أبقِها في البيت' : 'Keep them home';
+      return ar ? 'خليهم بالبيت' : 'Keep them home';
   }
   throw ArgumentError('unknown release text $key');
 }

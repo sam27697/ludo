@@ -13,10 +13,10 @@
 //      AppLocalizations getters. This file is meant to compile on a branch
 //      that does not have them yet, so the expected text is built here from
 //      the contract's own wording ("{name}: in", "{name}: not yet" in en,
-//      "{name}: جاهز", "{name}: ليس بعد" in ar) instead of calling the
+//      "{name}: جاهز", "{name}: لسا" in ar) instead of calling the
 //      getters.
 //   2. The "You" string. The contract names gameYouTag; that key does not
-//      exist in app_en.arb. The ARB carries seatYou ("You" / "أنت"), the
+//      exist in app_en.arb. The ARB carries seatYou ("You" / "إنت"), the
 //      short chip that marks the player's own seat, and this file reads that
 //      one through AppLocalizations. If the implementation reuses another
 //      string the own-seat cases go red and say which text they expected.
@@ -231,7 +231,7 @@ Finder _need(Map<int, Finder> chips, int seat, String label) {
 
 String _expectedLabel(Locale locale, bool isReady, String name) {
   if (locale.languageCode == 'ar') {
-    return isReady ? '$name: جاهز' : '$name: ليس بعد';
+    return isReady ? '$name: جاهز' : '$name: لسا';
   }
   return isReady ? '$name: in' : '$name: not yet';
 }
