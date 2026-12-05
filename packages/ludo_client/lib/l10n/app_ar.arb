@@ -369,5 +369,7 @@
   "endShareButton": "شارك النتيجة",
   "endShareWin": "فزت بلعبة Ludo RNG. كل رمية قابلة للتحقق، تحقق منها من هون: {link}",
   "endSharePlace": "خلّصت بالمركز {ordinal} بلعبة Ludo RNG. كل رمية قابلة للتحقق، تحقق منها من هون: {link}",
-  "endSharePlayed": "لعبنا جولة بـ Ludo RNG. كل رمية قابلة للتحقق، تحقق منها من هون: {link}"
+  "endSharePlayed": "لعبنا جولة بـ Ludo RNG. كل رمية قابلة للتحقق، تحقق منها من هون: {link}",
+  "lobbyReconnectAttempt": "المحاولة {n}",
+  "homeAlreadyInGame": "إنت أصلاً بلعبة"
 }

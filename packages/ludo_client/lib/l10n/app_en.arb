@@ -1712,5 +1712,9 @@
         "example": "https://ludo.provefair.app/v/abc123"
       }
     }
-  }
+  },
+  "lobbyReconnectAttempt": "Attempt {n}",
+  "@lobbyReconnectAttempt": {"description": "Small line under Reconnecting on the game screen: which automatic reconnect attempt is running.", "placeholders": {"n": {"type": "int"}}},
+  "homeAlreadyInGame": "You are already in a game",
+  "@homeAlreadyInGame": {"description": "Home notice when the server says this phone still holds a seat in a live room and no stored seat names it."}
 }

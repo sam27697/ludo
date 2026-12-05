@@ -334,6 +334,11 @@ class _LobbyScreenState extends State<LobbyScreen> {
       // that says why before it retires it.
       _resumeRefusalHandled = true;
       _leaveLobby();
+    } else if (_alreadyInRoom) {
+      // Section 43 item 5: Home reads the room code off the controller
+      // before it retires it.
+      _resumeRefusalHandled = true;
+      _leaveWith(GameScreenResult.alreadyInRoom);
     } else if (_resumeRefused) {
       _resumeRefusalHandled = true;
       // C-540 D2: a seat only drops its socket and keeps its token, so a
@@ -479,6 +484,15 @@ class _LobbyScreenState extends State<LobbyScreen> {
       case KnockPhase.accepted:
         return false;
     }
+  }
+
+  /// Section 43 item 5: a create or join the server refused because this
+  /// install still holds a seat in a live room. Nothing to retry here.
+  bool get _alreadyInRoom {
+    final RoomController controller = widget.controller;
+    return widget.action != LobbyAction.resume &&
+        controller.phase == RoomPhase.failed &&
+        controller.errorCode == 'ALREADY_IN_ROOM';
   }
 
   /// C-447 D4: a resume answered NO_SUCH_ROOM (the room was reaped) or
@@ -1097,7 +1111,8 @@ class _LobbyScreenState extends State<LobbyScreen> {
         RoomPhase.connected => _connectedBody(loc, controller),
         // A refused resume is already leaving with gameGone; the frames of
         // the pop transition keep the waiting body, never the error body.
-        RoomPhase.failed when _resumeRefused || _roomClosedWhileAway =>
+        RoomPhase.failed
+            when _resumeRefused || _roomClosedWhileAway || _alreadyInRoom =>
           _connectingBody(loc),
         RoomPhase.failed => _errorBody(loc, controller),
         RoomPhase.closed => _closedBody(loc, controller),
