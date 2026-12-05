@@ -679,6 +679,30 @@ const List<_Step> _steps = <_Step>[
 
 /// Strikes [d] from [n] distinct fresh hosts by rejected knocks; every frame
 /// but the last must carry no ban. Returns the last knock_failed `d`.
+/// One kick strike against [d] from a host on a fresh IP, recorded at the
+/// strike store through the same call the registry makes for a kick. Used
+/// where the scenario needs more strikes than one install can collect over
+/// the wire: one install cannot hold several seats at once, and a ban stops
+/// typed-code joins, so the strikes are recorded at the store. Returns the
+/// frame data a kicked frame would carry: a `ban` object when one fired.
+Map<String, Object?> _storeKick(_Rig r, _Dev d, String hostIp) {
+  final StrikeStore store = r.registry.strikes;
+  final BanInfo? fired = store.recordStrike(
+    installKey: store.key(d.install),
+    hostKey: store.key(hostIp),
+    ipKey: store.key(d.ip),
+  );
+  return <String, Object?>{
+    if (fired != null)
+      'ban': <String, Object?>{
+        'scope': fired.scope,
+        'until_ms': fired.untilMs,
+        'level': fired.level,
+        'next_ms': fired.nextMs,
+      },
+  };
+}
+
 Future<Map<String, Object?>> _rejects(
   _Rig r,
   _Dev d,
@@ -1457,14 +1481,9 @@ void main() {
       await _climb(r, d, 3);
       r.tick(_d30 + _s1);
       await _expectNotBanned(r, d, 'the 30 day ban is over');
-      // Five seats held by typed code in five rooms, kicked after the ban.
-      final List<_Host> hosts = <_Host>[];
-      final List<_Joined> seats = <_Joined>[];
-      for (int i = 0; i < 5; i++) {
-        final _Host h = await r.host();
-        hosts.add(h);
-        seats.add(await r.seatVia(h, d, 'code'));
-      }
+      // The five kick strikes after the ban are recorded at the strike
+      // store, because one install cannot hold five seats at once and a ban
+      // stops the typed-code join that would seat it again.
       final Map<String, Object?> fourth =
           await _rejects(r, d, 4, label: 'level 3 strikes', lastMayBan: false);
       _expectNoBan(fourth, 'the 4th strike at level 3');
@@ -1478,7 +1497,7 @@ void main() {
           nextMs: _d730.inMilliseconds,
           because: 'the 5th strike at level 3');
       for (int i = 0; i < 5; i++) {
-        final Map<String, Object?> k = await r.kick(hosts[i], seats[i]);
+        final Map<String, Object?> k = _storeKick(r, d, r.freshIp());
         if (i < 4) {
           _expectNoBan(
               k,
@@ -1687,21 +1706,19 @@ void main() {
           reason: 'item 15b: three strikes from one host IP keep one '
               '(the latest) strike; the file holds the host hash '
               '${hostHash.allMatches(text).length} times: $text');
-      // 17 hosts, all seated by typed code first, then kicked in turn, so
-      // the ban that fires on the way does not stop the strikes.
+      // 17 hosts kick in turn. The strikes are recorded at the strike store,
+      // because one install cannot hold 17 seats at once and the ban that
+      // fires on the way stops the typed-code join that would seat it again.
       final _Dev e = r.dev('r3e');
-      final List<_Host> hosts = <_Host>[];
-      final List<_Joined> seats = <_Joined>[];
-      final List<String> hostHashes = <String>[];
-      for (int i = 0; i < 17; i++) {
-        final _Host h = await r.host();
-        hostHashes.add(_hmacHex(_salt, h.ip));
-        hosts.add(h);
-        seats.add(await r.seatVia(h, e, 'code'));
-      }
+      final List<String> hostIps = <String>[
+        for (int i = 0; i < 17; i++) r.freshIp(),
+      ];
+      final List<String> hostHashes = <String>[
+        for (final String ip in hostIps) _hmacHex(_salt, ip),
+      ];
       final String eHash = _hmacHex(_salt, e.install);
       for (int i = 0; i < 17; i++) {
-        await r.kick(hosts[i], seats[i]);
+        _storeKick(r, e, hostIps[i]);
         final String t =
             await r.fileText(ready: (String x) => x.contains(eHash));
         final int held = hostHashes.where((String hh) => t.contains(hh)).length;
