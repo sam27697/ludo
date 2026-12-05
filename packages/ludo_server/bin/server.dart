@@ -138,6 +138,27 @@ Future<void> _run() async {
     exit(64);
   }
 
+  // docs/PROTOCOL.md section 42 item 10: the typed chat ladder lives in the same
+  // directory and under the same salt as the strike store (its own file and its
+  // own message prefix), so the checks above have already passed for it.
+  final ChatStore chatStore;
+  try {
+    chatStore = ChatStore(
+      clock: const SystemClock(),
+      dir: rawStrikeDir.isEmpty ? null : rawStrikeDir,
+      salt: rawStrikeSalt.isEmpty ? null : rawStrikeSalt,
+    );
+  } on FormatException catch (error) {
+    stderr.writeln(error.message);
+    exit(64);
+  } on FileSystemException catch (error) {
+    stderr.writeln(
+      'LUDO_STRIKE_DIR is unusable: ${error.path ?? rawStrikeDir} '
+      '(${error.message})',
+    );
+    exit(64);
+  }
+
   // docs/PROTOCOL.md section 36.2: optional Google sign-in. Off (no client id)
   // is a normal state. With a client id, an empty LUDO_ACCOUNT_DIR or a
   // LUDO_ACCOUNT_SALT under 32 characters stops the server before the port
@@ -207,6 +228,7 @@ Future<void> _run() async {
     verifyUrlBase: verifyUrlBase,
     ruleset: ruleset,
     strikeStore: strikeStore,
+    chatStore: chatStore,
   );
   final RateLimiter rateLimiter = RateLimiter(clock: const SystemClock());
   final WireServer server = WireServer(

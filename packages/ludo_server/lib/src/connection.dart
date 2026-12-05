@@ -52,6 +52,8 @@ import 'package:ludo_engine/ludo_engine.dart' as engine;
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'clock.dart';
+import 'chat_filter.dart';
+import 'chat_store.dart' show ChatMute;
 import 'emote.dart';
 import 'envelope.dart';
 import 'rate_limit.dart';
@@ -633,6 +635,8 @@ class Connection {
         _handleGameLog(envelope);
       case 'emote':
         _handleEmote(envelope);
+      case 'say':
+        _handleSay(envelope);
       case 'kick':
         _handleKick(envelope);
       case 'answer_knock':
@@ -2372,6 +2376,102 @@ class Connection {
     );
   }
 
+  /// `say`, `docs/PROTOCOL.md` section 42. Ladder after the blanket limit:
+  /// identity, room, seat, the payload (rule 1), the install (rule 3), the
+  /// mute (rule 4), the cadence (rule 5), the filter (rule 6). Every room
+  /// state admits it. An admitted line changes no room state, so there is no
+  /// registry call, no `seq` and nothing for the game log. The text is never
+  /// logged, in whole or in part, whatever the outcome.
+  void _handleSay(ParsedEnvelope envelope) {
+    if (!_hasIdentity) {
+      _reject(envelope, ProtocolError.badSeatToken);
+      return;
+    }
+    final Room? liveRoom = registry.lookup(roomCode!);
+    if (liveRoom == null) {
+      _reject(envelope, ProtocolError.noSuchRoom, room: roomCode);
+      return;
+    }
+    Seat? seat;
+    for (final Seat candidate in liveRoom.seats) {
+      if (candidate.seatToken == seatToken) {
+        seat = candidate;
+        break;
+      }
+    }
+    if (seat == null) {
+      _reject(envelope, ProtocolError.badSeatToken, room: liveRoom.code);
+      return;
+    }
+    final String? text = envelope.data.length == 1
+        ? checkedSayText(envelope.data['text'])
+        : null;
+    if (text == null) {
+      _reject(envelope, ProtocolError.badField, room: liveRoom.code);
+      return;
+    }
+    final String? install = registry.chatInstallOf(liveRoom, seat.seatToken);
+    if (install == null) {
+      _reject(envelope, ProtocolError.chatUnavailable, room: liveRoom.code);
+      return;
+    }
+    final ChatMute? muted = registry.chats.muteFor(install);
+    if (muted != null) {
+      _reject(
+        envelope,
+        ProtocolError.chatMuted,
+        room: liveRoom.code,
+        extra: <String, Object?>{'state': muted.state, 'until': muted.untilMs},
+      );
+      return;
+    }
+    final DateTime now = clock.now;
+    final DateTime? last = liveRoom.sayAdmitted[seat.seatToken];
+    if (last != null) {
+      final int sinceMs = now.difference(last).inMilliseconds;
+      if (sinceMs < sayMinGap.inMilliseconds) {
+        _reject(
+          envelope,
+          ProtocolError.rateLimited,
+          room: liveRoom.code,
+          extra: <String, Object?>{
+            'retry_ms': sayMinGap.inMilliseconds - sinceMs,
+          },
+        );
+        return;
+      }
+    }
+    if (containsBlocked(text)) {
+      final ChatMute block = registry.chats.recordBlock(install);
+      _reject(
+        envelope,
+        ProtocolError.chatBlocked,
+        room: liveRoom.code,
+        extra: <String, Object?>{
+          'state': block.state,
+          'until': block.untilMs,
+        },
+        logNote: 'chat_block level=${block.level}',
+      );
+      return;
+    }
+    liveRoom.sayAdmitted[seat.seatToken] = now;
+
+    final Map<String, Object?> data = <String, Object?>{
+      'seat': seat.seat,
+      'text': text,
+    };
+    _sendAndBroadcast(
+        room: liveRoom.code, type: 'say', data: data, re: envelope.id);
+    _log(
+      type: envelope.type,
+      id: envelope.id,
+      outcome: 'ok',
+      room: liveRoom.code,
+      seat: seat.seat,
+    );
+  }
+
   void _publishGameLog(
     ParsedEnvelope envelope,
     Room room,
@@ -2843,8 +2943,10 @@ class Connection {
     ProtocolError error, {
     String? room,
     BanInfo? ban,
+    Map<String, Object?>? extra,
+    String? logNote,
   }) {
-    _sendError(error, re: envelope.id, ban: ban);
+    _sendError(error, re: envelope.id, ban: ban, extra: extra);
     final String? effectiveRoom = room ?? roomCode;
     // docs/PROTOCOL.md section 7: INTERNAL is logged with the room code and
     // the sequence number, in addition to the fields every outcome gets.
@@ -2854,7 +2956,9 @@ class Connection {
     _log(
       type: envelope.type,
       id: envelope.id,
-      outcome: wireErrorCode(error),
+      outcome: logNote == null
+          ? wireErrorCode(error)
+          : '${wireErrorCode(error)} $logNote',
       room: effectiveRoom,
       seq: seq,
     );
@@ -2866,10 +2970,16 @@ class Connection {
     _send(type: type, data: data, re: null);
   }
 
-  void _sendError(ProtocolError error, {required String? re, BanInfo? ban}) {
+  void _sendError(
+    ProtocolError error, {
+    required String? re,
+    BanInfo? ban,
+    Map<String, Object?>? extra,
+  }) {
     _send(
       type: 'error',
-      data: errorPayload(error, defaultErrorMessage(error), ban: ban?.toJson()),
+      data: errorPayload(error, defaultErrorMessage(error), ban: ban?.toJson())
+        ..addAll(extra ?? const <String, Object?>{}),
       re: re,
     );
   }

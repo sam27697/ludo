@@ -504,6 +504,12 @@ class WireServer {
       print('strike sweep failed error=$error\n$stack');
     }
     try {
+      registry.sweepChat();
+    } catch (error, stack) {
+      // ignore: avoid_print
+      print('chat sweep failed error=$error\n$stack');
+    }
+    try {
       failReapedKnocks(registry.drainReapedKnocks());
     } catch (error, stack) {
       // ignore: avoid_print
@@ -1523,10 +1529,12 @@ class _ConnectionHub implements RoomHub {
           'd': Map<String, Object?>.of(data),
         });
       } else if (type != 'emote' &&
+          type != 'say' &&
           room.game != null &&
           room.state != RoomState.lobby) {
-        // docs/PROTOCOL.md section 25 rule 5: an `emote` is not game
-        // history, so section 17's log never holds one.
+        // docs/PROTOCOL.md section 25 rule 5 and section 42 item 9: an
+        // `emote` and a `say` are not game history, so section 17's log
+        // never holds one.
         room.gameLog.add(<String, Object?>{
           't': type,
           'd': Map<String, Object?>.of(data),

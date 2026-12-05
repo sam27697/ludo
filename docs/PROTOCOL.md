@@ -2776,3 +2776,82 @@ changes nothing else about the quick messages.
    for anything else; the sheet shows seventeen chips and the mute row, both locales, at 360x640
    without overflow at text scale 2.0 (it scrolls); a push with an id outside the set is ignored
    by the game screen without an exception.
+
+## 42. Typed chat, the filter and the mute ladder, 2026-12-05 (X249)
+
+Sam's order X249. Section 25 said there would be no free text on this wire; this section is the
+one exception and it is bounded: a typed line is relayed to the room and forgotten. Server side
+only here; the client sheet is the next order. Needs `MIN_CLIENT_BUILD` raised on release only when
+the client ships (an old client ignores the new push, section 5).
+
+1. **Request.** `say` `{ "text": string }` with an `id`. `text` is trimmed, runs of whitespace
+   collapse to one space, and the result must be 1 to 80 Unicode code points with no control
+   character (U+0000-U+001F, U+007F-U+009F), no bidi override or isolate (U+202A-U+202E,
+   U+2066-U+2069) and no zero-width character (U+200B-U+200D, U+2060, U+FEFF). Anything else, a
+   non-string, a missing key or any other key in `d` is `BAD_FIELD`. The relayed text is the
+   collapsed text, not the raw one.
+2. **Who and when.** Every state that admits `emote` (section 25 rule 9: LOBBY, PLAYING,
+   FINISHED), in the section 25 rule 2 ladder with the payload step (rule 1 here) followed by
+   rules 3 to 5 here, in this order: the install check, the mute check, the cadence, the filter.
+3. **The install.** The seat's `install` is the one it joined or created with (section 31 item 2).
+   A seat that has none gets `CHAT_UNAVAILABLE` (new error, connection stays open). The ladder is
+   kept per install, not per seat, so leaving and rejoining or a new room does not clear it. Signed-in
+   accounts (section 36) are not on the wire, so "the account" in X249 means the install.
+4. **Mute check.** While the install's `chat_off` is true, or `mute_until` is ahead of the server
+   clock, the answer is `CHAT_MUTED`, with `d` carrying `{ "state": "muted" | "off", "until": int | null }`
+   (`until` = epoch ms the mute ends, null when off). The text is not examined, nothing is counted.
+5. **Cadence.** One admitted `say` per seat token per 60 000 ms, measured from the last ADMITTED
+   one (a `CHAT_BLOCKED` or `RATE_LIMITED` line does not move the clock). Too soon is `RATE_LIMITED`
+   (as emote, section 25 rule 3; the client reads the wait from `d.retry_ms`, which `RATE_LIMITED` gains
+   for `say` only: ms until admit). Sits before the filter so a flood does not run the filter.
+6. **The filter.** `containsBlocked(text)` in `packages/ludo_server/lib/src/chat_filter.dart`, a pure
+   function with no I/O. It covers English, Arabic script in every dialect (Syrian, Lebanese,
+   Egyptian, Gulf, Maghrebi, Iraqi, MSA) and Arabic written in Latin letters with digits ("3arsa",
+   "kos omak", "ibn sharmouta"). Normalisation before matching: lower-case; strip Arabic diacritics
+   (U+064B-U+065F, U+0670) and tatweel (U+0640); fold alef forms (أ إ آ ٱ) to ا, ى to ي, ة to ه, ؤ to
+   و, ئ to ي; Arabic-Indic and Persian digits to ASCII; collapse any run of 3 or more of one letter
+   to 2 and then also test with runs collapsed to 1; map leetspeak and arabizi digits for the Latin
+   pass only (0 o, 1 i, 3 e and ع, 4 a, 5 kh, 7 h and ح, 8 gh, 9 q and ق, @ a, $ s, ! i); remove
+   separators (space . _ - * , ' and zero-width) between single letters so "f u c k" and "ك.س.ا.م.ك"
+   are caught. Matching: a list of whole words and a list of stems; a stem matches inside a word
+   only when it is at least 4 letters; a word-list entry matches only as a whole word after
+   normalisation, so ordinary words that contain a short bad string ("class", "assume", "Scunthorpe",
+   «كسوة», «عرض») pass. The lists live in `chat_filter_words.dart` as plain `const` sets, one entry
+   per line, grouped by language, so they can be extended without touching logic. Sam's wording rule:
+   nothing here is ever shown to a player, the list is not on the wire and not in the client.
+7. **Blocked.** A blocked line is NOT relayed, to no one, and answers the sender `CHAT_BLOCKED` with
+   `d` `{ "state": "warned" | "muted" | "off", "until": int | null }`. Nothing about which word is
+   returned or logged. A blocked line does not count as admitted for the cadence (rule 5).
+8. **The ladder.** Per install record `{ level 0..5, mute_until, last_block }`, counted in blocked lines:
+   block 1 (level 0 to 1) is `warned` and mutes nothing; block 2 mutes 10 minutes; block 3 mutes 1 hour;
+   block 4 mutes 24 hours; block 5 sets `chat_off` for good (state `off`, `until` null). A record with
+   level 1 to 4 whose `last_block` is older than 30 days drops one level; a record at 5 (off) drops
+   to 0 only after 365 days. Muted and off never touch `emote` (section 25), joining, or play.
+9. **Answer.** An admitted `say` is pushed as `say` `{ "seat": int, "text": string }`, to the sender with
+   `re` and to every other attached socket without. Not state, same as rule 5 of section 25: no `seq`,
+   not in the snapshot, not in `game_log`, not in the verify record, not replayed on `resume`.
+10. **Nothing is kept or logged.** The text is never written to disk, a log line, an error message or
+    the metrics, in whole or in part, including the blocked text. The log line for a blocked line is
+    `chat_block` with level only. The ladder lives in the file `chat.json` in `LUDO_STRIKE_DIR` with
+    the same load/rewrite rules as item 11 of section 32, installs held as HMAC-SHA256 under
+    `LUDO_STRIKE_SALT` with the message prefix `chat:` (so the two stores never share a key), a
+    record cap of 100 000, and no name, room or text. `LUDO_STRIKE_DIR` unset = the ladder is in
+    memory only (tests, dev). Time is the injected `Clock`.
+11. **Not here.** Reporting a player and hiding one player's lines are client-side (next order). No
+    new field on any existing frame, no change to the verify record.
+12. **Tests this section requires** (written by the tester from this text, not from the code):
+    rule 1 every `BAD_FIELD` case (empty after trim, 81 code points, 80 admitted, an emoji counted
+    as one code point, RLO char, ZWSP, newline, number, extra key) and the collapse of inner spaces;
+    states LOBBY, PLAYING, FINISHED each admit; no install gives `CHAT_UNAVAILABLE`; cadence 59 999 ms
+    `RATE_LIMITED` with `retry_ms` 1, 60 000 admitted, a blocked line does not delay the next clean one;
+    the ladder through all five blocks with the exact `state`/`until` of each, `CHAT_MUTED` while muted
+    and no counting then, unmute at the exact ms, drop-one-level after 30 days, off for good and still
+    off after 364 days, 0 after 365; the ladder survives a new seat token, a new room and a server
+    restart (file reloaded); `chat.json` holds no text and no raw install; the hash differs from the
+    section 32 hash of the same install; the log capture of a whole session with a blocked line
+    contains neither the text nor the install; `emote` still works while muted; the push shape and
+    `re`, no `seq`, absent from `game_log`. Filter: a table of at least 60 must-block lines across
+    English, each Arabic dialect, arabizi, spaced letters, leetspeak and stretched letters, and at
+    least 60 must-pass lines including the Scunthorpe set, ordinary Arabic and English sentences and
+    the game's own quick messages in both languages, so the filter cannot be satisfied by blocking
+    everything.

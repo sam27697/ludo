@@ -523,6 +523,11 @@ class Room {
   /// list to the last minute each time it is touched.
   final Map<String, List<DateTime>> emoteAdmits = <String, List<DateTime>>{};
 
+  /// `docs/PROTOCOL.md` section 42 item 5. When each seat's last admitted
+  /// `say` was, keyed by seat token. Never state: not in the snapshot, the
+  /// game log or the verify record.
+  final Map<String, DateTime> sayAdmitted = <String, DateTime>{};
+
   /// `docs/PROTOCOL.md` section 38 item 1: the `lobby_closing` push has gone
   /// out in this lifetime. Reset with `lifetimeStartedAt` by a rematch.
   bool lobbyWarned = false;
