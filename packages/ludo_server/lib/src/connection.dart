@@ -1520,11 +1520,22 @@ class Connection {
     _startRematchIfReady(envelope, ok.room.code);
 
     if (displaced != null) {
+      final String displacedRoom = displaced.roomCode ?? ok.room.code;
       displaced.roomCode = null;
       displaced.seatToken = null;
       displaced._sendError(ProtocolError.badSeatToken, re: null);
       await displaced.close(
           code: closeCodeSeatTakenOver, reason: 'BAD_SEAT_TOKEN');
+      // Section 43 item 2: the replaced socket is logged here, because its own
+      // disconnect no longer knows the room (identity cleared above).
+      _log(
+        type: '-',
+        id: '-',
+        outcome: 'disconnect ${displaced._closeNote()}',
+        room: displacedRoom,
+        seat: ok.seat.seat,
+        seq: ok.room.seq,
+      );
     }
   }
 
@@ -3176,11 +3187,12 @@ class Connection {
     if (serverCode != null) {
       by = 'server';
       code = '$serverCode';
-    } else if (peerCode != null) {
+    } else if (peerCode != null && peerCode != 1006) {
       by = 'peer';
       // 1005 is the library's name for a close frame that carried no code.
       code = peerCode == 1005 ? 'none' : '$peerCode';
     } else {
+      // No close frame arrived; 1006 is the library's name for that.
       by = 'lost';
       code = 'none';
     }

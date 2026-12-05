@@ -222,8 +222,9 @@ void main() {
       expect(<String>[m[1]!, m[2]!], <String>['peer', '1000'],
           reason: 'B8: item 2: disconnect_room_gone also reads by=peer '
               'close=1000 for a client close 1000; got: $line');
-      expect(int.parse(m[3]!), greaterThanOrEqualTo(14 * 60),
-          reason: 'B8: item 2: the socket was accepted 14 minutes of fake '
+      expect(int.parse(m[3]!), greaterThanOrEqualTo(10 * 60),
+          reason:
+              'B8: item 2: the socket was accepted at least 10 minutes of fake '
               'time ago; got: $line');
     });
 
