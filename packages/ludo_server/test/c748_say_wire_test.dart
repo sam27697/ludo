@@ -1082,6 +1082,8 @@ void main() {
       final _Seat h = await r.create(install: r.freshInstall('h'), players: 3);
       final _Seat g1 = await r.join(h, install: r.freshInstall('g1'));
       final _Seat g2 = await r.join(h, install: r.freshInstall('g2'));
+      // g1 was already seated, so it holds the player_joined of g2.
+      await g1.c.sync();
       await admit(r, g1, <_Seat>[h, g2], 'hello table', because: 'three seats');
     });
 
