@@ -438,7 +438,7 @@ class Connection {
     required this.hub,
     required this.random,
     this.clientBuild = 0,
-  });
+  }) : _acceptedAt = clock.now;
 
   final WebSocketChannel channel;
   final String ip;
@@ -470,6 +470,14 @@ class Connection {
   String? pendingKnockRoom;
 
   bool _closed = false;
+
+  /// Section 43 item 2: when the socket was accepted, by the injected clock,
+  /// for the `age_s` of the disconnect line.
+  final DateTime _acceptedAt;
+
+  /// Section 43 item 2: the code this process closed the socket with, set by
+  /// [close] before the close goes out. Null while this side has not closed.
+  int? _serverCloseCode;
 
   bool get _hasIdentity => roomCode != null && seatToken != null;
 
@@ -669,11 +677,39 @@ class Connection {
     _log(type: envelope.type, id: envelope.id, outcome: 'ok');
   }
 
+  /// Section 43 item 3: refuses with `ALREADY_IN_ROOM {room}` when the
+  /// `install` in [envelope] already holds a live seat. Runs after the per-IP
+  /// rate limit and before any payload check, so it reads the raw field: a
+  /// value that is not a well-formed install is left to the payload checks
+  /// that follow. A request with no `install` is not checked. Returns whether
+  /// it refused. Nothing is created, counted or struck, and no other socket
+  /// is touched.
+  bool _refuseIfInstallHoldsSeat(ParsedEnvelope envelope) {
+    final Object? raw = envelope.data['install'];
+    if (raw is! String || !_installPattern.hasMatch(raw)) {
+      return false;
+    }
+    final String? held = registry.liveRoomHeldBy(raw);
+    if (held == null) {
+      return false;
+    }
+    _reject(
+      envelope,
+      ProtocolError.alreadyInRoom,
+      room: held,
+      extra: <String, Object?>{'room': held},
+    );
+    return true;
+  }
+
   void _handleCreateRoom(ParsedEnvelope envelope) {
     // Section 33 item 4: a queued socket that creates a room leaves the line.
     _dropOwnTicket();
     if (!rateLimiter.recordCreateRoom(ip)) {
       _reject(envelope, ProtocolError.rateLimited);
+      return;
+    }
+    if (_refuseIfInstallHoldsSeat(envelope)) {
       return;
     }
     _withdrawOwnKnock();
@@ -770,6 +806,9 @@ class Connection {
     _dropOwnTicket();
     if (!rateLimiter.recordJoinOrResume(ip)) {
       _reject(envelope, ProtocolError.rateLimited);
+      return;
+    }
+    if (_refuseIfInstallHoldsSeat(envelope)) {
       return;
     }
 
@@ -961,6 +1000,9 @@ class Connection {
       _reject(envelope, ProtocolError.alreadySeated);
       return;
     }
+    if (_refuseIfInstallHoldsSeat(envelope)) {
+      return;
+    }
     _withdrawOwnKnock();
     _dropOwnTicket();
 
@@ -1087,6 +1129,9 @@ class Connection {
     _dropOwnTicket();
     if (!rateLimiter.recordCreateRoom(ip)) {
       _reject(envelope, ProtocolError.rateLimited);
+      return;
+    }
+    if (_refuseIfInstallHoldsSeat(envelope)) {
       return;
     }
     _withdrawOwnKnock();
@@ -3117,11 +3162,38 @@ class Connection {
     print(line.toString());
   }
 
+  /// Section 43 item 2: ` by=<server|peer|lost> close=<code|none> age_s=<n>`
+  /// without the leading space. `server`: this process closed the socket
+  /// (the 4001 to 4005 codes, a takeover). `peer`: a close frame arrived, the
+  /// code from the frame, `none` when it carried none. `lost`: the stream
+  /// ended with no close frame (ping timeout, reset). Read once the stream
+  /// has ended. Carries no text, address, install or token.
+  String _closeNote() {
+    final int? serverCode = _serverCloseCode;
+    final int? peerCode = channel.closeCode;
+    final String by;
+    final String code;
+    if (serverCode != null) {
+      by = 'server';
+      code = '$serverCode';
+    } else if (peerCode != null) {
+      by = 'peer';
+      // 1005 is the library's name for a close frame that carried no code.
+      code = peerCode == 1005 ? 'none' : '$peerCode';
+    } else {
+      by = 'lost';
+      code = 'none';
+    }
+    final int age = clock.now.difference(_acceptedAt).inSeconds;
+    return 'by=$by close=$code age_s=${age < 0 ? 0 : age}';
+  }
+
   /// Called by the socket layer when the underlying connection has gone
   /// away, however it went away: a clean close, a network drop, or a
   /// takeover from `_handleResume`. Never calls `leaveRoom` -- a dropped
   /// socket is not a voluntary leave, `docs/PROTOCOL.md` section 8.
   void handleDisconnect() {
+    final String closeNote = _closeNote();
     hub.detach(this);
     rateLimiter.forget(this);
     if (roomCode != null && seatToken != null) {
@@ -3157,7 +3229,7 @@ class Connection {
         _log(
           type: '-',
           id: '-',
-          outcome: 'disconnect',
+          outcome: 'disconnect $closeNote',
           room: room.code,
           seat: seat.seat,
           seq: room.seq,
@@ -3173,7 +3245,7 @@ class Connection {
         _log(
           type: '-',
           id: '-',
-          outcome: 'disconnect_room_gone',
+          outcome: 'disconnect_room_gone $closeNote',
           room: roomCode,
         );
       }
@@ -3267,6 +3339,7 @@ class Connection {
   /// known today.
   Future<void> close({required int code, required String reason}) async {
     _closed = true;
+    _serverCloseCode ??= code;
     if (!_isValidCloseCode(code) || !_isValidCloseReason(reason)) {
       _log(
         type: '-',

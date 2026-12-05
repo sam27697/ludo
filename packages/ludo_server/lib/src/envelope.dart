@@ -93,6 +93,8 @@ String wireErrorCode(ProtocolError error) {
       return 'CHAT_MUTED';
     case ProtocolError.chatUnavailable:
       return 'CHAT_UNAVAILABLE';
+    case ProtocolError.alreadyInRoom:
+      return 'ALREADY_IN_ROOM';
   }
 }
 
@@ -331,6 +333,8 @@ String defaultErrorMessage(ProtocolError error) {
       return 'typed chat is paused for this device';
     case ProtocolError.chatUnavailable:
       return 'typed chat needs a device id';
+    case ProtocolError.alreadyInRoom:
+      return 'this device already holds a seat in a game';
   }
 }
 
