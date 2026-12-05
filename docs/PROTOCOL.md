@@ -2906,6 +2906,6 @@ phone longer to come back.
    with a different install, admitted with no install, `resume` of the held seat still works, the
    held room's socket stays up and the refused request creates no room and no ticket and no strike
    and does not advance the typed-code counter; item 5 the home line and the silent resume; item 6 a
-   fake clock walks the ladder (nine attempts to 3 minutes, none after), and a non-retryable refusal
+   fake clock walks the ladder (fifteen attempts, the last at 180 s, none after), and a non-retryable refusal
    stops it and clears the record; item 7 the button shows after a socket drop mid-game, not after a
    finished game, not after a 60-minute-old record, and its tap resumes the same seat.
