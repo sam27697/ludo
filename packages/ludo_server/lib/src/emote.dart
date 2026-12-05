@@ -56,3 +56,41 @@ bool admitEmote(List<DateTime> admitted, DateTime now) {
   admitted.add(now);
   return true;
 }
+
+/// Section 42 item 5: the least time between two admitted typed lines from
+/// one seat, measured from the last admitted one.
+const Duration sayMinGap = Duration(milliseconds: 60000);
+
+/// Section 42 item 1: the longest typed line, in Unicode code points.
+const int sayMaxCodePoints = 80;
+
+/// Section 42 item 1: the typed line a `say` carries, trimmed with runs of
+/// whitespace collapsed to one space, or null when [raw] is not a string or
+/// breaks the payload rule: 1 to [sayMaxCodePoints] code points, no control
+/// character (U+0000-U+001F, U+007F-U+009F), no bidi override or isolate
+/// (U+202A-U+202E, U+2066-U+2069), no zero-width character (U+200B-U+200D,
+/// U+2060, U+FEFF) and no unpaired surrogate. The check runs on the raw text
+/// before the collapse, so a newline or a tab is refused, not folded.
+String? checkedSayText(Object? raw) {
+  if (raw is! String) {
+    return null;
+  }
+  for (final int r in raw.runes) {
+    if (r <= 0x1F ||
+        (r >= 0x7F && r <= 0x9F) ||
+        (r >= 0x202A && r <= 0x202E) ||
+        (r >= 0x2066 && r <= 0x2069) ||
+        (r >= 0x200B && r <= 0x200D) ||
+        r == 0x2060 ||
+        r == 0xFEFF ||
+        (r >= 0xD800 && r <= 0xDFFF)) {
+      return null;
+    }
+  }
+  final String collapsed = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+  final int count = collapsed.runes.length;
+  if (count < 1 || count > sayMaxCodePoints) {
+    return null;
+  }
+  return collapsed;
+}

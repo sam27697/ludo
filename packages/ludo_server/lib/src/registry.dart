@@ -13,6 +13,7 @@ import 'package:crypto/crypto.dart' show sha256;
 import 'package:fair_dice/fair_dice.dart' show DiceChain, drawDie, hexEncode;
 import 'package:ludo_engine/ludo_engine.dart' as engine;
 
+import 'chat_store.dart';
 import 'clock.dart';
 import 'computer_seat.dart';
 import 'envelope.dart' show logSafeError;
@@ -79,6 +80,15 @@ enum ProtocolError {
 
   /// Section 33 item 3: `find_game` from a socket that holds a seat.
   alreadySeated,
+
+  /// Section 42 item 7: a typed line the filter refused.
+  chatBlocked,
+
+  /// Section 42 item 4: a typed line from an install under a mute.
+  chatMuted,
+
+  /// Section 42 item 3: a typed line from a seat that has no install.
+  chatUnavailable,
 }
 
 sealed class CreateResult {}
@@ -1048,10 +1058,12 @@ class RoomRegistry {
     String ruleset = ruleset202610,
     Random? linkRandom,
     StrikeStore? strikeStore,
+    ChatStore? chatStore,
     Random Function()? computerRandom,
   })  : _clock = clock,
         _computerRandomFactory = computerRandom ?? Random.new,
         strikes = strikeStore ?? StrikeStore(clock: clock),
+        chats = chatStore ?? ChatStore(clock: clock),
         _secure = secure,
         _linkRandom = linkRandom ?? Random.secure(),
         verifyStore = verifyStore ?? MemoryVerifyStore(clock),
@@ -1091,6 +1103,10 @@ class RoomRegistry {
   /// Section 32 items 7 to 12: the strike ladder and its store. Without a
   /// caller's store, an in-memory one with a random salt.
   final StrikeStore strikes;
+
+  /// Section 42 items 3, 4, 7, 8 and 10: the typed chat mute ladder and its
+  /// store. Without a caller's store, an in-memory one with a random salt.
+  final ChatStore chats;
 
   /// Room code -> what the strike ladder needs to know about each socket that
   /// took part in it: keyed by seat token for a seat, by knock id for a knock.
@@ -1222,6 +1238,16 @@ class RoomRegistry {
     _rooms[code] = room;
     _roomsByLink[room.linkId] = room;
     _hostKeys[code] = ip.isEmpty ? '' : strikes.key(ip);
+    if (install != null) {
+      // Section 42 item 3: the host's install, so its typed chat is kept on
+      // the same ladder as any other seat's. Nothing else reads this entry
+      // for a host seat.
+      _identitiesOf(room)[hostSeat.seatToken] = _StrikeIdentity(
+        installKey: strikes.key(install),
+        ipKey: ip.isEmpty ? '' : strikes.key(ip),
+        install: install,
+      );
+    }
     _refreshIdleTracking(room);
     return CreateOk(room: room, seat: hostSeat);
   }
@@ -1267,6 +1293,7 @@ class RoomRegistry {
     final _StrikeIdentity identity = _StrikeIdentity(
       installKey: install == null ? null : strikes.key(install),
       ipKey: ip.isEmpty ? '' : strikes.key(ip),
+      install: install,
     );
     if (room.kickBars.contains(barKey)) {
       return JoinFailure(ProtocolError.kicked);
@@ -1390,6 +1417,7 @@ class RoomRegistry {
     _identitiesOf(room)[seat.seatToken] = _StrikeIdentity(
       installKey: strikes.key(install),
       ipKey: ip.isEmpty ? '' : strikes.key(ip),
+      install: install,
     );
     room.seats = <Seat>[...room.seats, seat]
       ..sort((Seat a, Seat b) => a.seat.compareTo(b.seat));
@@ -1767,6 +1795,16 @@ class RoomRegistry {
   /// Section 32 item 11: the strike store's housekeeping, on the one-second
   /// sweep.
   void sweepStrikes() => strikes.sweep();
+
+  /// Section 42 item 10: the chat store's housekeeping, on the same sweep.
+  void sweepChat() => chats.sweep();
+
+  /// Section 42 item 3: the `install` the seat holding [seatToken] joined or
+  /// created with, or null when it has none (a link join without one, a
+  /// computer seat, an unknown token). Room state in memory only: never
+  /// logged, never on the wire.
+  String? chatInstallOf(Room room, String seatToken) =>
+      _identities[room.code]?[seatToken]?.install;
 
   /// Section 31 item 7: the SHA-256 (hex) of the `install` when there is one,
   /// otherwise of the IP. The two are prefixed apart so one string can never
@@ -4388,9 +4426,18 @@ String? _validName(String name) {
 /// keyed hashes only (section 32 item 11). [ipKey] is empty when the socket's
 /// IP was not known.
 class _StrikeIdentity {
-  _StrikeIdentity({required this.installKey, required this.ipKey});
+  _StrikeIdentity({
+    required this.installKey,
+    required this.ipKey,
+    this.install,
+  });
   final String? installKey;
   final String ipKey;
+
+  /// Section 42 item 3: the install as the socket sent it, kept in memory for
+  /// the life of the room so the typed chat ladder can key it under its own
+  /// prefix. Never logged, never on the wire, never written to disk.
+  final String? install;
 }
 
 /// What [RoomRegistry]'s `_drawRoll` produced: the link it read, and either

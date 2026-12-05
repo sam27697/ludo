@@ -87,6 +87,12 @@ String wireErrorCode(ProtocolError error) {
       return 'CODE_BANNED';
     case ProtocolError.alreadySeated:
       return 'ALREADY_SEATED';
+    case ProtocolError.chatBlocked:
+      return 'CHAT_BLOCKED';
+    case ProtocolError.chatMuted:
+      return 'CHAT_MUTED';
+    case ProtocolError.chatUnavailable:
+      return 'CHAT_UNAVAILABLE';
   }
 }
 
@@ -161,6 +167,8 @@ const Set<String> knownMessageTypes = <String>{
   'fill_computer',
   // Section 38 item 2: ask the host to start.
   'ask_start',
+  // Section 42: typed chat.
+  'say',
 };
 
 /// `docs/PROTOCOL.md` section 28 rule 4: `kick` exists only on a server that
@@ -317,6 +325,12 @@ String defaultErrorMessage(ProtocolError error) {
       return 'joining by code is paused for this device or network';
     case ProtocolError.alreadySeated:
       return 'this connection already holds a seat';
+    case ProtocolError.chatBlocked:
+      return 'that line was not sent';
+    case ProtocolError.chatMuted:
+      return 'typed chat is paused for this device';
+    case ProtocolError.chatUnavailable:
+      return 'typed chat needs a device id';
   }
 }
 
