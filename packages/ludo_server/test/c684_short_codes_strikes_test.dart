@@ -1871,26 +1871,28 @@ void main() {
         (_Rig r) async {
       final _Dev d = r.dev('b4');
       final _Host gated = await r.host(players: 4, approval: true);
-      final _Host plain = await r.host(players: 4);
-      // The device holds a seat from before the ban.
-      final _Joined before = await r.joinSeat(
-          <String, Object?>{'code': plain.code},
-          install: d.install, ip: d.ip);
+      // A device that holds a live seat cannot be struck, so there is no
+      // seat taken before the ban here: the ban is reached first, by six
+      // rejected knocks (which hold no seat), and every seat below is taken
+      // after it. One install holds one live seat at a time, so the created
+      // room is left before the link seat is taken.
       await _rejects(r, d, 6);
       await _expectBanned(r, d, 'fixture: banned');
+      // create_room
+      final _Host created = await r.host(install: d.install, ip: d.ip);
+      expect(created.code, isNotEmpty, reason: 'item 9: create_room');
+      created.c.send('leave_room', <String, Object?>{});
+      await created.c.untilType('player_left');
       // link join, approval on: seats at once, as ever.
       final _Joined viaLink = await r.joinSeat(
           <String, Object?>{'link': gated.linkId},
           install: d.install, ip: d.ip);
       expect(viaLink.room['code'], gated.code, reason: 'item 9: link join');
-      // create_room
-      final _Host created = await r.host(install: d.install, ip: d.ip);
-      expect(created.code, isNotEmpty, reason: 'item 9: create_room');
-      // resume of the pre-ban seat, new socket.
-      await before.c.close();
+      // resume of the link seat, new socket.
+      await viaLink.c.close();
       final _C c = await r.open(d.ip);
       c.send('resume',
-          <String, Object?>{'code': plain.code, 'seat_token': before.token});
+          <String, Object?>{'code': gated.code, 'seat_token': viaLink.token});
       final Map<String, Object?> f = await c.next();
       expect(f['t'] == 'error', isFalse,
           reason: 'item 9: resume is untouched by a ban; got ${f['t']}: '
