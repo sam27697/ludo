@@ -1815,13 +1815,14 @@ void main() {
         );
       }
       expect(
-        prefs.getKeys(),
+        prefs.getKeys().where((String k) => k != 'install_id'),
         isEmpty,
         reason: g.why(
-          'typed chat writes no preference at all, found '
-          '${prefs.getKeys()}',
+          'typed chat writes no preference of its own (install_id is the '
+          'existing room connect key), found ${prefs.getKeys()}',
         ),
       );
+      debugPrint = original;
       for (final String line in printed) {
         expect(
           line.contains(secret) || line.contains(theirs),
