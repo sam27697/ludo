@@ -1712,5 +1712,115 @@
         "example": "https://ludo.provefair.app/v/abc123"
       }
     }
+  },
+  "typedChatHint": "Type a message",
+  "@typedChatHint": {
+    "description": "Hint inside the typed chat field in the quick messages sheet."
+  },
+  "typedChatSend": "Send",
+  "@typedChatSend": {
+    "description": "Tooltip and screen reader label of the send button next to the typed chat field."
+  },
+  "typedChatNextIn": "Next message in {seconds} s",
+  "@typedChatNextIn": {
+    "description": "Quiet line under the typed chat field while the 60 second pause between typed lines runs.",
+    "placeholders": {
+      "seconds": {
+        "type": "int",
+        "example": "42"
+      }
+    }
+  },
+  "typedChatWarned": "That message can't be sent. Keep it friendly. Next time you are muted for 10 minutes.",
+  "@typedChatWarned": {
+    "description": "Banner shown after the server refused a typed line for the first time. The refused word is never named."
+  },
+  "typedChatMutedUntil": "Typing is off until {time}",
+  "@typedChatMutedUntil": {
+    "description": "First part of the banner shown while typing is muted.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "14:30"
+      }
+    }
+  },
+  "typedChatMutedLeft": "{left} left",
+  "@typedChatMutedLeft": {
+    "description": "Second part of the muted banner: the time that remains, counting down.",
+    "placeholders": {
+      "left": {
+        "type": "String",
+        "example": "9:41"
+      }
+    }
+  },
+  "typedChatOff": "Typing is off for you. Quick messages still work.",
+  "@typedChatOff": {
+    "description": "Shown in place of the typed chat field when the server turned typing off for good for this install."
+  },
+  "typedChatUnavailable": "Typing is not available right now.",
+  "@typedChatUnavailable": {
+    "description": "Shown under the typed chat field when the server says typed chat is unavailable."
+  },
+  "typedChatBad": "Use 1 to {max} plain characters.",
+  "@typedChatBad": {
+    "description": "Shown beside the counter in red when the draft is empty of text, too long or holds a character that cannot be sent.",
+    "placeholders": {
+      "max": {
+        "type": "int",
+        "example": "80"
+      }
+    }
+  },
+  "typedChatHide": "Hide {name}",
+  "@typedChatHide": {
+    "description": "Label of the switch that hides one player's typed lines.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Cy"
+      }
+    }
+  },
+  "typedChatReport": "Report",
+  "@typedChatReport": {
+    "description": "Button that opens a mail to support about a player's typed line."
+  },
+  "typedChatReportBody": "Player: {name}\nMessage: {line}\nTime: {time}",
+  "@typedChatReportBody": {
+    "description": "Body of the report mail: the player's name, their last typed line and the time it arrived.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Cy"
+      },
+      "line": {
+        "type": "String",
+        "example": "Hello"
+      },
+      "time": {
+        "type": "String",
+        "example": "2026-12-05T10:00:00Z"
+      }
+    }
+  },
+  "typedChatReportFailed": "Could not open your mail app.",
+  "@typedChatReportFailed": {
+    "description": "Snackbar shown when the report mail could not be opened."
+  },
+  "typedChatCounter": "{count}/{max}",
+  "@typedChatCounter": {
+    "description": "Counter under the typed chat field: code points typed, then the most allowed.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12"
+      },
+      "max": {
+        "type": "int",
+        "example": "80"
+      }
+    }
   }
 }

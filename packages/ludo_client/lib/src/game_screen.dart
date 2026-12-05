@@ -68,6 +68,7 @@ import 'table_entrance.dart';
 import 'theme.dart';
 import 'update_required_view.dart';
 import 'token_face_picker.dart';
+import 'typed_chat.dart';
 import 'turn_order.dart';
 import 'verify_link.dart';
 import 'waiting_line.dart';
@@ -698,6 +699,8 @@ class _GameScreenState extends State<GameScreen> {
   Timer? _chatDwell;
   bool _chatDwellOpen = false;
   final ValueNotifier<bool> _chatMuted = ValueNotifier<bool>(false);
+  // X249: typed lines. Memory only, gone with the screen.
+  final TypedChatState _typed = TypedChatState();
   // C-520 D1: the device keeps the whole cadence. [_chatAdmitted] holds the
   // instants this seat's sends came back acknowledged, oldest first, the
   // newest [kQuickChatPerWindow] only, read from clock.now(). One timer sits
@@ -830,6 +833,7 @@ class _GameScreenState extends State<GameScreen> {
     _syncSeatFaceMemory();
     widget.controller.addListener(_onControllerChanged);
     _chatMuted.addListener(_onChatMutedChanged);
+    _typed.addListener(_onTypedChanged);
     _frameSub = widget.controller.frames.listen(_onFrame);
     // K9: this screen can mount straight into a turn already mid-queue
     // (a resumed app, a reconnect) with no `turn` or `rolled` frame of
@@ -932,6 +936,8 @@ class _GameScreenState extends State<GameScreen> {
     _chatRefusalTimer?.cancel();
     _clearChatBubbles();
     _chatMuted.removeListener(_onChatMutedChanged);
+    _typed.removeListener(_onTypedChanged);
+    // Not disposed either: an open sheet can still be listening.
     // Not disposed: an open quick messages sheet can still write the switch.
     super.dispose();
   }
@@ -952,6 +958,11 @@ class _GameScreenState extends State<GameScreen> {
     // no cue and reaches none of the bookkeeping below.
     if (frame.type == 'emote') {
       _onEmoteFrame(frame);
+      return;
+    }
+    // X249: a typed line is chatter too, and never reaches the bookkeeping.
+    if (frame.type == 'say') {
+      _onSayFrame(frame);
       return;
     }
     // C-708 (section 35 item 5): my roll was played when my die landed on the
@@ -2679,9 +2690,63 @@ class _GameScreenState extends State<GameScreen> {
     _showChat(id, seat, room);
   }
 
+  /// X249, docs/PROTOCOL.md section 42 rule 9. A `say` push shows the line as
+  /// received, under the same conditions and through the same queue as a quick
+  /// message. The last line per other seat is kept in memory for Report. A
+  /// line from a hidden seat is dropped on arrival, and so is any other
+  /// seat's line while the others are hidden.
+  void _onSayFrame(Frame frame) {
+    final RoomSnapshot? room = widget.controller.room;
+    final int? seat = _intAt(frame.data, 'seat');
+    final String? text = _stringAt(frame.data, 'text');
+    if (room == null || seat == null || text == null || text.isEmpty) {
+      return;
+    }
+    final bool afterGame =
+        room.state == RoomState.finished ||
+        (room.state == RoomState.lobby && room.rematch != null);
+    if (room.state != RoomState.playing && !afterGame) {
+      return;
+    }
+    if (!_chatSeatKnown(seat)) {
+      return;
+    }
+    final bool mine = seat == widget.controller.seat;
+    if (!mine) {
+      _typed.noteLine(seat, text, clock.now());
+      if (_typed.isHidden(seat) || _chatMuted.value) {
+        return;
+      }
+    }
+    if (_chat != null && _chatDwellOpen) {
+      _chatWaiting.removeWhere((_WaitingChat w) => w.seat == seat);
+      _chatWaiting.add(_WaitingChat(id: '', seat: seat, text: text));
+      return;
+    }
+    _showChat('', seat, room, text: text);
+  }
+
+  /// A seat was hidden: its line that is up or waiting goes.
+  void _onTypedChanged() {
+    final Set<int> hidden = _typed.hiddenSeats;
+    if (hidden.isNotEmpty) {
+      _chatWaiting.removeWhere((_WaitingChat w) => hidden.contains(w.seat));
+      final _ChatEntry? up = _chat;
+      if (up != null && up.text != null && hidden.contains(up.seat)) {
+        up.timer.cancel();
+        _chat = null;
+        _chatDwell?.cancel();
+        _chatDwell = null;
+        _chatDwellOpen = false;
+        _handOverChat();
+      }
+    }
+    _scheduleGloatRebuild();
+  }
+
   /// The line goes up now, replacing the one up, with its own life and its
   /// own minimum dwell. C-596 D1, D2.
-  void _showChat(String id, int seat, RoomSnapshot? room) {
+  void _showChat(String id, int seat, RoomSnapshot? room, {String? text}) {
     _chatSerial++;
     final int serial = _chatSerial;
     _chat?.timer.cancel();
@@ -2690,12 +2755,13 @@ class _GameScreenState extends State<GameScreen> {
     _chatDwell = Timer(kChatMinDwell, _onChatDwellOver);
     _chat = _ChatEntry(
       id: id,
+      text: text,
       seat: seat,
       serial: serial,
       // The insets of this line's own moment, kept for its whole life.
       // C-500 D4.
       clearOfChatButton: _showsChatButton(widget.controller, room),
-      timer: Timer(kChatBubbleLife, () {
+      timer: Timer(text == null ? kChatBubbleLife : kTypedBubbleLife, () {
         if (_chat?.serial != serial) {
           return;
         }
@@ -2721,7 +2787,7 @@ class _GameScreenState extends State<GameScreen> {
       if (!_chatSeatKnown(next.seat)) {
         continue;
       }
-      _showChat(next.id, next.seat, widget.controller.room);
+      _showChat(next.id, next.seat, widget.controller.room, text: next.text);
       return;
     }
   }
@@ -2797,7 +2863,7 @@ class _GameScreenState extends State<GameScreen> {
     if (entry == null) {
       return null;
     }
-    final String? line = quickChatLine(loc, entry.id);
+    final String? line = entry.text ?? quickChatLine(loc, entry.id);
     if (line == null) {
       return null;
     }
@@ -2871,6 +2937,11 @@ class _GameScreenState extends State<GameScreen> {
       context,
       onPick: _onChatPick,
       muted: _chatMuted,
+      typed: _typed,
+      onSay: widget.controller.sendSay,
+      seatName: _typedSeatName,
+      ownSeat: widget.controller.seat,
+      feedback: FeedbackScope.of(context),
       onRoute: (Route<void> route) => _chatSheetRoute = route,
     ).whenComplete(() {
       if (_chatSheetRoute?.isActive != true) {
@@ -2938,6 +3009,21 @@ class _GameScreenState extends State<GameScreen> {
       }
       _settleChatRest();
     });
+  }
+
+  /// The name the hide and report rows show for [seat].
+  String? _typedSeatName(int seat) {
+    final RoomController controller = widget.controller;
+    for (final RoomSnapshot? source in <RoomSnapshot?>[
+      controller.room,
+      controller.lastFinished,
+    ]) {
+      final List<SeatState> seats = source?.seats ?? const <SeatState>[];
+      if (seats.any((SeatState s) => s.seat == seat)) {
+        return seatLabelsFor(context, seats)[seat];
+      }
+    }
+    return null;
   }
 
   /// C-478 D5.3. No optimistic bubble: the server's copy of the message
@@ -6200,14 +6286,23 @@ class _GameScreenState extends State<GameScreen> {
                     ),
                     child: CustomSingleChildLayout(
                       delegate: _HeaderBandLine(maxWidth),
-                      child: EndCardChatBubble(
-                        seat: line.seat,
-                        name: line.name,
-                        text: line.text,
-                        label: loc.chatSaid(line.name, line.text),
-                        serial: line.serial,
-                        maxWidth: maxWidth,
-                      ),
+                      child: _chat?.text != null
+                          ? TypedChatBubble(
+                              seat: line.seat,
+                              name: line.name,
+                              text: line.text,
+                              label: loc.chatSaid(line.name, line.text),
+                              serial: line.serial,
+                              maxWidth: maxWidth,
+                            )
+                          : EndCardChatBubble(
+                              seat: line.seat,
+                              name: line.name,
+                              text: line.text,
+                              label: loc.chatSaid(line.name, line.text),
+                              serial: line.serial,
+                              maxWidth: maxWidth,
+                            ),
                     ),
                   );
                 },
@@ -10269,6 +10364,7 @@ class _HeaderBandLine extends SingleChildLayoutDelegate {
 class _ChatEntry {
   _ChatEntry({
     required this.id,
+    this.text,
     required this.seat,
     required this.serial,
     required this.clearOfChatButton,
@@ -10276,6 +10372,9 @@ class _ChatEntry {
   });
 
   final String id;
+
+  /// A typed line, as received. Null for a quick message.
+  final String? text;
   final int seat;
   final int serial;
 
@@ -10288,9 +10387,10 @@ class _ChatEntry {
 /// C-596 D2: a quick message that arrived inside the line up's minimum dwell
 /// and waits for its turn.
 class _WaitingChat {
-  const _WaitingChat({required this.id, required this.seat});
+  const _WaitingChat({required this.id, required this.seat, this.text});
 
   final String id;
+  final String? text;
   final int seat;
 }
 

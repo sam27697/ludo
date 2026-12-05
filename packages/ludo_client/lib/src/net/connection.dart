@@ -547,6 +547,13 @@ class RoomConnection {
     return request('emote', <String, Object?>{'emote': id});
   }
 
+  /// docs/PROTOCOL.md section 42 rule 1: one typed line. The answer is the
+  /// sender's own `say` copy, `re` set. The text is sent as given and is
+  /// never logged or kept here.
+  Future<Frame> say(String text) {
+    return request('say', <String, Object?>{'text': text});
+  }
+
   /// docs/PROTOCOL.md section 30 rule 4: declines the pending shared release.
   Future<Frame> declineRelease() {
     return request('decline_release', const <String, Object?>{});

@@ -369,5 +369,19 @@
   "endShareButton": "شارك النتيجة",
   "endShareWin": "فزت بلعبة Ludo RNG. كل رمية قابلة للتحقق، تحقق منها من هون: {link}",
   "endSharePlace": "خلّصت بالمركز {ordinal} بلعبة Ludo RNG. كل رمية قابلة للتحقق، تحقق منها من هون: {link}",
-  "endSharePlayed": "لعبنا جولة بـ Ludo RNG. كل رمية قابلة للتحقق، تحقق منها من هون: {link}"
+  "endSharePlayed": "لعبنا جولة بـ Ludo RNG. كل رمية قابلة للتحقق، تحقق منها من هون: {link}",
+  "typedChatHint": "اكتب رسالة",
+  "typedChatSend": "ابعت",
+  "typedChatNextIn": "الرسالة الجاية بعد {seconds} ث",
+  "typedChatWarned": "هالرسالة ما بتنبعت. خلّيها محترمة. المرة الجاية رح تنكتم 10 دقايق.",
+  "typedChatMutedUntil": "الكتابة موقوفة لحد {time}",
+  "typedChatMutedLeft": "باقي {left}",
+  "typedChatOff": "الكتابة مقفولة عندك. الرسايل السريعة بتضل شغالة.",
+  "typedChatUnavailable": "الكتابة مو متاحة هلق.",
+  "typedChatBad": "اكتب من حرف لحد {max} حرف عادي.",
+  "typedChatHide": "خبّي {name}",
+  "typedChatReport": "بلّغ",
+  "typedChatReportBody": "اللاعب: {name}\nالرسالة: {line}\nالوقت: {time}",
+  "typedChatReportFailed": "ما قدرت افتح تطبيق الإيميل.",
+  "typedChatCounter": "{count}/{max}"
 }
