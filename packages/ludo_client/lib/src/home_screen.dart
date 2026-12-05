@@ -126,6 +126,9 @@ class _HomeScreenState extends State<HomeScreen>
   // C-447 D4: shown in the same slot as [_removedNotice] after a resume the
   // server refused (the room was reaped or the seat taken back).
   bool _gameGoneNotice = false;
+  // Section 43 item 5: the room code an ALREADY_IN_ROOM refusal named, read
+  // off the controller before it is retired, until the follow-up has run.
+  String? _alreadyInCode;
   // C-529 D3: the lobby's room closed while the player was away. Null when
   // there is no such notice, otherwise which of the two lines it carries.
   GameScreenResult? _roomClosedNotice;
@@ -1118,6 +1121,7 @@ class _HomeScreenState extends State<HomeScreen>
   String _lineErrorText(AppLocalizations loc, String code) {
     return switch (code) {
       'RATE_LIMITED' => loc.lobbyErrorRateLimited,
+      'ALREADY_IN_ROOM' => loc.homeAlreadyInGame,
       'transport' || 'closed' || 'timeout' => loc.lobbyErrorTransport,
       _ => loc.lobbyErrorGeneric,
     };
@@ -1172,6 +1176,7 @@ class _HomeScreenState extends State<HomeScreen>
     if (!mounted) {
       return false;
     }
+    _noteAlreadyIn(controller);
     if (toSheet &&
         !controller.wasKicked &&
         controller.errorCode == 'CODE_BANNED') {
@@ -1207,6 +1212,33 @@ class _HomeScreenState extends State<HomeScreen>
       _codeBan = ban;
     });
     return false;
+  }
+
+  /// Section 43 item 5: remembers the room an ALREADY_IN_ROOM refusal named.
+  void _noteAlreadyIn(RoomController controller) {
+    if (controller.errorCode == 'ALREADY_IN_ROOM') {
+      _alreadyInCode = controller.alreadyInRoomCode ?? '';
+    }
+  }
+
+  /// Section 43 item 5: the stored seat names the room the server says this
+  /// install is still in, so it is resumed at once with its token. Without
+  /// such a record the home line says so and nothing else happens.
+  Future<void> _followAlreadyIn() async {
+    final String code = _alreadyInCode ?? '';
+    _alreadyInCode = null;
+    final SeatRecord? record = _trustedSeat();
+    if (record != null && code.isNotEmpty && record.code == code) {
+      await _rejoinRoom(record);
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _clearNotices();
+      _lineErrorCode = 'ALREADY_IN_ROOM';
+    });
   }
 
   /// C-529 D4: a join that came back refused NO_SUCH_ROOM or ROOM_STARTED
@@ -1454,6 +1486,7 @@ class _HomeScreenState extends State<HomeScreen>
     // notice here, before the retire below, which can sit for up to the
     // 10 second request timeout on a dead socket.
     _showNoticeFor(result);
+    _noteAlreadyIn(controller);
     // Rule 2 of order 080: LobbyScreen never disposes a controller it did
     // not create. This screen created it, so this screen retires it once
     // the player has walked away from the pushed route.
@@ -1696,6 +1729,14 @@ class _HomeScreenState extends State<HomeScreen>
     if (outcome != QueueOutcome.seated || controller.room == null) {
       final String? code = controller.errorCode;
       if (outcome == QueueOutcome.failed) {
+        _noteAlreadyIn(controller);
+        if (code == 'ALREADY_IN_ROOM') {
+          await _retireOwnedController(controller);
+          if (mounted) {
+            await _followAlreadyIn();
+          }
+          return;
+        }
         setState(() {
           _clearNotices();
           _lineErrorCode = code ?? 'closed';
@@ -1740,6 +1781,8 @@ class _HomeScreenState extends State<HomeScreen>
         await _createRoom(open: true);
       case GameScreenResult.lobbyJoinAnother:
         await _findGame();
+      case GameScreenResult.alreadyInRoom:
+        await _followAlreadyIn();
       default:
         return false;
     }

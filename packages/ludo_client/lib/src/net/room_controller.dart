@@ -145,6 +145,12 @@ const List<Duration> kAutoReconnectDelays = <Duration>[
   Duration(seconds: 15),
 ];
 
+/// docs/PROTOCOL.md section 43 item 6: the total time an automatic sequence
+/// may run from the drop. After [kAutoReconnectDelays] is spent the last step
+/// repeats until the delays scheduled add up to this. Kept apart from the
+/// list so the list keeps its five-step shape.
+const Duration kAutoReconnectBudget = Duration(minutes: 3);
+
 /// The three codes rule 2 (`_failFromRequest`) produces from something other
 /// than the server naming a protocol error: a transport that would not open,
 /// a request that timed out, and a connection that closed under a request.
@@ -243,6 +249,7 @@ class RoomController extends ChangeNotifier {
     required this.serverUrl,
     required TransportConnector connect,
     List<Duration> autoReconnectDelays = const <Duration>[],
+    this.autoReconnectBudget = Duration.zero,
     DateTime Function()? clock,
   }) : _connect = connect, // ignore: prefer_initializing_formals
        _clock = clock ?? DateTime.now,
@@ -264,6 +271,11 @@ class RoomController extends ChangeNotifier {
   /// reconnection is off: no timer is ever created and this controller
   /// behaves exactly as it did before this field existed.
   final List<Duration> autoReconnectDelays;
+
+  /// Section 43 item 6: once [autoReconnectDelays] is spent the last delay
+  /// repeats while the delays scheduled so far, plus that one, stay within
+  /// this budget. Zero (the default) means the list alone is the sequence.
+  final Duration autoReconnectBudget;
 
   RoomPhase _phase = RoomPhase.idle;
   RoomSnapshot? _room;
@@ -399,6 +411,35 @@ class RoomController extends ChangeNotifier {
   /// The index into [autoReconnectDelays] the next scheduled attempt, if
   /// any, will use.
   int _nextDelayIndex = 0;
+
+  /// The sum of the delays scheduled in the running sequence, so the budget
+  /// is counted in scheduled time and not read off a clock.
+  Duration _sequenceScheduled = Duration.zero;
+
+  /// The room code a refused request said this phone is still seated in
+  /// (`ALREADY_IN_ROOM`, section 43 item 5). Null otherwise; cleared by the
+  /// next request that opens a connection.
+  String? _alreadyInRoomCode;
+
+  /// Section 43 item 5: the code from the last `ALREADY_IN_ROOM` refusal.
+  String? get alreadyInRoomCode => _alreadyInRoomCode;
+
+  /// How many automatic attempts the running sequence has scheduled so far.
+  /// Zero when no sequence is running. The reconnecting state shows it.
+  int get autoReconnectAttempt => _sequenceRunning ? _nextDelayIndex : 0;
+
+  /// The delay the next scheduled attempt would wait, or null when the
+  /// ladder is spent (section 43 item 6).
+  Duration? _delayForIndex(int index) {
+    if (autoReconnectDelays.isEmpty) {
+      return null;
+    }
+    if (index < autoReconnectDelays.length) {
+      return autoReconnectDelays[index];
+    }
+    final Duration step = autoReconnectDelays.last;
+    return _sequenceScheduled + step <= autoReconnectBudget ? step : null;
+  }
 
   RoomPhase get phase => _phase;
   RoomSnapshot? get room => _room;
@@ -1148,6 +1189,7 @@ class RoomController extends ChangeNotifier {
     if (_disposed || !gate) {
       return;
     }
+    _alreadyInRoomCode = null;
     if (isJoin) {
       _knock = const KnockState();
       _wasKicked = false;
@@ -1345,6 +1387,12 @@ class RoomController extends ChangeNotifier {
     final bool retryable = _retryableErrorCodes.contains(_errorCode);
     if (!retryable) {
       _blocked = true;
+      // Section 43 item 6: a refusal that is not retryable ends the seat as
+      // far as this phone knows, so home offers no dead game. A refused
+      // build and a rate limit say nothing about the seat.
+      if (_errorCode != 'UPDATE_REQUIRED' && _errorCode != 'RATE_LIMITED') {
+        unawaited(SessionMemory.clearSeat());
+      }
     }
     if (!automatic) {
       return;
@@ -1356,10 +1404,11 @@ class RoomController extends ChangeNotifier {
       _sequenceRunning = false;
       return;
     }
-    if (_nextDelayIndex < autoReconnectDelays.length) {
+    if (_delayForIndex(_nextDelayIndex) != null) {
       _scheduleNextAttempt();
     } else {
       _sequenceRunning = false;
+      notifyListeners();
     }
   }
 
@@ -1369,6 +1418,7 @@ class RoomController extends ChangeNotifier {
   void _startSequence({required bool immediate}) {
     _sequenceRunning = true;
     _nextDelayIndex = 0;
+    _sequenceScheduled = Duration.zero;
     if (immediate) {
       unawaited(_runAutomaticAttempt());
     } else {
@@ -1382,8 +1432,9 @@ class RoomController extends ChangeNotifier {
   /// at every call site that reaches this), so the notification that
   /// follows is never an empty one under N2.
   void _scheduleNextAttempt() {
-    final Duration delay = autoReconnectDelays[_nextDelayIndex];
+    final Duration delay = _delayForIndex(_nextDelayIndex)!;
     _nextDelayIndex++;
+    _sequenceScheduled += delay;
     _reconnectTimer = Timer(delay, _onReconnectTimerFired);
     if (!_disposed) {
       notifyListeners();
@@ -3740,6 +3791,10 @@ class RoomController extends ChangeNotifier {
       message = error.message;
       if (code == 'CODE_BANNED') {
         _ban = CodeBan.tryParse(error.frame.data['ban']);
+      }
+      if (code == 'ALREADY_IN_ROOM') {
+        final Object? room = error.frame.data['room'];
+        _alreadyInRoomCode = room is String ? room : null;
       }
     } else if (error is RequestTimeoutException) {
       code = 'timeout';
