@@ -69,7 +69,7 @@ import 'net/fake_transport.dart';
 
 // D5's exact texts, from the contract.
 const String _enMoved = 'Your seat moved to another phone.';
-const String _arMoved = 'انتقل مقعدك إلى هاتف آخر.';
+const String _arMoved = 'مقعدك انتقل لتلفون تاني.';
 
 const Key _gameCardKey = Key('game-screen-connection-lost');
 const Key _gameReconnectKey = Key('game-screen-reconnect-button');

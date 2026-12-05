@@ -65,7 +65,7 @@ const String _testUrl = 'wss://large-text-fit-test.invalid/ws';
 const String _moveEn = 'Your turn. Move a token.';
 const String _moveAr = 'دورك. حرّك قطعة.';
 const String _overEn = 'Game over';
-const String _overAr = 'انتهت اللعبة';
+const String _overAr = 'خلصت اللعبة';
 
 // Both 10 characters, both accepted by the server's 1-24 character limit
 // (packages/ludo_server/lib/src/registry.dart:411-412), distinct from each

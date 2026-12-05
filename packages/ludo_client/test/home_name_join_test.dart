@@ -32,7 +32,7 @@ const Key _rejoinKey = Key('home-rejoin-button');
 const Key _dividerKey = Key('home-join-divider');
 
 const String _dividerEn = 'or join with a code';
-const String _dividerAr = 'أو انضم برمز';
+const String _dividerAr = 'أو فوت بكود';
 
 const String _nameEn = 'Your name';
 const String _nameAr = 'اسمك';
@@ -303,7 +303,7 @@ void main() {
     },
   );
 
-  testWidgets('ar: home-join-divider ("أو انضم برمز") is gone from home', (
+  testWidgets('ar: home-join-divider ("أو فوت بكود") is gone from home', (
     WidgetTester tester,
   ) async {
     await _pumpHome(tester, locale: const Locale('ar'));

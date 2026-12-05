@@ -41,7 +41,7 @@ const Key _verifyKey = Key('game-screen-verify-button');
 const String _enNoPage =
     "This game's record could not be saved, so there is no page to check it on.";
 const String _arNoPage =
-    'تعذّر حفظ سجل هذه اللعبة، لذلك لا توجد صفحة للتحقق منها.';
+    'ما قدرنا نحفظ سجل هاللعبة، عشان هيك ما في صفحة تحقق منها.';
 
 const String _realUrl = 'https://c730-unsaved.invalid/v/real-game';
 const String _seeds = 'sam-seed,bob-seed';

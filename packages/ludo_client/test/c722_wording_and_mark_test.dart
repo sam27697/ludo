@@ -52,19 +52,19 @@ const List<int> _yard = <int>[-1, -1, -1, -1];
 /// The words the order pins, per language.
 const Map<String, String> _openPlayerWords = <String, String>{
   'en': 'Waiting for a player',
-  'ar': 'بانتظار لاعب',
+  'ar': 'عم نستنى لاعب',
 };
 const Map<String, String> _openFriendWords = <String, String>{
   'en': 'Waiting for a friend',
-  'ar': 'بانتظار صديق',
+  'ar': 'عم نستنى صاحب',
 };
 const Map<String, String> _keepWords = <String, String>{
   'en': 'Keep',
-  'ar': 'أبقِه',
+  'ar': 'خليه',
 };
 const Map<String, String> _waitWords = <String, String>{
   'en': 'Wait',
-  'ar': 'انتظر',
+  'ar': 'استنى',
 };
 
 // --- reading new getters before they exist -----------------------------------

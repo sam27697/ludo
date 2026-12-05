@@ -47,7 +47,7 @@ Key _discKey(int seat) => Key('board-seat-name-$seat-mark');
 /// The contract's wording, pinned once so a wrong word in an arb file fails
 /// even when the screen and the getter agree.
 const String _offlineCaraEn = 'Cara is offline';
-const String _offlineCaraAr = 'انقطع اتصال Cara';
+const String _offlineCaraAr = 'Cara انقطع اتصاله';
 
 // --- tables ------------------------------------------------------------------
 

@@ -46,7 +46,7 @@ const int _holdMs = 900;
 /// D3: the mark's key and its two texts.
 const Key _markKey = Key('own-die-roll-again');
 const String _rollAgainEn = 'Roll again';
-const String _rollAgainAr = 'ارمِ مرة أخرى';
+const String _rollAgainAr = 'ارمي كمان مرة';
 
 /// D3: at least 20 dp.
 const double _markMinDp = 20;

@@ -50,8 +50,8 @@ const String _enOtherNamed = "You captured {name}'s token";
 const String _enMeNamed = '{name} captured your token';
 const String _enSeen = "{capturer} captured {victim}'s token";
 const String _arOtherNamed = 'ضربت قطعة {name}';
-const String _arMeNamed = 'ضُربت قطعتك. الضربة من {name}';
-const String _arSeen = 'ضُربت قطعة {victim}. الضربة من {capturer}';
+const String _arMeNamed = 'انضربت قطعتك. الضربة من {name}';
+const String _arSeen = 'انضربت قطعة {victim}. الضربة من {capturer}';
 
 // The old unnamed lines, kept in the arb as the fallback (D3).
 const String _enOtherUnnamed = 'You captured a token';
@@ -500,7 +500,7 @@ void main() {
       expect(en['announceCapturedOther'], _enOtherUnnamed);
       expect(en['announceCapturedMe'], _enMeUnnamed);
       expect(ar['announceCapturedOther'], 'ضربت قطعة');
-      expect(ar['announceCapturedMe'], 'ضُربت قطعتك');
+      expect(ar['announceCapturedMe'], 'انضربت قطعتك');
     });
   });
 

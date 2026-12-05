@@ -87,12 +87,12 @@ const String _enBody =
     'open the same link or code again.';
 const String _enStore = 'Update on Google Play';
 const String _enHome = 'Back to home';
-const String _arTitle = 'حدّث اللعبة لتكمل اللعب';
+const String _arTitle = 'حدّث اللعبة لتكمّل';
 const String _arBody =
-    'هذه الطاولة تحتاج أحدث نسخة من Ludo RNG. حدّثها من Google Play، ثم افتح '
-    'الرابط أو الرمز نفسه مرة أخرى.';
+    'هاي الطاولة بدها آخر نسخة من Ludo RNG. حدّثها من Google Play، وبعدين '
+    'افتح نفس الرابط أو الكود مرة تانية.';
 const String _arStore = 'حدّث من Google Play';
-const String _arHome = 'العودة إلى الشاشة الرئيسية';
+const String _arHome = 'رجوع للشاشة الرئيسية';
 
 // The two pages the primary action asks for, in this order.
 const String _marketUrl = 'market://details?id=app.fayad.ludo';
@@ -101,7 +101,7 @@ const String _httpsUrl =
 
 // The seat-moved line of contract C-547, which this one must outrank.
 const String _enMoved = 'Your seat moved to another phone.';
-const String _arMoved = 'انتقل مقعدك إلى هاتف آخر.';
+const String _arMoved = 'مقعدك انتقل لتلفون تاني.';
 
 const Key _viewKey = Key('update-required-view');
 const Key _storeKey = Key('update-required-store-button');

@@ -40,7 +40,7 @@ const String _testUrl = 'wss://header-fits-test.invalid/ws';
 const String _moveEn = 'Your turn. Move a token.';
 const String _moveAr = 'دورك. حرّك قطعة.';
 const String _overEn = 'Game over';
-const String _overAr = 'انتهت اللعبة';
+const String _overAr = 'خلصت اللعبة';
 
 const Key _bannerKey = Key('game-screen-turn-banner');
 const Key _dieKey = Key('game-die');

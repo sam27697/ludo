@@ -269,12 +269,12 @@ void main() {
   testWidgets('Arabic: words, mirrored order, chip label', (tester) async {
     final SemanticsHandle handle = tester.ensureSemantics();
     await _mount(tester, _Server(), _Google(), locale: const Locale('ar'));
-    expect(find.text('سجّل الدخول بحساب Google'), findsOneWidget);
+    expect(find.text('سجّل دخولك بحساب Google'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.tap(find.byKey(_signIn));
     await _settle(tester);
     expect(
-      find.bySemanticsLabel('مسجّل الدخول بحساب Google. افتح حسابك.'),
+      find.bySemanticsLabel('داخل بحساب Google. افتح حسابك.'),
       findsOneWidget,
     );
     final Rect field = tester.getRect(find.byKey(_name));

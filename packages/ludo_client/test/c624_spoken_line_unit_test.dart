@@ -975,7 +975,7 @@ void main() {
     for (final (String code, String line, TextDirection dir)
         in <(String, String, TextDirection)>[
           ('en', 'Karim joined', TextDirection.ltr),
-          ('ar', 'انضمّ Karim', TextDirection.rtl),
+          ('ar', 'فات Karim', TextDirection.rtl),
         ]) {
       testWidgets('$code: the live node carries ${dir.name}', (
         WidgetTester tester,

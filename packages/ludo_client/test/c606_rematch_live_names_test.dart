@@ -877,8 +877,8 @@ void main() {
         expect(loc.localeName, 'ar', reason: 'fixture: the harness is ar');
         expect(
           loc.endRematchSeatWaiting('Karim'),
-          'Karim: ليس بعد',
-          reason: 'fixture: the ar string is "{name}: ليس بعد"',
+          'Karim: لسا',
+          reason: 'fixture: the ar string is "{name}: لسا"',
         );
         _expectChip(
           rig,

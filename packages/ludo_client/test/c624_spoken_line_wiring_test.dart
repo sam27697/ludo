@@ -63,7 +63,7 @@ const int _holdMs = 1500;
 // C-474 D2 (work/ludo/orders/C-474-why-no-move.md): a roll of 3 with all
 // four tokens in the yard is NEED_SIX, announced as the notice reads.
 const String _needSixEn = 'You need a 6 to come out';
-const String _needSixAr = 'تحتاج 6 لإخراج قطعة';
+const String _needSixAr = 'بدك 6 لتطلّع قطعة';
 
 const List<Locale> _locales = <Locale>[Locale('en'), Locale('ar')];
 

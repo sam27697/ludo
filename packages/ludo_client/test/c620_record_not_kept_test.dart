@@ -9,7 +9,7 @@
 //       with key end-card-record-not-kept, string endRecordNotKept:
 //         en "This game's record could not be saved, so its rolls cannot be
 //             checked."
-//         ar «تعذّر حفظ سجل هذه اللعبة، لذلك لا يمكن التحقق من رمياتها.»
+//         ar «ما قدرنا نحفظ سجل هاللعبة، عشان هيك ما في تحقق من رمياتها.»
 //       Style of the fairness line (LudoColors.inkMuted, kTypeLabel), wraps,
 //       no icon, no button, plain text to a screen reader.
 //   D2. verifyUrl non-empty: today's behaviour byte for byte.
@@ -62,7 +62,7 @@ const Key _fairHintKey = Key('end-card-fair-hint');
 const String _enNotKept =
     "This game's record could not be saved, so its rolls cannot be checked.";
 const String _arNotKept =
-    'تعذّر حفظ سجل هذه اللعبة، لذلك لا يمكن التحقق من رمياتها.';
+    'ما قدرنا نحفظ سجل هاللعبة، عشان هيك ما في تحقق من رمياتها.';
 
 const String _realUrl = 'https://c620-record-not-kept.invalid/v/real-game';
 

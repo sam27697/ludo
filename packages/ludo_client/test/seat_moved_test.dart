@@ -63,7 +63,7 @@ const String _gameA = 'a1a1a1a1a1a1a1a1';
 const String _gameB = 'b2b2b2b2b2b2b2b2';
 
 const String _startedEn = 'The game has started';
-const String _startedAr = 'بدأت اللعبة';
+const String _startedAr = 'بلشت اللعبة';
 
 const Map<int, String> _names = <int, String>{
   0: 'Ann',
@@ -89,7 +89,7 @@ const Map<String, String> _wordsAr = <String, String>{
 };
 
 String _movedLine(Locale locale, String colour) => locale.languageCode == 'ar'
-    ? 'لونك الآن: ${_wordsAr[colour]}'
+    ? 'لونك هلق: ${_wordsAr[colour]}'
     : 'Your pieces are now ${_wordsEn[colour]}';
 
 String _startedLine(Locale locale) =>

@@ -62,7 +62,7 @@ const Size _phone = Size(390, 844);
 const String _taglineEn =
     'Every roll can be checked: independent random rolls, open source code.';
 const String _taglineAr =
-    'كل رمية يمكن التحقق منها: رميات عشوائية مستقلة وكود مفتوح المصدر.';
+    'كل رمية قابلة للتحقق: رميات عشوائية مستقلة وكود مفتوح المصدر.';
 const String _questionEn = 'How many players?';
 const String _questionAr = 'كم لاعب؟';
 

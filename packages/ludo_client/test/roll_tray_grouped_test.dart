@@ -674,7 +674,7 @@ void main() {
         );
         expect(
           sixNode.label,
-          'النرد 6، يمكن التحريك، العدد 4',
+          'النرد 6، فيك تحرّك، العدد 4',
           reason: 'D3: ar joins the existing can-move label with "، العدد 4"',
         );
         final SemanticsNode twoNode = tester.getSemantics(
@@ -682,7 +682,7 @@ void main() {
         );
         expect(
           twoNode.label,
-          'النرد 2، يمكن التحريك',
+          'النرد 2، فيك تحرّك',
           reason:
               'D3/C-462 D6: a count-1 alive tile reads "النرد 2، يمكن '
               'التحريك", never "محدد"',

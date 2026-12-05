@@ -70,11 +70,11 @@ const Key _offlineKey = Key('end-card-offline');
 const Key _shotKey = Key('c554-shot');
 
 const String _startedEn = 'The game has started';
-const String _startedAr = 'بدأت اللعبة';
+const String _startedAr = 'بلشت اللعبة';
 const String _hostNowEn = 'You are the host now';
-const String _hostNowAr = 'أصبحت المضيف الآن';
+const String _hostNowAr = 'صرت المضيف هلق';
 const String _timeUpEn = 'Time is up';
-const String _timeUpAr = 'انتهى الوقت';
+const String _timeUpAr = 'خلص الوقت';
 
 const Locale _en = Locale('en');
 const Locale _ar = Locale('ar');

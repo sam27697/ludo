@@ -59,7 +59,7 @@ const Key _askKey = Key('end-card-rematch-ask');
 const Key _newTableKey = Key('game-screen-new-room-button');
 
 const String _mayStartEn = 'The next game can start without you';
-const String _mayStartAr = 'قد تبدأ الجولة التالية دونك';
+const String _mayStartAr = 'ممكن تبدأ الجولة الجاية بدونك';
 
 const GameStats _stats = GameStats(
   rolls: 50,
@@ -807,7 +807,7 @@ void main() {
       await _mount(tester, s, _Taps());
       expect(
         _textOf(tester, _sitsOutKey, s.label),
-        'خارج الجولة التالية: كريم، نادين',
+        'برا الجولة الجاية: كريم، نادين',
         reason: '${s.label}: seats 1 and 3, joined with "، "',
       );
       expect(

@@ -581,6 +581,12 @@ Future<Map<String, _Measured>> _measureAll(
 /// nice, lucky, revenge, coming, back_home and good_game. Their 'ar' rows were
 /// measured again the same way on a4fccae; the five unchanged Arabic rows and
 /// every English row measured identical to the base.
+///
+/// Order 747 (Arabic in the Syrian dialect) reworded the same seven Arabic
+/// presets again. Those seven 'ar' rows were measured again the same way on
+/// the 747 tree (widest bubble in the table: whose_are_you at 165.45, under
+/// the 188 dp cap); the other ten Arabic rows and every English row measured
+/// identical.
 const Map<String, Map<String, (double, double)>> _baseSizeAt1 =
     <String, Map<String, (double, double)>>{
       'en': <String, (double, double)>{
@@ -605,16 +611,16 @@ const Map<String, Map<String, (double, double)>> _baseSizeAt1 =
       'ar': <String, (double, double)>{
         'hi': (138.47, 32.00),
         'good_luck': (105.32, 32.00),
-        'your_move': (119.35, 32.00),
-        'nice': (107.25, 32.00),
-        'lucky': (130.78, 32.00),
+        'your_move': (114.59, 32.00),
+        'nice': (112.64, 32.00),
+        'lucky': (121.24, 32.00),
         'oops': (90.30, 32.00),
         'ha_ha': (102.45, 32.00),
-        'revenge': (122.43, 32.00),
-        'coming': (141.31, 32.00),
-        'back_home': (151.90, 32.00),
+        'revenge': (128.89, 32.00),
+        'coming': (132.17, 32.00),
+        'back_home': (133.89, 32.00),
         'no_way': (112.54, 32.00),
-        'good_game': (111.38, 32.00),
+        'good_game': (110.12, 32.00),
         'race_me': (142.12, 32.00),
         'sparrow': (104.48, 32.00),
         'sakhnoo': (103.04, 32.00),

@@ -4,72 +4,74 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
-/// Order 735t: keeps every Arabic string in app_ar.arb in one register
-/// (Modern Standard Arabic). Extend the lists below to widen the guard.
+/// Orders 735t and 747t: keeps every Arabic string in app_ar.arb in the
+/// Syrian dialect (Sam, X248, 2026-12-04). Order 735 pinned Modern Standard
+/// Arabic; order 747 inverted it, so this guard now bans the MSA tells and
+/// requires dialect markers. Extend the lists below to widen the guard.
 
-/// Colloquial tokens that must never appear as a whole token.
-const Set<String> colloquialTokens = {
+/// MSA tells that must never appear as a whole token in any Arabic value.
+/// Whole-token matching: a longer word that merely contains one of these
+/// letters (for example "لنا" against "لن") is not a hit.
+const Set<String> msaTells = {
+  'ماذا',
+  'لماذا',
+  'سوف',
+  'الآن',
+  'الان',
+  'أين',
+  'اين',
+  'لن',
+  'لم',
+  'هذا',
+  'هذه',
+  'هذان',
+  'هذين',
+  'ذلك',
+  'تلك',
+  'الذي',
+  'التي',
+  'الذين',
+  'إن',
+  'ممتلئة',
+  'تنتظر',
+  'ينتظر',
+};
+
+/// Single-token dialect markers (Syrian everyday speech).
+const Set<String> dialectMarkers = {
   'عم',
   'رح',
-  'بدك',
   'شو',
+  'ليش',
+  'وين',
+  'مين',
+  'كيف',
+  'إيمتى',
   'هلق',
   'هلأ',
   'هيك',
-  'مين',
-  'وين',
-  'ليش',
-  'كتير',
-  'حدا',
-  'اللي',
-  'يللي',
-  'بس',
-  'مش',
-  'مو',
-  'فيك',
-  'يلا',
-  'خلي',
-  'خلص',
-  'لسا',
-  'هون',
-  'هنيك',
-  'منشان',
-  'مشان',
-  'تبع',
   'هاد',
   'هاي',
-  'هيدا',
-  'لأنو',
-  'تانية',
+  'هدول',
+  'كتير',
   'شي',
-  'يفوتوا',
+  'بدك',
+  'بدي',
+  'منشان',
+  'لأنو',
+  'مو',
+  'لسا',
+  'يلا',
+  'تبع',
 };
 
-/// A token starting with any of these prefixes is flagged.
-///
-/// Known false positive: "هالة" (a real MSA given name and word) starts with
-/// هال and is flagged. None of the shipped strings use it; if one ever needs
-/// it, narrow this list rather than weakening the guard elsewhere.
-const List<String> colloquialPrefixes = ['هال', 'عهال'];
-
-/// Colloquial imperfect forms with the dialectal `ب` prefix.
-const Set<String> colloquialImperfects = {
-  'بيقدر',
-  'بتقدر',
-  'بتكتب',
-  'بيكتب',
-  'بيستنى',
-  'بتستنى',
-  'بيضل',
-  'بتضل',
-  'بيبعتلك',
-  'بنمسح',
-};
-
-/// Two-token colloquial phrases, each entry is the tokens in order.
-const List<List<String>> colloquialPhrases = [
+/// Two-token dialect phrases, each entry is the tokens in order.
+const List<List<String>> dialectPhrases = [
   ['ما', 'في'],
 ];
+
+/// The least number of values that must carry a dialect marker.
+const int minDialectValues = 40;
 
 /// Fairness and wagering wording the doctrine bans in Arabic values.
 const List<String> bannedFairnessPhrases = [
@@ -102,20 +104,20 @@ List<String> tokenise(String value) {
   return text.split(_separators).where((t) => t.isNotEmpty).toList();
 }
 
-/// Returns one description per offence found in [value]; empty when clean.
+/// Returns one description per MSA tell found in [value]; empty when clean.
 List<String> registerOffences(String value) {
-  final tokens = tokenise(value);
   final offences = <String>[];
-  for (final t in tokens) {
-    if (colloquialTokens.contains(t)) {
-      offences.add('colloquial token "$t"');
-    } else if (colloquialImperfects.contains(t)) {
-      offences.add('colloquial imperfect form "$t"');
-    } else if (colloquialPrefixes.any(t.startsWith)) {
-      offences.add('colloquial prefix in token "$t"');
-    }
+  for (final t in tokenise(value)) {
+    if (msaTells.contains(t)) offences.add('MSA tell "$t"');
   }
-  for (final phrase in colloquialPhrases) {
+  return offences;
+}
+
+/// True when [value] holds at least one dialect marker as a whole token.
+bool hasDialectMarker(String value) {
+  final tokens = tokenise(value);
+  if (tokens.any(dialectMarkers.contains)) return true;
+  for (final phrase in dialectPhrases) {
     for (var i = 0; i + phrase.length <= tokens.length; i++) {
       var match = true;
       for (var j = 0; j < phrase.length; j++) {
@@ -124,33 +126,16 @@ List<String> registerOffences(String value) {
           break;
         }
       }
-      if (match) offences.add('colloquial phrase "${phrase.join(' ')}"');
+      if (match) return true;
     }
   }
-  return offences;
+  return false;
 }
 
-/// The five quick messages written in Syrian street speech on purpose.
-/// Sam's X248 (his note of 2026-12-04) reverses order 735's register for
-/// player-facing strings: Arabic is the Syrian dialect, and these five
-/// (PROTOCOL section 41) are the first of it. They are exempt from the
-/// colloquial-token loop of case 1 and from nothing else. Order 747 sweeps the
-/// rest of app_ar.arb to the dialect and then inverts this guard, at which
-/// point this set goes away.
-const Set<String> dialectKeys = {
-  'chatRaceMe',
-  'chatSparrow',
-  'chatSakhnoo',
-  'chatQalo',
-  'chatWhoseAreYou',
-};
-
-/// One failure line per register offence in [messages], skipping only the
-/// keys in [dialectKeys]. Case 1 runs this over the real ARB.
+/// One failure line per register offence in [messages]. No key is exempt.
 List<String> registerFailures(Map<String, String> messages) {
   final failures = <String>[];
   for (final e in messages.entries) {
-    if (dialectKeys.contains(e.key)) continue;
     for (final offence in registerOffences(e.value)) {
       failures.add('${e.key}: $offence in value "${e.value}"');
     }
@@ -207,7 +192,7 @@ Map<String, String> _messages(File file) {
 }
 
 void main() {
-  test('case 1: no colloquial token in any Arabic value', () {
+  test('case 1: no MSA tell in any Arabic value', () {
     final file = _arabicFile();
     final ar = _messages(file);
     final failures = registerFailures(ar);
@@ -216,23 +201,50 @@ void main() {
       isEmpty,
       reason:
           'scenario: register check of ${file.path} (${ar.length} keys); '
-          'expected only Modern Standard Arabic, found '
+          'expected Syrian dialect with no MSA tell, found '
           '${failures.length} offence(s):\n${failures.join('\n')}',
+    );
+  });
+
+  test('case 1a: at least $minDialectValues values carry a dialect marker', () {
+    final file = _arabicFile();
+    final ar = _messages(file);
+    final withMarker = ar.entries.where((e) => hasDialectMarker(e.value));
+    expect(
+      withMarker.length,
+      greaterThanOrEqualTo(minDialectValues),
+      reason:
+          'scenario: dialect count of ${file.path} (${ar.length} keys); '
+          'expected at least $minDialectValues values with a dialect marker, '
+          'found ${withMarker.length}',
     );
   });
 
   test('case 2: the checker flags known bad and passes known good values', () {
     const bad = <String>[
-      'عم نستنى أصحابك يفوتوا',
-      'رح تطلع من هاللعبة',
-      'تسجيل الدخول مو متاح هلق',
-      'ما في مكان',
+      'ماذا تريد أن تفعل؟',
+      'لماذا غادر اللاعب',
+      'سوف تبدأ اللعبة',
+      'الآن دورك',
+      'أين الغرفة؟',
+      'لن تبدأ اللعبة',
+      'لم يصل أحد',
+      'هذا دورك',
+      'هذه غرفتك',
+      'اللاعب الذي غادر',
+      'الغرفة التي فتحتها',
+      'الغرفة ممتلئة',
+      'تنتظر أصدقاءك',
+      'إنّ الغرفة مغلقة',
     ];
     const good = <String>[
-      'ننتظر انضمام أصدقائك',
-      'إنشاء غرفة',
-      'كل رمية قابلة للتحقق',
-      'ليس هذه المرة!',
+      'شو بدك تعمل؟',
+      'عم نستنى أصحابك',
+      'رح تبدأ اللعبة هلق',
+      'الغرفة ملانة',
+      'ما في مكان',
+      'لنا غرفة',
+      'كل رمية بتنفحص',
     ];
     for (final v in bad) {
       expect(
@@ -252,9 +264,9 @@ void main() {
     }
     // ICU syntax must be stripped, with the message text still checked.
     expect(
-      registerOffences('{count, plural, =1{مش واحد} other{{count} لاعبين}}'),
+      registerOffences('{count, plural, =1{ماذا واحد} other{{count} لاعبين}}'),
       isNotEmpty,
-      reason: 'scenario: self-test; colloquial word inside a plural branch',
+      reason: 'scenario: self-test; MSA word inside a plural branch',
     );
     expect(
       registerOffences('{count, plural, =1{لاعب} other{{count} لاعبين}}'),
@@ -263,47 +275,34 @@ void main() {
     );
   });
 
-  test('case 1b: the dialect exemption is exactly the five X248 keys', () {
-    expect(dialectKeys, <String>{
+  test('case 2b: no key is exempt and dialect markers are counted', () {
+    // The old five-key exemption is gone: any key carrying a tell fails.
+    for (final k in <String>[
       'chatRaceMe',
       'chatSparrow',
       'chatSakhnoo',
       'chatQalo',
       'chatWhoseAreYou',
-    }, reason: 'scenario: exemption set; expected exactly the five X248 keys');
-    const colloquial = 'تبع مين انت';
-    // Each exempt key is skipped, on a synthetic map and not on the ARB.
-    for (final k in dialectKeys) {
-      expect(
-        registerFailures(<String, String>{k: colloquial}),
-        isEmpty,
-        reason: 'scenario: synthetic map; expected exempt key $k skipped',
-      );
-    }
-    // A sixth key with the same words still fails, as do near-miss names.
-    for (final k in <String>[
-      'chatHi',
-      'chatRaceMe2',
-      'chatracame',
-      'ChatQalo',
-      'chatWhoseAreYou ',
       'someOtherKey',
     ]) {
       expect(
-        registerFailures(<String, String>{k: colloquial}),
+        registerFailures(<String, String>{k: 'ماذا'}),
         isNotEmpty,
-        reason:
-            'scenario: synthetic map; expected non-exempt key "$k" with a '
-            'colloquial value to fail, it passed',
+        reason: 'scenario: synthetic map; expected key "$k" to be checked',
       );
     }
-    // The five exempt keys must exist in the shipped ARB.
-    final ar = _messages(_arabicFile());
-    for (final k in dialectKeys) {
+    for (final v in <String>['شو هاد', 'ما في مكان', 'عم يلعب']) {
       expect(
-        ar.containsKey(k),
+        hasDialectMarker(v),
         isTrue,
-        reason: 'scenario: exempt key $k is not in ${_arabicFile().path}',
+        reason: 'scenario: self-test; expected a dialect marker in "$v"',
+      );
+    }
+    for (final v in <String>['إنشاء غرفة', 'ما', 'في الغرفة', 'عمان']) {
+      expect(
+        hasDialectMarker(v),
+        isFalse,
+        reason: 'scenario: self-test; expected no dialect marker in "$v"',
       );
     }
   });

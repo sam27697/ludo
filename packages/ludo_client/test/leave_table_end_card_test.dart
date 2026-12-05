@@ -8,8 +8,8 @@
 // `endOffline` or `homeRemovedNotice` (grep confirms no match anywhere
 // under lib/). Referencing any of those getters would not compile, so this
 // file never does: every literal the contract's own string table gives --
-// `{names} left the table` / `غادر الطاولة: {names}`, `Everyone else left
-// the table` / `غادر الجميع الطاولة`, `No connection right now` / `لا يوجد
+// `{names} left the table` / `طلع من الطاولة: {names}`, `Everyone else left
+// the table` / `الكل طلع من الطاولة`, `No connection right now` / `لا يوجد
 // اتصال الآن`, `The next game started without you` / `بدأت الجولة التالية
 // بدونك` -- is copied in as a plain Dart string constant below and compared
 // against whatever text the card (or HomeScreen) is actually showing. A
@@ -66,9 +66,9 @@ const String _testUrl = 'wss://leave-table-end-card-test.invalid/ws';
 // --- as plain literals; see this file's header note 1 for why ------------
 
 const String _enEndLeftTemplate = '{names} left the table';
-const String _arEndLeftTemplate = 'غادر الطاولة: {names}';
+const String _arEndLeftTemplate = 'طلع من الطاولة: {names}';
 const String _enEndEveryoneLeft = 'Everyone else left the table';
-const String _arEndEveryoneLeft = 'غادر الجميع الطاولة';
+const String _arEndEveryoneLeft = 'الكل طلع من الطاولة';
 const String _enEndOffline = 'No connection right now';
 const String _enHomeRemovedNotice = 'The next game started without you';
 

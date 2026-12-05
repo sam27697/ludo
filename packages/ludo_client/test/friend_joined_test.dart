@@ -1113,7 +1113,7 @@ void main() {
 
   // --- ar ------------------------------------------------------------------
   group('Arabic (C-599 D5 i)', () {
-    testWidgets('the cue, the line and the announcement read «انضمّ Karim» '
+    testWidgets('the cue, the line and the announcement read «فات Karim» '
         'and the mark sits at the right-hand start', (
       WidgetTester tester,
     ) async {
@@ -1123,11 +1123,11 @@ void main() {
         (_Rig rig) async {
           await rig.join(1, 'Karim');
           await rig.pump(50);
-          const String expected = 'انضمّ Karim';
+          const String expected = 'فات Karim';
           expect(
             rig.loc.lobbyFriendJoined('Karim'),
             expected,
-            reason: 'fixture: the ar string is "انضمّ {name}"',
+            reason: 'fixture: the ar string is "فات {name}"',
           );
           expect(
             rig.feedback.ids,

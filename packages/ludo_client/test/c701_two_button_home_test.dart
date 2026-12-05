@@ -200,7 +200,7 @@ void main() {
         );
       }
       final String dividerCopy = r.variant.lang == 'ar'
-          ? 'أو انضم برمز'
+          ? 'أو فوت بكود'
           : 'or join with a code';
       expect(
         find.text(dividerCopy, skipOffstage: false),

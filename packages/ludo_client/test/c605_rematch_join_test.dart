@@ -774,14 +774,14 @@ void main() {
 
   // --- b: Arabic --------------------------------------------------------------
   group('(b) Arabic', () {
-    testWidgets('the line reads «انضمّ Karim» and the disc sits at the '
+    testWidgets('the line reads «فات Karim» and the disc sits at the '
         'right-hand start', (WidgetTester tester) async {
       await _scenario(tester, 'b-ar-line', (_Rig rig) async {
-        const String expected = 'انضمّ Karim';
+        const String expected = 'فات Karim';
         expect(
           rig.loc.lobbyFriendJoined('Karim'),
           expected,
-          reason: 'fixture: the ar string is "انضمّ {name}"',
+          reason: 'fixture: the ar string is "فات {name}"',
         );
         final int saidBefore = rig.said.length;
         await rig.join(1, 'Karim');
@@ -1359,7 +1359,7 @@ void main() {
       return tester.getSemantics(entry).label;
     }
 
-    testWidgets('my roll reads «الرمية 13 (أنت): 6», Karim\'s «الرمية 12 '
+    testWidgets('my roll reads «الرمية 13 (إنت): 6», Karim\'s «الرمية 12 '
         '(Karim): 3», and no line contains «لـ»', (WidgetTester tester) async {
       await _scenario(
         tester,
@@ -1383,10 +1383,10 @@ void main() {
           final String theirsLast = spokenOf(tester, loc, rolls[3]);
           expect(
             mine,
-            'الرمية ${rolls[2].$2} (أنت): ${rolls[2].$3}',
+            'الرمية ${rolls[2].$2} (إنت): ${rolls[2].$3}',
             reason:
                 'C-605 D3: my own roll (k ${rolls[2].$2}, face '
-                '${rolls[2].$3}) is spoken «الرمية 13 (أنت): 6»; got "$mine"; '
+                '${rolls[2].$3}) is spoken «الرمية 13 (إنت): 6»; got "$mine"; '
                 '${rig.scn.why}',
           );
           expect(

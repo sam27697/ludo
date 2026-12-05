@@ -1097,20 +1097,20 @@ void main() {
       _expectTrayLabel(
         tester,
         0,
-        'النرد 6، يمكن التحريك',
-        'D6: every alive 6 reads "النرد 6، يمكن التحريك", none "محدد"',
+        'النرد 6، فيك تحرّك',
+        'D6: every alive 6 reads "النرد 6، فيك تحرّك", none "محدد"',
       );
       _expectTrayLabel(
         tester,
         1,
-        'النرد 6، يمكن التحريك',
-        'D6: the other live 6 reads "النرد 6، يمكن التحريك"',
+        'النرد 6، فيك تحرّك',
+        'D6: the other live 6 reads "النرد 6، فيك تحرّك"',
       );
       _expectTrayLabel(
         tester,
         2,
-        'النرد 2، لا حركة',
-        'D6: the dead 2 reads "النرد 2، لا حركة"',
+        'النرد 2، ما في حركة',
+        'D6: the dead 2 reads "النرد 2، ما في حركة"',
       );
     } finally {
       semantics.dispose();

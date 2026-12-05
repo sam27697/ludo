@@ -1541,7 +1541,7 @@ void main() {
         final Text title = tester.widget<Text>(find.byKey(_winnerTitleKey));
         expect(title.data, loc.endWinTitle);
 
-        expect(loc.endFairLine, 'كل رمية في هذه اللعبة قابلة للتحقق.');
+        expect(loc.endFairLine, 'كل رمية بهاللعبة قابلة للتحقق.');
         expect(loc.endFairCheck, 'تحقق من الرميات');
 
         final TextDirection direction = Directionality.of(
@@ -1562,12 +1562,12 @@ void main() {
 
       expect(
         loc.endLoseTitle('Bob'),
-        'فاز Bob هذه المرة',
+        'Bob فاز هالمرة',
         reason:
             'endLoseTitle(name) under ar must be the contract\'s own '
             'wording; got "${loc.endLoseTitle('Bob')}"',
       );
-      expect(loc.endLoseNudge, 'لعبة جيدة. جولة أخرى؟');
+      expect(loc.endLoseNudge, 'لعبة حلوة. جولة تانية؟');
 
       expect(_titleText(tester, _winnerTitleKey), loc.endLoseTitle('Bob'));
       final String blob = _blobUnder(tester, find.byType(GameScreen));
@@ -1606,7 +1606,7 @@ void main() {
             'C-325 rule 4 drops the indefinite "ضربات" for the definite '
             '"الضربات"',
       );
-      expect(loc.endStatHome(1), 'في البيت');
+      expect(loc.endStatHome(1), 'بالبيت');
 
       final String blob = _blobUnder(tester, find.byType(GameScreen));
       for (final String label in <String>[
@@ -1641,8 +1641,8 @@ void main() {
 
       expect(
         loc.endFairHint,
-        'كل رمية جاءت من سلسلة مختومة قبل بدء اللعبة. '
-        'يمكن لأي شخص فتح هذه الصفحة والتحقق من كل رمية.',
+        'كل رمية طلعت من سلسلة مختومة قبل ما تبدأ اللعبة. '
+        'أي حدا فيه يفتح هالصفحة ويتحقق من كل رمية.',
       );
 
       final Finder hint = find.byKey(_fairHintKey);
