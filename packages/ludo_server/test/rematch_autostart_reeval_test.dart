@@ -30,6 +30,7 @@ import 'package:ludo_server/ludo_server.dart';
 import 'package:test/test.dart';
 
 import 'support/wire_harness.dart';
+import 'support/test_install.dart';
 
 const String _file = 'test/rematch_autostart_reeval_test.dart';
 
@@ -296,7 +297,7 @@ Future<_ThreeSeatLobby> _finishedThreeSeatRoom(
     final WireTestClient client = await WireTestClient.connect(harness.wsUri);
     clients.add(client);
     client.send('join_room', <String, Object?>{
-      'install': 'testinstall-00000001',
+      'install': freshTestInstall(),
       'code': code,
       'name': name
     });
@@ -778,7 +779,7 @@ void main() {
       final WireTestClient d = await WireTestClient.connect(uri);
       clients.add(d);
       d.send('join_room', <String, Object?>{
-        'install': 'testinstall-00000001',
+        'install': freshTestInstall(),
         'code': lobby.code,
         'name': 'D'
       });

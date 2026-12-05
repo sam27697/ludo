@@ -36,6 +36,7 @@ import 'dart:math';
 
 import 'package:ludo_server/ludo_server.dart';
 import 'package:test/test.dart';
+import 'support/test_install.dart';
 
 const String _testFile = 'test/room_link_page_route_test.dart';
 
@@ -856,7 +857,7 @@ class _StagedRoom {
   static Future<_Wire> _join(String code, String scenario) async {
     final _Wire guest = await _Wire.connect('guest');
     guest.send('join_room', <String, Object?>{
-      'install': 'testinstall-00000001',
+      'install': freshTestInstall(),
       'code': code,
       'name': 'Guest'
     });

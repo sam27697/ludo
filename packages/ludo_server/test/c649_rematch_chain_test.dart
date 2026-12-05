@@ -39,6 +39,7 @@ import 'package:ludo_server/ludo_server.dart';
 import 'package:test/test.dart';
 
 import 'support/wire_harness.dart';
+import 'support/test_install.dart';
 
 /// How many rematches each chain scenario takes, so four games are played.
 const int _rematches = 3;
@@ -797,7 +798,7 @@ void main() {
         await WireTestClient.connect(rig.harness.wsUri);
     clients.add(joinerClient);
     joinerClient.send('join_room', <String, Object?>{
-      'install': 'testinstall-00000001',
+      'install': freshTestInstall(),
       'code': rig.code,
       'name': 'Newcomer',
     });

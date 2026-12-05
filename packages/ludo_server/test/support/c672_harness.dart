@@ -20,6 +20,7 @@ import 'package:test/test.dart';
 import 'dice_oracle.dart';
 import 'scripted_bytes.dart';
 import 'wire_harness.dart';
+import 'test_install.dart';
 
 typedef Frame = Map<String, Object?>;
 
@@ -387,7 +388,7 @@ Future<Table> openTable(
   for (int i = 1; i < players; i++) {
     final WireTestClient g = await fx.connect();
     fx.send(g, 'join_room', <String, Object?>{
-      'install': 'testinstall-00000001',
+      'install': freshTestInstall(),
       'code': code,
       'name': 'Guest$i'
     });
