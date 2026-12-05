@@ -178,6 +178,7 @@ class _Tracked extends RoomController {
     required super.serverUrl,
     required super.connect,
     required super.autoReconnectDelays,
+    super.autoReconnectBudget,
   });
 
   bool wasDisposed = false;
@@ -218,6 +219,7 @@ class _Rig {
       serverUrl: Uri.parse(_testUrl),
       connect: _connect,
       autoReconnectDelays: ladder ? kAutoReconnectDelays : const <Duration>[],
+      autoReconnectBudget: ladder ? kAutoReconnectBudget : Duration.zero,
     );
     controllers.add(c);
     return c;
@@ -594,29 +596,21 @@ void main() {
   // item 6: the ladder
   // ---------------------------------------------------------------------
   group('item 6: the schedule', () {
-    test('kAutoReconnectDelays keeps 1, 2, 4, 8, 15 and then repeats 15', () {
+    test('the steps are 1, 2, 4, 8, 15 and the last repeats up to 180 s', () {
       final List<int> s = <int>[
         for (final Duration d in kAutoReconnectDelays) d.inSeconds,
       ];
+      expect(s, <int>[
+        1,
+        2,
+        4,
+        8,
+        15,
+      ], reason: 'item 6: the first five steps are kept; got $s');
       expect(
-        s.take(5).toList(),
-        <int>[1, 2, 4, 8, 15],
-        reason:
-            'item 6: the first five steps are kept; got $s '
-            '(kAutoReconnectDelays)',
-      );
-      expect(
-        s.skip(5).every((int v) => v == 15),
-        isTrue,
-        reason: 'item 6: every step after the fifth is 15 s; got $s',
-      );
-      final int total = s.fold(0, (int a, int b) => a + b);
-      expect(
-        total,
-        180,
-        reason:
-            'item 6: the ladder runs up to a total of 3 minutes from the '
-            'drop (180 s); the steps sum to $total s: $s',
+        kAutoReconnectBudget,
+        const Duration(minutes: 3),
+        reason: 'item 6: the ladder runs up to 3 minutes from the drop',
       );
     });
 
@@ -629,6 +623,11 @@ void main() {
         reason:
             'item 6: defaultRoomControllerFactory must pass '
             'kAutoReconnectDelays; got ${c.autoReconnectDelays}',
+      );
+      expect(
+        c.autoReconnectBudget,
+        kAutoReconnectBudget,
+        reason: 'item 6: defaultRoomControllerFactory must pass the budget',
       );
     });
   });
