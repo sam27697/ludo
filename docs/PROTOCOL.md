@@ -2886,9 +2886,8 @@ phone longer to come back.
    client's known set. It is not retryable by repeating the same request.
 5. **Client, resume.** On `ALREADY_IN_ROOM` the client, when its stored seat record names that same
    room code, resumes it at once with that seat token (one tap or none: no menu). When it holds no
-   such record it shows the home line "You are already in a game" with the one button
-   "Leave that game" which cannot work without a token, so instead it shows the line only and the
-   room ends by itself when the game finishes or the room is reaped. No new screen.
+   such record it shows the home line "You are already in a game" and nothing else: the old
+   seat ends by itself when its game finishes or its room is reaped. No new screen.
 6. **Client, staying connected.** The automatic reconnect ladder keeps the first five steps
    (1, 2, 4, 8, 15 s) and then repeats 15 s up to a total of 3 minutes from the drop, so a tunnel or a
    lift does not end the seat. `onAppResumed` still restarts the ladder at once. While a ladder is
