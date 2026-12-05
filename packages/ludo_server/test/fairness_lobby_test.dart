@@ -28,6 +28,7 @@ import 'package:ludo_server/ludo_server.dart';
 import 'package:test/test.dart';
 
 import 'support/wire_harness.dart';
+import 'support/test_install.dart';
 
 // `SetSeedResult` and `SetSeedFailure` now come from the package's own
 // export list; they used to be reached for through `src/registry.dart`
@@ -163,7 +164,7 @@ void main() {
 
     final WireTestClient guestClient = await connect(uri);
     guestClient.send('join_room', <String, Object?>{
-      'install': 'testinstall-00000001',
+      'install': freshTestInstall(),
       'code': hostRoom.roomData['code']! as String,
       'name': guestName,
     });

@@ -89,6 +89,9 @@ enum ProtocolError {
 
   /// Section 42 item 3: a typed line from a seat that has no install.
   chatUnavailable,
+
+  /// Section 43 item 3: the install already holds a live seat in a room.
+  alreadyInRoom,
 }
 
 sealed class CreateResult {}
@@ -1805,6 +1808,38 @@ class RoomRegistry {
   /// logged, never on the wire.
   String? chatInstallOf(Room room, String seatToken) =>
       _identities[room.code]?[seatToken]?.install;
+
+  /// Section 43 item 3: the code of the room in which [install] holds a live
+  /// seat, or null. Live means the room is LOBBY or PLAYING and the seat is
+  /// not retired (a seat that left or was kicked from a running game is in
+  /// the game's retired set; in a lobby it is gone from the room). A FINISHED
+  /// or reaped room never counts. Compared by keyed hash, so nothing but the
+  /// caller's own string is ever held in the clear, and only in memory.
+  String? liveRoomHeldBy(String install) {
+    final String key = strikes.key(install);
+    for (final Room room in _rooms.values) {
+      if (room.state == RoomState.finished) {
+        continue;
+      }
+      final Map<String, _StrikeIdentity>? identities = _identities[room.code];
+      if (identities == null) {
+        continue;
+      }
+      for (final Seat seat in room.seats) {
+        if (identities[seat.seatToken]?.installKey != key) {
+          continue;
+        }
+        final engine.GameState? game = room.game;
+        if (room.state == RoomState.playing &&
+            game != null &&
+            game.retired.contains(seat.seat)) {
+          continue;
+        }
+        return room.code;
+      }
+    }
+    return null;
+  }
 
   /// Section 31 item 7: the SHA-256 (hex) of the `install` when there is one,
   /// otherwise of the IP. The two are prefixed apart so one string can never

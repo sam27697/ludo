@@ -22,6 +22,7 @@
 import 'package:test/test.dart';
 
 import 'support/wire_harness.dart';
+import 'support/test_install.dart';
 
 void main() {
   late ServerHarness harness;
@@ -175,7 +176,7 @@ void main() {
   Future<WireTestSeat> joinGuest(String code, String name) async {
     final WireTestClient guest = await dial();
     guest.send('join_room', <String, Object?>{
-      'install': 'testinstall-00000001',
+      'install': freshTestInstall(),
       'code': code,
       'name': name
     });
