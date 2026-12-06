@@ -23,6 +23,7 @@ import 'package:flutter/foundation.dart';
 import '../code_ban_notice.dart';
 import '../install_id.dart';
 import '../session_memory.dart';
+import '../typed_chat.dart';
 import 'client_seed.dart';
 import 'connection.dart';
 import 'frame.dart';
@@ -2010,6 +2011,30 @@ class RoomController extends ChangeNotifier {
     }
   }
 
+  /// Section 42. Sends one typed line. The text is normalised first; one that
+  /// does not normalise is [SayKind.failed] and nothing is sent. A server
+  /// error frame is mapped by its code, any other error or a closed
+  /// connection is [SayKind.failed] and the reconnect UI owns it. Nothing
+  /// typed is logged or put in an error here.
+  Future<SayOutcome> sendSay(String text) async {
+    final String? line = normalizeSayText(text);
+    final RoomConnection? connection = _connection;
+    if (line == null ||
+        _disposed ||
+        _phase != RoomPhase.connected ||
+        connection == null) {
+      return const SayOutcome(kind: SayKind.failed);
+    }
+    try {
+      await connection.say(line);
+      return const SayOutcome(kind: SayKind.admitted);
+    } on ProtocolErrorException catch (error) {
+      return sayOutcomeFromError(error.code, error.frame.data);
+    } catch (_) {
+      return const SayOutcome(kind: SayKind.failed);
+    }
+  }
+
   /// C-304 rule 1: fetches the server's game log for the current game.
   /// Forwards directly to the current connection's [gameLog].
   Future<List<Frame>> fetchGameLog() {
@@ -2278,7 +2303,10 @@ class RoomController extends ChangeNotifier {
     } else if (_hasOpenedTranscript) {
       // A quick message is chatter, not game record (section 25.5): it is
       // not in the server's game_log and must not be in this transcript.
-      if (frame.type != 'game_log' && frame.type != 'emote') {
+      // A typed line (section 42 rule 9) is the same.
+      if (frame.type != 'game_log' &&
+          frame.type != 'emote' &&
+          frame.type != 'say') {
         _gameTranscript.add(frame);
       }
     }

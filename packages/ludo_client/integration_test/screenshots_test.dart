@@ -7628,6 +7628,29 @@ void main() {
   }
 
   // ==========================================================================
+  // 218-222: order 749i, typed chat (X249). The quick messages sheet with the
+  // typed line field in four states, and a typed line from another seat in
+  // the header band. The server's answers are scripted on a fake transport.
+  // ==========================================================================
+  for (final String lang in <String>['en', 'ar']) {
+    for (final _TypedShot shot in _TypedShot.values) {
+      final int number = 218 + shot.index;
+      testWidgets('capture $number-typed-${shot.name}-$lang', (tester) async {
+        await _shootTypedChat(
+          tester,
+          binding,
+          shot: shot,
+          shotName: '$number-typed-${shot.name}-$lang',
+          locale: Locale(lang),
+          roomCode: 'TC$number${lang.toUpperCase()}',
+          gameId: ('$number' * 6).substring(0, 16),
+          seatToken: 'tok-shot-$number-$lang',
+        );
+      });
+    }
+  }
+
+  // ==========================================================================
   // 209-212: order 743, a rematch LOBBY that is closing or closed, seen from
   // GameScreen (the end card with ready chips). The frames are the ones
   // test/c743_rematch_lobby_closed_test.dart pushes.
@@ -30973,6 +30996,135 @@ Future<void> _shootC716Table(
         );
         await _capture(binding, tester, shotName, frames: 12);
     }
+  } finally {
+    await _releaseTrayGame(tester, controller);
+  }
+}
+
+/// The typed chat captures of order 749i.
+enum _TypedShot { idle, warned, muted, off, bubble }
+
+/// Captures 218 to 222. Two seats `[0, 2]`, viewer seat 0, PLAYING. The sheet
+/// states type a line into `typed-chat-field`, tap `typed-chat-send` and have
+/// the server answer the `say` the way section 42 says; the bubble shot has
+/// seat 2 say a line with the sheet closed.
+Future<void> _shootTypedChat(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding, {
+  required _TypedShot shot,
+  required String shotName,
+  required Locale locale,
+  required String roomCode,
+  required String gameId,
+  required String seatToken,
+}) async {
+  binding.testTextInput.register();
+  _stubScreenshotChannel(tester);
+  await binding.convertFlutterSurfaceToImage();
+  await (await SharedPreferences.getInstance()).clear();
+  tester.platformDispatcher.clearTextScaleFactorTestValue();
+
+  RoomController? controller;
+  try {
+    final _OpenedTrayGame opened = await _openHostGame(
+      tester,
+      capture: shotName,
+      roomCode: roomCode,
+      locale: locale,
+      gameId: gameId,
+      seatToken: seatToken,
+    );
+    controller = opened.controller;
+    await _pumpRealDurationFrames(tester, frameCount: 4);
+
+    if (shot == _TypedShot.bubble) {
+      opened.transport.pushText(
+        _frame(
+          type: 'say',
+          data: <String, Object?>{
+            'seat': 2,
+            'text': locale.languageCode == 'ar'
+                ? 'يلا ورجيني شطارتك'
+                : 'Come on, show me what you have got',
+          },
+        ),
+      );
+      await tester.pump();
+      await _pumpRealDurationFrames(tester, frameCount: 14);
+      expect(
+        find.byKey(const Key('end-card-chat-2')),
+        findsOneWidget,
+        reason: 'capture $shotName: the typed line must be in the header band',
+      );
+      await _capture(binding, tester, shotName, frames: 0);
+      return;
+    }
+
+    await tester.tap(find.byKey(const Key('game-chat-button')));
+    await tester.pump();
+    await _pumpRealDurationFrames(tester, frameCount: 12);
+    expect(
+      find.byKey(const Key('typed-chat-field')),
+      findsOneWidget,
+      reason: 'capture $shotName: the sheet must carry the typed line field',
+    );
+    if (shot != _TypedShot.idle) {
+      final int sentBefore = opened.transport.sentRaw.length;
+      await tester.enterText(
+        find.byKey(const Key('typed-chat-field')),
+        'hello there',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('typed-chat-send')));
+      await tester.pump();
+      final List<String> says = opened.transport.sentRaw
+          .skip(sentBefore)
+          .where((String s) => _typeOf(s) == 'say')
+          .toList();
+      expect(
+        says,
+        hasLength(1),
+        reason: 'capture $shotName: the send must put one say on the wire',
+      );
+      final Map<String, Object?> answer = switch (shot) {
+        _TypedShot.warned => <String, Object?>{
+          'code': 'CHAT_BLOCKED',
+          'message': '',
+          'state': 'warned',
+          'until': null,
+        },
+        _TypedShot.muted => <String, Object?>{
+          'code': 'CHAT_BLOCKED',
+          'message': '',
+          'state': 'muted',
+          'until': DateTime.now()
+              .add(const Duration(minutes: 10))
+              .millisecondsSinceEpoch,
+        },
+        _ => <String, Object?>{
+          'code': 'CHAT_MUTED',
+          'message': '',
+          'state': 'off',
+          'until': null,
+        },
+      };
+      opened.transport.pushText(
+        _frame(type: 'error', re: _idOf(says.single), data: answer),
+      );
+      await tester.pump();
+      await _pumpRealDurationFrames(tester, frameCount: 12);
+      final String banner = switch (shot) {
+        _TypedShot.warned => 'typed-chat-warned',
+        _TypedShot.muted => 'typed-chat-muted',
+        _ => 'typed-chat-off',
+      };
+      expect(
+        find.byKey(Key(banner)),
+        findsOneWidget,
+        reason: 'capture $shotName: $banner must be shown after the answer',
+      );
+    }
+    await _capture(binding, tester, shotName, frames: 0);
   } finally {
     await _releaseTrayGame(tester, controller);
   }

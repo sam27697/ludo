@@ -3,11 +3,15 @@
 // band is in chat_bubble.dart and GameScreen decides when it exists. Contract
 // C-478 D3 to D5, docs/PROTOCOL.md section 25.
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../l10n/gen/app_localizations.dart';
 import 'chat_bubble.dart';
+import 'feedback.dart' show FeedbackService;
 import 'theme.dart';
+import 'typed_chat.dart';
 
 export 'chat_bubble.dart' show kChatBubbleLife;
 
@@ -89,11 +93,21 @@ String? quickChatLine(AppLocalizations loc, String id) {
 ///
 /// C-518 D1: [onRoute], when given, is handed the sheet's own route so the
 /// caller can close that route and no other.
+///
+/// X249: with [typed] and [onSay] the sheet also carries the typed line field
+/// under the chips. An admitted line closes the sheet like a chip does.
+/// [seatName] names a seat for the hide and report rows; [ownSeat] is left
+/// out of them.
 Future<void> showQuickChatSheet(
   BuildContext context, {
   required void Function(String id) onPick,
   required ValueNotifier<bool> muted,
   void Function(Route<void> route)? onRoute,
+  TypedChatState? typed,
+  Future<SayOutcome> Function(String text)? onSay,
+  String? Function(int seat)? seatName,
+  int? ownSeat,
+  FeedbackService? feedback,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -106,6 +120,12 @@ Future<void> showQuickChatSheet(
       }
       return _QuickChatSheet(
         muted: muted,
+        typed: typed,
+        onSay: onSay,
+        seatName: seatName ?? (int seat) => null,
+        ownSeat: ownSeat,
+        feedback: feedback,
+        onAdmitted: () => Navigator.of(sheetContext).pop(),
         onPick: (String id) {
           Navigator.of(sheetContext).pop();
           onPick(id);
@@ -162,9 +182,24 @@ double _pinnedHeight(
 }
 
 class _QuickChatSheet extends StatelessWidget {
-  const _QuickChatSheet({required this.muted, required this.onPick});
+  const _QuickChatSheet({
+    required this.muted,
+    required this.onPick,
+    required this.typed,
+    required this.onSay,
+    required this.seatName,
+    required this.ownSeat,
+    required this.onAdmitted,
+    required this.feedback,
+  });
 
   final ValueNotifier<bool> muted;
+  final TypedChatState? typed;
+  final Future<SayOutcome> Function(String text)? onSay;
+  final String? Function(int seat) seatName;
+  final int? ownSeat;
+  final VoidCallback onAdmitted;
+  final FeedbackService? feedback;
   final void Function(String id) onPick;
 
   @override
@@ -173,85 +208,125 @@ class _QuickChatSheet extends StatelessWidget {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final Size size = MediaQuery.sizeOf(context);
     final TextScaler scaler = MediaQuery.textScalerOf(context);
+    // The keyboard takes its share first; the sheet scrolls in what is left.
+    final double keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final double maxHeight =
-        size.height * (scaler.scale(1.0) > 1.3 ? 0.9 : 0.7);
-    final double pinned = _pinnedHeight(loc, textTheme, scaler, size.width);
+        (size.height - keyboard) * (scaler.scale(1.0) > 1.3 ? 0.9 : 0.7);
+    final TypedChatState? typedState = typed;
+    final Future<SayOutcome> Function(String text)? say = onSay;
+    final bool hasTyped = typedState != null && say != null;
+    // The typed field and its lines stay on screen under the chips, in a block
+    // that never takes more than half of the sheet and scrolls inside
+    // that, so the send button is always reachable.
+    final double typedCap = (maxHeight * 0.5).floorToDouble();
+    final double typedPinned = hasTyped
+        ? math.min(typedCap, 110 * math.max(1.0, scaler.scale(1.0)))
+        : 0;
+    final double pinned =
+        _pinnedHeight(loc, textTheme, scaler, size.width) + typedPinned;
     // The chips must always have room for two rows. When the pinned parts
     // leave less, the mute row scrolls with the chips so every chip stays
     // reachable.
     final bool muteInScroll = maxHeight - pinned < kQuickChatMinChipViewport;
-    return SafeArea(
-      top: false,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight),
-        child: Material(
-          key: const Key('quick-chat-sheet'),
-          color: LudoColors.paper,
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(kRadiusControl * 2),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              kSpace5,
-              kSpace3,
-              kSpace5,
-              kSpace6,
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: SafeArea(
+        top: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight),
+          child: Material(
+            key: const Key('quick-chat-sheet'),
+            color: LudoColors.paper,
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(kRadiusControl * 2),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: kSpace7,
-                    height: kSpace1,
-                    margin: const EdgeInsets.only(bottom: kSpace4),
-                    decoration: BoxDecoration(
-                      color: LudoColors.inkMuted.withValues(alpha: 0.3),
-                      borderRadius: BorderRadius.circular(kSpace1),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                kSpace5,
+                kSpace3,
+                kSpace5,
+                kSpace6,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: kSpace7,
+                      height: kSpace1,
+                      margin: const EdgeInsets.only(bottom: kSpace4),
+                      decoration: BoxDecoration(
+                        color: LudoColors.inkMuted.withValues(alpha: 0.3),
+                        borderRadius: BorderRadius.circular(kSpace1),
+                      ),
                     ),
                   ),
-                ),
-                Text(
-                  loc.chatSheetTitle,
-                  textAlign: TextAlign.start,
-                  style: textTheme.titleMedium?.copyWith(
-                    color: LudoColors.ink,
-                    fontWeight: FontWeight.w700,
+                  Text(
+                    loc.chatSheetTitle,
+                    textAlign: TextAlign.start,
+                    style: textTheme.titleMedium?.copyWith(
+                      color: LudoColors.ink,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                const SizedBox(height: kSpace3),
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Wrap(
-                          spacing: kSpace2,
-                          runSpacing: kSpace1,
+                  const SizedBox(height: kSpace3),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Wrap(
+                            spacing: kSpace2,
+                            runSpacing: kSpace1,
+                            children: [
+                              for (final String id in kQuickChatIds)
+                                _QuickChatChip(
+                                  id: id,
+                                  line: quickChatLine(loc, id) ?? '',
+                                  onTap: () => onPick(id),
+                                ),
+                            ],
+                          ),
+                          if (muteInScroll) ...[
+                            const SizedBox(height: kSpace3),
+                            _MuteRow(muted: muted, label: loc.chatMuteOthers),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (hasTyped) ...[
+                    const SizedBox(height: kSpace3),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: typedCap),
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            for (final String id in kQuickChatIds)
-                              _QuickChatChip(
-                                id: id,
-                                line: quickChatLine(loc, id) ?? '',
-                                onTap: () => onPick(id),
-                              ),
+                            TypedChatSection(
+                              state: typedState,
+                              onSay: say,
+                              onAdmitted: onAdmitted,
+                              feedback: feedback,
+                            ),
+                            TypedChatSeatRows(
+                              state: typedState,
+                              seatName: seatName,
+                              ownSeat: ownSeat,
+                            ),
                           ],
                         ),
-                        if (muteInScroll) ...[
-                          const SizedBox(height: kSpace3),
-                          _MuteRow(muted: muted, label: loc.chatMuteOthers),
-                        ],
-                      ],
+                      ),
                     ),
-                  ),
-                ),
-                if (!muteInScroll) ...[
-                  const SizedBox(height: kSpace3),
-                  _MuteRow(muted: muted, label: loc.chatMuteOthers),
+                  ],
+                  if (!muteInScroll) ...[
+                    const SizedBox(height: kSpace3),
+                    _MuteRow(muted: muted, label: loc.chatMuteOthers),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
