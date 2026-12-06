@@ -24,6 +24,7 @@ import 'package:ludo_server/ludo_server.dart';
 import 'package:test/test.dart';
 
 import 'support/wire_harness.dart';
+import 'support/test_install.dart';
 
 const Duration _interval = Duration(milliseconds: 200);
 const Duration _bound = Duration(milliseconds: 1000);
@@ -286,7 +287,7 @@ class _Scenario {
     final WireTestClient b = await WireTestClient.connect(viaProxy);
     final _FrameLog bLog = _FrameLog(b, clock);
     b.send('join_room', <String, Object?>{
-      'install': 'testinstall-00000001',
+      'install': freshTestInstall(),
       'code': code,
       'name': 'Bo'
     });
@@ -425,11 +426,11 @@ void main() {
   });
 
   group('K3: the default interval', () {
-    test('defaultKeepaliveInterval is 10 seconds', () {
+    test('defaultKeepaliveInterval is 20 seconds', () {
       expect(
         defaultKeepaliveInterval,
-        const Duration(seconds: 10),
-        reason: 'K3: docs/PROTOCOL.md section 24 rule 1 says every 10 '
+        const Duration(seconds: 20),
+        reason: 'K3: docs/PROTOCOL.md section 43 item 1 says every 20 '
             'seconds; got $defaultKeepaliveInterval',
       );
     });

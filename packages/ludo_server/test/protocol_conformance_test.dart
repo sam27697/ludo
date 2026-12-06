@@ -35,6 +35,7 @@ import 'support/raw_wire_client.dart';
 import 'support/scripted_bytes.dart';
 import 'support/wire_harness.dart';
 import 'support/pre_copies.dart';
+import 'support/test_install.dart';
 
 /// The exact JSON text of a minimal, well-formed `ping` envelope, built
 /// without going through `WireTestClient` so a raw socket can send it too.
@@ -744,7 +745,7 @@ void main() {
       final Uri uri = await start();
       final WireTestClient client = await connect(uri);
       client.send('join_room', <String, Object?>{
-        'install': 'testinstall-00000001',
+        'install': freshTestInstall(),
         'code': 'ZZZZZZ',
         'name': 'P'
       });
@@ -779,7 +780,7 @@ void main() {
 
       final WireTestClient strayExpired = await connect(uri);
       strayExpired.send('join_room', <String, Object?>{
-        'install': 'testinstall-00000001',
+        'install': freshTestInstall(),
         'code': lobby.code,
         'name': 'P'
       });
@@ -787,7 +788,7 @@ void main() {
 
       final WireTestClient strayNever = await connect(uri);
       strayNever.send('join_room', <String, Object?>{
-        'install': 'testinstall-00000001',
+        'install': freshTestInstall(),
         'code': 'QWERTY',
         'name': 'P'
       });
@@ -825,7 +826,7 @@ void main() {
           await buildWireTestLobby(uri, clients, players: 2);
       final WireTestClient third = await connect(uri);
       third.send('join_room', <String, Object?>{
-        'install': 'testinstall-00000001',
+        'install': freshTestInstall(),
         'code': lobby.code,
         'name': 'Third'
       });
@@ -843,7 +844,7 @@ void main() {
       await startGame(lobby);
       final WireTestClient third = await connect(uri);
       third.send('join_room', <String, Object?>{
-        'install': 'testinstall-00000001',
+        'install': freshTestInstall(),
         'code': lobby.code,
         'name': 'Third'
       });
@@ -890,7 +891,7 @@ void main() {
 
       final WireTestClient guest1 = await connect(uri);
       guest1.send('join_room', <String, Object?>{
-        'install': 'testinstall-00000001',
+        'install': freshTestInstall(),
         'code': code,
         'name': 'Guest1'
       });
@@ -900,7 +901,7 @@ void main() {
 
       final WireTestClient guest2 = await connect(uri);
       guest2.send('join_room', <String, Object?>{
-        'install': 'testinstall-00000001',
+        'install': freshTestInstall(),
         'code': code,
         'name': 'Guest2'
       });
@@ -1363,7 +1364,7 @@ void main() {
       final WireTestClient stray = await connect(uri);
       for (int i = 1; i <= 20; i++) {
         stray.send('join_room', <String, Object?>{
-          'install': 'testinstall-00000001',
+          'install': freshTestInstall(),
           'code': 'ZZZZZZ',
           'name': 'P'
         });
@@ -1373,7 +1374,7 @@ void main() {
                 'against a code that was never issued');
       }
       stray.send('join_room', <String, Object?>{
-        'install': 'testinstall-00000001',
+        'install': freshTestInstall(),
         'code': 'ZZZZZZ',
         'name': 'P'
       });
@@ -1591,7 +1592,7 @@ void main() {
       final WireTestClient client = await connect(uri);
 
       client.send('join_room', <String, Object?>{
-        'install': 'testinstall-00000001',
+        'install': freshTestInstall(),
         'code': 12345,
         'name': 'P'
       });
@@ -1601,7 +1602,7 @@ void main() {
               'so no lookup can be attempted with it');
 
       client.send('join_room', <String, Object?>{
-        'install': 'testinstall-00000001',
+        'install': freshTestInstall(),
         'code': 'not-a-valid-code-shape!!',
         'name': 'P'
       });
@@ -1612,7 +1613,7 @@ void main() {
               'registry exactly as received');
 
       client.send('join_room', <String, Object?>{
-        'install': 'testinstall-00000001',
+        'install': freshTestInstall(),
         'code': 'QWERTY',
         'name': 'P'
       });

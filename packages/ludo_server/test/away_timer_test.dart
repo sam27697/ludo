@@ -36,6 +36,7 @@ import 'support/dice_oracle.dart';
 import 'support/scripted_bytes.dart';
 import 'support/wire_harness.dart';
 import 'support/pre_copies.dart';
+import 'support/test_install.dart';
 
 typedef _Frame = Map<String, Object?>;
 
@@ -263,7 +264,7 @@ class _Table {
     final WireTestClient mid = await WireTestClient.connect(harness.wsUri);
     clients.add(mid);
     mid.send('join_room', <String, Object?>{
-      'install': 'testinstall-00000001',
+      'install': freshTestInstall(),
       'code': code,
       'name': 'Mid'
     });
@@ -279,7 +280,7 @@ class _Table {
     final WireTestClient far = await WireTestClient.connect(harness.wsUri);
     clients.add(far);
     far.send('join_room', <String, Object?>{
-      'install': 'testinstall-00000001',
+      'install': freshTestInstall(),
       'code': code,
       'name': 'Far'
     });

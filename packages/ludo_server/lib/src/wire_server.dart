@@ -57,8 +57,9 @@ const Duration turnExpiryInterval = Duration(seconds: 1);
 /// (`docs/PROTOCOL.md` section 24). A ping not answered by a pong within one
 /// further interval closes the socket with code 1001, which runs the same
 /// disconnect handling as any other close, so a link that has silently died
-/// is noticed within twice this interval.
-const Duration defaultKeepaliveInterval = Duration(seconds: 10);
+/// is noticed within twice this interval. Section 43 item 1: 20 seconds, so a
+/// stalled phone is dropped 20 to 40 seconds after its last pong.
+const Duration defaultKeepaliveInterval = Duration(seconds: 20);
 
 /// The header a reverse proxy is expected to set with the real client
 /// address. Only trusted when the immediate peer address is in the
