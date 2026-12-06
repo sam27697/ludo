@@ -61,6 +61,14 @@
   "@homeLastGame": {
     "description": "Quiet home-screen entry over the last finished game's verify link, shown for 90 days after the game ends."
   },
+  "homeVerifyRecentShort": "Verify",
+  "@homeVerifyRecentShort": {
+    "description": "Short visible label of the gold pill beside the home tagline that opens the verify page of the last finished game."
+  },
+  "homeVerifyRecentLabel": "Verify your last game",
+  "@homeVerifyRecentLabel": {
+    "description": "Screen reader label and tooltip of the pill beside the home tagline that opens the verify page of the last finished game."
+  },
   "homeLocaleToggleTooltip": "Change language",
   "@homeLocaleToggleTooltip": {
     "description": "Tooltip on the button that switches the app language."
