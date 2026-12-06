@@ -32,6 +32,49 @@ import 'support/c720_jwt.dart';
 
 const String _salt = 'zq7-salt-leak-0123456789-abcdefghijklmnop';
 
+/// The 44.2 key set of an account file.
+const Set<String> v2Keys = <String>{
+  'v',
+  'name',
+  'created_ms',
+  'last_ms',
+  'keys',
+  'friend_code',
+  'friends',
+  'points',
+  'wins',
+  'losses',
+  'games',
+  'history',
+};
+
+/// The 44.2 listing rule: files of the account directory, skipping the
+/// `keys` and `codes` directories and `.tmp-*`.
+List<File> accountFilesOf(Directory dir) {
+  if (!dir.existsSync()) {
+    return <File>[];
+  }
+  return dir
+      .listSync()
+      .whereType<File>()
+      .where((File f) => !f.uri.pathSegments
+          .lastWhere((String s) => s.isNotEmpty)
+          .startsWith('.tmp-'))
+      .toList();
+}
+
+/// Every file under `keys/` and `codes/`.
+List<File> sideFilesOf(Directory dir) {
+  final List<File> found = <File>[];
+  for (final String sub in <String>['keys', 'codes']) {
+    final Directory d = Directory('${dir.path}/$sub');
+    if (d.existsSync()) {
+      found.addAll(d.listSync(recursive: true).whereType<File>());
+    }
+  }
+  return found;
+}
+
 void main() {
   late HttpServer certs;
   late int certRequests;
@@ -211,8 +254,7 @@ void main() {
         reason: 'the server must have fetched keys from the in-test key '
             'host, or the token was never really verified. Scenario: '
             '$scenario');
-    final List<File> afterFirst =
-        accounts.listSync().whereType<File>().toList();
+    final List<File> afterFirst = accountFilesOf(accounts);
     expect(afterFirst, hasLength(1),
         reason: 'one account file must exist after the first sign-in (this '
             'is what stops the scan below passing vacuously). Scenario: '
@@ -220,8 +262,14 @@ void main() {
     final Map<String, Object?> doc =
         jsonDecode(afterFirst.single.readAsStringSync())
             as Map<String, Object?>;
-    expect(doc.keys.toSet(), <String>{'name', 'created_ms', 'last_ms'},
-        reason: '36.4: exactly three keys. Scenario: $scenario. File: $doc');
+    expect(doc.keys.toSet(), v2Keys,
+        reason: '44.2: exactly the version 2 key set. Scenario: $scenario. '
+            'File: $doc');
+    expect(doc['v'], 2,
+        reason: '44.2: v is 2. Scenario: $scenario. File: $doc');
+    final String accountHash = afterFirst.single.uri.pathSegments
+        .lastWhere((String s) => s.isNotEmpty);
+    final int sideFilesAfterFirst = sideFilesOf(accounts).length;
     scan('after the first sign-in');
 
     // Step 2: sign in again.
@@ -254,8 +302,11 @@ void main() {
     expect(form.status, inInclusiveRange(400, 499),
         reason: 'a form POST without the cookie must be refused. Scenario: '
             '$scenario. Status ${form.status}, body: ${form.body}');
-    expect(accounts.listSync().whereType<File>(), hasLength(1),
+    expect(accountFilesOf(accounts), hasLength(1),
         reason: 'a refused form POST must not delete. Scenario: $scenario');
+    expect(sideFilesOf(accounts), hasLength(sideFilesAfterFirst),
+        reason: 'a refused form POST must not remove a key file or a code '
+            'file. Scenario: $scenario');
     scan('after the refused form POST');
 
     // Step 5: delete.
@@ -266,8 +317,27 @@ void main() {
     expect(jsonDecode(deleted.body), <String, Object?>{'deleted': true},
         reason: 'delete must report that a file was removed. Scenario: '
             '$scenario. Body: ${deleted.body}');
-    expect(accounts.listSync().whereType<File>(), isEmpty,
+    expect(accountFilesOf(accounts), isEmpty,
         reason: 'the account file must be gone. Scenario: $scenario');
+    final List<String> naming = sideFilesOf(accounts)
+        .where((File f) =>
+            f.uri.pathSegments.last == accountHash ||
+            f.readAsStringSync().contains(accountHash))
+        .map((File f) => f.path)
+        .toList();
+    expect(naming, isEmpty,
+        reason: '44.1: delete removes every key file and the code file of '
+            'the account; still naming $accountHash: $naming. Scenario: '
+            '$scenario');
+    expect(
+        accounts
+            .listSync(recursive: true)
+            .where((FileSystemEntity e) => e.uri.pathSegments
+                .lastWhere((String s) => s.isNotEmpty)
+                .startsWith('.tmp-'))
+            .toList(),
+        isEmpty,
+        reason: 'no temporary file may be left. Scenario: $scenario');
     scan('after the delete');
 
     // Step 6: stop the process and scan everything it ever printed.
