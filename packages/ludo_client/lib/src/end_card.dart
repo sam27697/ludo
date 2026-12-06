@@ -843,7 +843,12 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
               TextSpan(
                 children: placed
                     ? <InlineSpan>[TextSpan(text: titleText, style: fitStyle)]
-                    : _nameHighlightSpans(titleText, name, seatColor, fitStyle),
+                    : _nameHighlightSpans(
+                        titleText,
+                        name,
+                        readableSeatInk(seatColor, LudoColors.paperElevated),
+                        fitStyle,
+                      ),
               ),
               key: const Key('game-screen-winner'),
               textAlign: TextAlign.center,
@@ -1654,7 +1659,10 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
                     children: _nameHighlightSpans(
                       askText,
                       byName,
-                      _seatColor(rematch.by),
+                      readableSeatInk(
+                        _seatColor(rematch.by),
+                        LudoColors.paperElevated,
+                      ),
                       fitStyle,
                     ),
                   ),

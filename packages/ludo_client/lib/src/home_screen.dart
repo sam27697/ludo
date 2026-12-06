@@ -2440,19 +2440,16 @@ class _HomeScreenState extends State<HomeScreen>
                                                 top: kSpace1,
                                                 bottom: kSpace2,
                                               ),
-                                          child: FittedBox(
-                                            fit: BoxFit.scaleDown,
-                                            child: Text(
-                                              loc.homeTagline,
-                                              maxLines: 1,
-                                              softWrap: false,
-                                              textAlign: TextAlign.center,
-                                              style: textTheme.bodyMedium
-                                                  ?.copyWith(
-                                                    color: LudoColors.ink,
-                                                    height: 1.3,
-                                                  ),
-                                            ),
+                                          child: Text(
+                                            loc.homeTagline,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            textAlign: TextAlign.center,
+                                            style: textTheme.bodySmall
+                                                ?.copyWith(
+                                                  color: LudoColors.ink,
+                                                  height: 1.3,
+                                                ),
                                           ),
                                         ),
                                       ),

@@ -29,7 +29,8 @@ void main() {
 
     test('seat $seat ink keeps its hue', () {
       final double rawHue = HSLColor.fromColor(raw).hue;
-      final double inkHue = HSLColor.fromColor(readableSeatInk(raw, surface)).hue;
+      final double inkHue = HSLColor.fromColor(readableSeatInk(raw, surface))
+          .hue;
       final double diff = (rawHue - inkHue).abs();
       expect(
         diff < 180 ? diff : 360 - diff,
@@ -47,7 +48,10 @@ void main() {
 
   test('the yellow seat is darkened only as far as needed', () {
     final Color ink = readableSeatInk(LudoColors.seats[2], surface);
-    expect(contrastRatio(ink, surface), lessThan(4.0),
-        reason: 'over-darkened yellow stops reading as the yellow seat');
+    expect(
+      contrastRatio(ink, surface),
+      lessThan(4.0),
+      reason: 'over-darkened yellow stops reading as the yellow seat',
+    );
   });
 }
