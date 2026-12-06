@@ -2435,12 +2435,18 @@ class _HomeScreenState extends State<HomeScreen>
               final bool compact = tablet
                   ? box.maxHeight / scale < 640
                   : safeHeight < 640;
-              final double dieSize = math.min(
-                dieMarkSize(compact),
-                homeDieMarkSize(compact),
-              );
-              final double afterBrand = compact ? kSpace3 : kSpace6;
-              final double afterDie = compact ? kSpace4 : kSpace7;
+              // On a tablet the design is scaled up, so the die is drawn
+              // larger in design units and the gaps open a little: the
+              // composition reads as one tall front door, not a small card.
+              final double dieSize = tablet
+                  ? kHomeTabletDieSize
+                  : math.min(dieMarkSize(compact), homeDieMarkSize(compact));
+              final double afterBrand = compact
+                  ? kSpace3
+                  : (tablet ? kSpace7 : kSpace6);
+              final double afterDie = compact
+                  ? kSpace4
+                  : (tablet ? kSpace7 + kSpace2 : kSpace7);
               final double beforeCreate = compact ? kSpace3 : kSpace4;
               final double betweenButtons = compact ? kSpace2 : kSpace3;
 
@@ -2659,12 +2665,16 @@ class _HomeScreenState extends State<HomeScreen>
               // Tablet: the phone composition is laid out at a design size
               // and scaled uniformly to fill the area; FittedBox keeps hit
               // testing and the keyboard-scroll behaviour of the content.
-              return FittedBox(
-                fit: BoxFit.fill,
-                child: SizedBox(
-                  width: box.maxWidth / scale,
-                  height: box.maxHeight / scale,
-                  child: content,
+              return SizedBox(
+                width: box.maxWidth,
+                height: box.maxHeight,
+                child: FittedBox(
+                  fit: BoxFit.fill,
+                  child: SizedBox(
+                    width: box.maxWidth / scale,
+                    height: box.maxHeight / scale,
+                    child: content,
+                  ),
                 ),
               );
             },
@@ -2681,6 +2691,7 @@ const double kHomeTabletShortSide = 600;
 const double kHomeDesignWidth = 460;
 const double kHomeDesignHeight = 780;
 const double kHomeMaxScale = 2.2;
+const double kHomeTabletDieSize = 124;
 
 /// The longest name the server takes: a trimmed 1 to 24 UTF-16 code units
 /// (`_validName` in the server's registry).
