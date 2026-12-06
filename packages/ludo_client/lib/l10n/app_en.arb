@@ -1823,6 +1823,24 @@
       }
     }
   },
+  "typedChatNotSent": "Not sent. No connection, try again when you are back.",
+  "@typedChatNotSent": {
+    "description": "Status line in the typed chat sheet when a line could not be sent because the connection failed. The draft is kept."
+  },
+  "typedChatMutedNow": "Typing is paused for you right now.",
+  "@typedChatMutedNow": {
+    "description": "Status line in the typed chat sheet when the server says typing is paused for this player but gave no end time that is still ahead."
+  },
+  "typedChatReportName": "Report {name}",
+  "@typedChatReportName": {
+    "description": "Accessible label of the Report button of one player.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Karim"
+      }
+    }
+  },
   "lobbyReconnectAttempt": "Attempt {n}",
   "@lobbyReconnectAttempt": {"description": "Small line under Reconnecting on the game screen: which automatic reconnect attempt is running.", "placeholders": {"n": {"type": "int"}}},
   "homeAlreadyInGame": "You are already in a game",
