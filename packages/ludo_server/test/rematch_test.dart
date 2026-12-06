@@ -33,6 +33,7 @@ import 'package:test/test.dart';
 import 'support/dice_oracle.dart';
 import 'support/scripted_bytes.dart';
 import 'support/wire_harness.dart';
+import 'support/test_install.dart';
 
 /// Forces [code]'s room FINISHED with a hand-built winning board, the same
 /// way turn_loop_test.dart's GAME_OVER group forces it, except this one also
@@ -171,7 +172,7 @@ Future<_ThreeSeatLobby> _finishedThreeSeatRoom(
   final WireTestClient midClient = await WireTestClient.connect(harness.wsUri);
   clients.add(midClient);
   midClient.send('join_room', <String, Object?>{
-    'install': 'testinstall-00000001',
+    'install': freshTestInstall(),
     'code': code,
     'name': 'Mid'
   });
@@ -186,7 +187,7 @@ Future<_ThreeSeatLobby> _finishedThreeSeatRoom(
   final WireTestClient farClient = await WireTestClient.connect(harness.wsUri);
   clients.add(farClient);
   farClient.send('join_room', <String, Object?>{
-    'install': 'testinstall-00000001',
+    'install': freshTestInstall(),
     'code': code,
     'name': 'Far'
   });
@@ -844,7 +845,7 @@ void main() {
       final WireTestClient midClient = await WireTestClient.connect(uri);
       clients.add(midClient);
       midClient.send('join_room', <String, Object?>{
-        'install': 'testinstall-00000001',
+        'install': freshTestInstall(),
         'code': code,
         'name': 'Mid'
       });
@@ -855,7 +856,7 @@ void main() {
       final WireTestClient farClient = await WireTestClient.connect(uri);
       clients.add(farClient);
       farClient.send('join_room', <String, Object?>{
-        'install': 'testinstall-00000001',
+        'install': freshTestInstall(),
         'code': code,
         'name': 'Far'
       });
@@ -1308,7 +1309,7 @@ void main() {
       final WireTestClient newcomer = await WireTestClient.connect(uri);
       clients.add(newcomer);
       newcomer.send('join_room', <String, Object?>{
-        'install': 'testinstall-00000001',
+        'install': freshTestInstall(),
         'code': lobby.code,
         'name': 'Newcomer'
       });

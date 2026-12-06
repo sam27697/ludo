@@ -32,6 +32,7 @@ import 'support/dice_oracle.dart';
 import 'support/engine_search.dart';
 import 'support/scripted_bytes.dart';
 import 'support/wire_harness.dart';
+import 'support/test_install.dart';
 
 /// One seat over the wire: the socket that took it, its seat index *at the
 /// moment this record was built* (a caller re-seating the room reads the
@@ -104,7 +105,7 @@ Future<_FourSeatRoom> _buildFourSeatRoom(
     final WireTestClient guestClient = await WireTestClient.connect(uri);
     clients.add(guestClient);
     guestClient.send('join_room', <String, Object?>{
-      'install': 'testinstall-00000001',
+      'install': freshTestInstall(),
       'code': code,
       'name': 'Seat$i',
     });

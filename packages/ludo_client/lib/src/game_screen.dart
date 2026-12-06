@@ -95,6 +95,10 @@ enum GameScreenResult {
   lobbyNewRoom,
   lobbyNewOpenRoom,
   lobbyJoinAnother,
+
+  /// Section 43 item 5: a create or join was refused `ALREADY_IN_ROOM`. Home
+  /// resumes the stored seat when it names that room, otherwise says so.
+  alreadyInRoom,
 }
 
 /// C-653 D1: how long the face of a roll of mine stays on my die from the
@@ -6307,6 +6311,18 @@ class _GameScreenState extends State<GameScreen> {
                     text: loc.lobbyReconnecting,
                     textKey: const Key('game-screen-reconnecting'),
                   ),
+                  if (controller.autoReconnectAttempt > 0) ...[
+                    const SizedBox(height: kSpace1),
+                    Text(
+                      loc.lobbyReconnectAttempt(
+                        controller.autoReconnectAttempt,
+                      ),
+                      key: const Key('game-screen-reconnect-attempt'),
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: LudoColors.inkMuted),
+                    ),
+                  ],
                   const SizedBox(height: kSpace4),
                 ] else ...[
                   ElevatedButton(

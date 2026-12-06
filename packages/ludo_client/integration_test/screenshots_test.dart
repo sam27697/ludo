@@ -141,6 +141,13 @@
 //   214-home-update-banner-ar.png  the same home in Arabic
 //   215-home-update-banner-ar-2x.png  the same home in Arabic at system text
 //                             scale 2.0
+//   216-home-already-in-game-{en,ar}.png  order 750, home after the server
+//                             answered a create with ALREADY_IN_ROOM and no
+//                             stored seat names that room: the notice
+//                             "You are already in a game"
+//   217-game-reconnect-attempt-{en,ar}.png  order 750, game, the connection
+//                             card reconnecting with the "Attempt 3" line
+//                             under it during an automatic reconnect
 //   (114 stays unused: dropped in run 124, a 360 x 640 surface hung the
 //   emulator. 117, the lobby closed card with no room held, is not built:
 //   the controller cannot be left in that state by any frame sequence.)
@@ -7594,6 +7601,31 @@ void main() {
       textScale: 2.0,
     );
   });
+
+  // ==========================================================================
+  // 216-217: order 750, the two states the reconnect work added to the
+  // player's view: the home line after ALREADY_IN_ROOM and the attempt line
+  // on the game screen's reconnecting card.
+  // ==========================================================================
+  for (final String lang in <String>['en', 'ar']) {
+    testWidgets('capture 216-home-already-in-game-$lang', (tester) async {
+      await _shootHomeAlreadyInGame(
+        tester,
+        binding,
+        shotName: '216-home-already-in-game-$lang',
+        locale: Locale(lang),
+      );
+    });
+
+    testWidgets('capture 217-game-reconnect-attempt-$lang', (tester) async {
+      await _shootGameReconnectAttempt(
+        tester,
+        binding,
+        shotName: '217-game-reconnect-attempt-$lang',
+        locale: Locale(lang),
+      );
+    });
+  }
 
   // ==========================================================================
   // 209-212: order 743, a rematch LOBBY that is closing or closed, seen from
@@ -19066,6 +19098,237 @@ Future<void> _shootHomeUpdateBanner(
     reason: '$scenario: the banner must sit above home-name-field',
   );
   await _capture(binding, tester, shotName);
+}
+
+/// 216: home after the server answered a create with ALREADY_IN_ROOM while
+/// no stored seat names that room (home_screen.dart _followAlreadyIn): the
+/// line notice reads loc.homeAlreadyInGame and nothing else happens.
+Future<void> _shootHomeAlreadyInGame(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding, {
+  required String shotName,
+  required Locale locale,
+}) async {
+  binding.testTextInput.register();
+  _stubScreenshotChannel(tester);
+  await binding.convertFlutterSurfaceToImage();
+  await (await SharedPreferences.getInstance()).clear();
+  tester.platformDispatcher.clearTextScaleFactorTestValue();
+
+  final String scenario = 'capture $shotName (${locale.languageCode})';
+  final _ScreenshotControllerFactory factory = _ScreenshotControllerFactory();
+  await tester.pumpWidget(
+    _reconnectingCaptureHarness(
+      HomeScreen(controllerFactory: factory.call, onToggleLocale: () {}),
+      locale: locale,
+    ),
+  );
+  await tester.pumpAndSettle();
+  await _expectHomeScreen(tester, localeName: locale.languageCode);
+
+  await createViaSheet(tester);
+  expect(
+    factory.controllers,
+    hasLength(1),
+    reason: '$scenario: Create must build exactly one controller',
+  );
+  final FakeTransport transport = factory.transports.single;
+  final List<String> creates = _sentOfType(transport, 'create_room');
+  expect(
+    creates,
+    hasLength(1),
+    reason: '$scenario: one create_room must be on the wire before the refusal',
+  );
+
+  transport.pushText(
+    _frame(
+      type: 'error',
+      re: _idOf(creates.single),
+      data: const <String, Object?>{
+        'code': 'ALREADY_IN_ROOM',
+        'message': '',
+        'room': 'SHT216',
+      },
+    ),
+  );
+  await tester.pump();
+  await tester.pump();
+  for (var i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+
+  expect(
+    find.byType(LobbyScreen),
+    findsNothing,
+    reason: '$scenario: the refused create must leave the lobby route',
+  );
+  await _expectHomeScreen(tester, localeName: locale.languageCode);
+  final AppLocalizations loc = AppLocalizations.of(
+    tester.element(find.byType(HomeScreen)),
+  );
+  final Finder notice = find.byKey(const Key('home-line-error-notice'));
+  expect(
+    notice,
+    findsOneWidget,
+    reason:
+        '$scenario: expected home-line-error-notice on screen after '
+        'ALREADY_IN_ROOM (${_viewText(tester)})',
+  );
+  expect(
+    tester.widget<Text>(notice).data,
+    loc.homeAlreadyInGame,
+    reason:
+        '$scenario: the notice must read this tree\'s own '
+        'AppLocalizations.homeAlreadyInGame ("${loc.homeAlreadyInGame}")',
+  );
+  expect(
+    tester.takeException(),
+    isNull,
+    reason: '$scenario: home laid out with the notice without an exception',
+  );
+
+  await _capture(binding, tester, shotName, frames: 0);
+}
+
+/// 217: GameScreen's connection card while the third automatic reconnect
+/// attempt is scheduled. The connect seam opens once for the create, then
+/// refuses; two short delays are spent by two failed attempts and the third,
+/// far off, is the pending one, so autoReconnectAttempt reads 3.
+Future<void> _shootGameReconnectAttempt(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding, {
+  required String shotName,
+  required Locale locale,
+}) async {
+  binding.testTextInput.register();
+  _stubScreenshotChannel(tester);
+  await binding.convertFlutterSurfaceToImage();
+  tester.platformDispatcher.clearTextScaleFactorTestValue();
+
+  final String scenario = 'capture $shotName (${locale.languageCode})';
+  final FakeTransport transport = FakeTransport();
+  var opened = 0;
+  final RoomController controller = RoomController(
+    serverUrl: Uri.parse(_testUrl),
+    connect: (Uri url) async {
+      opened += 1;
+      if (opened > 1) {
+        throw const SocketException('offline');
+      }
+      return transport;
+    },
+    autoReconnectDelays: const <Duration>[
+      Duration(seconds: 1),
+      Duration(seconds: 2),
+      Duration(minutes: 5),
+    ],
+  );
+  addTearDown(controller.dispose);
+
+  final Future<void> createFuture = controller.createRoom(
+    name: 'Priya',
+    players: 2,
+  );
+  await tester.pump();
+  await tester.pump();
+  final String createId = _idOf(transport.sentRaw.last);
+  transport.pushText(
+    _frame(
+      type: 'seat_assigned',
+      data: <String, Object?>{'seat': 0, 'seat_token': 'tok-shot-217'},
+    ),
+  );
+  transport.pushText(
+    _frame(
+      type: 'room',
+      re: createId,
+      data: _roomJson(
+        code: 'SHT217',
+        state: 'PLAYING',
+        players: 2,
+        seats: <Map<String, Object?>>[
+          _seatJson(0, name: 'Priya'),
+          _seatJson(2, name: 'Karim'),
+        ],
+        turn: <String, Object?>{
+          'seat': 0,
+          'phase': 'await_roll',
+          'deadline_ms': 45000,
+          'k': 0,
+        },
+        seq: 1,
+      ),
+    ),
+  );
+  await createFuture;
+  expect(
+    controller.phase,
+    RoomPhase.connected,
+    reason: '$scenario: the create reply must land connected before the drop',
+  );
+
+  await tester.pumpWidget(
+    _reconnectingCaptureHarness(
+      GameScreen(controller: controller),
+      locale: locale,
+    ),
+  );
+  await tester.pump();
+
+  transport.endFromFarSide();
+  await tester.pump();
+  await tester.pump();
+  // Spend the first two delays on two refused attempts. The third is
+  // scheduled five minutes out and stays pending through the capture.
+  await tester.pump(const Duration(seconds: 1));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 2));
+  await tester.pump();
+  await tester.pump();
+
+  expect(
+    controller.autoReconnectAttempt,
+    3,
+    reason: '$scenario: fixture is broken, expected the third attempt pending',
+  );
+  expect(
+    controller.autoReconnectPending,
+    isTrue,
+    reason: '$scenario: fixture is broken, expected an attempt pending',
+  );
+  final AppLocalizations loc = AppLocalizations.of(
+    tester.element(find.byType(GameScreen)),
+  );
+  final Finder attempt = find.byKey(const Key('game-screen-reconnect-attempt'));
+  expect(
+    attempt,
+    findsOneWidget,
+    reason:
+        '$scenario: expected game-screen-reconnect-attempt on screen '
+        '(${_viewText(tester)})',
+  );
+  expect(
+    tester.widget<Text>(attempt).data,
+    loc.lobbyReconnectAttempt(3),
+    reason:
+        '$scenario: the line must read this tree\'s own '
+        'AppLocalizations.lobbyReconnectAttempt(3) '
+        '("${loc.lobbyReconnectAttempt(3)}")',
+  );
+  expect(
+    find.byKey(const Key('game-screen-reconnecting')),
+    findsOneWidget,
+    reason: '$scenario: the Reconnecting line sits above the attempt line',
+  );
+
+  await _capture(binding, tester, shotName, frames: 0);
+
+  expect(
+    tester.widget<Text>(attempt).data,
+    loc.lobbyReconnectAttempt(3),
+    reason: '$scenario: the attempt line must still read 3 after the settle',
+  );
+  expect(controller.autoReconnectAttempt, 3);
 }
 
 /// 105: the game header after one tap on game-sound-toggle.

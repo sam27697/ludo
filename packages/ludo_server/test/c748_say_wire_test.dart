@@ -1371,6 +1371,9 @@ void main() {
           await r.pair(hostInstall: a, guestInstall: r.freshInstall('g'));
       final Map<String, Object?> last = await r.climb(h, 2);
       final int u2 = last['until']! as int;
+      // The install gives up its seat as a player does (section 43 item 3).
+      h.c.send('leave_room', <String, Object?>{});
+      await h.c.untilType('player_left');
       await r.closeClients();
       final _Seat h2 = await r.create(install: a);
       expect(h2.token, isNot(h.token), reason: 'setup: a new seat token');
@@ -1378,7 +1381,10 @@ void main() {
           state: 'muted',
           until: u2,
           because: 'a new room and a new seat token, same install');
-      // Joining as a guest by code with that install is the same install.
+      // Joining as a guest by code with that install is the same install;
+      // the install first gives up the seat it holds (section 43 item 3).
+      h2.c.send('leave_room', <String, Object?>{});
+      await h2.c.untilType('player_left');
       final _Seat other = await r.create(install: r.freshInstall('o'));
       final _Seat joined = await r.join(other, install: a);
       expectMuted(await r.say(joined, _ok),

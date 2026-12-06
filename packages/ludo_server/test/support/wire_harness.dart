@@ -21,6 +21,8 @@ import 'package:ludo_server/ludo_server.dart';
 import 'package:ludo_server/src/geo_country.dart';
 import 'package:test/test.dart';
 
+import 'test_install.dart';
+
 /// One running server for the lifetime of a single test: a fresh
 /// [RoomRegistry], [RateLimiter] and [FakeClock], and the [WireServer] that
 /// wires them to a real listening socket. `build` does not start the server;
@@ -347,7 +349,7 @@ Future<WireTestLobby> buildWireTestLobby(
   final WireTestClient guestClient = await WireTestClient.connect(uri);
   clients.add(guestClient);
   guestClient.send('join_room', <String, Object?>{
-    'install': 'testinstall-00000001',
+    'install': freshTestInstall(),
     'code': code,
     'name': guestName,
   });

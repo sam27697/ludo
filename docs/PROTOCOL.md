@@ -2855,3 +2855,57 @@ the client ships (an old client ignores the new push, section 5).
     least 60 must-pass lines including the Scunthorpe set, ordinary Arabic and English sentences and
     the game's own quick messages in both languages, so the filter cannot be satisfied by blocking
     everything.
+
+## 43. One room per install, a longer keepalive, a close that is logged, 2026-12-05 (Sam's note of 21:26)
+
+Sam lost players mid-game three times in a day and the production log could not say why: a
+`disconnect` line carries no close code, and nothing joins two sockets of one device. This section
+makes the cause readable next time, removes the two sockets-per-device case, and gives a dropped
+phone longer to come back.
+
+1. **Keepalive.** `defaultKeepaliveInterval` goes from 10 s to 20 s. A socket that answers no ping is
+   dropped between 20 and 40 s after its last pong (was 10 to 20 s). The 10 s turn clock of a
+   disconnected seat (section 8 and the turn rule) is unchanged: Sam's decision of 2026-10-28.
+2. **The close is logged.** The `disconnect` and `disconnect_room_gone` log lines gain
+   ` by=<server|peer|lost> close=<code|none> age_s=<whole seconds since accept>`. `server` = this
+   process closed it (the 4001-4005 codes, a takeover); `peer` = a close frame arrived (code from the
+   frame, `none` when it carried none); `lost` = the stream ended with no close frame (ping timeout,
+   reset). No text, no IP, no install, no token on the line.
+3. **One live seat per install.** A seat records the `install` of the socket that took it (already
+   held as a keyed hash, section 32 item 11). While an install holds a seat in a room that is LOBBY
+   or PLAYING, any of `create_room`, `join_room` (by `code` or by `link`), `find_game` and
+   `play_computer` that carries that same `install` is refused with `ALREADY_IN_ROOM`
+   `{ "room": "<CODE>" }`, the code of the room it is still in. A FINISHED room, a retired seat
+   (left, kicked) and a reaped room do not count. A `join_room` to the room it is already in is also
+   refused this way, so the client resumes with its seat token instead. `resume` is never refused by
+   this rule and never counts against it. The check runs after the per-IP rate limit and before the
+   payload checks, so a refused request neither creates anything nor counts a typed-code attempt or
+   a strike. A request with no `install` (create_room and a link join may omit it) is not checked.
+   The connection stays open and the player's live socket is never touched by the refused request.
+4. **Error shape.** `ALREADY_IN_ROOM` is a new error code, in the table of section 2 and in the
+   client's known set. It is not retryable by repeating the same request.
+5. **Client, resume.** On `ALREADY_IN_ROOM` the client, when its stored seat record names that same
+   room code, resumes it at once with that seat token (one tap or none: no menu). When it holds no
+   such record it shows the home line "You are already in a game" and nothing else: the old
+   seat ends by itself when its game finishes or its room is reaped. No new screen.
+6. **Client, staying connected.** The automatic reconnect ladder keeps the first five steps
+   (1, 2, 4, 8, 15 s) and then repeats 15 s up to a total of 3 minutes from the drop, so a tunnel or a
+   lift does not end the seat. `onAppResumed` still restarts the ladder at once. While a ladder is
+   running the game screen shows the existing reconnecting state with the attempt in sight; when it
+   ends without success the existing connection-lost card with Reconnect stays. A refusal that is
+   not retryable (`NO_SUCH_ROOM`, `BAD_TOKEN` and the like) stops the ladder and clears the stored
+   seat record so home does not offer a dead game.
+7. **Client, home.** `home-rejoin-button` shows whenever a seat record is under 60 minutes old and
+   its room has not been reported finished or gone, in a game that was lost to a dropped socket
+   as much as one left by back. Its tap sends `resume` and restores the same seat.
+8. **Tests this section requires** (written by the tester from this text): item 1 the constant;
+   item 2 each of the three `by=` values, the close code of a 4004 takeover and of a client close
+   1000, no install or token on the line; item 3 for each of the four requests: refused while the
+   install holds a LOBBY seat and a PLAYING seat in another room, refused for the same room, admitted
+   after `leave_room`, after the room finished, after a kick, after the room was reaped, admitted
+   with a different install, admitted with no install, `resume` of the held seat still works, the
+   held room's socket stays up and the refused request creates no room and no ticket and no strike
+   and does not advance the typed-code counter; item 5 the home line and the silent resume; item 6 a
+   fake clock walks the ladder (fifteen attempts, the last at 180 s, none after), and a non-retryable refusal
+   stops it and clears the record; item 7 the button shows after a socket drop mid-game, not after a
+   finished game, not after a 60-minute-old record, and its tap resumes the same seat.

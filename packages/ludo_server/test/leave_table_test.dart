@@ -27,6 +27,7 @@ import 'package:test/test.dart';
 import 'support/dice_oracle.dart';
 import 'support/scripted_bytes.dart';
 import 'support/wire_harness.dart';
+import 'support/test_install.dart';
 
 /// Forces [code]'s room FINISHED with a hand-built winning board, identical
 /// in technique to rematch_test.dart's own `_forceFinished` (same file,
@@ -120,7 +121,7 @@ Future<_ThreeSeatLobby> _buildThreeSeatLobby(
   final WireTestClient midClient = await WireTestClient.connect(uri);
   clients.add(midClient);
   midClient.send('join_room', <String, Object?>{
-    'install': 'testinstall-00000001',
+    'install': freshTestInstall(),
     'code': code,
     'name': 'Mid'
   });
@@ -135,7 +136,7 @@ Future<_ThreeSeatLobby> _buildThreeSeatLobby(
   final WireTestClient farClient = await WireTestClient.connect(uri);
   clients.add(farClient);
   farClient.send('join_room', <String, Object?>{
-    'install': 'testinstall-00000001',
+    'install': freshTestInstall(),
     'code': code,
     'name': 'Far'
   });
@@ -258,7 +259,7 @@ void main() {
           await WireTestClient.connect(harness.wsUri);
       clients.add(newJoiner);
       newJoiner.send('join_room', <String, Object?>{
-        'install': 'testinstall-00000001',
+        'install': freshTestInstall(),
         'code': lobby.code,
         'name': 'New'
       });
@@ -609,7 +610,7 @@ void main() {
       final WireTestClient newJoiner = await WireTestClient.connect(uri);
       clients.add(newJoiner);
       newJoiner.send('join_room', <String, Object?>{
-        'install': 'testinstall-00000001',
+        'install': freshTestInstall(),
         'code': lobby.code,
         'name': 'New'
       });

@@ -49,5 +49,6 @@ RoomController defaultRoomControllerFactory() {
     serverUrl: Uri.parse(kDefaultServerUrl),
     connect: (Uri url) => connectWsTransport(url, clientBuild: _clientBuild),
     autoReconnectDelays: kAutoReconnectDelays,
+    autoReconnectBudget: kAutoReconnectBudget,
   );
 }
