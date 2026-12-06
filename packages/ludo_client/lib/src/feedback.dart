@@ -23,6 +23,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'net/frame.dart';
+import 'phrase_sounds.dart';
 
 /// The fixed vocabulary of felt game events, doctrine section 3 and
 /// C-225. Stable names; [FeedbackCueId.id] gives the wire id tests and the
@@ -345,7 +346,7 @@ class FeedbackSettings extends ChangeNotifier {
 /// per instance is named once with [debugPrint] so a developer sees it
 /// without a logcat flooded by every later cue on the same unsupported
 /// device.
-class PlatformFeedbackService implements FeedbackService {
+class PlatformFeedbackService implements FeedbackService, PhraseSoundPlayer {
   PlatformFeedbackService(this.settings, [MethodChannel? channel])
     : _channel = channel ?? const MethodChannel('app.fayad.ludo/feedback');
 
@@ -385,6 +386,26 @@ class PlatformFeedbackService implements FeedbackService {
         cue != FeedbackCue.tap &&
         _admitStep(cue, isHaptic: false)) {
       unawaited(_invoke('sound', cue));
+    }
+  }
+
+  /// X251: one quick-chat bite, on the sound channel only and only while the
+  /// sound switch is on.
+  @override
+  void playPhrase(String soundId) {
+    if (!settings.sound) {
+      return;
+    }
+    unawaited(_invokeSound(soundId));
+  }
+
+  Future<void> _invokeSound(String id) async {
+    try {
+      await _channel.invokeMethod<void>('sound', <String, Object?>{'id': id});
+    } on PlatformException catch (error) {
+      _recordFailure('sound', error);
+    } on MissingPluginException catch (error) {
+      _recordFailure('sound', error);
     }
   }
 

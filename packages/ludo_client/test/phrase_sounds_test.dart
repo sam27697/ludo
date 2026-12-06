@@ -1,0 +1,630 @@
+// Proof for order 754 (X251 part 1): a sound bite per quick phrase.
+// Written from work/ludo/orders/754-x251-phrase-sounds.md alone: the table
+// kPhraseSoundPools, pickPhraseSound, PlatformFeedbackService.playPhrase, the
+// Kotlin soundResources map and GameScreen's _showChat hook. The
+// implementation was being written in another tree and was not read.
+//
+// Every failure message names the scenario, the id and the seed, so a red
+// case replays by running this file alone with --plain-name '<case name>'.
+
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ludo_client/src/feedback.dart';
+import 'package:ludo_client/src/game_screen.dart';
+import 'package:ludo_client/src/phrase_sounds.dart';
+import 'package:ludo_client/src/quick_chat.dart';
+import 'package:path/path.dart' as p;
+
+import 'support/c468_harness.dart';
+import 'support/roll_tray_harness.dart';
+
+const MethodChannel _channel = MethodChannel('app.fayad.ludo/feedback');
+final RegExp _soundIdShape = RegExp(r'^qc_[a-z_]+$');
+
+Directory _packageRoot() {
+  bool isPkg(Directory d) {
+    final File f = File(p.join(d.path, 'pubspec.yaml'));
+    return f.existsSync() &&
+        f.readAsStringSync().split('\n').any((l) => l.trim() == 'name: ludo_client');
+  }
+
+  final Directory cwd = Directory.current;
+  if (isPkg(cwd)) {
+    return cwd;
+  }
+  final Directory nested = Directory(p.join(cwd.path, 'packages', 'ludo_client'));
+  if (isPkg(nested)) {
+    return nested;
+  }
+  fail('cannot find the ludo_client package root from ${cwd.path}');
+}
+
+Set<String> _allSoundIds() => <String>{
+  for (final List<String> pool in kPhraseSoundPools.values) ...pool,
+};
+
+List<MethodCall> _record() {
+  final List<MethodCall> calls = <MethodCall>[];
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(_channel, (MethodCall call) async {
+        calls.add(call);
+        return null;
+      });
+  addTearDown(
+    () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_channel, null),
+  );
+  return calls;
+}
+
+class _FakeService implements FeedbackService, PhraseSoundPlayer {
+  final List<String> phrases = <String>[];
+  final List<FeedbackCue> cues = <FeedbackCue>[];
+
+  @override
+  void play(FeedbackCue cue) => cues.add(cue);
+
+  @override
+  void playPhrase(String soundId) => phrases.add(soundId);
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('table', () {
+    test('every id in kQuickChatIds has a non-empty pool', () {
+      for (final String id in kQuickChatIds) {
+        final List<String>? pool = kPhraseSoundPools[id];
+        expect(
+          pool,
+          isNotNull,
+          reason: 'quick chat id "$id" has no row in kPhraseSoundPools',
+        );
+        expect(
+          pool,
+          isNotEmpty,
+          reason: 'quick chat id "$id" has an empty pool; expected >= 1 sound id',
+        );
+      }
+    });
+
+    test('no row for an id the server does not know', () {
+      for (final String id in kPhraseSoundPools.keys) {
+        expect(
+          kQuickChatIds,
+          contains(id),
+          reason: 'table row "$id" is not in kQuickChatIds, so it can never play',
+        );
+      }
+    });
+
+    test('no pool lists the same sound id twice', () {
+      kPhraseSoundPools.forEach((String id, List<String> pool) {
+        expect(
+          pool.toSet().length,
+          pool.length,
+          reason: 'pool of "$id" has a duplicate: $pool',
+        );
+      });
+    });
+
+    test('every sound id matches ^qc_[a-z_]+\$', () {
+      for (final String sound in _allSoundIds()) {
+        expect(
+          _soundIdShape.hasMatch(sound),
+          isTrue,
+          reason: 'sound id "$sound" does not match ${_soundIdShape.pattern}',
+        );
+      }
+    });
+
+    test('every sound id has android res/raw/<id>.wav on disk, non-empty', () {
+      final Directory root = _packageRoot();
+      for (final String sound in _allSoundIds()) {
+        final File wav = File(
+          p.join(root.path, 'android', 'app', 'src', 'main', 'res', 'raw', '$sound.wav'),
+        );
+        expect(
+          wav.existsSync(),
+          isTrue,
+          reason: 'sound id "$sound" has no clip at ${wav.path}',
+        );
+        if (wav.existsSync()) {
+          expect(
+            wav.lengthSync(),
+            greaterThan(44),
+            reason: '${wav.path} is not longer than a bare WAV header',
+          );
+          final List<int> head = wav.openSync().readSync(12);
+          expect(
+            String.fromCharCodes(head.sublist(0, 4)),
+            'RIFF',
+            reason: '${wav.path} does not start with RIFF',
+          );
+          expect(
+            String.fromCharCodes(head.sublist(8, 12)),
+            'WAVE',
+            reason: '${wav.path} is not a WAVE file',
+          );
+        }
+      }
+    });
+
+    test('no stray qc_ clip on disk that no pool names', () {
+      final Directory raw = Directory(
+        p.join(_packageRoot().path, 'android', 'app', 'src', 'main', 'res', 'raw'),
+      );
+      final Set<String> known = _allSoundIds();
+      for (final FileSystemEntity e in raw.listSync()) {
+        final String name = p.basenameWithoutExtension(e.path);
+        if (name.startsWith('qc_')) {
+          expect(
+            known,
+            contains(name),
+            reason: '${e.path} is shipped but no pool references "$name"',
+          );
+        }
+      }
+    });
+  });
+
+  group('pickPhraseSound', () {
+    test('returns a member of the pool of that id', () {
+      for (final String id in kQuickChatIds) {
+        final math.Random random = math.Random(754);
+        for (int i = 0; i < 50; i++) {
+          final String? picked = pickPhraseSound(id, random);
+          expect(
+            kPhraseSoundPools[id],
+            contains(picked),
+            reason: 'id "$id" seed 754 draw $i gave $picked, not in its pool',
+          );
+        }
+      }
+    });
+
+    test('null for an unknown id, an empty id and a wrong-case id', () {
+      for (final String id in <String>['', 'nope', 'HI', ' hi', 'hi ', 'qc_hi']) {
+        expect(
+          pickPhraseSound(id, math.Random(1)),
+          isNull,
+          reason: 'unknown id "$id" must give null',
+        );
+      }
+    });
+
+    test('a single-clip pool always gives its one clip', () {
+      kPhraseSoundPools.forEach((String id, List<String> pool) {
+        if (pool.length != 1) {
+          return;
+        }
+        final math.Random random = math.Random(3);
+        for (int i = 0; i < 20; i++) {
+          expect(
+            pickPhraseSound(id, random),
+            pool.single,
+            reason: 'id "$id" has one clip but draw $i (seed 3) differed',
+          );
+        }
+      });
+    });
+
+    test('seeded draws reach every member of every multi-clip pool', () {
+      kPhraseSoundPools.forEach((String id, List<String> pool) {
+        if (pool.length < 2) {
+          return;
+        }
+        for (final int seed in <int>[1, 754, 251]) {
+          final math.Random random = math.Random(seed);
+          final Set<String> seen = <String>{};
+          for (int i = 0; i < 600; i++) {
+            seen.add(pickPhraseSound(id, random)!);
+          }
+          expect(
+            seen,
+            equals(pool.toSet()),
+            reason:
+                'id "$id" seed $seed after 600 draws reached $seen, '
+                'expected every member of $pool',
+          );
+        }
+      });
+    });
+
+    test('the same seed gives the same sequence', () {
+      for (final String id in kQuickChatIds) {
+        final math.Random a = math.Random(99);
+        final math.Random b = math.Random(99);
+        for (int i = 0; i < 30; i++) {
+          expect(
+            pickPhraseSound(id, a),
+            pickPhraseSound(id, b),
+            reason: 'id "$id" seed 99 draw $i differs between two runs',
+          );
+        }
+      }
+    });
+  });
+
+  group('PlatformFeedbackService.playPhrase', () {
+    test('sound on: one sound call with {id: soundId}, nothing else', () async {
+      final List<MethodCall> calls = _record();
+      final PlatformFeedbackService service = PlatformFeedbackService(
+        FeedbackSettings.forTest(),
+        _channel,
+      );
+      for (final String sound in _allSoundIds()) {
+        calls.clear();
+        (service as PhraseSoundPlayer).playPhrase(sound);
+        await pumpEventQueue();
+        expect(
+          calls.map((MethodCall c) => '${c.method}:${c.arguments}').toList(),
+          <String>['sound:{id: $sound}'],
+          reason: 'playPhrase($sound) with sound on: expected exactly '
+              'sound {id: $sound}; got ${calls.map((c) => '${c.method}:${c.arguments}')}',
+        );
+      }
+    });
+
+    test('sound on, haptics off: still one sound call', () async {
+      final List<MethodCall> calls = _record();
+      final PlatformFeedbackService service = PlatformFeedbackService(
+        FeedbackSettings.forTest(haptics: false, sound: true),
+        _channel,
+      );
+      (service as PhraseSoundPlayer).playPhrase('qc_probe');
+      await pumpEventQueue();
+      expect(calls.map((c) => c.method).toList(), <String>['sound'],
+          reason: 'haptics off, sound on: expected one sound call; got $calls');
+      expect((calls.single.arguments as Map)['id'], 'qc_probe');
+    });
+
+    for (final bool haptics in <bool>[true, false]) {
+      test('sound off (haptics $haptics): nothing is invoked', () async {
+        final List<MethodCall> calls = _record();
+        final PlatformFeedbackService service = PlatformFeedbackService(
+          FeedbackSettings.forTest(haptics: haptics, sound: false),
+          _channel,
+        );
+        (service as PhraseSoundPlayer).playPhrase('qc_probe');
+        await pumpEventQueue();
+        expect(
+          calls,
+          isEmpty,
+          reason: 'sound switch off must silence playPhrase; got $calls',
+        );
+      });
+    }
+
+    test('the switch is read at call time: off then on', () async {
+      final List<MethodCall> calls = _record();
+      final FeedbackSettings settings = FeedbackSettings.forTest();
+      final PlatformFeedbackService service = PlatformFeedbackService(
+        settings,
+        _channel,
+      );
+      settings.sound = false;
+      (service as PhraseSoundPlayer).playPhrase('qc_probe');
+      await pumpEventQueue();
+      expect(calls, isEmpty, reason: 'played while sound was off: $calls');
+      settings.sound = true;
+      service.playPhrase('qc_probe');
+      await pumpEventQueue();
+      expect(calls, hasLength(1), reason: 'did not play after sound on: $calls');
+    });
+
+    test('a platform error does not escape', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(_channel, (MethodCall call) async {
+            throw PlatformException(code: 'boom');
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(_channel, null),
+      );
+      final PlatformFeedbackService service = PlatformFeedbackService(
+        FeedbackSettings.forTest(),
+        _channel,
+      );
+      (service as PhraseSoundPlayer).playPhrase('qc_probe');
+      await pumpEventQueue();
+    });
+  });
+
+  group('MainActivity.kt', () {
+    String kotlin() => File(
+      p.join(
+        _packageRoot().path,
+        'android',
+        'app',
+        'src',
+        'main',
+        'kotlin',
+        'app',
+        'fayad',
+        'ludo',
+        'MainActivity.kt',
+      ),
+    ).readAsStringSync();
+
+    String block(String src) {
+      final int start = src.indexOf('soundResources');
+      expect(start, isNonNegative, reason: 'no soundResources in MainActivity.kt');
+      final int open = src.indexOf('mapOf(', start);
+      final int close = src.indexOf('\n    )', open);
+      expect(open, isNonNegative);
+      expect(close, greaterThan(open), reason: 'soundResources map is not closed');
+      return src.substring(open, close);
+    }
+
+    test('every qc_ sound id maps to R.raw.<same id> in soundResources', () {
+      final String map = block(kotlin());
+      for (final String sound in _allSoundIds()) {
+        expect(
+          RegExp('"$sound"\\s+to\\s+R\\.raw\\.$sound\\s*,').hasMatch(map),
+          isTrue,
+          reason: 'soundResources has no "$sound" to R.raw.$sound entry',
+        );
+      }
+    });
+
+    test('every qc_ key in Kotlin is in the table and maps to itself', () {
+      final String map = block(kotlin());
+      final Set<String> known = _allSoundIds();
+      for (final RegExpMatch m in RegExp(
+        r'"(qc_[A-Za-z0-9_]*)"\s+to\s+R\.raw\.(\w+)',
+      ).allMatches(map)) {
+        expect(
+          known,
+          contains(m.group(1)),
+          reason: 'Kotlin maps "${m.group(1)}" but no pool names it',
+        );
+        expect(
+          m.group(2),
+          m.group(1),
+          reason: 'Kotlin maps "${m.group(1)}" to R.raw.${m.group(2)}',
+        );
+      }
+    });
+
+    test('the existing fb_ ids are still mapped', () {
+      final String map = block(kotlin());
+      for (final String id in FeedbackCue.values.map((c) => c.id)) {
+        if (id == 'tap' || id == 'invalid_tap') {
+          continue;
+        }
+        expect(
+          map,
+          contains('"$id"'),
+          reason: 'soundResources lost the cue id "$id"',
+        );
+      }
+    });
+  });
+
+  group('GameScreen plays one bite when a line is shown', () {
+    Future<(RollTrayDrive, _FakeService)> mount(
+      WidgetTester tester, {
+      int seed = 754,
+    }) async {
+      phoneSurface(tester);
+      final RollTrayDrive drive = await connectPlaying(
+        tester,
+        turn: awaitRollTurn(2),
+        seats: quadSeats(mySeat: 0),
+        mySeat: 0,
+        players: 4,
+      );
+      final _FakeService service = _FakeService();
+      await tester.pumpWidget(
+        rollTrayHarness(
+          FeedbackScope(
+            settings: FeedbackSettings.forTest(),
+            service: service,
+            child: GameScreen(
+              controller: drive.controller,
+              phraseRandom: math.Random(seed),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      return (drive, service);
+    }
+
+    testWidgets('a known id from a seat plays once, a member of its pool', (
+      tester,
+    ) async {
+      for (final String id in kQuickChatIds) {
+        final (RollTrayDrive drive, _FakeService service) = await mount(tester);
+        final Scn s = Scn('shown $id seed 754', tester, drive);
+        await s.pushEmote(1, id);
+        await s.pump(const Duration(milliseconds: 100));
+        expect(
+          service.phrases,
+          hasLength(1),
+          reason: s.why('exactly one playPhrase for "$id"; got ${service.phrases}'),
+        );
+        expect(
+          kPhraseSoundPools[id],
+          contains(service.phrases.single),
+          reason: s.why('sound for "$id" is in its pool; got ${service.phrases}'),
+        );
+        await releaseGame(tester, drive);
+      }
+    });
+
+    testWidgets('my own line plays too', (tester) async {
+      final (RollTrayDrive drive, _FakeService service) = await mount(tester);
+      final Scn s = Scn('own line', tester, drive);
+      await s.pushEmote(0, 'nice');
+      await s.pump(const Duration(milliseconds: 100));
+      expect(service.phrases, hasLength(1), reason: s.why('one bite for my own line'));
+      expect(kPhraseSoundPools['nice'], contains(service.phrases.single));
+      await releaseGame(tester, drive);
+    });
+
+    testWidgets('same seed, same id: same bite on a second run', (tester) async {
+      final List<String> runs = <String>[];
+      for (int run = 0; run < 2; run++) {
+        final (RollTrayDrive drive, _FakeService service) = await mount(
+          tester,
+          seed: 251,
+        );
+        final Scn s = Scn('seeded run $run', tester, drive);
+        await s.pushEmote(1, 'hi');
+        await s.pump(const Duration(milliseconds: 100));
+        runs.add(service.phrases.join(','));
+        await releaseGame(tester, drive);
+      }
+      expect(runs[0], runs[1], reason: 'seed 251 gave $runs for id "hi"');
+      expect(runs[0], isNotEmpty);
+    });
+
+    testWidgets('an unknown id plays nothing', (tester) async {
+      final (RollTrayDrive drive, _FakeService service) = await mount(tester);
+      final Scn s = Scn('unknown id', tester, drive);
+      for (final String id in <String>['not_a_phrase', '', 'HI', 'qc_hi']) {
+        await s.pushEmote(1, id);
+        await s.pump(const Duration(milliseconds: 100));
+      }
+      expect(
+        service.phrases,
+        isEmpty,
+        reason: s.why('no playPhrase for unknown ids; got ${service.phrases}'),
+      );
+      await releaseGame(tester, drive);
+    });
+
+    testWidgets('an unknown seat plays nothing', (tester) async {
+      final (RollTrayDrive drive, _FakeService service) = await mount(tester);
+      final Scn s = Scn('unknown seat', tester, drive);
+      await s.pushEmote(9, 'hi');
+      await s.pump(const Duration(milliseconds: 100));
+      expect(
+        service.phrases,
+        isEmpty,
+        reason: s.why('no playPhrase for seat 9; got ${service.phrases}'),
+      );
+      await releaseGame(tester, drive);
+    });
+
+    testWidgets('a malformed frame (no id, string seat) plays nothing', (
+      tester,
+    ) async {
+      final (RollTrayDrive drive, _FakeService service) = await mount(tester);
+      final Scn s = Scn('malformed', tester, drive);
+      await s.pushEmote(1, null);
+      await s.pushEmote('1', 'hi');
+      await s.pump(const Duration(milliseconds: 100));
+      expect(
+        service.phrases,
+        isEmpty,
+        reason: s.why('no playPhrase; got ${service.phrases}'),
+      );
+      await releaseGame(tester, drive);
+    });
+
+    testWidgets('a muted chat plays nothing for another seat', (tester) async {
+      final (RollTrayDrive drive, _FakeService service) = await mount(tester);
+      final Scn s = Scn('muted chat', tester, drive);
+      await tester.tap(find.byKey(const Key('game-chat-button')));
+      await tester.pump();
+      await s.pump(const Duration(milliseconds: 400));
+      final Finder keyed = find.byKey(const Key('quick-chat-mute'));
+      final Finder sw = tester.widget(keyed) is Switch
+          ? keyed
+          : find.descendant(of: keyed, matching: find.byType(Switch));
+      await tester.tap(sw);
+      await tester.pump();
+      await s.pump(const Duration(milliseconds: 300));
+      await tester.tapAt(const Offset(180, 20));
+      await tester.pump();
+      await s.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(const Key('quick-chat-sheet')), findsNothing);
+      await s.pushEmote(1, 'hi');
+      await s.pump(const Duration(milliseconds: 2500));
+      expect(
+        service.phrases,
+        isEmpty,
+        reason: s.why('muted: no playPhrase for seat 1; got ${service.phrases}'),
+      );
+      await releaseGame(tester, drive);
+    });
+
+    testWidgets('a queued line plays nothing until it is shown, then once', (
+      tester,
+    ) async {
+      final (RollTrayDrive drive, _FakeService service) = await mount(tester);
+      final Scn s = Scn('queued then shown', tester, drive);
+      await s.pushEmote(1, 'hi');
+      await s.pump(const Duration(milliseconds: 50));
+      expect(service.phrases, hasLength(1), reason: s.why('first line plays'));
+      await s.pushEmote(2, 'nice');
+      await s.pump(const Duration(milliseconds: 50));
+      expect(
+        service.phrases,
+        hasLength(1),
+        reason: s.why('second line is queued inside the dwell: still 1 bite; '
+            'got ${service.phrases}'),
+      );
+      await s.pump(const Duration(milliseconds: 4000));
+      expect(
+        service.phrases,
+        hasLength(2),
+        reason: s.why('queued line shown later: exactly 2 bites; '
+            'got ${service.phrases}'),
+      );
+      expect(kPhraseSoundPools['nice'], contains(service.phrases[1]));
+      await releaseGame(tester, drive);
+    });
+
+    testWidgets('a typed say line plays no phrase bite', (tester) async {
+      final (RollTrayDrive drive, _FakeService service) = await mount(tester);
+      final Scn s = Scn('say line', tester, drive);
+      await s.push('say', <String, Object?>{'seat': 1, 'text': 'hello there'});
+      await s.pump(const Duration(milliseconds: 200));
+      expect(
+        service.phrases,
+        isEmpty,
+        reason: s.why('say lines have no sound; got ${service.phrases}'),
+      );
+      await releaseGame(tester, drive);
+    });
+
+    testWidgets('a service that is not a PhraseSoundPlayer is left alone', (
+      tester,
+    ) async {
+      phoneSurface(tester);
+      final RollTrayDrive drive = await connectPlaying(
+        tester,
+        turn: awaitRollTurn(2),
+        seats: quadSeats(mySeat: 0),
+        mySeat: 0,
+        players: 4,
+      );
+      await tester.pumpWidget(
+        rollTrayHarness(
+          FeedbackScope(
+            settings: FeedbackSettings.forTest(),
+            service: drive.feedback,
+            child: GameScreen(
+              controller: drive.controller,
+              phraseRandom: math.Random(1),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final Scn s = Scn('plain service', tester, drive);
+      await s.pushEmote(1, 'hi');
+      await s.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+      await releaseGame(tester, drive);
+    });
+  });
+}

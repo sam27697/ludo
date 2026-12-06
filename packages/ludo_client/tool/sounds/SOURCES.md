@@ -62,5 +62,31 @@ Uploader: yd".
 | `gloat` | Ogazuhl sound effects | `ogazuhl_sndfx/goblin_giggle.wav` | none beyond the common steps (a WAV member, decoded the same way; 0.561 s) | -3 dB | CC0 (page statement) |
 | `friend_joined` | Music Jingles | `Audio/Pizzicato jingles/jingles_PIZZI00.ogg` | none beyond the common steps | -3 dB | CC0 1.0 |
 
+## Quick-chat bites (X251)
+
+Every clip in `android/app/src/main/res/raw/qc_*.wav` is cut by the same
+script from the Kenney packs only, with the common steps above. Each bite is
+trimmed 4 dB under R, the three chip clips 8 dB under R. No clip is cut from a
+video and none carries a voice. `lib/src/phrase_sounds.dart` maps each
+quick-chat line to a pool of these ids.
+
+| Sound id | Pack | File in the zip | Cuts | Licence |
+|---|---|---|---|---|
+| `qc_hello` | Music Jingles | `Audio/Pizzicato jingles/jingles_PIZZI04.ogg` | none | CC0 1.0 |
+| `qc_hello2` | Music Jingles | `Audio/Pizzicato jingles/jingles_PIZZI05.ogg` | none | CC0 1.0 |
+| `qc_cheer` | Music Jingles | `Audio/Pizzicato jingles/jingles_PIZZI10.ogg` | none | CC0 1.0 |
+| `qc_cheer2` | Music Jingles | `Audio/Pizzicato jingles/jingles_PIZZI11.ogg` | none | CC0 1.0 |
+| `qc_cheer3` | Music Jingles | `Audio/Hit jingles/jingles_HIT01.ogg` | none | CC0 1.0 |
+| `qc_ding` | Impact Sounds | `Audio/impactBell_heavy_002.ogg` | first 500 ms, 80 ms fade-out | CC0 1.0 |
+| `qc_ding2` | Impact Sounds | `Audio/impactBell_heavy_003.ogg` | first 500 ms, 80 ms fade-out | CC0 1.0 |
+| `qc_tease` | Music Jingles | `Audio/Pizzicato jingles/jingles_PIZZI06.ogg` | none | CC0 1.0 |
+| `qc_tease2` | Music Jingles | `Audio/Pizzicato jingles/jingles_PIZZI16.ogg` | none | CC0 1.0 |
+| `qc_tease3` | Music Jingles | `Audio/Hit jingles/jingles_HIT03.ogg` | none | CC0 1.0 |
+| `qc_aww` | Music Jingles | `Audio/Pizzicato jingles/jingles_PIZZI14.ogg` | none | CC0 1.0 |
+| `qc_aww2` | Music Jingles | `Audio/Pizzicato jingles/jingles_PIZZI15.ogg` | none | CC0 1.0 |
+| `qc_pop` | Casino Audio | `Audio/chips-handle-1.ogg` | none | CC0 1.0 |
+| `qc_pop2` | Casino Audio | `Audio/chips-handle-6.ogg` | none | CC0 1.0 |
+| `qc_whoosh` | Casino Audio | `Audio/chips-handle-4.ogg` | none | CC0 1.0 |
+
 `invalid_tap` and `tap` have no clip. The 8-bit (`NES`) jingles are not
 used.

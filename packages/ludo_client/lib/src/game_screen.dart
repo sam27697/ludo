@@ -53,6 +53,7 @@ import 'net/frame.dart';
 import 'net/room_controller.dart';
 import 'net/snapshot.dart';
 import 'no_move_reason.dart';
+import 'phrase_sounds.dart';
 import 'quick_chat.dart';
 import 'room_closed_view.dart';
 import 'refusal_mark.dart';
@@ -184,6 +185,7 @@ class GameScreen extends StatefulWidget {
     super.key,
     required this.controller,
     this.fromLobby = false,
+    this.phraseRandom,
   });
 
   final RoomController controller;
@@ -194,11 +196,17 @@ class GameScreen extends StatefulWidget {
   /// mount.
   final bool fromLobby;
 
+  /// X251: the source of the pick among a phrase's sound bites; a test seeds
+  /// it. Null means an unseeded [math.Random].
+  final math.Random? phraseRandom;
+
   @override
   State<GameScreen> createState() => _GameScreenState();
 }
 
 class _GameScreenState extends State<GameScreen> {
+  late final math.Random _random = widget.phraseRandom ?? math.Random();
+
   /// C-624 D4: the polite live region every spoken line also goes to, beside
   /// its announcement event.
   final SpokenLineController _spokenLine = SpokenLineController();
@@ -2757,6 +2765,13 @@ class _GameScreenState extends State<GameScreen> {
     _chatDwell?.cancel();
     _chatDwellOpen = true;
     _chatDwell = Timer(kChatMinDwell, _onChatDwellOver);
+    if (text == null) {
+      final FeedbackService feedback = FeedbackScope.of(context);
+      final String? bite = pickPhraseSound(id, _random);
+      if (feedback is PhraseSoundPlayer && bite != null) {
+        (feedback as PhraseSoundPlayer).playPhrase(bite);
+      }
+    }
     _chat = _ChatEntry(
       id: id,
       text: text,

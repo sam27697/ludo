@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Builds the feedback service's twelve cue clips from four pinned packs.
+"""Builds the feedback service's twelve cue clips, and the quick-chat bites,
+from four pinned packs.
 
 C-468 D1-D3: every clip is cut from the Kenney Casino Audio, Impact Sounds
 and Music Jingles archives and, since C-665, the OpenGameArt Ogazuhl sound
@@ -8,6 +9,9 @@ checked against a pinned size and sha256. Each source is decoded to
 mono 16-bit 44.1 kHz with ffmpeg, stripped of leading silence, cut, faded,
 mixed, loudness-normalised (D3 step 4, as amended in run 112) and written
 to android/app/src/main/res/raw/fb_<id>.wav.
+
+X251 adds one qc_<name>.wav bite per sound id in lib/src/phrase_sounds.dart,
+cut from the Kenney packs only (QC_CLIPS below), 0.2 to 1.5 s each.
 
 Nothing is random and every step is plain arithmetic on the decoded
 samples, so two runs on one machine write byte-identical files.
@@ -187,6 +191,59 @@ CLIPS = [
         -3.0,
         0.80,
     ),
+]
+
+# X251: the quick-chat bites. The id is the file stem and the sound id used by
+# lib/src/phrase_sounds.dart. Kenney packs only. Every bite sits 4 dB under
+# the reference level so a line never covers the game's own cues.
+QC_MIN_S = 0.2
+QC_MAX_S = 1.5
+_JIN = "Audio/Pizzicato jingles/jingles_PIZZI%s.ogg"
+QC_CLIPS = [
+    # Greeting.
+    Clip("qc_hello", Source("jingles", _JIN % "04"), -4.0, 0.80),
+    Clip("qc_hello2", Source("jingles", _JIN % "05"), -4.0, 0.80),
+    # Celebration.
+    Clip("qc_cheer", Source("jingles", _JIN % "10"), -4.0, 1.00),
+    Clip("qc_cheer2", Source("jingles", _JIN % "11"), -4.0, 1.00),
+    Clip(
+        "qc_cheer3",
+        Source("jingles", "Audio/Hit jingles/jingles_HIT01.ogg"),
+        -4.0,
+        0.80,
+    ),
+    Clip(
+        "qc_ding",
+        Source("impact", "Audio/impactBell_heavy_002.ogg"),
+        -4.0,
+        0.60,
+        cut_ms=500,
+        fade_ms=80,
+    ),
+    Clip(
+        "qc_ding2",
+        Source("impact", "Audio/impactBell_heavy_003.ogg"),
+        -4.0,
+        0.60,
+        cut_ms=500,
+        fade_ms=80,
+    ),
+    # Teasing.
+    Clip("qc_tease", Source("jingles", _JIN % "06"), -4.0, 0.90),
+    Clip("qc_tease2", Source("jingles", _JIN % "16"), -4.0, 0.70),
+    Clip(
+        "qc_tease3",
+        Source("jingles", "Audio/Hit jingles/jingles_HIT03.ogg"),
+        -4.0,
+        0.90,
+    ),
+    # Sympathy.
+    Clip("qc_aww", Source("jingles", _JIN % "14"), -4.0, 1.10),
+    Clip("qc_aww2", Source("jingles", _JIN % "15"), -4.0, 1.00),
+    # Moves and nudges.
+    Clip("qc_pop", Source("casino", "Audio/chips-handle-1.ogg"), -8.0, 0.70),
+    Clip("qc_pop2", Source("casino", "Audio/chips-handle-6.ogg"), -8.0, 0.60),
+    Clip("qc_whoosh", Source("casino", "Audio/chips-handle-4.ogg"), -8.0, 0.50),
 ]
 
 # C-468 D2 no_move: the throw, 40 ms of silence, then this impact.
@@ -491,9 +548,19 @@ def main() -> int:
     # clip that fails, not just the first.
     built = []
     failures = []
-    for c in CLIPS:
+    for c in CLIPS + QC_CLIPS:
         try:
-            built.append((c.cue_id, *build_clip(c, zips)))
+            name = c.cue_id if c.cue_id.startswith("qc_") else "fb_" + c.cue_id
+            data, st = build_clip(c, zips)
+            if name.startswith("qc_"):
+                with wave.open(io.BytesIO(data)) as w:
+                    seconds = w.getnframes() / w.getframerate()
+                if not QC_MIN_S <= seconds <= QC_MAX_S:
+                    raise BuildError(
+                        f"{name}: {seconds:.3f} s is outside "
+                        f"{QC_MIN_S} to {QC_MAX_S} s"
+                    )
+            built.append((name, data, st))
         except BuildError as e:
             failures.append(str(e))
     if failures:
@@ -502,10 +569,10 @@ def main() -> int:
         return 1
     os.makedirs(OUT_DIR, exist_ok=True)
     print(f"reference level {REFERENCE_DBFS:.1f} dBFS")
-    for cue_id, data, st in built:
-        write_atomic(os.path.join(OUT_DIR, f"fb_{cue_id}.wav"), data)
+    for name, data, st in built:
+        write_atomic(os.path.join(OUT_DIR, f"{name}.wav"), data)
         print(
-            f"fb_{cue_id}.wav  {len(data)} bytes  loudness "
+            f"{name}.wav  {len(data)} bytes  loudness "
             f"{st['loudness']:.2f} dBFS (target {st['target']:.2f}), "
             f"pre-gain +{st['pregain']:.1f} dB, "
             f"limiter {st['reduction']:.2f} dB"
