@@ -175,6 +175,18 @@ class TypedChatState extends ChangeNotifier {
   bool _off = false;
   final Map<int, TypedLine> _lines = <int, TypedLine>{};
   final Set<int> _hidden = <int>{};
+  String _draft = '';
+
+  /// What the player has typed and not sent. Held in memory only, so the
+  /// sheet can close and open again without losing it. Cleared when a line is
+  /// admitted.
+  String get draft => _draft;
+
+  /// Keeps [text] as the draft. Does not notify: the field that owns it is the
+  /// only reader while it is up.
+  void holdDraft(String text) {
+    _draft = text;
+  }
 
   /// The instant the next line may go, on the device clock, or null.
   DateTime? get restUntil => _restUntil;
@@ -239,6 +251,17 @@ class TypedChatState extends ChangeNotifier {
   void noteLine(int seat, String text, DateTime at) {
     _lines[seat] = TypedLine(text: text, at: at);
     notifyListeners();
+  }
+
+  /// The occupant of [seat] changed: the hide flag and the remembered line of
+  /// the person who sat there go, so the next person starts unhidden and a
+  /// report never names them for the last one's words.
+  void forgetSeat(int seat) {
+    final bool hadHide = _hidden.remove(seat);
+    final bool hadLine = _lines.remove(seat) != null;
+    if (hadHide || hadLine) {
+      notifyListeners();
+    }
   }
 
   void setHidden(int seat, bool hidden) {
@@ -404,7 +427,7 @@ class _TypedChatBubbleState extends State<TypedChatBubble>
 /// A short side to side shake, restarted when [serial] changes. Motion off
 /// draws nothing here; the caller shows a mark instead.
 class _Shake extends StatefulWidget {
-  const _Shake({required this.serial, required this.child});
+  const _Shake({super.key, required this.serial, required this.child});
 
   final int serial;
   final Widget child;
@@ -490,7 +513,10 @@ class _TypedChatSectionState extends State<TypedChatSection> {
   bool _sending = false;
   bool _warned = false;
   bool _unavailable = false;
+  bool _notSent = false;
+  bool _mutedNow = false;
   int _shakeSerial = 0;
+  int _sendShakeSerial = 0;
   bool _mark = false;
   Timer? _markTimer;
 
@@ -498,6 +524,11 @@ class _TypedChatSectionState extends State<TypedChatSection> {
   void initState() {
     super.initState();
     widget.state.addListener(_onState);
+    final String held = widget.state.draft;
+    _field.value = TextEditingValue(
+      text: held,
+      selection: TextSelection.collapsed(offset: held.length),
+    );
     _field.addListener(_onDraft);
     _ensureTicker();
   }
@@ -532,8 +563,11 @@ class _TypedChatSectionState extends State<TypedChatSection> {
     if (!mounted) {
       return;
     }
+    widget.state.holdDraft(_field.text);
     // A new edit takes the warning down; the counter speaks for itself.
     setState(() {
+      _notSent = false;
+      _mutedNow = false;
       if (_warned) {
         _warned = false;
       }
@@ -570,7 +604,7 @@ class _TypedChatSectionState extends State<TypedChatSection> {
   bool get _resting => widget.state.restLeft(clock.now()) != null;
   bool get _muted => widget.state.muteLeft(clock.now()) != null;
 
-  void _refuse() {
+  void _refuse({bool onSend = false}) {
     (widget.feedback ?? FeedbackScope.of(context)).play(FeedbackCue.invalidTap);
     if (MediaQuery.disableAnimationsOf(context)) {
       _markTimer?.cancel();
@@ -583,7 +617,13 @@ class _TypedChatSectionState extends State<TypedChatSection> {
       });
       return;
     }
-    setState(() => _shakeSerial += 1);
+    setState(() {
+      if (onSend) {
+        _sendShakeSerial += 1;
+      } else {
+        _shakeSerial += 1;
+      }
+    });
   }
 
   Future<void> _send() async {
@@ -598,19 +638,27 @@ class _TypedChatSectionState extends State<TypedChatSection> {
       _refuse();
       return;
     }
+    // Taken before the wait: the sheet can be gone when the answer lands, and
+    // the cue for the outcome is still owed.
+    final FeedbackService feedback =
+        widget.feedback ?? FeedbackScope.of(context);
     setState(() {
       _sending = true;
       _warned = false;
       _unavailable = false;
+      _notSent = false;
+      _mutedNow = false;
     });
     final SayOutcome outcome = await widget.onSay(draft);
     widget.state.apply(outcome, clock.now());
+    if (outcome.kind == SayKind.admitted) {
+      widget.state.holdDraft('');
+    }
     if (!mounted) {
+      _cueWithoutSheet(outcome, feedback);
       return;
     }
     setState(() => _sending = false);
-    final FeedbackService feedback =
-        widget.feedback ?? FeedbackScope.of(context);
     switch (outcome.kind) {
       case SayKind.admitted:
         _field.clear();
@@ -622,16 +670,46 @@ class _TypedChatSectionState extends State<TypedChatSection> {
         if (outcome.state == 'warned') {
           setState(() => _warned = true);
         }
+        _noteMuteNow(outcome);
         feedback.play(FeedbackCue.noMove);
       case SayKind.muted:
+        _noteMuteNow(outcome);
         feedback.play(FeedbackCue.noMove);
       case SayKind.unavailable:
         setState(() => _unavailable = true);
         feedback.play(FeedbackCue.invalidTap);
       case SayKind.failed:
-        break;
+        setState(() => _notSent = true);
+        _refuse(onSend: true);
     }
     _ensureTicker();
+  }
+
+  /// The same cue the open sheet would have played, for an answer that lands
+  /// after the sheet is gone.
+  void _cueWithoutSheet(SayOutcome outcome, FeedbackService feedback) {
+    switch (outcome.kind) {
+      case SayKind.admitted:
+        feedback.play(FeedbackCue.tap);
+      case SayKind.blocked:
+      case SayKind.muted:
+        feedback.play(FeedbackCue.noMove);
+      case SayKind.rateLimited:
+      case SayKind.unavailable:
+      case SayKind.failed:
+        feedback.play(FeedbackCue.invalidTap);
+    }
+  }
+
+  /// A mute the device clock does not show as running still gets a line.
+  void _noteMuteNow(SayOutcome outcome) {
+    if (outcome.state != 'muted') {
+      return;
+    }
+    final DateTime? until = outcome.until;
+    if (until == null || !until.isAfter(clock.now())) {
+      setState(() => _mutedNow = true);
+    }
   }
 
   String _clockText(AppLocalizations loc, DateTime until) {
@@ -721,6 +799,15 @@ class _TypedChatSectionState extends State<TypedChatSection> {
           loc.typedChatUnavailable,
           key: const Key('typed-chat-unavailable'),
         ),
+      );
+    } else if (_notSent) {
+      status.add(
+        _cannot(loc.typedChatNotSent, key: const Key('typed-chat-not-sent')),
+      );
+    }
+    if (!off && muteLeft == null && _mutedNow) {
+      status.add(
+        _cannot(loc.typedChatMutedNow, key: const Key('typed-chat-muted-now')),
       );
     }
     if (!locked && restLeft != null) {
@@ -823,22 +910,26 @@ class _TypedChatSectionState extends State<TypedChatSection> {
     );
     // A disabled button takes no tap of its own; the layer under it turns the
     // tap into a refusal that is seen and felt.
-    return Stack(
-      clipBehavior: Clip.none,
-      children: <Widget>[
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: canSend ? null : _refuse,
-          child: button,
-        ),
-        if (_mark)
-          const Positioned.fill(
-            child: RefusalMark(
-              shape: BoxShape.rectangle,
-              borderRadius: BorderRadius.all(Radius.circular(24)),
-            ),
+    return _Shake(
+      key: const Key('typed-chat-send-shake'),
+      serial: _sendShakeSerial,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: canSend ? null : _refuse,
+            child: button,
           ),
-      ],
+          if (_mark)
+            const Positioned.fill(
+              child: RefusalMark(
+                shape: BoxShape.rectangle,
+                borderRadius: BorderRadius.all(Radius.circular(24)),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -941,7 +1032,11 @@ class _TypedChatSeatRowsState extends State<TypedChatSeatRows> {
   Widget build(BuildContext context) {
     final AppLocalizations loc = AppLocalizations.of(context);
     final List<int> others = widget.state.seats
-        .where((int seat) => seat != widget.ownSeat)
+        .where(
+          (int seat) =>
+              seat != widget.ownSeat &&
+              (widget.seatName(seat) ?? '').isNotEmpty,
+        )
         .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1001,7 +1096,10 @@ class _TypedChatSeatRowsState extends State<TypedChatSeatRows> {
             foregroundColor: LudoColors.error,
           ),
           onPressed: () => _report(loc, seat),
-          child: Text(loc.typedChatReport),
+          child: Text(
+            loc.typedChatReport,
+            semanticsLabel: loc.typedChatReportName(name),
+          ),
         ),
       ],
     );
