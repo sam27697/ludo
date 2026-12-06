@@ -10,6 +10,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ludo_client/src/feedback.dart';
@@ -22,20 +23,25 @@ import 'support/c468_harness.dart';
 import 'support/roll_tray_harness.dart';
 
 const MethodChannel _channel = MethodChannel('app.fayad.ludo/feedback');
-final RegExp _soundIdShape = RegExp(r'^qc_[a-z_]+$');
+final RegExp _soundIdShape = RegExp(r'^qc_[a-z0-9_]+$');
 
 Directory _packageRoot() {
   bool isPkg(Directory d) {
     final File f = File(p.join(d.path, 'pubspec.yaml'));
     return f.existsSync() &&
-        f.readAsStringSync().split('\n').any((l) => l.trim() == 'name: ludo_client');
+        f
+            .readAsStringSync()
+            .split('\n')
+            .any((l) => l.trim() == 'name: ludo_client');
   }
 
   final Directory cwd = Directory.current;
   if (isPkg(cwd)) {
     return cwd;
   }
-  final Directory nested = Directory(p.join(cwd.path, 'packages', 'ludo_client'));
+  final Directory nested = Directory(
+    p.join(cwd.path, 'packages', 'ludo_client'),
+  );
   if (isPkg(nested)) {
     return nested;
   }
@@ -86,7 +92,8 @@ void main() {
         expect(
           pool,
           isNotEmpty,
-          reason: 'quick chat id "$id" has an empty pool; expected >= 1 sound id',
+          reason:
+              'quick chat id "$id" has an empty pool; expected >= 1 sound id',
         );
       }
     });
@@ -96,7 +103,8 @@ void main() {
         expect(
           kQuickChatIds,
           contains(id),
-          reason: 'table row "$id" is not in kQuickChatIds, so it can never play',
+          reason:
+              'table row "$id" is not in kQuickChatIds, so it can never play',
         );
       }
     });
@@ -111,7 +119,7 @@ void main() {
       });
     });
 
-    test('every sound id matches ^qc_[a-z_]+\$', () {
+    test('every sound id matches ^qc_[a-z0-9_]+\$', () {
       for (final String sound in _allSoundIds()) {
         expect(
           _soundIdShape.hasMatch(sound),
@@ -125,7 +133,16 @@ void main() {
       final Directory root = _packageRoot();
       for (final String sound in _allSoundIds()) {
         final File wav = File(
-          p.join(root.path, 'android', 'app', 'src', 'main', 'res', 'raw', '$sound.wav'),
+          p.join(
+            root.path,
+            'android',
+            'app',
+            'src',
+            'main',
+            'res',
+            'raw',
+            '$sound.wav',
+          ),
         );
         expect(
           wav.existsSync(),
@@ -155,7 +172,15 @@ void main() {
 
     test('no stray qc_ clip on disk that no pool names', () {
       final Directory raw = Directory(
-        p.join(_packageRoot().path, 'android', 'app', 'src', 'main', 'res', 'raw'),
+        p.join(
+          _packageRoot().path,
+          'android',
+          'app',
+          'src',
+          'main',
+          'res',
+          'raw',
+        ),
       );
       final Set<String> known = _allSoundIds();
       for (final FileSystemEntity e in raw.listSync()) {
@@ -187,7 +212,14 @@ void main() {
     });
 
     test('null for an unknown id, an empty id and a wrong-case id', () {
-      for (final String id in <String>['', 'nope', 'HI', ' hi', 'hi ', 'qc_hi']) {
+      for (final String id in <String>[
+        '',
+        'nope',
+        'HI',
+        ' hi',
+        'hi ',
+        'qc_hi',
+      ]) {
         expect(
           pickPhraseSound(id, math.Random(1)),
           isNull,
@@ -263,7 +295,8 @@ void main() {
         expect(
           calls.map((MethodCall c) => '${c.method}:${c.arguments}').toList(),
           <String>['sound:{id: $sound}'],
-          reason: 'playPhrase($sound) with sound on: expected exactly '
+          reason:
+              'playPhrase($sound) with sound on: expected exactly '
               'sound {id: $sound}; got ${calls.map((c) => '${c.method}:${c.arguments}')}',
         );
       }
@@ -277,8 +310,9 @@ void main() {
       );
       (service as PhraseSoundPlayer).playPhrase('qc_probe');
       await pumpEventQueue();
-      expect(calls.map((c) => c.method).toList(), <String>['sound'],
-          reason: 'haptics off, sound on: expected one sound call; got $calls');
+      expect(calls.map((c) => c.method).toList(), <String>[
+        'sound',
+      ], reason: 'haptics off, sound on: expected one sound call; got $calls');
       expect((calls.single.arguments as Map)['id'], 'qc_probe');
     });
 
@@ -313,7 +347,11 @@ void main() {
       settings.sound = true;
       service.playPhrase('qc_probe');
       await pumpEventQueue();
-      expect(calls, hasLength(1), reason: 'did not play after sound on: $calls');
+      expect(
+        calls,
+        hasLength(1),
+        reason: 'did not play after sound on: $calls',
+      );
     });
 
     test('a platform error does not escape', () async {
@@ -352,11 +390,19 @@ void main() {
 
     String block(String src) {
       final int start = src.indexOf('soundResources');
-      expect(start, isNonNegative, reason: 'no soundResources in MainActivity.kt');
+      expect(
+        start,
+        isNonNegative,
+        reason: 'no soundResources in MainActivity.kt',
+      );
       final int open = src.indexOf('mapOf(', start);
       final int close = src.indexOf('\n    )', open);
       expect(open, isNonNegative);
-      expect(close, greaterThan(open), reason: 'soundResources map is not closed');
+      expect(
+        close,
+        greaterThan(open),
+        reason: 'soundResources map is not closed',
+      );
       return src.substring(open, close);
     }
 
@@ -447,12 +493,16 @@ void main() {
         expect(
           service.phrases,
           hasLength(1),
-          reason: s.why('exactly one playPhrase for "$id"; got ${service.phrases}'),
+          reason: s.why(
+            'exactly one playPhrase for "$id"; got ${service.phrases}',
+          ),
         );
         expect(
           kPhraseSoundPools[id],
           contains(service.phrases.single),
-          reason: s.why('sound for "$id" is in its pool; got ${service.phrases}'),
+          reason: s.why(
+            'sound for "$id" is in its pool; got ${service.phrases}',
+          ),
         );
         await releaseGame(tester, drive);
       }
@@ -463,12 +513,18 @@ void main() {
       final Scn s = Scn('own line', tester, drive);
       await s.pushEmote(0, 'nice');
       await s.pump(const Duration(milliseconds: 100));
-      expect(service.phrases, hasLength(1), reason: s.why('one bite for my own line'));
+      expect(
+        service.phrases,
+        hasLength(1),
+        reason: s.why('one bite for my own line'),
+      );
       expect(kPhraseSoundPools['nice'], contains(service.phrases.single));
       await releaseGame(tester, drive);
     });
 
-    testWidgets('same seed, same id: same bite on a second run', (tester) async {
+    testWidgets('same seed, same id: same bite on a second run', (
+      tester,
+    ) async {
       final List<String> runs = <String>[];
       for (int run = 0; run < 2; run++) {
         final (RollTrayDrive drive, _FakeService service) = await mount(
@@ -551,7 +607,9 @@ void main() {
       expect(
         service.phrases,
         isEmpty,
-        reason: s.why('muted: no playPhrase for seat 1; got ${service.phrases}'),
+        reason: s.why(
+          'muted: no playPhrase for seat 1; got ${service.phrases}',
+        ),
       );
       await releaseGame(tester, drive);
     });
@@ -569,15 +627,19 @@ void main() {
       expect(
         service.phrases,
         hasLength(1),
-        reason: s.why('second line is queued inside the dwell: still 1 bite; '
-            'got ${service.phrases}'),
+        reason: s.why(
+          'second line is queued inside the dwell: still 1 bite; '
+          'got ${service.phrases}',
+        ),
       );
       await s.pump(const Duration(milliseconds: 4000));
       expect(
         service.phrases,
         hasLength(2),
-        reason: s.why('queued line shown later: exactly 2 bites; '
-            'got ${service.phrases}'),
+        reason: s.why(
+          'queued line shown later: exactly 2 bites; '
+          'got ${service.phrases}',
+        ),
       );
       expect(kPhraseSoundPools['nice'], contains(service.phrases[1]));
       await releaseGame(tester, drive);

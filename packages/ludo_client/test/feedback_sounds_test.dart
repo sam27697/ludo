@@ -364,12 +364,23 @@ void main() {
             'clips C-468 D2 and C-599 D1 require',
       );
 
-      final actualNames = rawDir
+      final allNames = rawDir
           .listSync()
           .whereType<File>()
           .map((f) => p.basename(f.path))
           .toSet();
+      final actualNames = allNames.where((n) => n.startsWith('fb_')).toSet();
       final expectedNames = _soundIds.map((id) => 'fb_$id.wav').toSet();
+
+      final others = allNames.where((n) => !n.startsWith('fb_')).toList()
+        ..sort();
+      expect(
+        others.where((n) => !n.startsWith('qc_')),
+        isEmpty,
+        reason:
+            'expected every file in ${rawDir.path} other than fb_ clips to '
+            'start with qc_ (phrase bites, order 754), got $others',
+      );
 
       expect(
         actualNames,
