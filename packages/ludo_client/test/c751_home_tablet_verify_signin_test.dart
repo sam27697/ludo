@@ -16,7 +16,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ludo_client/src/account.dart';
@@ -730,6 +730,60 @@ void main() {
       signedIn: true,
       lastGameAge: const Duration(days: 1),
     );
+  });
+
+  // Defect 2 of RETURN 1: the line that sells the product must show whole
+  // beside the pill, at every width and text scale, in both languages.
+  group('tagline is shown whole beside the pill', () {
+    const Map<String, String> fullTagline = <String, String>{
+      'en':
+          'Every roll can be checked: independent random rolls, open source '
+          'code.',
+      'ar': 'كل رمية قابلة للتحقق: رميات عشوائية مستقلة وكود مفتوح المصدر.',
+    };
+    for (final double scale in <double>[1.0, 1.3]) {
+      _row(
+        'text scale $scale: the tagline text is complete and not clipped',
+        _variantsFor(const <Size>[
+          Size(320, 640),
+          Size(360, 640),
+          Size(411, 891),
+        ], scale: scale),
+        (_Env e) async {
+          final String want = fullTagline[_lang(e)]!;
+          final Finder texts = find.descendant(
+            of: find.byKey(_taglineKey),
+            matching: find.text(want),
+          );
+          expect(
+            texts,
+            findsOneWidget,
+            reason:
+                'expected one Text inside home-tagline with the full string '
+                '"$want"; found ${texts.evaluate().length}. ${e.repro}',
+          );
+          final Finder paragraph = find.descendant(
+            of: texts,
+            matching: find.byType(RichText),
+          );
+          expect(paragraph, findsOneWidget, reason: 'no paragraph. ${e.repro}');
+          final RenderParagraph rp = e.t.renderObject<RenderParagraph>(
+            paragraph,
+          );
+          expect(
+            rp.didExceedMaxLines,
+            isFalse,
+            reason:
+                'expected the tagline "$want" to show whole '
+                '(didExceedMaxLines false); it is clipped at maxLines '
+                '${rp.maxLines} with overflow ${rp.overflow}. ${e.repro}',
+          );
+          _noThrow(e, 'home tagline with the pill');
+        },
+        signedIn: true,
+        lastGameAge: const Duration(days: 1),
+      );
+    }
   });
 
   // Mirrored sides: the pill's side flips between en and ar, and the top
