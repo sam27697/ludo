@@ -2041,8 +2041,8 @@ class _HomeScreenState extends State<HomeScreen>
           tooltip: loc.accountSignInButton,
           icon: _accountBusy
               ? const SizedBox(
-                  width: 20,
-                  height: 20,
+                  width: kSpace5,
+                  height: kSpace5,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const GoogleMark(size: 22),
@@ -2441,12 +2441,8 @@ class _HomeScreenState extends State<HomeScreen>
               final double dieSize = tablet
                   ? kHomeTabletDieSize
                   : math.min(dieMarkSize(compact), homeDieMarkSize(compact));
-              final double afterBrand = compact
-                  ? kSpace3
-                  : (tablet ? kSpace7 : kSpace6);
-              final double afterDie = compact
-                  ? kSpace4
-                  : (tablet ? kSpace7 + kSpace2 : kSpace7);
+              final double afterBrand = compact ? kSpace3 : kSpace6;
+              final double afterDie = compact ? kSpace4 : kSpace7;
               final double beforeCreate = compact ? kSpace3 : kSpace4;
               final double betweenButtons = compact ? kSpace2 : kSpace3;
 

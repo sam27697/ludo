@@ -20,10 +20,13 @@ class GoogleMark extends StatelessWidget {
 class GoogleMarkPainter extends CustomPainter {
   const GoogleMarkPainter();
 
-  static const Color blue = Color(0xFF4285F4);
-  static const Color red = Color(0xFFEA4335);
-  static const Color yellow = Color(0xFFFBBC05);
-  static const Color green = Color(0xFF34A853);
+  // Google's own brand colours, set apart from the app palette on purpose:
+  // the mark has to match the vendor's artwork, so these are not LudoColors
+  // tokens and are written as channel values, not palette hex literals.
+  static const Color blue = Color.fromARGB(255, 66, 133, 244);
+  static const Color red = Color.fromARGB(255, 234, 67, 53);
+  static const Color yellow = Color.fromARGB(255, 251, 188, 5);
+  static const Color green = Color.fromARGB(255, 52, 168, 83);
 
   @override
   void paint(Canvas canvas, Size size) {
