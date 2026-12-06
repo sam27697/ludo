@@ -65,6 +65,26 @@ double contrastRatio(Color a, Color b) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+/// [seat] as text ink on [surface]. Returned unchanged when it already reaches
+/// the 3:1 large-text floor; otherwise the same hue and saturation with the
+/// HSL lightness lowered in small steps until the ratio first reaches 3.0.
+/// Only text uses this; seat colours on the board, tokens and discs stay raw.
+Color readableSeatInk(Color seat, Color surface) {
+  const double floor = 3.0;
+  if (contrastRatio(seat, surface) >= floor) {
+    return seat;
+  }
+  final HSLColor hsl = HSLColor.fromColor(seat);
+  Color ink = seat;
+  for (double l = hsl.lightness - 0.01; l >= 0.0; l -= 0.01) {
+    ink = hsl.withLightness(l).toColor();
+    if (contrastRatio(ink, surface) >= floor) {
+      return ink;
+    }
+  }
+  return ink;
+}
+
 /// Whichever of [LudoColors.actionOn] (this paintbox's existing near-white,
 /// the ink every action-coloured surface already sits on) or [LudoColors.ink]
 /// contrasts more against [background] -- C-248 rule 1's "contrasting ink",
