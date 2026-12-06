@@ -38,7 +38,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'net/fake_transport.dart';
 
 const Key _verifyKey = Key('game-screen-verify-button');
-const Key _homeLastGameCheckKey = Key('home-last-game-check');
+// Order 751: home-last-game-check is retired; home's door is the pill.
+const Key _homeLastGameCheckKey = Key('home-verify-recent');
 
 /// Order 701: home shows the last-game card only to a player signed in with
 /// Google. The cases that open it sign in through the account test seam and

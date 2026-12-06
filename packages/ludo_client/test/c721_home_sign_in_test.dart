@@ -688,33 +688,44 @@ void main() {
       );
     });
 
-    row('the sign-in control reads in the locale, not as a logo', (
+    row('the sign-in control speaks in the locale (tooltip and label)', (
       C721Home h,
     ) async {
+      // Order 751: the control is a round icon in the top row, so its words
+      // are the tooltip and the screen-reader label, both the locale's
+      // accountSignInButton, not a visible Text.
       final Set<String> arb = _arbValues(h.rig.variant.lang);
-      final List<String> words = <String>[
-        for (final Text w in h.t.widgetList<Text>(
-          find.descendant(
-            of: find.byKey(_signInKey),
-            matching: find.byType(Text),
-          ),
-        ))
-          (w.data ?? w.textSpan?.toPlainText() ?? '').trim(),
-      ];
+      final String label = h.rig.loc.accountSignInButton;
       expect(
-        words,
-        isNotEmpty,
+        arb.contains(label),
+        isTrue,
         reason:
-            'the control carries no words (a meta action, text allowed '
-            'and required). ${h.rig.repro}',
-      );
-      expect(
-        words.where(arb.contains),
-        isNotEmpty,
-        reason:
-            'the control text $words is not an arb value for '
+            'the control label "$label" is not an arb value for '
             '${h.rig.variant.lang}. ${h.rig.repro}',
       );
+      expect(
+        _arabicLetter.hasMatch(label),
+        h.rig.variant.lang == 'ar',
+        reason: 'label "$label" is in the wrong script. ${h.rig.repro}',
+      );
+      expect(
+        find.byTooltip(label),
+        findsOneWidget,
+        reason: 'the control carries no tooltip "$label". ${h.rig.repro}',
+      );
+      final SemanticsHandle handle = h.t.ensureSemantics();
+      try {
+        final SemanticsNode node = h.t.getSemantics(find.byKey(_signInKey));
+        expect(
+          node.label.contains(label),
+          isTrue,
+          reason:
+              'the control semantics label "${node.label}" must contain '
+              '"$label". ${h.rig.repro}',
+        );
+      } finally {
+        handle.dispose();
+      }
     });
 
     row('the chip is at least 48x48 and has a spoken label', (

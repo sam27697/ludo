@@ -192,6 +192,8 @@ void main() {
         joinRoomButtonKey,
         homeJoinDividerKey,
         homeLastGameKey,
+        homeLastGameCheckKey,
+        homeVerifyRecentKey,
       ]) {
         expect(
           find.byKey(gone, skipOffstage: false),
@@ -216,7 +218,7 @@ void main() {
       );
     });
 
-    row('last-game card stays hidden for a player not signed in with Google', (
+    row('verify pill stays hidden for a player not signed in with Google', (
       C701Rig r,
     ) async {
       final DateTime now = DateTime.utc(2026, 10, 12, 12);
@@ -225,35 +227,46 @@ void main() {
       debugGoogleSignedInOverride = false;
       await r.mount(clock: () => now, keepPrefs: true);
       expect(
-        find.byKey(homeLastGameKey, skipOffstage: false),
+        find.byKey(homeVerifyRecentKey, skipOffstage: false),
         findsNothing,
         reason:
-            'a stored game must show no card without a Google sign-in. ${r.repro}',
+            'a stored game must show no verify pill without a Google '
+            'sign-in. ${r.repro}',
+      );
+      expect(
+        find.byKey(homeLastGameKey, skipOffstage: false),
+        findsNothing,
+        reason: 'home-last-game is retired. ${r.repro}',
       );
     });
 
-    row('last-game card shows with the sign-in override on', (C701Rig r) async {
+    row('verify pill shows with the sign-in override on', (C701Rig r) async {
       final DateTime now = DateTime.utc(2026, 10, 12, 12);
       SharedPreferences.setMockInitialValues(<String, Object>{});
       await _seedLastGame(r.tester, now);
       debugGoogleSignedInOverride = true;
       await r.mount(clock: () => now, keepPrefs: true);
       expect(
-        find.byKey(homeLastGameKey),
+        find.byKey(homeVerifyRecentKey),
         findsOneWidget,
         reason:
-            'a stored game must show home-last-game with the override on. '
-            '${r.repro}',
+            'a stored game must show home-verify-recent with the override '
+            'on. ${r.repro}',
+      );
+      expect(
+        find.byKey(homeLastGameKey, skipOffstage: false),
+        findsNothing,
+        reason: 'home-last-game is retired. ${r.repro}',
       );
       expect(
         find.byKey(createRoomButtonKey),
         findsOneWidget,
-        reason: 'the card must not displace the two buttons. ${r.repro}',
+        reason: 'the pill must not displace the two buttons. ${r.repro}',
       );
       expect(
         find.byKey(roomCodeFieldKey, skipOffstage: false),
         findsNothing,
-        reason: 'the card must not bring the code field back. ${r.repro}',
+        reason: 'the pill must not bring the code field back. ${r.repro}',
       );
     });
 

@@ -51,7 +51,9 @@ const Key _joinKey = Key('join-room-button');
 const Key _codeKey = Key('room-code-field');
 const Key _nameKey = Key('home-name-field');
 const Key _taglineKey = Key('home-tagline');
-const Key _lastGameKey = Key('home-last-game');
+// Order 751: home-last-game is retired; the verify door is the pill beside
+// the tagline.
+const Key _lastGameKey = Key('home-verify-recent');
 const Key _shotKey = Key('home-polish-shot');
 
 const String _taglineEn =
@@ -627,7 +629,7 @@ void main() {
         await _expectGoldStyle(tester, find.byKey(_joinKey), 'join button', r);
       });
 
-      testWidgets('${_lang(locale)}: verify-rolls card takes the same '
+      testWidgets('${_lang(locale)}: verify pill takes the same '
           'style', (tester) async {
         const Size size = Size(393, 780);
         final String r = _repro(size, locale, 1.0, ', last game seeded');
@@ -647,7 +649,7 @@ void main() {
         await _expectGoldStyle(
           tester,
           find.byKey(_lastGameKey),
-          'verify card',
+          'verify pill',
           r,
         );
       });
@@ -981,9 +983,7 @@ void main() {
 
     for (final Locale locale in _locales) {
       testWidgets('${_lang(locale)}: name field, create, join and the '
-          'verify-rolls card all in view at scroll offset zero', (
-        tester,
-      ) async {
+          'verify pill all in view at scroll offset zero', (tester) async {
         const Size size = Size(393, 780);
         final String r = _repro(size, locale, 1.0, ', last game seeded');
         await _seedMemoryFully();
@@ -1004,7 +1004,7 @@ void main() {
           'home-name-field': _nameKey,
           'create-room-button': _createKey,
           'join-game-button': joinGameButtonKey,
-          'home-last-game': _lastGameKey,
+          'home-verify-recent': _lastGameKey,
         }.entries) {
           final Finder f = find.byKey(e.value);
           expect(f, findsOneWidget, reason: '${e.key} missing. $r');
