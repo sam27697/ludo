@@ -522,22 +522,25 @@ void main() {
       surfaces.where((C701Variant v) => v.size.width < 500).toList(),
       (_Env e) async {
         final SemanticsHandle handle = e.t.ensureSemantics();
-        addTearDown(handle.dispose);
-        await e.t.pump();
-        final String label = _verifyLabel[_lang(e)]!;
-        expect(
-          find.byTooltip(label),
-          findsOneWidget,
-          reason: 'expected one tooltip "$label" on the pill. ${e.repro}',
-        );
-        final SemanticsNode node = e.t.getSemantics(find.byKey(_verifyKey));
-        expect(
-          node.label.contains(label),
-          isTrue,
-          reason:
-              'expected the pill semantics label to contain "$label", '
-              'got "${node.label}". ${e.repro}',
-        );
+        try {
+          await e.t.pump();
+          final String label = _verifyLabel[_lang(e)]!;
+          expect(
+            find.byTooltip(label),
+            findsOneWidget,
+            reason: 'expected one tooltip "$label" on the pill. ${e.repro}',
+          );
+          final SemanticsNode node = e.t.getSemantics(find.byKey(_verifyKey));
+          expect(
+            node.label.contains(label),
+            isTrue,
+            reason:
+                'expected the pill semantics label to contain "$label", '
+                'got "${node.label}". ${e.repro}',
+          );
+        } finally {
+          handle.dispose();
+        }
       },
       signedIn: true,
       lastGameAge: const Duration(days: 1),
@@ -942,25 +945,28 @@ void main() {
       _variantsFor(const <Size>[Size(360, 640)]),
       (_Env e) async {
         final SemanticsHandle handle = e.t.ensureSemantics();
-        addTearDown(handle.dispose);
-        await e.t.pump();
-        final String label = e.rig.loc.accountSignInButton;
-        final SemanticsNode node = e.t.getSemantics(find.byKey(_signInKey));
-        expect(
-          node.label.contains(label),
-          isTrue,
-          reason:
-              'expected the semantics label to contain '
-              '"$label" (accountSignInButton), got "${node.label}". '
-              '${e.repro}',
-        );
-        expect(
-          find.byTooltip(label),
-          findsOneWidget,
-          reason:
-              'expected one tooltip "$label" on the sign-in icon. '
-              '${e.repro}',
-        );
+        try {
+          await e.t.pump();
+          final String label = e.rig.loc.accountSignInButton;
+          final SemanticsNode node = e.t.getSemantics(find.byKey(_signInKey));
+          expect(
+            node.label.contains(label),
+            isTrue,
+            reason:
+                'expected the semantics label to contain '
+                '"$label" (accountSignInButton), got "${node.label}". '
+                '${e.repro}',
+          );
+          expect(
+            find.byTooltip(label),
+            findsOneWidget,
+            reason:
+                'expected one tooltip "$label" on the sign-in icon. '
+                '${e.repro}',
+          );
+        } finally {
+          handle.dispose();
+        }
       },
     );
 
