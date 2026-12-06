@@ -2909,3 +2909,131 @@ phone longer to come back.
    fake clock walks the ladder (fifteen attempts, the last at 180 s, none after), and a non-retryable refusal
    stops it and clears the record; item 7 the button shows after a socket drop mid-game, not after a
    finished game, not after a 60-minute-old record, and its tap resumes the same seat.
+
+## 44. Profile, friends, game history and points, 2026-12-06 (X91)
+
+Sam's note X91: «بيقدر يضيف صديق مسجل دخول أيضا .. وبيتسجل سجل الالعاب السابقة ومرات الفوز والخسارة
+ومستوى اللاعب حيث ان كل فوز بيعطيه نقاط بحسب مستواه». Builds on section 36. Guest play is unchanged:
+nothing in this section is required to create, join or play a room, and a guest never sees an error
+from it.
+
+The work is three legs, each its own order: **(A)** the store, the points formula and the HTTPS routes
+of 44.1-44.5 (no socket change); **(B)** the game socket attaches an account to a seat and records the
+result at `game_over` (44.6); **(C)** the client profile screen, friend add and the end-card line
+(44.7). Leg A ships alone without changing anything a player sees.
+
+### 44.1 The account key
+
+`POST /auth/google` (36.4) gains one field in its 200 answer: `{ "name": string, "account_key":
+string }`. `account_key` is 32 bytes from the server's CSPRNG, base64url without padding (43
+characters), new on every successful call. The server keeps only `SHA-256(account_key)` as lowercase
+hex, as the file `LUDO_ACCOUNT_DIR/keys/<that hex>` whose whole content is the account hash (36.1.3).
+An account holds at most 5 keys: the sixth sign-in removes the oldest key file (by the order kept in
+the account file, 44.2). The client stores the key in its secure storage and sends it as
+`authorization: Bearer <account_key>` on the routes of 44.4. The ID token is never stored and never
+sent again after sign-in. `POST /account/delete` removes the account file, every key file, the friend
+code file of 44.3 and every friend link that points at the account (44.3.3).
+
+A request with a missing, malformed or unknown key answers 401 `NO_ACCOUNT`. A key is not tied to an
+IP or a device; it dies only by the sixth sign-in or the deletion.
+
+### 44.2 The account file, version 2
+
+```
+{ "v": 2, "name": string, "created_ms": int, "last_ms": int,
+  "keys": [ <sha256 hex>, ... ],           // oldest first, at most 5
+  "friend_code": string,                   // 44.3
+  "friends": [ <account hash>, ... ],      // at most 200, in the order they were added
+  "points": int, "wins": int, "losses": int, "games": int,
+  "history": [ <entry>, ... ] }            // newest first, at most 100
+```
+
+A history entry: `{ "at_ms": int, "seats": int, "won": bool, "place_points": int, "verify_url":
+string, "opponents": [ { "name": string, "friend": bool } ] }`. `opponents` lists every other seat in
+seat order, a computer seat with the name the game showed and `friend` false. No room code, no IP, no
+country, no device id.
+
+A version 1 file (36.4: only `name`, `created_ms`, `last_ms`) is read as version 2 with empty lists,
+zero counters and a friend code assigned on first read, and is written back as version 2 on the next
+write. Writes are whole-file, temporary file plus rename, mode 0600, as 36.4 says.
+
+### 44.3 Friends
+
+1. **The friend code** is 8 characters from the room-code alphabet (section 3), from the CSPRNG,
+   assigned once at account creation (or first read of a v1 file) and never changed. The file
+   `LUDO_ACCOUNT_DIR/codes/<CODE>` holds the account hash. A collision draws again.
+2. **Adding** is one way and needs no acceptance: A adds B, B appears in A's list. B is not told and
+   A is not added to B's list. Sam's word is "يضيف صديق": add, not request. Both must be signed
+   in. Adding oneself is `BAD_FRIEND`; adding a friend already in the list answers 200 and changes
+   nothing; a 201st friend is `FRIENDS_FULL`.
+3. **Removing** takes B out of A's list only. Deleting account B removes B from every list that holds
+   it; the server keeps, in B's file, nothing about who added B, so the deletion walks the account
+   directory. Expected size is hundreds of files; a full walk is acceptable.
+4. **From a finished game** (leg B): `game_over` carries, for each signed-in seat other than the
+   receiver's own, a `friend_ref`: an opaque one-use string (base64url of 16 CSPRNG bytes) valid for
+   24 hours and only for the account of the socket it was sent to. Adding by ref is the same as adding
+   by code. A ref never reveals the friend code or the hash.
+
+### 44.4 Routes (leg A)
+
+All under the same rules as 36.4 (JSON, 8192-byte cap, the shared 429 counter now covers every POST
+route of 36 and 44, `SIGN_IN_OFF` when sign-in is off, `STORE_FAILED` on I/O, log lines never carry
+a key, a hash, a code or a name).
+
+| Route | Request | 200 answer |
+|---|---|---|
+| `GET /account/profile` | bearer | `{ "name", "friend_code", "level", "points", "next_level_points", "wins", "losses", "games", "history": [entry, ...] }` (history newest first, at most 100; `verify_url` as stored) |
+| `GET /account/friends` | bearer | `{ "friends": [ { "id": string, "name": string, "level": int } ] }` in the order added; `id` is the first 16 hex characters of HMAC-SHA256(salt, "friend:" + viewer hash + ":" + friend hash), stable per viewer, useless to anyone else |
+| `POST /account/friends/add` | bearer, `{ "code": string }` or `{ "ref": string }` | `{ "friend": { "id", "name", "level" } }` |
+| `POST /account/friends/remove` | bearer, `{ "id": string }` | `{ "removed": bool }` |
+
+| Status | `code` | When |
+|---|---|---|
+| 401 | `NO_ACCOUNT` | 44.1 |
+| 404 | `NO_SUCH_FRIEND` | a code or ref that names no account, an expired or used ref, a ref for another account |
+| 400 | `BAD_FRIEND` | adding oneself; both or neither of `code` and `ref`; a code not 8 characters of the alphabet (case-insensitive, upper-cased before lookup) |
+| 409 | `FRIENDS_FULL` | a 201st friend |
+
+### 44.5 Points and level (the formula)
+
+Points never go down. A loss gives 0 and is still counted. This is P6: the loser's numbers only grow.
+
+- **Level** from total points `P`: `level = floor(sqrt(P / 50)) + 1`. So 0-49 is level 1, 50-199 is
+  2, 200-449 is 3, 450-799 is 4. `next_level_points` = `50 * level * level` (the total at which the
+  next level starts).
+- **A win** gives `place_points = 10 * H + 2 * (level - 1)`, where `H` is the number of HUMAN
+  opponents in that game (seats minus one minus computer seats) and `level` is the winner's level
+  before the win. "بحسب مستواه": the higher the level, the more a win is worth, by a small step so a
+  new player is not left behind.
+- **A game with no human opponent** (only computer seats) gives 0 points to anyone and is recorded in
+  history with `place_points` 0; `wins`/`losses` count it. This keeps points from being farmed against
+  the computer.
+- **A loss** gives `place_points` 0. Every signed-in seat that was in the game at `game_over` gets one
+  entry: the winner `won` true, everyone else `won` false.
+- **One account, one seat**: when a second seat in the same room presents the same account (leg B),
+  that seat plays as a guest and records nothing.
+- The formula is a pure function `pointsForWin(int humanOpponents, int levelBefore)` and
+  `levelFor(int points)` in `packages/ludo_server/lib/src/points.dart`, so legs B and C and the tests
+  share one definition.
+
+### 44.6 The socket (leg B, summary; the full text lands with leg B)
+
+`create`, `join` and `resume` gain an optional `account_key`. An unknown key is ignored (the seat plays
+as a guest) and is never an error, so a stale key never blocks play. At `game_over` the server appends
+one history entry per signed-in seat and updates its counters, after the verify record is stored (so
+`verify_url` is known); a store failure is logged and never delays or changes `game_over`.
+
+### 44.7 The client (leg C, summary)
+
+A profile screen reached from the round Google icon of order 751 when signed in: name, level with a
+progress ring to `next_level_points`, wins and losses, the friend code with one-tap share (P5), the
+friend list, and the last games each with its verify link (P7). The end card gains, for a signed-in
+player, "+N points" in gold for a win, and the loser's line stays warm (P6). Both locales, RTL.
+
+### 44.8 Data safety
+
+Game history linked to a signed-in account is new collected data: "App activity: other actions"
+(the game results) and "User IDs" are now collected, linked to the user, not shared, deletable through
+`/account/delete`. The privacy page (section 36's) gains one paragraph naming them. Leg B must not be
+released to testers until Sam has updated the Data safety form; leg A changes nothing a player can
+reach and may ship first.
