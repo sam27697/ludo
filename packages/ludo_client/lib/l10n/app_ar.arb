@@ -386,6 +386,9 @@
   "typedChatReportBody": "اللاعب: {name}\nالرسالة: {line}\nالوقت: {time}",
   "typedChatReportFailed": "ما قدرت افتح تطبيق الإيميل.",
   "typedChatCounter": "{count}/{max}",
+  "typedChatNotSent": "ما انبعتت. ما في اتصال، جرّب لما يرجع.",
+  "typedChatMutedNow": "الكتابة موقفة عندك هلق.",
+  "typedChatReportName": "بلّغ عن {name}",
   "lobbyReconnectAttempt": "المحاولة {n}",
   "homeAlreadyInGame": "إنت أصلاً بلعبة"
 }
