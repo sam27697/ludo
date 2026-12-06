@@ -1,6 +1,6 @@
 // Widget tests for contract C-322 rules 2-5: HomeScreen writes LastGame
 // the moment it observes a finished game (not on leave), shows
-// home-last-game once the route pops back to Home, hides it past the
+// home-verify-recent once the route pops back to Home, hides it past the
 // 90-day window, and its tap target only ever talks to the url_launcher
 // plugin.
 //
@@ -47,8 +47,20 @@ const Key _createKey = Key('create-room-button');
 const Key _codeKey = Key('room-code-field');
 const Key _joinKey = Key('join-room-button');
 const Key _appbarLeaveKey = Key('game-screen-appbar-leave');
-const Key _homeLastGameKey = Key('home-last-game');
-const Key _homeLastGameCheckKey = Key('home-last-game-check');
+// Order 751: the last game's card (home-last-game, with its check button
+// home-last-game-check) is retired. The one door is the verify pill beside
+// the tagline; both old names now point at it.
+const Key _homeLastGameKey = Key('home-verify-recent');
+const Key _homeLastGameCheckKey = Key('home-verify-recent');
+const Key _homeTaglineKey = Key('home-tagline');
+const Map<String, String> _verifyShortLiteral = <String, String>{
+  'en': 'Verify',
+  'ar': 'تحقق',
+};
+const Map<String, String> _verifyLabelLiteral = <String, String>{
+  'en': 'Verify your last game',
+  'ar': 'تحقق من جولتك الأخيرة',
+};
 
 int _serverIdSeq = 0;
 String _nextServerId() {
@@ -558,7 +570,7 @@ void main() {
         'create into a game that reaches FINISHED with game_over carrying '
         'verify_url, this seat ${thisSeatWon ? "wins" : "loses"}: storage '
         'holds the game id, url and won=$thisSeatWon before the leave tap, '
-        'and home-last-game shows once the route pops',
+        'and home-verify-recent shows once the route pops',
         (tester) async {
           const String gameId = 'g-rule2-win-lose';
           const String verifyUrl = 'https://provefair.app/v/g-rule2-win-lose';
@@ -620,7 +632,7 @@ void main() {
             entry,
             findsOneWidget,
             reason:
-                'home-last-game must be shown as soon as the route pops '
+                'home-verify-recent must be shown as soon as the route pops '
                 'back to Home, without a fresh load triggered by the pop',
           );
 
@@ -674,7 +686,7 @@ void main() {
       expect(
         find.byKey(_homeLastGameKey),
         findsNothing,
-        reason: 'with nothing written, home-last-game must not show',
+        reason: 'with nothing written, home-verify-recent must not show',
       );
     });
 
@@ -894,8 +906,8 @@ void main() {
       const Locale('ar'),
     ]) {
       testWidgets(
-        '${locale.languageCode}: finished 89 days ago shows home-last-game '
-        'with homeLastGame and endFairCheck, at least 48dp tall',
+        '${locale.languageCode}: finished 89 days ago shows home-verify-recent '
+        'as the verify pill inside home-tagline, at least 48dp tall',
         (tester) async {
           await seedLastGame(finishedAgo: const Duration(days: 89));
           final _RecordingControllerFactory factory =
@@ -916,35 +928,52 @@ void main() {
             findsOneWidget,
             reason:
                 'a game finished 89 days ago, inside the 90-day window, '
-                'must show home-last-game',
+                'must show home-verify-recent',
           );
 
-          final AppLocalizations loc = _locOf(tester);
+          final String lang = locale.languageCode;
           final String blob = _blobUnder(tester, entry);
-          // Mutation this catches: the card painting a hardcoded English
-          // literal instead of AppLocalizations.homeLastGame, which would
-          // read identically in both locales instead of switching with
-          // loc.homeLastGame.
+          // Order 751: the pill carries the short label and the full label
+          // for screen readers, not the old two-line card copy.
           expect(
-            blob.contains(loc.homeLastGame),
+            blob.contains(_verifyShortLiteral[lang]!),
             isTrue,
             reason:
-                '${locale.languageCode}: home-last-game must read '
-                'homeLastGame == "${loc.homeLastGame}"; blob was "$blob"',
+                '$lang: home-verify-recent must read the short label '
+                '"${_verifyShortLiteral[lang]}"; blob was "$blob"',
           );
           expect(
-            blob.contains(loc.endFairCheck),
-            isTrue,
+            find.byTooltip(_verifyLabelLiteral[lang]!),
+            findsOneWidget,
             reason:
-                '${locale.languageCode}: the tap target must be labelled '
-                'endFairCheck == "${loc.endFairCheck}"; blob was "$blob"',
+                '$lang: home-verify-recent must carry the tooltip '
+                '"${_verifyLabelLiteral[lang]}"',
+          );
+          expect(
+            find.descendant(of: find.byKey(_homeTaglineKey), matching: entry),
+            findsOneWidget,
+            reason: '$lang: home-verify-recent must sit inside home-tagline',
+          );
+          // The tagline keeps its words next to the pill.
+          expect(
+            find.descendant(
+              of: find.byKey(_homeTaglineKey),
+              matching: find.text(_locOf(tester).homeTagline),
+            ),
+            findsOneWidget,
+            reason: '$lang: the tagline text must stay inside home-tagline',
+          );
+          expect(
+            find.byKey(const Key('home-last-game')),
+            findsNothing,
+            reason: 'home-last-game is retired and must not be built',
           );
 
           final Finder check = find.byKey(_homeLastGameCheckKey);
           expect(
             check,
             findsOneWidget,
-            reason: 'home-last-game-check must exist inside home-last-game',
+            reason: 'home-verify-recent must exist',
           );
           final Size size = tester.getSize(check);
           // Mutation this catches: a tap target under 48 logical pixels
@@ -956,14 +985,14 @@ void main() {
             size.height,
             greaterThanOrEqualTo(48.0),
             reason:
-                'home-last-game-check must be at least 48dp tall; measured '
+                'home-verify-recent must be at least 48dp tall; measured '
                 '${size.height}',
           );
         },
       );
     }
 
-    testWidgets('finished 91 days ago: home-last-game is not shown', (
+    testWidgets('finished 91 days ago: home-verify-recent is not shown', (
       tester,
     ) async {
       await seedLastGame(finishedAgo: const Duration(days: 91));
@@ -982,11 +1011,11 @@ void main() {
         findsNothing,
         reason:
             'a game finished 91 days ago, past the 90-day window, must '
-            'not show home-last-game',
+            'not show home-verify-recent',
       );
     });
 
-    testWidgets('no stored LastGame: home-last-game is not shown', (
+    testWidgets('no stored LastGame: home-verify-recent is not shown', (
       tester,
     ) async {
       final _RecordingControllerFactory factory = _RecordingControllerFactory();
@@ -1000,14 +1029,15 @@ void main() {
       expect(
         find.byKey(_homeLastGameKey),
         findsNothing,
-        reason: 'with no LastGame ever recorded, home-last-game must not show',
+        reason:
+            'with no LastGame ever recorded, home-verify-recent must not show',
       );
     });
   });
 
   group('rule 5: the tap only ever talks to url_launcher', () {
     testWidgets(
-      'tapping home-last-game-check launches the stored url exactly once '
+      'tapping home-verify-recent launches the stored url exactly once '
       'and never builds a RoomController',
       (tester) async {
         const String url = 'https://provefair.app/v/g-tap-launch';
@@ -1043,7 +1073,7 @@ void main() {
           _launched(launches, url),
           isTrue,
           reason:
-              'tapping home-last-game-check must open $url externally; '
+              'tapping home-verify-recent must open $url externally; '
               'calls were $launches',
         );
         expect(
@@ -1057,7 +1087,7 @@ void main() {
           factory.transports,
           isEmpty,
           reason:
-              'tapping home-last-game-check must never build a '
+              'tapping home-verify-recent must never build a '
               'RoomController or send a frame on any transport; factory '
               'recorded ${factory.transports.length} transport(s)',
         );

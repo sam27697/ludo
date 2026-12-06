@@ -36,7 +36,11 @@ const Key vsComputerFourKey = Key('vs-computer-4');
 const Key vsComputerBackKey = Key('vs-computer-back');
 const Key homeNoticeKey = Key('home-notice');
 const Key homeCodeBanKey = Key('home-code-ban');
+// Order 751: the last-game card is retired; its key must stay off home.
 const Key homeLastGameKey = Key('home-last-game');
+const Key homeLastGameCheckKey = Key('home-last-game-check');
+// Order 751: the verify door is the pill beside the tagline.
+const Key homeVerifyRecentKey = Key('home-verify-recent');
 const Key homeJoinDividerKey = Key('home-join-divider');
 
 const String c701ServerUrl = 'wss://c701-test.invalid/ws';

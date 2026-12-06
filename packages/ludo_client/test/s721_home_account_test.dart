@@ -140,6 +140,13 @@ void main() {
       tester.getSize(find.byKey(_signIn)).height,
       greaterThanOrEqualTo(48),
     );
+    // Order 751: the control is a round icon in the top row, 48 wide as well,
+    // above the name field and not under it.
+    expect(tester.getSize(find.byKey(_signIn)).width, greaterThanOrEqualTo(48));
+    expect(
+      tester.getRect(find.byKey(_signIn)).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byKey(_name)).top),
+    );
     expect(tester.getRect(find.byKey(_create)).bottom, lessThanOrEqualTo(640));
     expect(tester.getRect(find.byKey(_join)).bottom, lessThanOrEqualTo(640));
   });
@@ -269,7 +276,13 @@ void main() {
   testWidgets('Arabic: words, mirrored order, chip label', (tester) async {
     final SemanticsHandle handle = tester.ensureSemantics();
     await _mount(tester, _Server(), _Google(), locale: const Locale('ar'));
-    expect(find.text('سجّل دخولك بحساب Google'), findsOneWidget);
+    // Order 751: the control is an icon now, so its words are the tooltip
+    // and the screen-reader label, not a visible Text.
+    expect(find.byTooltip('سجّل دخولك بحساب Google'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.byKey(_signIn)).label,
+      contains('سجّل دخولك بحساب Google'),
+    );
     expect(tester.takeException(), isNull);
     await tester.tap(find.byKey(_signIn));
     await _settle(tester);

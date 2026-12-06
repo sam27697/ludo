@@ -51,7 +51,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'net/fake_transport.dart';
 
 const Key _verifyKey = Key('game-screen-verify-button');
-const Key _homeLastGameCheckKey = Key('home-last-game-check');
+// Order 751: home-last-game-check is retired; home's door is the pill.
+const Key _homeLastGameCheckKey = Key('home-verify-recent');
 
 // --- end-card half: a real RoomController landing straight on FINISHED ----
 
@@ -193,7 +194,7 @@ RoomController _unusedControllerFactory() => RoomController(
   serverUrl: Uri.parse(_testUrl),
   connect: (Uri url) async {
     throw UnimplementedError(
-      'verify_door_wiring_test: the home-last-game-check case never taps '
+      'verify_door_wiring_test: the home-verify-recent case never taps '
       'Create or Join, so controllerFactory must never be called',
     );
   },
@@ -293,8 +294,8 @@ void main() {
     });
   });
 
-  group('rule 3: home\'s own verify check is the same VerifyRollsButton', () {
-    testWidgets('home-last-game-check resolves to VerifyRollsButton', (
+  group('rule 3: home\'s own verify door is the pill beside the tagline', () {
+    testWidgets('home-verify-recent is the verify door: icon, label, tooltip', (
       tester,
     ) async {
       // Order 701: the last-game card shows only to a player signed in with
@@ -317,18 +318,46 @@ void main() {
       expect(
         keyed,
         findsOneWidget,
-        reason: 'fixture is broken: home-last-game-check must mount',
+        reason: 'fixture is broken: home-verify-recent must mount',
       );
-      // Mutation this catches: C-322's own InkWell kept as the tap
-      // target instead of being replaced by VerifyRollsButton, which
-      // would leave home's door looking different from the game
-      // screen's, exactly what C-325 rule 1 exists to end.
+      // Mutation this catches: the old last-game card (a gold frame with a
+      // VerifyRollsButton under a two-line caption) kept under the play
+      // buttons, or the pill built without the verified glyph, the short
+      // word or the screen-reader label. Order 751 retires the card; the
+      // door is a compact pill whose look is its own (verified_rounded and a
+      // short word), so the VerifyRollsButton type is no longer the test.
       expect(
-        tester.widget(keyed),
-        isA<VerifyRollsButton>(),
+        find.byKey(const Key('home-last-game-check'), skipOffstage: false),
+        findsNothing,
+        reason: 'home-last-game-check is retired and must not be built',
+      );
+      expect(
+        find.descendant(
+          of: keyed,
+          matching: find.byIcon(Icons.verified_rounded),
+        ),
+        findsOneWidget,
+        reason: 'home-verify-recent must carry Icons.verified_rounded',
+      );
+      expect(
+        find.descendant(of: keyed, matching: find.text('Verify')),
+        findsOneWidget,
+        reason: 'home-verify-recent must show the short label "Verify"',
+      );
+      expect(
+        find.byTooltip('Verify your last game'),
+        findsOneWidget,
         reason:
-            'home-last-game-check must resolve to a VerifyRollsButton; '
-            'got ${tester.widget(keyed).runtimeType}',
+            'home-verify-recent must carry the tooltip '
+            '"Verify your last game"',
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('home-tagline')),
+          matching: keyed,
+        ),
+        findsOneWidget,
+        reason: 'home-verify-recent must sit inside home-tagline',
       );
     });
   });

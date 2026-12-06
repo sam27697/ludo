@@ -148,6 +148,10 @@
 //   217-game-reconnect-attempt-{en,ar}.png  order 750, game, the connection
 //                             card reconnecting with the "Attempt 3" line
 //                             under it during an automatic reconnect
+//   223-224-home-sign-in-icon-{en,ar}.png  order 751, the Google G icon in
+//                             the top row beside the sound toggle
+//   225-226-home-verify-pill-{en,ar}.png  order 751, the gold verify pill
+//                             beside the tagline, signed in with a last game
 //   (114 stays unused: dropped in run 124, a 360 x 640 surface hung the
 //   emulator. 117, the lobby closed card with no room held, is not built:
 //   the controller cannot be left in that state by any frame sequence.)
@@ -5013,30 +5017,32 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final Finder homeLastGameFinder = find.byKey(const Key('home-last-game'));
-    await tester.ensureVisible(homeLastGameFinder);
+    final Finder homeVerifyRecentShortFinder = find.byKey(
+      const Key('home-verify-recent'),
+    );
+    await tester.ensureVisible(homeVerifyRecentShortFinder);
     await tester.pumpAndSettle();
 
     final AppLocalizations enHomeLoc = AppLocalizations.of(
       tester.element(find.byType(HomeScreen)),
     );
-    final String enLastGameText = enHomeLoc.homeLastGame;
+    final String enLastGameText = enHomeLoc.homeVerifyRecentShort;
     await _settleForScreenshot(
       tester,
       find.text(enLastGameText),
-      'the English homeLastGame text ("$enLastGameText") laid out on the '
+      'the English homeVerifyRecentShort text ("$enLastGameText") laid out on the '
       'home screen before capture 33',
     );
     await _expectHomeScreen(tester, localeName: 'en');
     expect(
-      homeLastGameFinder,
+      homeVerifyRecentShortFinder,
       findsOneWidget,
       reason:
           'capture 33-home-last-game-en: expected home-last-game on screen '
           'before the shot',
     );
     expect(
-      find.byKey(const Key('home-last-game-check')),
+      find.byKey(const Key('home-verify-recent')),
       findsOneWidget,
       reason:
           'capture 33-home-last-game-en: expected home-last-game-check on '
@@ -5046,7 +5052,7 @@ void main() {
       find.text(enLastGameText),
       findsOneWidget,
       reason:
-          'capture 33-home-last-game-en: expected homeLastGame '
+          'capture 33-home-last-game-en: expected homeVerifyRecentShort '
           '("$enLastGameText") text on screen before the shot',
     );
     await _capture(binding, tester, '33-home-last-game-en', frames: 0);
@@ -5054,29 +5060,29 @@ void main() {
     await tester.tap(find.byKey(const Key('locale-toggle-button')));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(homeLastGameFinder);
+    await tester.ensureVisible(homeVerifyRecentShortFinder);
     await tester.pumpAndSettle();
 
     final AppLocalizations arHomeLoc = AppLocalizations.of(
       tester.element(find.byType(HomeScreen)),
     );
-    final String arLastGameText = arHomeLoc.homeLastGame;
+    final String arLastGameText = arHomeLoc.homeVerifyRecentShort;
     await _settleForScreenshot(
       tester,
       find.text(arLastGameText),
-      'the Arabic homeLastGame text ("$arLastGameText") laid out on the '
+      'the Arabic homeVerifyRecentShort text ("$arLastGameText") laid out on the '
       'home screen after the locale toggle, before capture 34',
     );
     await _expectHomeScreen(tester, localeName: 'ar');
     expect(
-      homeLastGameFinder,
+      homeVerifyRecentShortFinder,
       findsOneWidget,
       reason:
           'capture 34-home-last-game-ar: expected home-last-game on screen '
           'before the shot',
     );
     expect(
-      find.byKey(const Key('home-last-game-check')),
+      find.byKey(const Key('home-verify-recent')),
       findsOneWidget,
       reason:
           'capture 34-home-last-game-ar: expected home-last-game-check on '
@@ -5086,7 +5092,7 @@ void main() {
       find.text(arLastGameText),
       findsOneWidget,
       reason:
-          'capture 34-home-last-game-ar: expected homeLastGame '
+          'capture 34-home-last-game-ar: expected homeVerifyRecentShort '
           '("$arLastGameText") text on screen before the shot',
     );
     await _capture(binding, tester, '34-home-last-game-ar', frames: 0);
@@ -7648,6 +7654,66 @@ void main() {
         );
       });
     }
+  }
+
+  // ==========================================================================
+  // 223-226: order 751, home on a signed-in-or-not account. 223-224 the
+  // Google "G" icon in the top row beside the sound toggle (sign-in offered,
+  // nobody signed in); 225-226 the gold verify pill beside the tagline for a
+  // player signed in with a finished game in the 90-day window.
+  // ==========================================================================
+  for (final String lang in <String>['en', 'ar']) {
+    final int n = lang == 'en' ? 223 : 224;
+    testWidgets('capture $n-home-sign-in-icon-$lang', (tester) async {
+      await _shootC721(
+        tester,
+        binding,
+        shotName: '$n-home-sign-in-icon-$lang',
+        locale: Locale(lang),
+        shot: _C721Shot.signIn,
+      );
+    });
+  }
+
+  for (final String lang in <String>['en', 'ar']) {
+    final int n = lang == 'en' ? 225 : 226;
+    testWidgets('capture $n-home-verify-pill-$lang', (tester) async {
+      debugGoogleSignedInOverride = true;
+      addTearDown(() => debugGoogleSignedInOverride = null);
+      binding.testTextInput.register();
+      _stubScreenshotChannel(tester);
+      await binding.convertFlutterSurfaceToImage();
+      await (await SharedPreferences.getInstance()).clear();
+      await SessionMemory.recordSuccessfulCreate(name: 'Priya', seats: 4);
+      await SessionMemory.recordLastGame(
+        LastGame(
+          gameId: 'g-shot$n-home',
+          verifyUrl: 'https://provefair.app/v/g-shot$n-home',
+          finishedAt: DateTime.now().subtract(const Duration(hours: 2)),
+          won: false,
+        ),
+      );
+      final factory = _ScreenshotControllerFactory();
+      await tester.pumpWidget(
+        _ScreenshotHarness(controllerFactory: factory.call),
+      );
+      await tester.pumpAndSettle();
+      if (lang == 'ar') {
+        await tester.tap(find.byKey(const Key('locale-toggle-button')));
+        await tester.pumpAndSettle();
+      }
+      await _expectHomeScreen(tester, localeName: lang);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('home-tagline')),
+          matching: find.byKey(const Key('home-verify-recent')),
+        ),
+        findsOneWidget,
+        reason: 'capture $n: the verify pill must sit inside the tagline',
+      );
+      expect(find.byKey(const Key('home-last-game')), findsNothing);
+      await _capture(binding, tester, '$n-home-verify-pill-$lang', frames: 0);
+    });
   }
 
   // ==========================================================================
