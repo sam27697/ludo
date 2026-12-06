@@ -2953,6 +2953,10 @@ string, "opponents": [ { "name": string, "friend": bool } ] }`. `opponents` list
 seat order, a computer seat with the name the game showed and `friend` false. No room code, no IP, no
 country, no device id.
 
+This supersedes the last sentence of 36.4 ("Nothing else is in it") and the one-file-per-account
+layout of 36.2: the account directory now also holds the subdirectories `keys/` and `codes/`, and a
+directory listing of accounts skips them and `.tmp-*`.
+
 A version 1 file (36.4: only `name`, `created_ms`, `last_ms`) is read as version 2 with empty lists,
 zero counters and a friend code assigned on first read, and is written back as version 2 on the next
 write. Writes are whole-file, temporary file plus rename, mode 0600, as 36.4 says.
