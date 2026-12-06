@@ -251,6 +251,10 @@ class _Fixture {
 
   List<FileSystemEntity> get entries => dir.listSync();
 
+  /// The 44.2 listing rule: files of the account directory, skipping the
+  /// `keys` and `codes` directories and `.tmp-*`.
+  List<File> get accountFiles => _accountFilesOf(dir);
+
   String hashOf(String sub) => Hmac(sha256, utf8.encode(_salt))
       .convert(utf8.encode('google:$sub'))
       .toString();
@@ -276,6 +280,98 @@ class _Fixture {
     }
     return jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
   }
+}
+
+String _baseName(FileSystemEntity e) =>
+    e.uri.pathSegments.lastWhere((String s) => s.isNotEmpty);
+
+/// The 44.2 listing rule for an account directory.
+List<File> _accountFilesOf(Directory dir) {
+  if (!dir.existsSync()) {
+    return <File>[];
+  }
+  return dir
+      .listSync()
+      .whereType<File>()
+      .where((File f) => !_baseName(f).startsWith('.tmp-'))
+      .toList();
+}
+
+/// Every file under `keys/` and `codes/` (44.1, 44.3.1).
+List<File> _sideFilesOf(Directory dir) {
+  final List<File> found = <File>[];
+  for (final String sub in <String>['keys', 'codes']) {
+    final Directory d = Directory('${dir.path}/$sub');
+    if (d.existsSync()) {
+      found.addAll(d.listSync(recursive: true).whereType<File>());
+    }
+  }
+  return found;
+}
+
+/// Anything called `.tmp-*`, at any depth, of any kind.
+List<FileSystemEntity> _tmpLeftIn(Directory dir) {
+  if (!dir.existsSync()) {
+    return <FileSystemEntity>[];
+  }
+  return dir
+      .listSync(recursive: true)
+      .where((FileSystemEntity e) => _baseName(e).startsWith('.tmp-'))
+      .toList();
+}
+
+/// Property 1: a refused request writes nothing. No account file, no
+/// `.tmp-*`, no file under `keys/` or `codes/` (empty directories are fine),
+/// and nothing else at the top level.
+void _expectNothingWritten(Directory dir, String reason) {
+  final List<String> stray = !dir.existsSync()
+      ? <String>[]
+      : dir
+          .listSync()
+          .where((FileSystemEntity e) => !(e is Directory &&
+              (_baseName(e) == 'keys' || _baseName(e) == 'codes')))
+          .map((FileSystemEntity e) => e.path)
+          .toList();
+  expect(stray, isEmpty,
+      reason: '$reason; expected no account file and no .tmp-*, found $stray');
+  expect(_sideFilesOf(dir).map((File f) => f.path).toList(), isEmpty,
+      reason: '$reason; expected no file under keys/ or codes/');
+  expect(_tmpLeftIn(dir).map((FileSystemEntity e) => e.path).toList(), isEmpty,
+      reason: '$reason; expected no .tmp-* anywhere');
+}
+
+/// Property 5: no key file or code file names the account hash.
+void _expectNoSideFileNames(Directory dir, String hash, String reason) {
+  final List<String> naming = _sideFilesOf(dir)
+      .where((File f) =>
+          _baseName(f) == hash || f.readAsStringSync().contains(hash))
+      .map((File f) => f.path)
+      .toList();
+  expect(naming, isEmpty,
+      reason: '$reason; expected no file under keys/ or codes/ naming '
+          'account $hash, found $naming');
+}
+
+/// Property 3: the exact 44.2 key set, version 2.
+const Set<String> _v2Keys = <String>{
+  'v',
+  'name',
+  'created_ms',
+  'last_ms',
+  'keys',
+  'friend_code',
+  'friends',
+  'points',
+  'wins',
+  'losses',
+  'games',
+  'history',
+};
+
+void _expectV2(Map<String, Object?> doc, String reason) {
+  expect(doc.keys.toSet(), _v2Keys,
+      reason: '$reason; 44.2 key set expected, got ${doc.keys.toList()}');
+  expect(doc['v'], 2, reason: '$reason; 44.2 v must be 2, got ${doc['v']}');
 }
 
 String _plain(String html) {
@@ -394,7 +490,7 @@ void main() {
       final AccountStore s = store();
       s.upsert('../../escape', 'Name');
       final List<FileSystemEntity> found =
-          Directory('${root.path}/accounts').listSync();
+          _accountFilesOf(Directory('${root.path}/accounts'));
       expect(found, hasLength(1),
           reason: 'a sub with ../ must still land as one file inside the '
               'account directory; found ${found.map((e) => e.path).toList()}');
@@ -413,27 +509,28 @@ void main() {
       expect(FileStat.statSync(dir.path).mode & _modeMask, 448,
           reason: 'the account directory must be mode 0700 (448), got '
               '${(FileStat.statSync(dir.path).mode & _modeMask).toRadixString(8)} octal');
-      final File file = dir.listSync().whereType<File>().single;
+      final File file = _accountFilesOf(dir).single;
       expect(FileStat.statSync(file.path).mode & _modeMask, 384,
           reason: 'the account file must be mode 0600 (384), got '
               '${(FileStat.statSync(file.path).mode & _modeMask).toRadixString(8)} octal');
     });
 
     test(
-        'upsert writes exactly name, created_ms and last_ms and leaves no '
+        'upsert writes exactly the 44.2 key set at version 2 and leaves no '
         'temporary file behind', () {
       final AccountStore s = store();
       s.upsert('s1', 'Ann');
-      final List<FileSystemEntity> found =
-          Directory('${root.path}/accounts').listSync();
+      final Directory accounts = Directory('${root.path}/accounts');
+      final List<FileSystemEntity> found = _accountFilesOf(accounts);
       expect(found, hasLength(1),
-          reason: 'one account, one file, no temp file left; got '
+          reason: 'one account, one file by the 44.2 listing rule; got '
               '${found.map((e) => e.path).toList()}');
+      expect(_tmpLeftIn(accounts), isEmpty,
+          reason: 'no temp file left in the account directory or below');
       final Map<String, Object?> doc =
           jsonDecode((found.single as File).readAsStringSync())
               as Map<String, Object?>;
-      expect(doc.keys.toSet(), <String>{'name', 'created_ms', 'last_ms'},
-          reason: '36.4: nothing else is in the file; got $doc');
+      _expectV2(doc, '44.2: exactly these keys and nothing else; got $doc');
       expect(doc['name'], 'Ann', reason: 'the name as given');
       expect(doc['created_ms'], testNow.millisecondsSinceEpoch,
           reason: 'created_ms is the clock at creation, an int');
@@ -449,9 +546,7 @@ void main() {
       clock.advance(const Duration(minutes: 5));
       s.upsert('s1', 'Anna');
       final Map<String, Object?> doc = jsonDecode(
-        Directory('${root.path}/accounts')
-            .listSync()
-            .whereType<File>()
+        _accountFilesOf(Directory('${root.path}/accounts'))
             .single
             .readAsStringSync(),
       ) as Map<String, Object?>;
@@ -471,8 +566,14 @@ void main() {
       expect(s.delete('s2'), isFalse, reason: 'no such account: false');
       expect(s.delete('s1'), isTrue, reason: 'a file was removed: true');
       expect(s.delete('s1'), isFalse, reason: 'already gone: false');
-      expect(Directory('${root.path}/accounts').listSync(), isEmpty,
+      final Directory accounts = Directory('${root.path}/accounts');
+      expect(_accountFilesOf(accounts), isEmpty,
           reason: 'delete must remove the file');
+      _expectNoSideFileNames(accounts, s.hashOf('s1'),
+          'delete must remove every key file and code file of the account');
+      expect(_sideFilesOf(accounts), isEmpty,
+          reason: 'the only account is gone, so keys/ and codes/ hold no file');
+      expect(_tmpLeftIn(accounts), isEmpty, reason: 'no temp file left');
     });
 
     test('upsert and delete throw when the directory cannot be written', () {
@@ -588,22 +689,23 @@ void main() {
     });
 
     test(
-        'the file holds exactly name, created_ms and last_ms, mode 0600, '
+        'the file holds exactly the 44.2 key set at version 2, mode 0600, '
         'and no temporary file remains', () async {
       final _Fixture f = await start();
       await f.signIn(f.token(sub: 'sub-a', name: 'Ann'));
       final Map<String, Object?> doc = f.accountJson('sub-a');
-      expect(doc.keys.toSet(), <String>{'name', 'created_ms', 'last_ms'},
-          reason: '36.1.1 and 36.4: exactly three keys; got $doc');
+      _expectV2(doc, '44.2: exactly these keys; got $doc');
       expect(doc['name'], 'Ann', reason: 'stored name');
       expect(doc['created_ms'], isA<int>(), reason: 'created_ms is an int');
       expect(doc['last_ms'], isA<int>(), reason: 'last_ms is an int');
       expect(
           FileStat.statSync(f.accountFile('sub-a')!.path).mode & _modeMask, 384,
           reason: 'account file mode must be 0600');
-      expect(f.entries, hasLength(1),
-          reason: 'one account, one file; a leftover temporary file is a '
-              'defect. Directory: ${f.entries.map((e) => e.path).toList()}');
+      expect(f.accountFiles, hasLength(1),
+          reason: 'one account, one file by the 44.2 listing rule. '
+              'Directory: ${f.entries.map((e) => e.path).toList()}');
+      expect(_tmpLeftIn(f.dir), isEmpty,
+          reason: 'a leftover temporary file is a defect');
     });
 
     test(
@@ -650,8 +752,8 @@ void main() {
               'sign-in; file now $doc');
       expect(doc['last_ms'], f.clock.now.millisecondsSinceEpoch,
           reason: 'last_ms must be the clock at the second sign-in');
-      expect(f.entries, hasLength(1),
-          reason: 'a second sign-in must not add a second file');
+      expect(f.accountFiles, hasLength(1),
+          reason: 'a second sign-in must not add a second account file');
     });
 
     test('a changed name is updated on the next sign-in', () async {
@@ -673,7 +775,7 @@ void main() {
       expect((await f.signIn(token)).status, 200,
           reason: 'a replayed token is still a valid token (36.3 has no '
               'single-use rule)');
-      expect(f.entries, hasLength(1), reason: 'one account');
+      expect(f.accountFiles, hasLength(1), reason: 'one account');
     });
 
     test('a name with spaces around it is trimmed', () async {
@@ -742,9 +844,8 @@ void main() {
         _expectCode(await f.signIn(entry.value), 401, 'BAD_TOKEN',
             'POST /auth/google with ${entry.key}');
       }
-      expect(f.entries, isEmpty,
-          reason: 'a refused token must not create an account; directory '
-              'holds ${f.entries.map((e) => e.path).toList()}');
+      _expectNothingWritten(
+          f.dir, 'a refused token must not create an account');
     });
 
     test('a bad token is never echoed in the response, in whole or in part',
@@ -801,7 +902,7 @@ void main() {
           'POST /account/delete, key fetch failing');
       _expectCode(await f.signIn('a.b'), 401, 'BAD_TOKEN',
           'a two part token is refused before any key is needed');
-      expect(f.entries, isEmpty, reason: 'nothing may be written');
+      _expectNothingWritten(f.dir, 'nothing may be written');
     });
 
     test(
@@ -850,6 +951,8 @@ void main() {
           reason: '36.4: true when a file was removed; got ${first.body}');
       expect(f.accountFile('sub-a'), isNull,
           reason: 'the file must be gone at once');
+      _expectNoSideFileNames(f.dir, f.hashOf('sub-a'),
+          'delete must remove every key file and code file of the account');
       final _Res second = await f.deleteJson(f.token(sub: 'sub-a'));
       expect(second.status, 200, reason: 'second delete: ${second.body}');
       expect(second.json, <String, Object?>{'deleted': false},
@@ -868,9 +971,11 @@ void main() {
       final _Fixture f = await start();
       await f.signIn(f.token(sub: 'sub-a'));
       await f.signIn(f.token(sub: 'sub-b'));
-      expect(f.entries, hasLength(2), reason: 'setup: two accounts');
+      expect(f.accountFiles, hasLength(2), reason: 'setup: two accounts');
       await f.deleteJson(f.token(sub: 'sub-a'));
       expect(f.accountFile('sub-a'), isNull, reason: 'a is gone');
+      _expectNoSideFileNames(f.dir, f.hashOf('sub-a'),
+          'deleting account a must remove its key files and code file');
       expect(f.accountFile('sub-b'), isNotNull,
           reason: 'deleting account a must not touch account b');
     });
@@ -918,12 +1023,12 @@ void main() {
             reason: 'every simultaneous sign-in must succeed; got '
                 '${res.status}: ${res.body}');
       }
-      expect(f.entries, hasLength(1),
-          reason: 'one account, one file, no leftover temporary file; '
+      expect(f.accountFiles, hasLength(1),
+          reason: 'one account, one file by the 44.2 listing rule; '
               'directory holds ${f.entries.map((e) => e.path).toList()}');
+      expect(_tmpLeftIn(f.dir), isEmpty, reason: 'no leftover temporary file');
       final Map<String, Object?> doc = f.accountJson('sub-race');
-      expect(doc.keys.toSet(), <String>{'name', 'created_ms', 'last_ms'},
-          reason: 'the surviving file must be whole and valid; got $doc');
+      _expectV2(doc, 'the surviving file must be whole and valid; got $doc');
     });
 
     test(
@@ -943,14 +1048,12 @@ void main() {
             reason: 'a race between sign-in and delete is not an error; got '
                 '${res.status}: ${res.body}');
       }
-      expect(f.entries.length, lessThanOrEqualTo(1),
-          reason: 'at most the one account file may remain, no temporary '
-              'file; directory holds '
+      expect(f.accountFiles.length, lessThanOrEqualTo(1),
+          reason: 'at most the one account file may remain; directory holds '
               '${f.entries.map((e) => e.path).toList()}');
-      if (f.entries.isNotEmpty) {
-        expect(f.accountJson('sub-mix').keys.toSet(),
-            <String>{'name', 'created_ms', 'last_ms'},
-            reason: 'a surviving file must be whole');
+      expect(_tmpLeftIn(f.dir), isEmpty, reason: 'no temporary file');
+      if (f.accountFiles.isNotEmpty) {
+        _expectV2(f.accountJson('sub-mix'), 'a surviving file must be whole');
       }
     });
   });
@@ -980,8 +1083,8 @@ void main() {
           final _Fixture f = await start();
           _expectCode(await f.postRaw(route, body), 400, 'BAD_REQUEST',
               'POST $route, body: $name');
-          expect(f.entries, isEmpty,
-              reason: 'a malformed request must write nothing');
+          _expectNothingWritten(
+              f.dir, 'a malformed request must write nothing');
         });
       });
     }
@@ -995,7 +1098,7 @@ void main() {
           400,
           'BAD_REQUEST',
           'valid token plus an unknown key "email"');
-      expect(f.entries, isEmpty, reason: 'nothing may be created');
+      _expectNothingWritten(f.dir, 'nothing may be created');
     });
   });
 
@@ -1092,8 +1195,7 @@ void main() {
       }
       _expectCode(await f.signIn(f.token(sub: 'sub-limited'), space: false),
           429, 'RATE_LIMITED', 'valid token as the 11th request');
-      expect(f.entries, isEmpty,
-          reason: 'a limited request must not sign anyone in');
+      _expectNothingWritten(f.dir, 'a limited request must not sign anyone in');
     });
 
     test('the window slides: after 60 seconds the address is served again',

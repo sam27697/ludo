@@ -109,6 +109,67 @@ String _token(
   return '$signing.${_keys.sign(signing)}';
 }
 
+String _baseName(FileSystemEntity e) =>
+    e.uri.pathSegments.lastWhere((String s) => s.isNotEmpty);
+
+/// The 44.2 key set of an account file.
+const Set<String> _v2Keys = <String>{
+  'v',
+  'name',
+  'created_ms',
+  'last_ms',
+  'keys',
+  'friend_code',
+  'friends',
+  'points',
+  'wins',
+  'losses',
+  'games',
+  'history',
+};
+
+/// The 44.2 listing rule: files of the account directory, skipping the
+/// `keys` and `codes` directories and `.tmp-*`.
+List<File> _accountFilesOf(Directory dir) => dir
+    .listSync()
+    .whereType<File>()
+    .where((File f) => !_baseName(f).startsWith('.tmp-'))
+    .toList();
+
+/// Every file under `keys/` and `codes/`.
+List<File> _sideFilesOf(Directory dir) {
+  final List<File> found = <File>[];
+  for (final String sub in <String>['keys', 'codes']) {
+    final Directory d = Directory('${dir.path}/$sub');
+    if (d.existsSync()) {
+      found.addAll(d.listSync(recursive: true).whereType<File>());
+    }
+  }
+  return found;
+}
+
+/// Anything called `.tmp-*`, at any depth.
+List<FileSystemEntity> _tmpLeftIn(Directory dir) => dir
+    .listSync(recursive: true)
+    .where((FileSystemEntity e) => _baseName(e).startsWith('.tmp-'))
+    .toList();
+
+/// A refused request writes nothing: no account file, no `.tmp-*`, no file
+/// under `keys/` or `codes/` (empty directories are allowed).
+void _expectNothingWritten(Directory dir, String what) {
+  final List<String> stray = dir
+      .listSync()
+      .where((FileSystemEntity e) => !(e is Directory &&
+          (_baseName(e) == 'keys' || _baseName(e) == 'codes')))
+      .map((FileSystemEntity e) => e.path)
+      .toList();
+  expect(stray, isEmpty,
+      reason: '$what must write no account file and no .tmp-*; found $stray');
+  expect(_sideFilesOf(dir).map((File f) => f.path).toList(), isEmpty,
+      reason: '$what must write no file under keys/ or codes/');
+  expect(_tmpLeftIn(dir), isEmpty, reason: '$what must leave no .tmp-*');
+}
+
 void main() {
   late FakeClock clock;
   late Directory dir;
@@ -210,8 +271,9 @@ void main() {
       final (int status, String body, _) = await signIn(_token(clock));
       expect(status, 200);
       expect(jsonDecode(body), <String, Object?>{'name': 'Ada Lovelace'});
-      final List<FileSystemEntity> files = dir.listSync();
+      final List<FileSystemEntity> files = _accountFilesOf(dir);
       expect(files, hasLength(1));
+      expect(_tmpLeftIn(dir), isEmpty);
       final String name = files.single.uri.pathSegments.last;
       expect(name, matches(RegExp(r'^[0-9a-f]{64}$')));
       final AccountStore probe =
@@ -220,7 +282,8 @@ void main() {
       final Map<String, Object?> first = jsonDecode(
         File(files.single.path).readAsStringSync(),
       ) as Map<String, Object?>;
-      expect(first.keys.toSet(), <String>{'name', 'created_ms', 'last_ms'});
+      expect(first.keys.toSet(), _v2Keys);
+      expect(first['v'], 2);
       expect(first['created_ms'], first['last_ms']);
       expect(
         (files.single.statSync().mode & 511).toRadixString(8),
@@ -234,7 +297,7 @@ void main() {
       ) as Map<String, Object?>;
       expect(second['created_ms'], first['created_ms']);
       expect(second['last_ms'], isNot(first['last_ms']));
-      expect(dir.listSync(), hasLength(1));
+      expect(_accountFilesOf(dir), hasLength(1));
     });
 
     test('delete removes the file, a second delete says false', () async {
@@ -243,7 +306,10 @@ void main() {
           await postToken('/account/delete', _token(clock));
       expect(s1, 200);
       expect(jsonDecode(b1), <String, Object?>{'deleted': true});
-      expect(dir.listSync(), isEmpty);
+      expect(_accountFilesOf(dir), isEmpty);
+      expect(_sideFilesOf(dir), isEmpty,
+          reason: 'the only account is deleted: no key file, no code file');
+      expect(_tmpLeftIn(dir), isEmpty);
       final (int _, String b2, _) =
           await postToken('/account/delete', _token(clock));
       expect(jsonDecode(b2), <String, Object?>{'deleted': false});
@@ -276,7 +342,7 @@ void main() {
         final (int status, String body, _) = await signIn(entry.value());
         expect(status, 401);
         expect(jsonDecode(body), <String, Object?>{'code': 'BAD_TOKEN'});
-        expect(dir.listSync(), isEmpty);
+        _expectNothingWritten(dir, 'refused token "${entry.key}"');
       });
     }
 
@@ -380,7 +446,8 @@ void main() {
         headers: <String, String>{...form, 'cookie': 'g_csrf_token=other'},
       );
       expect(mismatch, 400);
-      expect(dir.listSync(), hasLength(1));
+      expect(_accountFilesOf(dir), hasLength(1));
+      expect(_tmpLeftIn(dir), isEmpty);
       final (int good, String page, HttpHeaders headers) = await send(
         'POST',
         '/account/delete',
@@ -396,7 +463,10 @@ void main() {
         headers.value('content-security-policy'),
         isNot(contains('google')),
       );
-      expect(dir.listSync(), isEmpty);
+      expect(_accountFilesOf(dir), isEmpty);
+      expect(_sideFilesOf(dir), isEmpty,
+          reason: 'the only account is deleted: no key file, no code file');
+      expect(_tmpLeftIn(dir), isEmpty);
     });
 
     test('the page carries the button and a widened policy', () async {
