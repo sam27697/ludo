@@ -2302,9 +2302,8 @@ class _HomeScreenState extends State<HomeScreen>
           Expanded(
             child: Text(
               loc.homeTagline,
-              maxLines: 2,
               textAlign: TextAlign.center,
-              style: style,
+              style: style?.copyWith(fontSize: kTypeLabel, height: 1.25),
             ),
           ),
           const SizedBox(width: kSpace2),
