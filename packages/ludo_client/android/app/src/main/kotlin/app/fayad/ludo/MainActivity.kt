@@ -86,6 +86,21 @@ class MainActivity : FlutterActivity() {
         "gloat" to R.raw.fb_gloat,
         "capture_seen" to R.raw.fb_captured_other,
         "friend_joined" to R.raw.fb_friend_joined,
+        "qc_aww" to R.raw.qc_aww,
+        "qc_aww2" to R.raw.qc_aww2,
+        "qc_cheer" to R.raw.qc_cheer,
+        "qc_cheer2" to R.raw.qc_cheer2,
+        "qc_cheer3" to R.raw.qc_cheer3,
+        "qc_ding" to R.raw.qc_ding,
+        "qc_ding2" to R.raw.qc_ding2,
+        "qc_hello" to R.raw.qc_hello,
+        "qc_hello2" to R.raw.qc_hello2,
+        "qc_pop" to R.raw.qc_pop,
+        "qc_pop2" to R.raw.qc_pop2,
+        "qc_tease" to R.raw.qc_tease,
+        "qc_tease2" to R.raw.qc_tease2,
+        "qc_tease3" to R.raw.qc_tease3,
+        "qc_whoosh" to R.raw.qc_whoosh,
     )
 
     // A capture between two other seats plays the capture clip at half
