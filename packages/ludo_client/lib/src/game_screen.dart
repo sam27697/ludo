@@ -705,6 +705,9 @@ class _GameScreenState extends State<GameScreen> {
   final ValueNotifier<bool> _chatMuted = ValueNotifier<bool>(false);
   // X249: typed lines. Memory only, gone with the screen.
   final TypedChatState _typed = TypedChatState();
+
+  /// Who sat in each seat at the last snapshot, to see an occupant change.
+  final Map<int, String> _seatOccupants = <int, String>{};
   // C-520 D1: the device keeps the whole cadence. [_chatAdmitted] holds the
   // instants this seat's sends came back acknowledged, oldest first, the
   // newest [kQuickChatPerWindow] only, read from clock.now(). One timer sits
@@ -838,6 +841,7 @@ class _GameScreenState extends State<GameScreen> {
     widget.controller.addListener(_onControllerChanged);
     _chatMuted.addListener(_onChatMutedChanged);
     _typed.addListener(_onTypedChanged);
+    _forgetChangedOccupants();
     _frameSub = widget.controller.frames.listen(_onFrame);
     // K9: this screen can mount straight into a turn already mid-queue
     // (a resumed app, a reconnect) with no `turn` or `rolled` frame of
@@ -941,6 +945,7 @@ class _GameScreenState extends State<GameScreen> {
     _clearChatBubbles();
     _chatMuted.removeListener(_onChatMutedChanged);
     _typed.removeListener(_onTypedChanged);
+    _typed.holdDraft('');
     // Not disposed either: an open sheet can still be listening.
     // Not disposed: an open quick messages sheet can still write the switch.
     super.dispose();
@@ -2685,6 +2690,10 @@ class _GameScreenState extends State<GameScreen> {
     if (_chatMuted.value && seat != widget.controller.seat) {
       return;
     }
+    // Order 752 item 6: "Hide" hides the seat's quick messages too.
+    if (seat != widget.controller.seat && _typed.isHidden(seat)) {
+      return;
+    }
     if (_chat != null && _chatDwellOpen) {
       // C-596 D2: one waiting line per seat, the newer at the back.
       _chatWaiting.removeWhere((_WaitingChat w) => w.seat == seat);
@@ -2706,10 +2715,9 @@ class _GameScreenState extends State<GameScreen> {
     if (room == null || seat == null || text == null || text.isEmpty) {
       return;
     }
-    final bool afterGame =
-        room.state == RoomState.finished ||
-        (room.state == RoomState.lobby && room.rematch != null);
-    if (room.state != RoomState.playing && !afterGame) {
+    // Order 752 item 1: a typed line is drawn only while its controls (hide,
+    // report, the chat button) exist: the chat button's own condition.
+    if (!_showsChatButton(widget.controller, room)) {
       return;
     }
     if (!_chatSeatKnown(seat)) {
@@ -2730,13 +2738,52 @@ class _GameScreenState extends State<GameScreen> {
     _showChat('', seat, room, text: text);
   }
 
+  /// Order 752 item 1. The room left play, or the link or the seat went: a
+  /// typed line that is up or waiting goes at once. Quick messages stay.
+  void _dropTypedLinesWithoutControls() {
+    if (_showsChatButton(widget.controller, widget.controller.room)) {
+      return;
+    }
+    _chatWaiting.removeWhere((_WaitingChat w) => w.text != null);
+    final _ChatEntry? up = _chat;
+    if (up != null && up.text != null) {
+      up.timer.cancel();
+      _chat = null;
+      _chatDwell?.cancel();
+      _chatDwell = null;
+      _chatDwellOpen = false;
+      _handOverChat();
+      _scheduleGloatRebuild();
+    }
+  }
+
+  /// Order 752 item 7. Hide follows the person: when a seat empties or a
+  /// different name sits in it, its hide flag goes.
+  void _forgetChangedOccupants() {
+    final RoomSnapshot? room = widget.controller.room;
+    if (room == null) {
+      return;
+    }
+    final Map<int, String> now = <int, String>{
+      for (final SeatState s in room.seats) s.seat: s.name,
+    };
+    for (final MapEntry<int, String> before in _seatOccupants.entries) {
+      if (now[before.key] != before.value) {
+        _typed.forgetSeat(before.key);
+      }
+    }
+    _seatOccupants
+      ..clear()
+      ..addAll(now);
+  }
+
   /// A seat was hidden: its line that is up or waiting goes.
   void _onTypedChanged() {
     final Set<int> hidden = _typed.hiddenSeats;
     if (hidden.isNotEmpty) {
       _chatWaiting.removeWhere((_WaitingChat w) => hidden.contains(w.seat));
       final _ChatEntry? up = _chat;
-      if (up != null && up.text != null && hidden.contains(up.seat)) {
+      if (up != null && hidden.contains(up.seat)) {
         up.timer.cancel();
         _chat = null;
         _chatDwell?.cancel();
@@ -4419,6 +4466,8 @@ class _GameScreenState extends State<GameScreen> {
       _clearChatBubbles();
     }
     _notePlayingGame();
+    _forgetChangedOccupants();
+    _dropTypedLinesWithoutControls();
     if (controller.phase != RoomPhase.connected) {
       _dropWhatTheLinkArmed();
     }
