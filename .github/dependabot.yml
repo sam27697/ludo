@@ -1,0 +1,67 @@
+# Dependabot version updates.
+# Weekly, Monday morning (Asia/Damascus). Minor and patch updates are grouped
+# into one pull request per ecosystem, majors come one at a time, and the
+# number of open pull requests is capped because the client CI job takes
+# about 50 minutes per run.
+version: 2
+
+updates:
+  # Dart: the workspace at the root (fair_dice, ludo_engine, ludo_server)
+  # and the Flutter client, which sits outside the workspace.
+  - package-ecosystem: "pub"
+    directories:
+      - "/"
+      - "/packages/ludo_client"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Asia/Damascus"
+    open-pull-requests-limit: 2
+    groups:
+      pub-minor-and-patch:
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "deps(pub)"
+
+  - package-ecosystem: "gradle"
+    directory: "/packages/ludo_client/android"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Asia/Damascus"
+    open-pull-requests-limit: 1
+    groups:
+      gradle-minor-and-patch:
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "deps(gradle)"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Asia/Damascus"
+    open-pull-requests-limit: 1
+    groups:
+      actions-all:
+        patterns: ["*"]
+    commit-message:
+      prefix: "deps(actions)"
+
+  - package-ecosystem: "docker"
+    directory: "/packages/ludo_server"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Asia/Damascus"
+    open-pull-requests-limit: 1
+    groups:
+      docker-minor-and-patch:
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "deps(docker)"
