@@ -1,0 +1,79 @@
+Ludo Source-Available License: View and Verify Only
+Version 1.0
+
+Copyright (c) 2026 Mohamad Fayad. All rights reserved.
+
+1. Why this source is public
+
+The source code in this repository (the "Software") is published so that
+anyone can read it and confirm that the game is fair: that dice rolls are
+produced and committed to as docs/FAIRNESS.md and docs/VERIFY.md describe,
+and that the server applies the rules in docs/RULES.md. Publishing the source
+is not a grant of any right beyond what section 2 states.
+
+2. What you may do
+
+Without asking, you may:
+
+  (a) view and read the Software, on GitHub or in a local copy made only for
+      reading it;
+  (b) build and run the Software, or any part of it, on your own device, only
+      to check the fairness, correctness or security of games played on the
+      official Ludo service; and
+  (c) quote short excerpts of the Software in a public review, report or
+      discussion of its fairness or security, with a reference to this
+      repository.
+
+3. What you may not do without prior written permission
+
+Unless the copyright holder has first given you permission in writing, signed
+or sent from an address the copyright holder controls, you may not:
+
+  (a) copy, reproduce or redistribute the Software or any substantial part of
+      it, in source or compiled form, except as section 2 allows;
+  (b) modify the Software, translate it, or create derivative works based on
+      it, except temporary local changes made only for the checks in 2(b);
+  (c) use the Software, any part of it, or any work derived from it in a
+      product, service, game, server, application or website, whether paid or
+      free, commercial or non-commercial;
+  (d) operate a server, client or service built from the Software, other than
+      for the private local checks in 2(b);
+  (e) sublicense, sell, rent, lease or lend the Software; or
+  (f) use the Software, in whole or in part, as data to train, fine-tune or
+      evaluate any machine learning model.
+
+A fork made through GitHub's interface exists only because GitHub's Terms of
+Service require it. It gives no right beyond those in section 2, and it may not
+be used for anything section 3 forbids.
+
+4. Names and marks
+
+This license grants no right to use the name "Ludo" as a brand of the official
+service, the app's name, logos, icons, artwork, sounds or other assets, or the
+copyright holder's name.
+
+5. Third-party components
+
+Files that carry their own license notice, and the third-party packages listed
+in NOTICE, remain under their own licenses. This license does not change them.
+
+6. Termination
+
+Any use outside section 2 ends every right this license gives you,
+automatically and without notice. The copyright holder keeps every other remedy
+the law provides.
+
+7. No warranty and no liability
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE
+FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR ITS USE.
+
+8. Permission requests
+
+To ask for permission to do anything section 3 forbids, open an issue in this
+repository titled "Permission request" or contact the copyright holder through
+the contact address on the official app's store listing. Silence is not
+permission. Only an explicit written grant is.

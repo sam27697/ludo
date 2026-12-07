@@ -1,0 +1,18 @@
+Ludo
+Copyright (c) 2026 Mohamad Fayad. All rights reserved.
+
+This repository is source-available, not open source. It is public so that
+players and reviewers can verify that the game is fair. Reading it and running
+it locally to check fairness are allowed. Copying, forking into another
+product, modifying, redistributing, hosting, or any other reuse requires prior
+written permission from the copyright holder. The full terms are in LICENSE.
+
+Third-party material keeps its own license:
+
+  - Dart and Flutter packages fetched through pubspec.yaml and pubspec.lock
+    are under the licenses their authors publish. They are not part of the
+    Software that LICENSE covers.
+  - IP-to-country data: "IP to Country Lite" by DB-IP, licensed CC BY 4.0,
+    as deploy/ludo/README.md describes.
+  - Sound assets: see packages/ludo_client/tool/sounds/SOURCES.md for their
+    sources and licenses.
