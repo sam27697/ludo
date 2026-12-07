@@ -7,6 +7,9 @@ name: screenshots
 on:
   workflow_dispatch: {}
 
+permissions:
+  contents: read
+
 jobs:
   screenshots:
     runs-on: ubuntu-latest
