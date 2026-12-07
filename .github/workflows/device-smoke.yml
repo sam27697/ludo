@@ -40,7 +40,7 @@ jobs:
       run:
         working-directory: packages/ludo_client
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
@@ -276,7 +276,7 @@ jobs:
       # screenshots.yml's equivalent upload uses `warn`: a passing run
       # having nothing to attach here is the expected case, not a second,
       # differently-worded failure for the job to also report.
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: device-smoke-logcat
@@ -287,7 +287,7 @@ jobs:
       # both screenshots and both accessibility dumps whether or not it
       # found the code. if-no-files-found is `warn` for the same reason as
       # the logcat upload above.
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: device-link-probe
