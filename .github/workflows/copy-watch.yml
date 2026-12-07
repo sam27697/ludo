@@ -1,0 +1,38 @@
+name: copy-watch
+
+# Weekly search of public code for copies of this repository: the canary in
+# NOTICE and LICENSE, plus the private fingerprint queries kept in the
+# COPY_WATCH_TERMS secret. A new match opens one issue labelled copy-watch.
+# tool/copy_watch/copy_watch.py has the details; docs/OWNERSHIP.md the why.
+#
+# Code search needs a token that can search all of GitHub. COPY_WATCH_TOKEN,
+# a fine-grained token with public read access only, is used when set; the
+# workflow token is the fallback.
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: copy-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: search public code
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          COPY_WATCH_TOKEN: ${{ secrets.COPY_WATCH_TOKEN }}
+          COPY_WATCH_TERMS: ${{ secrets.COPY_WATCH_TERMS }}
+        run: python3 tool/copy_watch/copy_watch.py
