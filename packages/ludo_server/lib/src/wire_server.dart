@@ -34,6 +34,7 @@ import 'rate_limit.dart';
 import 'registry.dart';
 import 'room.dart';
 import 'snapshot.dart';
+import 'usage_preferences.dart';
 import 'verify_page.dart';
 import 'verify_scripts.dart';
 import 'verify_store.dart';
@@ -92,6 +93,12 @@ const String _assetLinksPath = '/.well-known/assetlinks.json';
 /// Matched before the WebSocket upgrade like [_healthPath]; no trailing-slash
 /// form.
 const String _appFloorPath = '/app-floor';
+
+/// The robots exclusion file and the W3C TDMRep file
+/// (`lib/src/usage_preferences.dart`). Exact, case-sensitive, matched before
+/// the WebSocket upgrade like [_healthPath].
+const String _robotsPath = '/robots.txt';
+const String _tdmRepPath = '/.well-known/tdmrep.json';
 
 /// Section 36.4 and 36.5: the sign-in routes and the deletion page.
 const String _authConfigPath = '/auth/config';
@@ -324,6 +331,13 @@ class WireServer {
       if (path == _appFloorPath) {
         return _handleAppFloor(request);
       }
+      if (path == _robotsPath) {
+        return _handleStaticText(
+            request, robotsTxt, 'text/plain; charset=utf-8');
+      }
+      if (path == _tdmRepPath) {
+        return _handleStaticText(request, tdmRepJson, 'application/json');
+      }
       if (path == _authConfigPath) {
         return _handleAuthConfig(request);
       }
@@ -360,7 +374,13 @@ class WireServer {
       return upgrade(request);
     };
 
-    _httpServer = await shelf_io.serve(handler, address, port);
+    _httpServer = await shelf_io.serve(
+      const shelf.Pipeline()
+          .addMiddleware(addUsagePreferences())
+          .addHandler(handler),
+      address,
+      port,
+    );
     _housekeeping = Timer.periodic(housekeepingInterval, (_) {
       _runHousekeeping();
     });
@@ -1094,6 +1114,31 @@ class WireServer {
         );
       case 'HEAD':
         return shelf.Response.ok('', headers: headers);
+      default:
+        return shelf.Response(405, headers: const <String, String>{
+          'allow': 'GET, HEAD',
+        });
+    }
+  }
+
+  /// `GET` and `HEAD` of a fixed document built at load time: `robots.txt`
+  /// and `tdmrep.json`. Cacheable for a day; any other method is a `405`
+  /// naming `GET` and `HEAD`.
+  shelf.Response _handleStaticText(
+    shelf.Request request,
+    String body,
+    String contentType,
+  ) {
+    switch (request.method) {
+      case 'GET':
+      case 'HEAD':
+        return shelf.Response.ok(
+          request.method == 'HEAD' ? '' : body,
+          headers: <String, String>{
+            'content-type': contentType,
+            'cache-control': 'public, max-age=86400',
+          },
+        );
       default:
         return shelf.Response(405, headers: const <String, String>{
           'allow': 'GET, HEAD',
