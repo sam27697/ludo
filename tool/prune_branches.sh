@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Delete every branch on origin except main and the archive ref, and only
+# Delete every branch on origin except main, and only
 # after proving that nothing is lost by deleting it.
 #
 # Why this exists. On 2026-09-21 this repository carried 122 branches besides
 # main, almost all of them finished work whose branch outlived its squashed
 # pull request. docs/BRANCH_ARCHIVE.md records what they were. The tips of all
-# of them are parents of one commit, on the branch named below, so every
+# of them are parents of one commit, held by the tag named below, so every
 # commit stays reachable whatever happens to the branches themselves.
 #
 # Why it is a script and not a command someone types. `git push origin --delete`
@@ -22,18 +22,21 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-ARCHIVE_REF="archive/workshop-2026-09-21"
-KEEP=("main" "$ARCHIVE_REF")
+# A signed tag whose commit has every deleted branch tip as a parent.
+# docs/BRANCH_ARCHIVE.md says how it is made. Point this at a newer anchor
+# tag before the next clear-out.
+ARCHIVE_REF="branch-archive-2026-12-07"
+KEEP=("main")
 APPLY=0
 [ "${1:-}" = "--yes" ] && APPLY=1
 
 git fetch origin --prune --quiet
+git fetch origin --quiet tag "$ARCHIVE_REF" 2>/dev/null || true
 
-archive="$(git rev-parse -q --verify "refs/remotes/origin/$ARCHIVE_REF" || true)"
+archive="$(git rev-parse -q --verify "refs/tags/$ARCHIVE_REF^{commit}" || true)"
 if [ -z "$archive" ]; then
-  echo "origin/$ARCHIVE_REF is gone. It is the only thing anchoring the deleted" >&2
-  echo "branches' commits, so this script will not delete anything without it." >&2
-  echo "If it was turned into a tag, point ARCHIVE_REF at that tag instead." >&2
+  echo "tag $ARCHIVE_REF is not on origin. It is the only thing anchoring the" >&2
+  echo "deleted branches' commits, so this script will not delete anything without it." >&2
   exit 1
 fi
 main="$(git rev-parse -q --verify refs/remotes/origin/main)"
