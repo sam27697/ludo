@@ -539,8 +539,15 @@ jobs:
   # `verify` or `client`, for the same reason those two are already split:
   # when this goes red it must be unambiguous that it is the authorship gate
   # and not the Dart harness or the Android client that broke.
+  # Dependabot version updates (.github/dependabot.yml) are authored by
+  # dependabot[bot], which the identity rule rejects. Skip the gate only when
+  # both the pull request author and the actor of this run are Dependabot,
+  # so a person pushing onto a Dependabot branch is still scanned.
   authorship:
-    if: github.event_name == 'pull_request'
+    if: >-
+      github.event_name == 'pull_request' &&
+      !(github.event.pull_request.user.login == 'dependabot[bot]' &&
+        github.actor == 'dependabot[bot]')
     runs-on: ubuntu-latest
     steps:
       # fetch-depth: 0 -- git merge-base below needs the commit graph back
