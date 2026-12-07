@@ -10,12 +10,12 @@ dependencies:
     path: ../ludo_engine
   fair_dice:
     path: ../fair_dice
-  shelf: ^1.4.0
+  shelf: ^1.4.3
   shelf_web_socket: ^3.0.0
   web_socket_channel: ^3.0.0
-  crypto: ^3.0.0
+  crypto: ^3.0.8
   meta: ^1.15.0
   pointycastle: ^3.9.1
 
 dev_dependencies:
-  test: ^1.25.0
+  test: ^1.33.0
