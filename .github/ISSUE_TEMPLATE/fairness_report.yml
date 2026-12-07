@@ -1,0 +1,28 @@
+name: Fairness report
+description: A game looked unfair, or verification did not match. For an exploitable flaw, use private reporting instead.
+labels: ["fairness"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Fairness reports are welcome. If what you found could let someone
+        predict or control dice in a live game, report it privately through
+        the Security tab instead of here.
+  - type: input
+    id: game
+    attributes:
+      label: Game id
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: What you observed
+      description: The rolls or moves, and why they look wrong.
+    validations:
+      required: true
+  - type: textarea
+    id: verify
+    attributes:
+      label: Verification result
+      description: What you ran (see docs/VERIFY.md) and its output.

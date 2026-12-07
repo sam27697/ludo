@@ -1,0 +1,27 @@
+name: Accessibility barrier
+description: Something you could not see, hear, reach or operate.
+labels: ["accessibility"]
+body:
+  - type: input
+    id: screen
+    attributes:
+      label: Screen or step
+    validations:
+      required: true
+  - type: input
+    id: at
+    attributes:
+      label: Assistive technology and version
+      placeholder: TalkBack 15, large font, Switch Access...
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Android version and device
+  - type: textarea
+    id: barrier
+    attributes:
+      label: What you could not do
+    validations:
+      required: true
