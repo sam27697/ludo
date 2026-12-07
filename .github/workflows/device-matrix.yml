@@ -28,6 +28,9 @@ on:
     paths:
       - ".github/workflows/device-matrix.yml"
 
+permissions:
+  contents: read
+
 jobs:
   device-matrix:
     name: device-matrix (api ${{ matrix.api }})
