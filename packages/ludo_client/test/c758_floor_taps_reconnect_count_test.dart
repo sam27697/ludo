@@ -52,6 +52,7 @@ import 'package:ludo_client/src/home_screen.dart';
 import 'package:ludo_client/src/lobby_screen.dart';
 import 'package:ludo_client/src/net/room_controller.dart';
 import 'package:ludo_client/src/net/transport.dart';
+import 'package:ludo_client/src/session_memory.dart' show SeatRecord;
 import 'package:ludo_client/src/theme.dart' show buildAppTheme;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -507,7 +508,7 @@ void _usesHomeBelowFloor() {
       final AppLocalizations loc = _loc(tester);
       final Map<Key, String> labelOf = <Key, String>{
         createRoomButtonKey: loc.homeCreateRoomButton,
-        joinGameButtonKey: loc.homeJoinRoomButton,
+        joinGameButtonKey: loc.homeJoinGameButton,
       };
       for (final Key key in <Key>[
         createRoomButtonKey,
@@ -739,79 +740,84 @@ void _alreadyInRoomTests() {
       );
     });
 
-    testWidgets('c758 lobby $lang: a create refused with ALREADY_IN_ROOM '
-        'shows the wording and offers no Retry; RATE_LIMITED still does', (
-      tester,
-    ) async {
-      for (final (String code, bool retry) in <(String, bool)>[
-        ('ALREADY_IN_ROOM', false),
-        ('RATE_LIMITED', true),
-      ]) {
-        final String s =
-            'scenario "lobby-already-in-room": locale $lang, code $code';
-        final FakeTransport transport = FakeTransport();
-        final _Connector connector = _Connector(transport);
-        final RoomController controller = RoomController(
-          serverUrl: Uri.parse(_testUrl),
-          connect: connector.call,
-        );
-        await tester.pumpWidget(
-          _harness(
-            LobbyScreen(
-              controller: controller,
-              action: LobbyAction.create,
-              playerName: 'Sam',
-              players: 4,
+    for (final (String code, bool retry) in <(String, bool)>[
+      ('ALREADY_IN_ROOM', false),
+      ('RATE_LIMITED', true),
+    ]) {
+      testWidgets(
+        'c758 lobby $lang: a resume refused with $code '
+        '${retry ? 'still offers Retry (control)' : 'shows the wording and offers no Retry'}',
+        (tester) async {
+          final String s =
+              'scenario "lobby-already-in-room": locale $lang, code $code';
+          final FakeTransport transport = FakeTransport();
+          final _Connector connector = _Connector(transport);
+          final RoomController controller = RoomController(
+            serverUrl: Uri.parse(_testUrl),
+            connect: connector.call,
+          );
+          await tester.pumpWidget(
+            _harness(
+              LobbyScreen(
+                controller: controller,
+                action: LobbyAction.resume,
+                playerName: 'Sam',
+                resume: const SeatRecord(
+                  code: _kCode,
+                  seat: 1,
+                  seatToken: _kToken,
+                ),
+              ),
+              Locale(lang),
             ),
-            Locale(lang),
-          ),
-        );
-        await tester.pump();
-        await tester.pump();
-        expect(
-          transport.sentRaw,
-          isNotEmpty,
-          reason: '$s: fixture: create_room must have been sent',
-        );
-        transport.pushText(
-          _frame(
-            type: 'error',
-            re: _idOf(transport.sentRaw.last),
-            data: <String, Object?>{'code': code, 'message': ''},
-          ),
-        );
-        await tester.pump();
-        await tester.pump();
-        final AppLocalizations loc = AppLocalizations.of(
-          tester.element(find.byType(LobbyScreen)),
-        );
-        expect(controller.errorCode, code, reason: '$s: fixture');
-        expect(
-          find.byKey(const Key('lobby-error')),
-          findsOneWidget,
-          reason: '$s: expected the error body',
-        );
-        if (code == 'ALREADY_IN_ROOM') {
-          expect(
-            find.text(loc.homeAlreadyInGame),
-            findsWidgets,
-            reason: '$s: the card must read "${loc.homeAlreadyInGame}"',
           );
+          await tester.pump();
+          await tester.pump();
           expect(
-            find.text(loc.lobbyErrorGeneric),
-            findsNothing,
-            reason: '$s: the card must not read the generic line',
+            transport.sentRaw,
+            isNotEmpty,
+            reason: '$s: fixture: the resume request must have been sent',
           );
-        }
-        expect(
-          find.byKey(const Key('lobby-retry-button')),
-          retry ? findsOneWidget : findsNothing,
-          reason: '$s: Retry must be ${retry ? 'offered' : 'absent'}',
-        );
-        await tester.pumpWidget(const SizedBox.shrink());
-        controller.dispose();
-      }
-    });
+          transport.pushText(
+            _frame(
+              type: 'error',
+              re: _idOf(transport.sentRaw.last),
+              data: <String, Object?>{'code': code, 'message': ''},
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          final AppLocalizations loc = AppLocalizations.of(
+            tester.element(find.byType(LobbyScreen)),
+          );
+          expect(controller.errorCode, code, reason: '$s: fixture');
+          expect(
+            find.byKey(const Key('lobby-error')),
+            findsOneWidget,
+            reason: '$s: expected the error body',
+          );
+          if (code == 'ALREADY_IN_ROOM') {
+            expect(
+              find.text(loc.homeAlreadyInGame),
+              findsWidgets,
+              reason: '$s: the card must read "${loc.homeAlreadyInGame}"',
+            );
+            expect(
+              find.text(loc.lobbyErrorGeneric),
+              findsNothing,
+              reason: '$s: the card must not read the generic line',
+            );
+          }
+          expect(
+            find.byKey(const Key('lobby-retry-button')),
+            retry ? findsOneWidget : findsNothing,
+            reason: '$s: Retry must be ${retry ? 'offered' : 'absent'}',
+          );
+          await tester.pumpWidget(const SizedBox.shrink());
+          controller.dispose();
+        },
+      );
+    }
   }
 }
 
