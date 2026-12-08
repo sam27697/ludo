@@ -19388,21 +19388,41 @@ Future<void> _shootGameReconnectAttempt(
   final AppLocalizations loc = AppLocalizations.of(
     tester.element(find.byType(GameScreen)),
   );
-  final Finder attempt = find.byKey(const Key('game-screen-reconnect-attempt'));
+  // Order 758: the line counts the try pending or in flight, with the most
+  // tries this ladder makes. Delays 1 s, 2 s, 5 min under the 3 min budget
+  // give three tries, so the third pending one reads "3 of 3".
   expect(
-    attempt,
+    controller.reconnectTryNumber,
+    3,
+    reason: '$scenario: fixture is broken, expected try 3 pending',
+  );
+  expect(
+    controller.reconnectTryTotal,
+    3,
+    reason: '$scenario: fixture is broken, expected a ladder of 3 tries',
+  );
+  expect(
+    find.byKey(const Key('game-screen-reconnect-attempt')),
     findsOneWidget,
     reason:
         '$scenario: expected game-screen-reconnect-attempt on screen '
         '(${_viewText(tester)})',
   );
+  final Finder attempt = find.byKey(
+    const ValueKey<String>('reconnect-try-line'),
+  );
+  expect(
+    attempt,
+    findsOneWidget,
+    reason: '$scenario: expected reconnect-try-line on screen',
+  );
   expect(
     tester.widget<Text>(attempt).data,
-    loc.lobbyReconnectAttempt(3),
+    loc.reconnectAttemptOf(3, 3),
     reason:
         '$scenario: the line must read this tree\'s own '
-        'AppLocalizations.lobbyReconnectAttempt(3) '
-        '("${loc.lobbyReconnectAttempt(3)}")',
+        'AppLocalizations.reconnectAttemptOf(3, 3) '
+        '("${loc.reconnectAttemptOf(3, 3)}")',
   );
   expect(
     find.byKey(const Key('game-screen-reconnecting')),
@@ -19414,10 +19434,12 @@ Future<void> _shootGameReconnectAttempt(
 
   expect(
     tester.widget<Text>(attempt).data,
-    loc.lobbyReconnectAttempt(3),
-    reason: '$scenario: the attempt line must still read 3 after the settle',
+    loc.reconnectAttemptOf(3, 3),
+    reason:
+        '$scenario: the attempt line must still read 3 of 3 after the settle',
   );
   expect(controller.autoReconnectAttempt, 3);
+  expect(controller.reconnectTryNumber, 3);
 }
 
 /// 105: the game header after one tap on game-sound-toggle.
