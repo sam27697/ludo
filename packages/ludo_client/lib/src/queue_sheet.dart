@@ -258,6 +258,18 @@ class _QueueSheetState extends State<QueueSheet>
               ),
             ],
           ),
+          if (controller.reconnectTryNumber > 0) ...<Widget>[
+            const SizedBox(height: kSpace1),
+            Text(
+              loc.reconnectAttemptOf(
+                controller.reconnectTryNumber,
+                controller.reconnectTryTotal,
+              ),
+              key: const ValueKey<String>('reconnect-try-line'),
+              textAlign: TextAlign.center,
+              style: textTheme.bodySmall?.copyWith(color: LudoColors.inkMuted),
+            ),
+          ],
         ],
         const SizedBox(height: kSpace5),
         HomeGoldFrame(

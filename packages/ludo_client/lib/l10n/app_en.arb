@@ -1851,6 +1851,8 @@
   },
   "lobbyReconnectAttempt": "Attempt {n}",
   "@lobbyReconnectAttempt": {"description": "Small line under Reconnecting on the game screen: which automatic reconnect attempt is running.", "placeholders": {"n": {"type": "int"}}},
+  "reconnectAttemptOf": "Attempt {n} of {total}",
+  "@reconnectAttemptOf": {"description": "Small line under Reconnecting: which automatic reconnect try is running and how many there will be at most.", "placeholders": {"n": {"type": "int"}, "total": {"type": "int"}}},
   "homeAlreadyInGame": "You are already in a game",
   "@homeAlreadyInGame": {"description": "Home notice when the server says this phone still holds a seat in a live room and no stored seat names it."}
 }

@@ -30,6 +30,7 @@ import 'join_sheet.dart';
 import 'room_code.dart';
 import 'room_route.dart';
 import 'server_config.dart';
+import 'refused_shake.dart';
 import 'session_memory.dart';
 import 'sound_toggle.dart';
 import 'theme.dart';
@@ -112,6 +113,13 @@ class _HomeScreenState extends State<HomeScreen>
   // tap's shake.
   final FocusNode _nameFocusNode = FocusNode();
   late final AnimationController _nameShake;
+
+  // Refused-tap motion counters (X255): each bump plays one shake or pulse.
+  final RefusedMotionTrigger _floorShakeRejoin = RefusedMotionTrigger();
+  final RefusedMotionTrigger _floorShakeCreate = RefusedMotionTrigger();
+  final RefusedMotionTrigger _floorShakeJoin = RefusedMotionTrigger();
+  final RefusedMotionTrigger _floorBannerPulse = RefusedMotionTrigger();
+  final RefusedMotionTrigger _googleShake = RefusedMotionTrigger();
   bool _nameRequired = false;
   // C-701: a tapped room link that arrived with no name. Joined as soon as a
   // name is submitted from the keyboard.
@@ -432,6 +440,41 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
+  /// X255: a tap on a control that is off below the update floor. The cue
+  /// plays, the control shakes and the banner that says why pulses. Nothing
+  /// opens and nothing is sent.
+  void _refuseBelowFloor(String which) {
+    FeedbackScope.of(context).play(FeedbackCue.invalidTap);
+    switch (which) {
+      case 'rejoin':
+        _floorShakeRejoin.fire();
+      case 'create':
+        _floorShakeCreate.fire();
+      case 'join':
+        _floorShakeJoin.fire();
+    }
+    _floorBannerPulse.fire();
+  }
+
+  /// Wraps a control that is off below the floor: it keeps its dimmed look
+  /// and its disabled semantics but receives the tap.
+  Widget _floorRefusing({
+    required String which,
+    required RefusedMotionTrigger trigger,
+    required Widget child,
+  }) {
+    return RefusedMotion(
+      key: ValueKey<String>('home-floor-shake-$which'),
+      trigger: trigger,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: () => _refuseBelowFloor(which),
+        child: child,
+      ),
+    );
+  }
+
   void _onNameEdited() {
     final String text = _nameController.text;
     if (text == _lastNameText) {
@@ -683,6 +726,11 @@ class _HomeScreenState extends State<HomeScreen>
     }
     _nameController.dispose();
     _nameFocusNode.dispose();
+    _floorShakeRejoin.dispose();
+    _floorShakeCreate.dispose();
+    _floorShakeJoin.dispose();
+    _floorBannerPulse.dispose();
+    _googleShake.dispose();
     _nameShake.dispose();
     _enter.dispose();
     _pendingLinkUri = null;
@@ -1929,9 +1977,34 @@ class _HomeScreenState extends State<HomeScreen>
     // A control that is off (section 40: below the update floor) is dimmed as
     // a whole, frame included, so it reads as unavailable by more than its
     // colour: the banner above it says why.
-    return _dimmedWhenOff(
+    final Widget dimmed = _dimmedWhenOff(
       off: onPressed == null,
       child: HomeGoldFrame(strong: primary, child: button),
+    );
+    final String? which = key == const Key('create-room-button')
+        ? 'create'
+        : key == const Key('join-game-button')
+        ? 'join'
+        : null;
+    if (onPressed != null || which == null) {
+      return dimmed;
+    }
+    return _floorRefusing(
+      which: which,
+      trigger: which == 'create' ? _floorShakeCreate : _floorShakeJoin,
+      child: dimmed,
+    );
+  }
+
+  Widget _rejoinControl({required bool gated, required Widget child}) {
+    final Widget dimmed = _dimmedWhenOff(off: gated, child: child);
+    if (!gated) {
+      return dimmed;
+    }
+    return _floorRefusing(
+      which: 'rejoin',
+      trigger: _floorShakeRejoin,
+      child: dimmed,
     );
   }
 
@@ -1952,7 +2025,7 @@ class _HomeScreenState extends State<HomeScreen>
   /// or a server that does not offer sign-in says so in the home notice.
   Future<void> _onGoogleSignIn() async {
     if (_accountBusy) {
-      FeedbackScope.of(context).play(FeedbackCue.invalidTap);
+      _refuseGoogle();
       return;
     }
     FeedbackScope.of(context).play(FeedbackCue.tap);
@@ -1982,8 +2055,14 @@ class _HomeScreenState extends State<HomeScreen>
     });
     if (outcome == AccountOutcome.failed ||
         outcome == AccountOutcome.unavailable) {
-      FeedbackScope.of(context).play(FeedbackCue.invalidTap);
+      _refuseGoogle();
     }
+  }
+
+  /// The sign-in control refused: cue and a shake of the control.
+  void _refuseGoogle() {
+    FeedbackScope.of(context).play(FeedbackCue.invalidTap);
+    _googleShake.fire();
   }
 
   Future<void> _onAccountChip() async {
@@ -2032,20 +2111,29 @@ class _HomeScreenState extends State<HomeScreen>
       label: loc.accountSignInButton,
       excludeSemantics: true,
       onTap: _accountBusy ? null : _onGoogleSignIn,
-      child: HomeGoldFrame(
-        radius: kHomeRadiusPill,
-        child: IconButton(
-          key: const Key('home-google-sign-in'),
-          onPressed: _accountBusy ? null : _onGoogleSignIn,
-          style: homeGoldIconStyle(),
-          tooltip: loc.accountSignInButton,
-          icon: _accountBusy
-              ? const SizedBox(
-                  width: kSpace5,
-                  height: kSpace5,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const GoogleMark(size: 22),
+      child: RefusedMotion(
+        key: const ValueKey<String>('home-google-shake'),
+        trigger: _googleShake,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: _accountBusy ? _onGoogleSignIn : null,
+          child: HomeGoldFrame(
+            radius: kHomeRadiusPill,
+            child: IconButton(
+              key: const Key('home-google-sign-in'),
+              onPressed: _accountBusy ? null : _onGoogleSignIn,
+              style: homeGoldIconStyle(),
+              tooltip: loc.accountSignInButton,
+              icon: _accountBusy
+                  ? const SizedBox(
+                      width: kSpace5,
+                      height: kSpace5,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const GoogleMark(size: 22),
+            ),
+          ),
         ),
       ),
     );
@@ -2236,14 +2324,19 @@ class _HomeScreenState extends State<HomeScreen>
   /// folds away again, so the wordmark below moves rather than jumps.
   Widget _updateBannerSlot(AppLocalizations loc, bool gated, bool compact) {
     final Widget content = gated
-        ? Padding(
-            padding: EdgeInsets.only(bottom: compact ? kSpace3 : kSpace4),
-            child: _HomeUpdateBanner(
-              key: const Key('home-update-banner'),
-              title: loc.homeUpdateBannerTitle,
-              body: loc.homeUpdateBannerBody,
-              buttonLabel: loc.updateRequiredStoreButton,
-              onUpdate: _openUpdateStore,
+        ? RefusedMotion(
+            key: const ValueKey<String>('home-floor-banner-pulse'),
+            trigger: _floorBannerPulse,
+            pulse: true,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: compact ? kSpace3 : kSpace4),
+              child: _HomeUpdateBanner(
+                key: const Key('home-update-banner'),
+                title: loc.homeUpdateBannerTitle,
+                body: loc.homeUpdateBannerBody,
+                buttonLabel: loc.updateRequiredStoreButton,
+                onUpdate: _openUpdateStore,
+              ),
             ),
           )
         : const SizedBox(width: double.infinity);
@@ -2598,8 +2691,8 @@ class _HomeScreenState extends State<HomeScreen>
                                         ),
                                       ],
                                       if (seatRecord != null) ...[
-                                        _dimmedWhenOff(
-                                          off: gated,
+                                        _rejoinControl(
+                                          gated: gated,
                                           child: ElevatedButton.icon(
                                             key: const Key(
                                               'home-rejoin-button',

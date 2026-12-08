@@ -429,6 +429,43 @@ class RoomController extends ChangeNotifier {
   /// Zero when no sequence is running. The reconnecting state shows it.
   int get autoReconnectAttempt => _sequenceRunning ? _nextDelayIndex : 0;
 
+  /// True when the running sequence began with an immediate try (app resume).
+  bool _sequenceImmediate = false;
+
+  /// The 1-based number of the automatic try in flight, or of the try the
+  /// pending timer will run. Zero when no sequence is running. The first try
+  /// of a sequence is 1 on both the immediate and the delayed path.
+  int get reconnectTryNumber {
+    if (!_sequenceRunning) {
+      return 0;
+    }
+    return _nextDelayIndex + (_sequenceImmediate ? 1 : 0);
+  }
+
+  /// The most automatic tries the running sequence will make: the delays the
+  /// ladder schedules (every listed delay, then the last step repeated while
+  /// the scheduled sum stays within the budget), plus one for an immediate
+  /// first try. Zero when no sequence is running.
+  int get reconnectTryTotal {
+    if (!_sequenceRunning) {
+      return 0;
+    }
+    int count = autoReconnectDelays.length;
+    if (autoReconnectDelays.isNotEmpty &&
+        autoReconnectDelays.last > Duration.zero) {
+      Duration scheduled = Duration.zero;
+      for (final Duration d in autoReconnectDelays) {
+        scheduled += d;
+      }
+      final Duration step = autoReconnectDelays.last;
+      while (scheduled + step <= autoReconnectBudget) {
+        scheduled += step;
+        count++;
+      }
+    }
+    return count + (_sequenceImmediate ? 1 : 0);
+  }
+
   /// The delay the next scheduled attempt would wait, or null when the
   /// ladder is spent (section 43 item 6).
   Duration? _delayForIndex(int index) {
@@ -1418,6 +1455,7 @@ class RoomController extends ChangeNotifier {
   /// `autoReconnectDelays[0]` (C5).
   void _startSequence({required bool immediate}) {
     _sequenceRunning = true;
+    _sequenceImmediate = immediate;
     _nextDelayIndex = 0;
     _sequenceScheduled = Duration.zero;
     if (immediate) {
