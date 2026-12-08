@@ -6470,16 +6470,20 @@ class _GameScreenState extends State<GameScreen> {
                     text: loc.lobbyReconnecting,
                     textKey: const Key('game-screen-reconnecting'),
                   ),
-                  if (controller.autoReconnectAttempt > 0) ...[
+                  if (controller.reconnectTryNumber > 0) ...[
                     const SizedBox(height: kSpace1),
-                    Text(
-                      loc.lobbyReconnectAttempt(
-                        controller.autoReconnectAttempt,
-                      ),
+                    KeyedSubtree(
                       key: const Key('game-screen-reconnect-attempt'),
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: LudoColors.inkMuted),
+                      child: Text(
+                        loc.reconnectAttemptOf(
+                          controller.reconnectTryNumber,
+                          controller.reconnectTryTotal,
+                        ),
+                        key: const ValueKey<String>('reconnect-try-line'),
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: LudoColors.inkMuted),
+                      ),
                     ),
                   ],
                   const SizedBox(height: kSpace4),

@@ -390,5 +390,6 @@
   "typedChatMutedNow": "الكتابة موقفة عندك هلق.",
   "typedChatReportName": "بلّغ عن {name}",
   "lobbyReconnectAttempt": "المحاولة {n}",
+  "reconnectAttemptOf": "المحاولة {n} من {total}",
   "homeAlreadyInGame": "إنت أصلاً بلعبة"
 }

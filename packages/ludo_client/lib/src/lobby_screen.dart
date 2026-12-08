@@ -64,6 +64,7 @@ const Set<String> _unretryableLobbyErrorCodes = <String>{
   'KNOCK_REFUSED',
   'KICKED',
   'CODE_BANNED',
+  'ALREADY_IN_ROOM',
 };
 
 /// C-536 D1: the label each seat in [seats] is drawn and spoken with,
@@ -143,6 +144,8 @@ String lobbyErrorMessage(AppLocalizations loc, String? code) {
       return loc.lobbyErrorCodeBanned;
     case 'TOO_MANY_KNOCKS':
       return loc.lobbyErrorTooManyKnocks;
+    case 'ALREADY_IN_ROOM':
+      return loc.homeAlreadyInGame;
     case 'transport':
       return loc.lobbyErrorTransport;
     default:
@@ -1332,6 +1335,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
               text: loc.lobbyReconnecting,
               textKey: const Key('lobby-reconnecting'),
             ),
+            ..._reconnectTryLine(controller),
             const SizedBox(height: kSpace4),
           ],
           ElevatedButton(
@@ -1458,13 +1462,14 @@ class _LobbyScreenState extends State<LobbyScreen> {
                       ?.copyWith(color: LudoColors.ink),
                 ),
                 const SizedBox(height: kSpace4),
-                if (isRetrying)
+                if (isRetrying) ...[
                   WaitingLine(
                     key: const Key('lobby-waiting-line'),
                     text: loc.lobbyReconnecting,
                     textKey: const Key('lobby-reconnecting'),
-                  )
-                else
+                  ),
+                  ..._reconnectTryLine(controller),
+                ] else
                   ElevatedButton(
                     key: const Key('lobby-reconnect-button'),
                     onPressed: controller.reconnect,
@@ -1476,6 +1481,26 @@ class _LobbyScreenState extends State<LobbyScreen> {
         ),
       ),
     );
+  }
+
+  /// The small "Attempt n of total" line under Reconnecting, present only
+  /// while an automatic sequence is running.
+  List<Widget> _reconnectTryLine(RoomController controller) {
+    final int n = controller.reconnectTryNumber;
+    if (n <= 0) {
+      return const <Widget>[];
+    }
+    final AppLocalizations loc = AppLocalizations.of(context);
+    return <Widget>[
+      const SizedBox(height: kSpace1),
+      Text(
+        loc.reconnectAttemptOf(n, controller.reconnectTryTotal),
+        key: const ValueKey<String>('reconnect-try-line'),
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.bodySmall
+            ?.copyWith(color: LudoColors.inkMuted),
+      ),
+    ];
   }
 
   Widget _connectedBody(AppLocalizations loc, RoomController controller) {
