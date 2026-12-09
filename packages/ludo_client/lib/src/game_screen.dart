@@ -2943,6 +2943,7 @@ class _GameScreenState extends State<GameScreen> {
             name: names[s.seat]!,
             text: line,
             serial: entry.serial,
+            emoji: entry.text == null ? quickChatEmoji(entry.id) : null,
           );
         }
       }
@@ -6370,6 +6371,7 @@ class _GameScreenState extends State<GameScreen> {
                               label: loc.chatSaid(line.name, line.text),
                               serial: line.serial,
                               maxWidth: maxWidth,
+                              emoji: line.emoji,
                             ),
                     ),
                   );

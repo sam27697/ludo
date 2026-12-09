@@ -40,12 +40,16 @@ class EndCardChatLine {
     required this.name,
     required this.text,
     required this.serial,
+    this.emoji,
   });
 
   final int seat;
   final String name;
   final String text;
   final int serial;
+
+  /// The preset's emoji, or null for a typed line.
+  final String? emoji;
 }
 
 /// Where the tail stands along the body's edge.
@@ -185,10 +189,14 @@ class SpeechChip extends StatelessWidget {
     required this.line,
     required this.onTap,
     this.compact = false,
+    this.emoji,
   });
 
   final String line;
   final VoidCallback onTap;
+
+  /// Painted before the line, outside semantics. Null paints none.
+  final String? emoji;
 
   /// Start and end padding [kSpace2] instead of [kSpace3], nothing else.
   /// Only the end card's reply row sets it, when that buys one row. C-498 D2.
@@ -206,23 +214,33 @@ class SpeechChip extends StatelessWidget {
     BuildContext context,
     String line, {
     bool compact = false,
+    String? emoji,
   }) {
     final TextStyle style = DefaultTextStyle.of(context).style
         .merge(_lineStyle(context));
-    final TextPainter painter = TextPainter(
-      text: TextSpan(text: line, style: style),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      locale: Localizations.maybeLocaleOf(context),
-    )..layout();
-    final double width = painter.width;
-    painter.dispose();
+    double measure(String text) {
+      final TextPainter painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        locale: Localizations.maybeLocaleOf(context),
+      )..layout();
+      final double width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    double width = measure(line);
+    if (emoji != null) {
+      width += measure(emoji) + measure(' ');
+    }
     return width + 2 * _side(compact);
   }
 
   @override
   Widget build(BuildContext context) {
     final TextStyle? style = _lineStyle(context);
+    final String? mark = emoji;
     return Semantics(
       button: true,
       container: true,
@@ -254,7 +272,24 @@ class SpeechChip extends StatelessWidget {
                   alignment: AlignmentDirectional.centerStart,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: kSpace3),
-                    child: Text(line, style: style),
+                    child: mark == null
+                        ? Text(line, style: style)
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              ExcludeSemantics(
+                                child: RichText(
+                                  text: TextSpan(
+                                    text: '$mark ',
+                                    style: DefaultTextStyle.of(context).style
+                                        .merge(style),
+                                  ),
+                                  textScaler: MediaQuery.textScalerOf(context),
+                                ),
+                              ),
+                              Flexible(child: Text(line, style: style)),
+                            ],
+                          ),
                   ),
                 ),
               ),
@@ -282,6 +317,7 @@ class EndCardChatBubble extends StatefulWidget {
     required this.label,
     required this.serial,
     required this.maxWidth,
+    this.emoji,
   }) : super(key: Key('end-card-chat-$seat'));
 
   final int seat;
@@ -292,6 +328,9 @@ class EndCardChatBubble extends StatefulWidget {
   final String label;
   final int serial;
   final double maxWidth;
+
+  /// The preset's emoji, painted before the line and left out of [label].
+  final String? emoji;
 
   @override
   State<EndCardChatBubble> createState() => _EndCardChatBubbleState();
@@ -340,10 +379,15 @@ class _EndCardChatBubbleState extends State<EndCardChatBubble>
     final TextStyle lineStyle = ambient.merge(
       base?.copyWith(fontWeight: FontWeight.w500),
     );
+    final String? mark = widget.emoji;
+    final List<InlineSpan> lineSpans = <InlineSpan>[
+      if (mark != null) TextSpan(text: '$mark ', style: lineStyle),
+      TextSpan(text: widget.text, style: lineStyle),
+    ];
     final TextSpan withName = TextSpan(
       children: <InlineSpan>[
         TextSpan(text: '${widget.name}: ', style: nameStyle),
-        TextSpan(text: widget.text, style: lineStyle),
+        ...lineSpans,
       ],
     );
     // The name goes before the line is cut. Measured from the real text at
@@ -392,9 +436,7 @@ class _EndCardChatBubbleState extends State<EndCardChatBubble>
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 child: Text.rich(
-                  showName
-                      ? withName
-                      : TextSpan(text: widget.text, style: lineStyle),
+                  showName ? withName : TextSpan(children: lineSpans),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,

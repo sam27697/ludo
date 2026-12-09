@@ -627,12 +627,18 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
       for (final String id in widget.quickReplies)
         if (quickChatLine(loc, id) case final String line) (id, line),
     ];
+    String? emojiOf((String, String) chip) => quickChatEmoji(chip.$1);
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         double row(bool compact, double gap) {
           double sum = gap * (chips.length - 1);
           for (final (String, String) chip in chips) {
-            sum += SpeechChip.naturalWidth(context, chip.$2, compact: compact);
+            sum += SpeechChip.naturalWidth(
+              context,
+              chip.$2,
+              compact: compact,
+              emoji: emojiOf(chip),
+            );
           }
           return sum;
         }
@@ -652,6 +658,7 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
                 child: _ReplyChip(
                   id: chip.$1,
                   line: chip.$2,
+                  emoji: emojiOf(chip),
                   compact: compact,
                   dimmed:
                       widget.quickReplyCooling || widget.onQuickReply == null,
@@ -2097,11 +2104,13 @@ class _ReplyChip extends StatefulWidget {
     required this.compact,
     required this.dimmed,
     required this.onSend,
+    this.emoji,
     this.resting = false,
   }) : super(key: Key('end-card-reply-$id'));
 
   final String id;
   final String line;
+  final String? emoji;
 
   /// The tighter chip of C-498 D2.
   final bool compact;
@@ -2192,6 +2201,7 @@ class _ReplyChipState extends State<_ReplyChip>
                 opacity: widget.dimmed ? 0.38 : 1,
                 child: SpeechChip(
                   line: widget.line,
+                  emoji: widget.emoji,
                   onTap: _tap,
                   compact: widget.compact,
                 ),
