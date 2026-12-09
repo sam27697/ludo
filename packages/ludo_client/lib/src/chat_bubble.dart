@@ -230,9 +230,11 @@ class SpeechChip extends StatelessWidget {
       return width;
     }
 
+    // The chip paints the emoji and its space as one paragraph, then the
+    // line as another; measure the same two paragraphs.
     double width = measure(line);
     if (emoji != null) {
-      width += measure(emoji) + measure(' ');
+      width += measure('$emoji ');
     }
     return width + 2 * _side(compact);
   }
