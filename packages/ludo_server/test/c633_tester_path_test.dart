@@ -499,8 +499,8 @@ void main() {
       for (final String f in <String>[
         'room_en.html',
         'room_ar.html',
-        'home_en.html',
-        'home_ar.html',
+        'site_home_en.html',
+        'site_home_ar.html',
         'notfound_cut_en.html',
         'notfound_cut_ar.html',
         'notfound_plain_en.html',
@@ -518,9 +518,12 @@ void main() {
           buildRoomLandingPageHtml(_code, language: 'en', closedTest: false),
       'room_ar.html': () =>
           buildRoomLandingPageHtml(_code, language: 'ar', closedTest: false),
-      'home_en.html': () =>
+      // 2026-12-09: the public home page is the information page of
+      // site_pages.dart, pinned by site_home_*.html. home_*.html stay as the
+      // a828fb5 layout the closed-test home page keeps (D4d, D5).
+      'site_home_en.html': () =>
           buildHomePageHtml(language: 'en', closedTest: false),
-      'home_ar.html': () =>
+      'site_home_ar.html': () =>
           buildHomePageHtml(language: 'ar', closedTest: false),
       'notfound_cut_en.html': () => buildLinkNotFoundHtml(
           cutInvite: true, language: 'en', closedTest: false),
@@ -543,8 +546,8 @@ void main() {
     test('D3 closedTest: false with no language equals the English golden',
         () async {
       const String name = 'D3 closedTest false default language';
-      expect(
-          buildHomePageHtml(closedTest: false), await _golden('home_en.html'),
+      expect(buildHomePageHtml(closedTest: false),
+          await _golden('site_home_en.html'),
           reason: _repro(name));
       expect(buildRoomLandingPageHtml(_code, closedTest: false),
           await _golden('room_en.html'),

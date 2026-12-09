@@ -33,6 +33,7 @@ import 'privacy_page.dart';
 import 'rate_limit.dart';
 import 'registry.dart';
 import 'room.dart';
+import 'site_pages.dart';
 import 'snapshot.dart';
 import 'usage_preferences.dart';
 import 'verify_page.dart';
@@ -99,6 +100,12 @@ const String _appFloorPath = '/app-floor';
 /// the WebSocket upgrade like [_healthPath].
 const String _robotsPath = '/robots.txt';
 const String _tdmRepPath = '/.well-known/tdmrep.json';
+
+/// The public information pages beside the home page (site_pages.dart).
+const String _faqPath = '/faq';
+const String _faqPathWithSlash = '/faq/';
+const String _sitemapPath = '/sitemap.xml';
+const String _llmsPath = '/llms.txt';
 
 /// Section 36.4 and 36.5: the sign-in routes and the deletion page.
 const String _authConfigPath = '/auth/config';
@@ -323,7 +330,7 @@ class WireServer {
         return _handleHealth(request);
       }
       if (path == _privacyPath || path == _privacyPathWithSlash) {
-        return _handlePrivacy(request);
+        return _withInfoHeaders(_handlePrivacy(request));
       }
       if (path == _assetLinksPath) {
         return _handleAssetLinks(request);
@@ -337,6 +344,27 @@ class WireServer {
       }
       if (path == _tdmRepPath) {
         return _handleStaticText(request, tdmRepJson, 'application/json');
+      }
+      if (path == _sitemapPath) {
+        return _withInfoHeaders(_handleStaticText(
+            request, sitemapXml, 'application/xml; charset=utf-8'));
+      }
+      if (path == _llmsPath) {
+        return _withInfoHeaders(_handleStaticText(
+            request, llmsTxt, 'text/markdown; charset=utf-8'));
+      }
+      if (path == _faqPath || path == _faqPathWithSlash) {
+        if (request.method != 'GET' && request.method != 'HEAD') {
+          return shelf.Response(405, headers: const <String, String>{
+            'allow': 'GET, HEAD',
+          });
+        }
+        return _withInfoHeaders(_htmlPage(
+          request,
+          status: 200,
+          cacheControl: 'public, max-age=300',
+          build: (String language) => buildSiteFaqHtml(language: language),
+        ));
       }
       if (path == _authConfigPath) {
         return _handleAuthConfig(request);
@@ -1222,12 +1250,13 @@ class WireServer {
           'allow': 'GET, HEAD',
         });
       }
-      return _htmlPage(
+      final shelf.Response home = _htmlPage(
         request,
         status: 200,
         cacheControl: 'public, max-age=300',
         build: (String language) => buildHomePageHtml(language: language),
       );
+      return playClosedTest ? home : _withInfoHeaders(home);
     }
     if (!isGet && !isHead) {
       return shelf.Response(404, body: '');
@@ -1240,6 +1269,11 @@ class WireServer {
           buildLinkNotFoundHtml(cutInvite: false, language: language),
     );
   }
+
+  /// Marks [response] as a public information page: open to AI search and
+  /// training ([infoPageHeaders]), unlike every other response.
+  shelf.Response _withInfoHeaders(shelf.Response response) =>
+      response.change(headers: infoPageHeaders);
 
   /// One of the C-615 pages: [build] renders it in the language
   /// `resolveVerifyLanguage` picks from the query and `Accept-Language`, so
