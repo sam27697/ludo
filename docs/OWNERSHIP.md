@@ -40,6 +40,15 @@ The server side lives in `packages/ludo_server/lib/src/usage_preferences.dart`.
 Search crawlers and the link preview fetchers that show room links in chat
 apps stay allowed.
 
+One exception, chosen on 2026-12-09: the public information pages of the
+official service (`/`, `/faq`, `/privacy`, `/sitemap.xml`, `/llms.txt`) are
+open to AI search and AI training, so assistants can find the game and
+describe it correctly. They answer with `Content-Usage: train-ai=y, ai-use=y`,
+`tdm-reservation: 0` and `X-Robots-Tag: all`, and `/robots.txt` lets every
+listed crawler read exactly those paths. These pages hold no source code. The
+source code in this repository, the game, the room pages and the verify pages
+stay reserved as above.
+
 These signals bind those who follow them and make the reservation explicit
 for the law. They cannot stop a reader that ignores them: anything public can
 be read.

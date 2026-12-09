@@ -49,8 +49,9 @@ void main() {
     });
   }
 
-  test('robots.txt reserves AI use for every agent and blocks AI crawlers',
-      () async {
+  test(
+      'robots.txt reserves AI use and blocks AI crawlers outside the '
+      'information pages', () async {
     final HttpClientResponse response = await send('GET', '/robots.txt');
     final String text = await body(response);
     expect(response.statusCode, 200);
@@ -60,13 +61,20 @@ void main() {
       text,
       contains('User-Agent: *\nAllow: /\nContent-Usage: train-ai=n, ai-use=n'),
     );
+    final String allows =
+        infoPathPatterns.map((String p) => 'Allow: $p\n').join();
     for (final String agent in aiCrawlerUserAgents) {
-      expect(text, contains('User-Agent: $agent\nDisallow: /\n'));
+      expect(text, contains('User-Agent: $agent\n${allows}Disallow: /\n'));
     }
+    for (final String pattern in infoPathPatterns) {
+      expect(text, contains('Content-Usage: $pattern train-ai=y, ai-use=y\n'));
+    }
+    expect(text, contains('Sitemap: https://provefair.app/sitemap.xml'));
     expectPreferenceHeaders(response, '/robots.txt');
   });
 
-  test('tdmrep.json reserves TDM for the whole origin', () async {
+  test('tdmrep.json reserves TDM for every path but the information pages',
+      () async {
     final HttpClientResponse response =
         await send('GET', '/.well-known/tdmrep.json');
     final String text = await body(response);
@@ -74,6 +82,10 @@ void main() {
     expect(response.headers.contentType?.mimeType, 'application/json');
     final Object? decoded = jsonDecode(text);
     expect(decoded, <Object?>[
+      <String, Object?>{'location': '/faq', 'tdm-reservation': 0},
+      <String, Object?>{'location': '/privacy', 'tdm-reservation': 0},
+      <String, Object?>{'location': '/llms.txt', 'tdm-reservation': 0},
+      <String, Object?>{'location': '/sitemap.xml', 'tdm-reservation': 0},
       <String, Object?>{'location': '/', 'tdm-reservation': 1},
     ]);
     expectPreferenceHeaders(response, '/.well-known/tdmrep.json');
@@ -95,11 +107,57 @@ void main() {
   });
 
   test('every other HTTP response carries the preference headers', () async {
-    for (final String path in <String>['/health', '/privacy', '/', '/nope']) {
+    for (final String path in <String>['/health', '/nope', '/v/x', '/faqs']) {
       final HttpClientResponse response = await send('GET', path);
       await body(response);
       expectPreferenceHeaders(response, path);
     }
+  });
+
+  test('the information pages are open to AI search and training', () async {
+    for (final String path in <String>[
+      '/',
+      '/faq',
+      '/faq/',
+      '/privacy',
+      '/sitemap.xml',
+      '/llms.txt',
+    ]) {
+      final HttpClientResponse response = await send('GET', path);
+      await body(response);
+      expect(response.statusCode, 200, reason: path);
+      infoPageHeaders.forEach((String name, String value) {
+        expect(response.headers.value(name), value, reason: '$name on $path');
+      });
+    }
+  });
+
+  test('the sitemap lists every information page in both languages', () async {
+    final HttpClientResponse response = await send('GET', '/sitemap.xml');
+    final String text = await body(response);
+    expect(response.headers.contentType?.mimeType, 'application/xml');
+    expect(text, sitemapXml);
+    for (final String loc in <String>[
+      'https://provefair.app/',
+      'https://provefair.app/?lang=ar',
+      'https://provefair.app/faq',
+      'https://provefair.app/faq?lang=ar',
+      'https://provefair.app/privacy?lang=en',
+      'https://provefair.app/privacy?lang=ar',
+    ]) {
+      expect(text, contains('<loc>$loc</loc>'), reason: loc);
+    }
+    expect(text, isNot(contains('/v/')));
+    expect(text, isNot(contains('/r/')));
+  });
+
+  test('llms.txt is Markdown that links the information pages', () async {
+    final HttpClientResponse response = await send('GET', '/llms.txt');
+    final String text = await body(response);
+    expect(response.headers.contentType?.mimeType, 'text/markdown');
+    expect(text, llmsTxt);
+    expect(text, startsWith('# Ludo RNG\n'));
+    expect(text, contains('(https://provefair.app/faq)'));
   });
 
   test('the statement parses as the IETF draft vocabulary expects', () {

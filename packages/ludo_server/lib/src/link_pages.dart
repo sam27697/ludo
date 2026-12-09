@@ -14,6 +14,8 @@
 
 import 'dart:convert';
 
+import 'site_pages.dart' show buildSiteHomeHtml;
+
 /// The registered Android package name. Matches `applicationId` in
 /// `packages/ludo_client/android/app/build.gradle.kts`. Permanent, and
 /// therefore not a parameter of anything below.
@@ -708,6 +710,23 @@ $switchLink
 String buildHomePageHtml({
   String language = 'en',
   bool closedTest = playClosedTest,
+}) {
+  if (!closedTest) {
+    // Public mode: the full information page (site_pages.dart).
+    return buildSiteHomeHtml(language: language);
+  }
+  return _cardHomePageHtml(language: language, closedTest: true);
+}
+
+/// The one-card home page as it was before 2026-12-09, with the Play link
+/// instead of the tester steps. Kept only so the tests that pin that layout
+/// against older bases can still check it; no route serves it.
+String buildLegacyHomePageHtml({String language = 'en'}) =>
+    _cardHomePageHtml(language: language, closedTest: false);
+
+String _cardHomePageHtml({
+  required String language,
+  required bool closedTest,
 }) {
   final bool isAr = language == 'ar';
   final _HomePageWords words = isAr ? _arHomeWords : _enHomeWords;

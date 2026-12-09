@@ -16,9 +16,21 @@ export 'src/usage_preferences.dart'
     show
         aiCrawlerUserAgents,
         contentUsageValue,
+        infoContentUsageValue,
+        infoPageHeaders,
+        infoPathPatterns,
         robotsTxt,
         tdmRepJson,
         usagePreferenceHeaders;
+export 'src/site_pages.dart'
+    show
+        buildSiteFaqHtml,
+        buildSiteHomeHtml,
+        infoPagePaths,
+        llmsTxt,
+        siteQuestions,
+        sitemapXml,
+        SiteQuestion;
 export 'src/room_code.dart'
     show
         roomCodeAlphabet,

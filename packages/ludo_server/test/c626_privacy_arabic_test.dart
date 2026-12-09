@@ -37,7 +37,8 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:ludo_server/ludo_server.dart';
-import 'package:ludo_server/src/link_pages.dart' show buildHomePageHtml;
+import 'package:ludo_server/src/link_pages.dart'
+    show buildHomePageHtml, buildLegacyHomePageHtml;
 import 'package:test/test.dart';
 
 const String _testFile = 'test/c626_privacy_arabic_test.dart';
@@ -1285,7 +1286,11 @@ void main() {
       for (final String lang in <String>['en', 'ar']) {
         // C-633: the base digest is of the public-listing page; the
         // closed-test install block is pinned in c633_tester_path_test.dart.
-        final String html = buildHomePageHtml(language: lang, closedTest: false)
+        // 2026-12-09: the public home page became the information page of
+        // site_pages.dart; the closed-test page keeps the base layout below
+        // the install block, which c633 pins. This digest is of base 494c912
+        // and is checked against the legacy builder kept for closed mode.
+        final String html = buildLegacyHomePageHtml(language: lang)
             .replaceFirst('href="/privacy?lang=$lang"', 'href="/privacy"');
         expect(
           sha256.convert(utf8.encode(html)).toString(),
