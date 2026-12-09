@@ -35,6 +35,8 @@ import 'dart:isolate';
 import 'dart:math';
 
 import 'package:ludo_server/ludo_server.dart';
+import 'package:ludo_server/src/link_pages.dart'
+    show playClosedTest, playStoreListingUrl;
 import 'package:test/test.dart';
 import 'support/test_install.dart';
 
@@ -64,13 +66,13 @@ const String _expectedCsp = "default-src 'none'; script-src 'self'; "
 String _intentUrl(String code, {String lang = 'en'}) =>
     'intent://ludo.provefair.app/r/$code#Intent;scheme=https;'
     'package=app.fayad.ludo;'
-    'S.browser_fallback_url=${Uri.encodeComponent(_testerStepsUrl(code, lang))};end';
+    'S.browser_fallback_url=${Uri.encodeComponent(playClosedTest ? _testerStepsUrl(code, lang) : playStoreListingUrl)};end';
 
 String _testerStepsUrl(String code, String lang) =>
     'https://ludo.provefair.app/r/$code?lang=$lang#tester-steps';
 
 /// The D4 table. `<CODE>` stands for the room code.
-const Map<String, Map<String, String>> _strings = <String, Map<String, String>>{
+final Map<String, Map<String, String>> _strings = <String, Map<String, String>>{
   'en': <String, String>{
     'title': 'Join room <CODE>',
     'lead': 'Your friend is waiting for you in Ludo RNG.',
@@ -78,9 +80,12 @@ const Map<String, Map<String, String>> _strings = <String, Map<String, String>>{
     'codeLabel': 'Room code',
     'copy': 'Copy code',
     'copied': 'Copied',
-    'newHere': 'New to Ludo RNG? It is in testing on Google Play, so '
-        'installing it takes three steps, once. Use the Google account your '
-        "phone's Play Store uses.",
+    'newHere': playClosedTest
+        ? 'New to Ludo RNG? It is in testing on Google Play, so '
+            'installing it takes three steps, once. Use the Google account '
+            "your phone's Play Store uses."
+        : 'New to Ludo RNG? Install it, then type this code on the home '
+            'screen.',
     'get': 'Get Ludo RNG on Google Play',
     'fair': 'Every roll in Ludo RNG is verifiable.',
   },
@@ -91,9 +96,11 @@ const Map<String, Map<String, String>> _strings = <String, Map<String, String>>{
     'codeLabel': 'رمز الغرفة',
     'copy': 'انسخ الرمز',
     'copied': 'تم النسخ',
-    'newHere': 'جديد على Ludo RNG؟ اللعبة في مرحلة الاختبار على Google Play، '
-        'لذلك يحتاج تثبيتها إلى ثلاث خطوات، مرة واحدة فقط. استخدم حساب Google '
-        'نفسه الموجود في متجر Play على هاتفك.',
+    'newHere': playClosedTest
+        ? 'جديد على Ludo RNG؟ اللعبة في مرحلة الاختبار على Google Play، '
+            'لذلك يحتاج تثبيتها إلى ثلاث خطوات، مرة واحدة فقط. استخدم حساب '
+            'Google نفسه الموجود في متجر Play على هاتفك.'
+        : 'جديد على Ludo RNG؟ ثبّته، ثم اكتب هذا الرمز في الشاشة الرئيسية.',
     'get': 'احصل على Ludo RNG من Google Play',
     'fair': 'كل رمية في Ludo RNG قابلة للتحقق.',
   },
@@ -1470,8 +1477,8 @@ void main() {
           _playListing,
           // C-633 D1: the closed-test steps link the testers group and the
           // Play opt-in page.
-          _testerGroup,
-          _testerOptIn,
+          if (playClosedTest) _testerGroup,
+          if (playClosedTest) _testerOptIn,
           _intentUrl(_code, lang: lang),
           '?lang=ar',
           '?lang=en',

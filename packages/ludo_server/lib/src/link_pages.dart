@@ -37,7 +37,7 @@ const String testerOptInUrl =
 /// builder below takes `closedTest` defaulting to this, so flipping this one
 /// constant to `false` on the day the app is promoted to production restores
 /// the public-listing pages byte for byte.
-const bool playClosedTest = true;
+const bool playClosedTest = false;
 
 /// The shape a Play App Signing SHA-256 fingerprint must have: 32 hex byte
 /// pairs, uppercase, colon-separated -- `AB:CD:...`, 95 characters. A value
