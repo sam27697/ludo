@@ -31,7 +31,11 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:ludo_server/ludo_server.dart';
 import 'package:ludo_server/src/link_pages.dart'
-    show buildRoomLandingPageHtml, playStoreListingUrl, roomLinkJsSource;
+    show
+        buildRoomLandingPageHtml,
+        playClosedTest,
+        playStoreListingUrl,
+        roomLinkJsSource;
 import 'package:test/test.dart';
 
 const String _testFile = 'test/c615_pages_test.dart';
@@ -1043,9 +1047,9 @@ void main() {
       });
       expect(
         _sha(res.body.replaceAll(id, 'ABCDEF')),
-        _roomPageClosedEnSha,
+        playClosedTest ? _roomPageClosedEnSha : _roomPageEnSha,
         reason: 'served /r/$id body (id shown as ABCDEF) differs from the '
-            'closed-test page. '
+            'page for the current Play mode. '
             '${_repro(servedName)}. ${res.describe()}',
       );
     });
@@ -1058,10 +1062,9 @@ void main() {
       _expectStatus(res, 200, servedArName);
       expect(
         _sha(res.body.replaceAll(id, 'ABCDEF')),
-        _roomPageClosedArSha,
+        playClosedTest ? _roomPageClosedArSha : _roomPageArSha,
         reason: 'served Arabic /r/$id body (id shown as ABCDEF) differs from '
-            'the closed-test '
-            'page. '
+            'the page for the current Play mode. '
             '${_repro(servedArName)}. ${res.describe()}',
       );
     });
