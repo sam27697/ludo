@@ -1139,6 +1139,8 @@ void main() {
         final int cues = s.drive.feedback.recorded.length;
         final int taps = s.count(FeedbackCue.invalidTap);
         await openSheet(s);
+        await tester.ensureVisible(find.byKey(chipKey('revenge')));
+        await tester.pump();
         await tester.tap(find.byKey(chipKey('revenge')));
         await tester.pump();
         await s.pump(const Duration(milliseconds: 400));

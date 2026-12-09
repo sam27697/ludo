@@ -303,10 +303,10 @@ class SpeechChip extends StatelessWidget {
 
 /// The quick message line, drawn by the game screen in the header band on
 /// every body: a rounded paper pill with the seat-colour border, one line, the
-/// name in w700 then the line in w500. When name and line do not both fit
-/// [maxWidth] the line is drawn alone (the border still says who), and when
-/// the line alone does not fit it ends in an ellipsis; the label stays the
-/// spoken form either way. The root key is `end-card-chat-<seat>`. Pops in and
+/// name in w700 then the line in w500. When name, emoji and line do not all
+/// fit [maxWidth] the name goes (the border still says who), then the emoji,
+/// and only when the bare line does not fit it ends in an ellipsis; the label
+/// stays the spoken form either way. The root key is `end-card-chat-<seat>`. Pops in and
 /// fades out and starts over when [serial] changes. C-485 D5.2, C-492 D1,
 /// C-500 D5.
 class EndCardChatBubble extends StatefulWidget {
@@ -380,27 +380,38 @@ class _EndCardChatBubbleState extends State<EndCardChatBubble>
       base?.copyWith(fontWeight: FontWeight.w500),
     );
     final String? mark = widget.emoji;
-    final List<InlineSpan> lineSpans = <InlineSpan>[
-      if (mark != null) TextSpan(text: '$mark ', style: lineStyle),
-      TextSpan(text: widget.text, style: lineStyle),
-    ];
+    final TextDirection direction = Directionality.of(context);
+    final Locale? locale = Localizations.maybeLocaleOf(context);
+    final double room = widget.maxWidth - _kChatBubbleChrome;
+    final TextSpan lineOnly = TextSpan(
+      children: <InlineSpan>[TextSpan(text: widget.text, style: lineStyle)],
+    );
+    final TextSpan markedLine = TextSpan(
+      children: <InlineSpan>[
+        if (mark != null) TextSpan(text: '$mark ', style: lineStyle),
+        TextSpan(text: widget.text, style: lineStyle),
+      ],
+    );
     final TextSpan withName = TextSpan(
       children: <InlineSpan>[
         TextSpan(text: '${widget.name}: ', style: nameStyle),
-        ...lineSpans,
+        ...markedLine.children!,
       ],
     );
-    // The name goes before the line is cut. Measured from the real text at
-    // the real scale, never by counting characters. C-500 D5.
+    // Fit order, each step measured from the real text at the real scale,
+    // never by counting characters: name + emoji + line, else emoji + line,
+    // else the line alone. The emoji is decoration and yields before the
+    // line is cut, so it is never the reason a line ends in an ellipsis.
+    // C-500 D5, order 760b.
     final bool showName =
         widget.name.isNotEmpty &&
-        _fitsOneLine(
-          withName,
-          widget.maxWidth - _kChatBubbleChrome,
-          Directionality.of(context),
-          scaler,
-          Localizations.maybeLocaleOf(context),
-        );
+        _fitsOneLine(withName, room, direction, scaler, locale);
+    final bool showMark =
+        mark != null &&
+        (showName || _fitsOneLine(markedLine, room, direction, scaler, locale));
+    final TextSpan shown = showName
+        ? withName
+        : (showMark ? markedLine : lineOnly);
     return Semantics(
       container: true,
       liveRegion: true,
@@ -436,7 +447,7 @@ class _EndCardChatBubbleState extends State<EndCardChatBubble>
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 child: Text.rich(
-                  showName ? withName : TextSpan(children: lineSpans),
+                  shown,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,

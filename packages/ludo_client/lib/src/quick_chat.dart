@@ -237,7 +237,7 @@ class _QuickChatSheet extends StatelessWidget {
     // The keyboard takes its share first; the sheet scrolls in what is left.
     final double keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final double maxHeight =
-        (size.height - keyboard) * (scaler.scale(1.0) > 1.3 ? 0.9 : 0.85);
+        (size.height - keyboard) * (scaler.scale(1.0) > 1.3 ? 0.9 : 0.7);
     final TypedChatState? typedState = typed;
     final Future<SayOutcome> Function(String text)? say = onSay;
     final bool hasTyped = typedState != null && say != null;
