@@ -617,10 +617,11 @@ const Map<String, Map<String, (double, double)>> _baseSizeAt1 =
         'sparrow': (140.11, 32.00),
         'sakhnoo': (141.53, 32.00),
         'qalo': (176.19, 32.00),
-        // Includes the X251 emoji. The line alone is 169.40 + 10.84 = 180.24
-        // dp of text, over 168, so it ends in an ellipsis and the bubble is
-        // the 188 dp cap.
-        'whose_are_you': (188.00, 32.00),
+        // The line alone is 169.40 dp, the emoji and its space add 10.84
+        // for 180.24, over the 168 dp the 188 dp span leaves. The emoji
+        // yields first (order 760b), so the line is shown alone with no
+        // emoji and no ellipsis: 169.40 + 16 = 185.40, the pre-emoji width.
+        'whose_are_you': (185.40, 32.00),
       },
       'ar': <String, (double, double)>{
         'hi': (149.11, 32.00),

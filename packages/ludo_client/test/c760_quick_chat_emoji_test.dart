@@ -24,9 +24,9 @@
 //   - Where the glyph is a span inside one RichText the position is read
 //     from that paragraph; where it is its own widget the rect of the
 //     RichText that paints it is used. Both are accepted.
-//   - The order gives no rule for an emoji on a bubble that drops to the
-//     line alone; the case checks only that the emoji is painted whenever
-//     the line is, at the roomy width used here, where both fit.
+//   - A bubble paints its emoji unless the line would not fit with it
+//     (order 760b: the emoji yields before the line is cut); then the line
+//     is shown whole, with no emoji and no ellipsis.
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -158,6 +158,40 @@ bool paints(Finder root, String glyph) =>
         .center
         .dx,
   );
+}
+
+/// Text room a bubble leaves its line in the 188 dp span at 360 dp: 168 dp
+/// (order 760: name, emoji and line that need more than this drop the name,
+/// then the emoji; see chat_wait_their_turn_test).
+const double kBubbleTextRoom = 168.0;
+
+/// Whether the line of [id] is too wide to share the bubble with its emoji:
+/// the width of `<emoji> <line>` in the style the bubble paints the line in
+/// is over [kBubbleTextRoom]. Measured from the painted paragraph.
+bool emojiCannotFit(Finder bubble, String glyph, String line) {
+  final Element e = _rich(bubble)
+      .firstWhere((Element x) => _plain(x).contains(line));
+  final RichText w = e.widget as RichText;
+  double width(String t) {
+    final TextPainter tp = TextPainter(
+      text: TextSpan(text: t, style: w.text.style),
+      textDirection: w.textDirection ?? TextDirection.ltr,
+    )..layout();
+    return tp.width;
+  }
+
+  return width('$glyph $line') > kBubbleTextRoom;
+}
+
+/// The line under [bubble] is whole: not cut by an ellipsis or a line limit.
+bool lineIsWhole(Finder bubble, String line) {
+  for (final Element e in _rich(bubble)) {
+    if (_plain(e).contains(line)) {
+      final RenderParagraph p = e.renderObject! as RenderParagraph;
+      return !p.didExceedMaxLines && !p.debugHasOverflowShader;
+    }
+  }
+  return false;
 }
 
 Key _openKey() => const Key('c760-open-sheet');
@@ -467,7 +501,9 @@ void main() {
           final SemanticsHandle handle = tester.ensureSemantics();
           try {
             const String name = 'Bob';
-            const String line = 'Good game';
+            // Presets are shown in the receiver's locale, so the line in an
+            // Arabic bubble is the Arabic one.
+            final String line = quickChatLine(locOf(code), 'good_game')!;
             final String glyph = emojiOf('good_game');
             await mountChip(
               tester,
@@ -476,7 +512,7 @@ void main() {
                 seat: 1,
                 name: name,
                 text: line,
-                label: 'Bob: Good game',
+                label: said(name, line),
                 serial: 1,
                 maxWidth: 320,
                 emoji: glyph,
@@ -491,7 +527,7 @@ void main() {
             );
             expect(
               tester.getSemantics(bubble).label,
-              'Bob: Good game',
+              said(name, line),
               reason: 'c760 bubble $code: label is the spoken form, no emoji',
             );
             final c = centres(tester, bubble, glyph, line);
@@ -582,18 +618,34 @@ void main() {
                 findsOneWidget,
                 reason: g.why('$id: end-card-chat-1 is on screen'),
               );
+              final bool painted = paints(bubble, emojiOf(id));
+              if (!painted) {
+                // The emoji yields before the line is cut (order 760b): no
+                // emoji is accepted only for a line that does not fit with
+                // it, and then the line must be whole.
+                expect(
+                  emojiCannotFit(bubble, emojiOf(id), line),
+                  isTrue,
+                  reason: g.why(
+                    '$id: the bubble has no emoji but "$line" fits with it '
+                    'in $kBubbleTextRoom dp; painted '
+                    '"${textUnder(tester, bubble)}"',
+                  ),
+                );
+                expect(
+                  lineIsWhole(bubble, line),
+                  isTrue,
+                  reason: g.why(
+                    '$id: without its emoji the line must not be ellipsized; '
+                    'painted "${textUnder(tester, bubble)}"',
+                  ),
+                );
+              }
               expect(
-                paints(bubble, emojiOf(id)),
-                isTrue,
-                reason: g.why(
-                  '$id: the bubble paints U+'
-                  '${emojiOf(id).runes.first.toRadixString(16)}; painted '
-                  '"${textUnder(tester, bubble)}"',
-                ),
+                tableGlyphsIn(textUnder(tester, bubble)),
+                painted ? <String>[emojiOf(id)] : isEmpty,
+                reason: g.why('$id: only its own glyph in the bubble'),
               );
-              expect(tableGlyphsIn(textUnder(tester, bubble)), <String>[
-                emojiOf(id),
-              ], reason: g.why('$id: only its own glyph in the bubble'));
               final String label = tester.getSemantics(bubble).label;
               expect(
                 label,
