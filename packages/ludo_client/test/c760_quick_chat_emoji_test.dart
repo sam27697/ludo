@@ -160,28 +160,38 @@ bool paints(Finder root, String glyph) =>
   );
 }
 
-/// Text room a bubble leaves its line in the 188 dp span at 360 dp: 168 dp
-/// (order 760: name, emoji and line that need more than this drop the name,
-/// then the emoji; see chat_wait_their_turn_test).
-const double kBubbleTextRoom = 168.0;
+/// The paragraph under [bubble] that paints [line].
+RenderParagraph _lineParagraph(Finder bubble, String line) {
+  final Element e = _rich(bubble)
+      .firstWhere((Element x) => _plain(x).contains(line));
+  return e.renderObject! as RenderParagraph;
+}
 
-/// Whether the line of [id] is too wide to share the bubble with its emoji:
-/// the width of `<emoji> <line>` in the style the bubble paints the line in
-/// is over [kBubbleTextRoom]. Measured from the painted paragraph.
-bool emojiCannotFit(Finder bubble, String glyph, String line) {
+/// Text room the bubble really gives its line: the width the painted
+/// paragraph is laid out in, read from the render tree, never a constant.
+double bubbleTextRoom(Finder bubble, String line) =>
+    _lineParagraph(bubble, line).constraints.maxWidth;
+
+/// Width of [t] in the style the bubble paints [line] in.
+double textWidthLike(Finder bubble, String line, String t) {
   final Element e = _rich(bubble)
       .firstWhere((Element x) => _plain(x).contains(line));
   final RichText w = e.widget as RichText;
-  double width(String t) {
-    final TextPainter tp = TextPainter(
-      text: TextSpan(text: t, style: w.text.style),
-      textDirection: w.textDirection ?? TextDirection.ltr,
-    )..layout();
-    return tp.width;
-  }
-
-  return width('$glyph $line') > kBubbleTextRoom;
+  final TextPainter tp = TextPainter(
+    text: TextSpan(text: t, style: w.text.style),
+    textDirection: w.textDirection ?? TextDirection.ltr,
+  )..layout();
+  return tp.width;
 }
+
+/// Whether `<emoji> <line>` is wider than the bubble's real text room
+/// (order 760b: the emoji yields before the line is cut).
+bool emojiCannotFit(Finder bubble, String glyph, String line) =>
+    textWidthLike(bubble, line, '$glyph $line') > bubbleTextRoom(bubble, line);
+
+/// Whether the bare line fits the bubble's real text room.
+bool bareLineFits(Finder bubble, String line) =>
+    textWidthLike(bubble, line, line) <= bubbleTextRoom(bubble, line);
 
 /// The line under [bubble] is whole: not cut by an ellipsis or a line limit.
 bool lineIsWhole(Finder bubble, String line) {
@@ -628,15 +638,19 @@ void main() {
                   isTrue,
                   reason: g.why(
                     '$id: the bubble has no emoji but "$line" fits with it '
-                    'in $kBubbleTextRoom dp; painted '
+                    'in ${bubbleTextRoom(bubble, line)} dp; painted '
                     '"${textUnder(tester, bubble)}"',
                   ),
                 );
+                // Ellipsized only when the bare line alone does not fit the
+                // room the bubble really has.
                 expect(
-                  lineIsWhole(bubble, line),
+                  lineIsWhole(bubble, line) || !bareLineFits(bubble, line),
                   isTrue,
                   reason: g.why(
-                    '$id: without its emoji the line must not be ellipsized; '
+                    '$id: without its emoji the bare line fits the real room '
+                    '${bubbleTextRoom(bubble, line)} dp (width '
+                    '${textWidthLike(bubble, line, line)}) yet is ellipsized; '
                     'painted "${textUnder(tester, bubble)}"',
                   ),
                 );
@@ -759,19 +773,64 @@ void main() {
               ),
             );
             for (final String id in variant.$3) {
-              final Finder chip = find.byKey(replyKey(id));
-              await tester.ensureVisible(chip);
-              await tester.pump();
-              final String line = quickChatLine(loc, id)!;
-              expect(
-                paints(chip, emojiOf(id)),
-                isTrue,
-                reason: g.why(
-                  '$id: reply chip paints U+'
-                  '${emojiOf(id).runes.first.toRadixString(16)}; painted '
-                  '"${_rich(chip).map(_plain).join('|')}"',
+              await tester.ensureVisible(find.byKey(replyKey(id)));
+            }
+            await tester.pump();
+            final List<String> withGlyph = <String>[
+              for (final String id in variant.$3)
+                if (paints(find.byKey(replyKey(id)), emojiOf(id))) id,
+            ];
+            // All or none across the row (order 760b B3). None is accepted
+            // only when the row with every emoji is wider than the Wrap's
+            // room, both read from the rendered tree and the real chips.
+            final bool none = withGlyph.isEmpty;
+            if (withGlyph.isNotEmpty && withGlyph.length != variant.$3.length) {
+              fail(
+                g.why(
+                  'the emoji is all or none across the row: painted on '
+                  '$withGlyph of ${variant.$3}',
                 ),
               );
+            }
+            if (none) {
+              final BuildContext ctx = tester.element(
+                find.byKey(replyKey(variant.$3.first)),
+              );
+              // The Wrap's room: the cap each chip is given by the Wrap.
+              final double room = tester
+                  .widget<ConstrainedBox>(
+                    find
+                        .ancestor(
+                          of: find.byKey(replyKey(variant.$3.first)),
+                          matching: find.byType(ConstrainedBox),
+                        )
+                        .first,
+                  )
+                  .constraints
+                  .maxWidth;
+              // 8 dp is the normal chip gap (kSpace2).
+              double rowWith = 8.0 * (variant.$3.length - 1);
+              for (final String id in variant.$3) {
+                rowWith += SpeechChip.naturalWidth(
+                  ctx,
+                  quickChatLine(loc, id)!,
+                  compact: false,
+                  emoji: emojiOf(id),
+                );
+              }
+              expect(
+                rowWith,
+                greaterThan(room),
+                reason: g.why(
+                  'no chip paints its emoji, but the row with every emoji '
+                  '($rowWith dp) fits the Wrap room ($room dp): the emoji '
+                  'may only drop when the row would not fit with it',
+                ),
+              );
+            }
+            for (final String id in variant.$3) {
+              final Finder chip = find.byKey(replyKey(id));
+              final String line = quickChatLine(loc, id)!;
               final String label = tester.getSemantics(chip).label;
               expect(
                 label,
@@ -783,14 +842,17 @@ void main() {
                 isEmpty,
                 reason: g.why('$id: no emoji in the label "$label"'),
               );
-              final c = centres(tester, chip, emojiOf(id), line);
-              expect(
-                code == 'ar' ? c.glyph > c.line : c.glyph < c.line,
-                isTrue,
-                reason: g.why(
-                  '$id: emoji at the start side; emoji ${c.glyph}, line ${c.line}',
-                ),
-              );
+              if (!none) {
+                final c = centres(tester, chip, emojiOf(id), line);
+                expect(
+                  code == 'ar' ? c.glyph > c.line : c.glyph < c.line,
+                  isTrue,
+                  reason: g.why(
+                    '$id: emoji at the start side; emoji ${c.glyph}, '
+                    'line ${c.line}',
+                  ),
+                );
+              }
             }
             await g.done();
           } finally {

@@ -617,8 +617,11 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
   }
 
   /// C-485 D5.1: the reply chips, one centred Wrap, or null for none. C-498
-  /// D3: normal chips when they fit one row, else compact chips when those
-  /// do, else normal chips wrapping. Widths come from the real chip.
+  /// D3 and order 760b: the emoji is decoration and yields first, the text
+  /// never shrinks to make room for it. One row is tried in this order, each
+  /// width from the real chip: normal chips with emoji; normal chips without
+  /// emoji; compact chips without emoji; else normal chips without emoji,
+  /// wrapping. The emoji is all or none across the row.
   Widget? _quickReplyChips(AppLocalizations loc) {
     if (widget.quickReplies.isEmpty) {
       return null;
@@ -627,25 +630,27 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
       for (final String id in widget.quickReplies)
         if (quickChatLine(loc, id) case final String line) (id, line),
     ];
-    String? emojiOf((String, String) chip) => quickChatEmoji(chip.$1);
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        double row(bool compact, double gap) {
+        double row(bool compact, double gap, bool withEmoji) {
           double sum = gap * (chips.length - 1);
           for (final (String, String) chip in chips) {
             sum += SpeechChip.naturalWidth(
               context,
               chip.$2,
               compact: compact,
-              emoji: emojiOf(chip),
+              emoji: withEmoji ? quickChatEmoji(chip.$1) : null,
             );
           }
           return sum;
         }
 
         final double room = constraints.maxWidth;
-        final bool normalFits = row(false, kSpace2) <= room;
-        final bool compact = !normalFits && row(true, kSpace1) <= room;
+        final bool withEmoji = row(false, kSpace2, true) <= room;
+        final bool normalFits = withEmoji || row(false, kSpace2, false) <= room;
+        final bool compact = !normalFits && row(true, kSpace1, false) <= room;
+        String? emojiOf((String, String) chip) =>
+            withEmoji ? quickChatEmoji(chip.$1) : null;
         return Wrap(
           key: const Key('end-card-quick-replies'),
           alignment: WrapAlignment.center,

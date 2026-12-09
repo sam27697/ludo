@@ -421,8 +421,8 @@ RenderParagraph _paragraph(WidgetTester tester, Finder bubble) =>
 /// C-500 D5 when the line alone does not fit: the line is drawn without the
 /// name, ellipsised, and the label still names the speaker.
 ///
-/// [shown] is what the line paints: for a preset the X251 emoji, a space and
-/// the line ([shownLine]); [line] stays the spoken form.
+/// [shown] is what the line paints: an ellipsised line never carries the X251
+/// emoji (760b B2), so it is the bare line; [line] stays the spoken form.
 void _expectLineAloneEllipsised(
   EndGame g,
   int seat,
@@ -436,8 +436,8 @@ void _expectLineAloneEllipsised(
     text,
     shown,
     reason: g.why(
-      'end-card-chat-$seat draws the line alone ("$shown", the emoji, a '
-      'space, "$line"), not "$name: $line"; reads "$text"',
+      'end-card-chat-$seat draws the bare line alone ("$shown", no emoji '
+      'once ellipsised), not "$name: $line"; reads "$text"',
     ),
   );
   expect(
@@ -587,7 +587,7 @@ Future<void> _expectMaxWidthByLongLine(
         '$bubble, row $row, max $maxWidth',
       ),
     );
-    _expectLineAloneEllipsised(g, 1, 'Bob', line, shownLine(id, ar: ar));
+    _expectLineAloneEllipsised(g, 1, 'Bob', line, line);
     _expectSaidLabel(g, 1, 'Bob', line);
     _expectInsideInsets(g, bubble, row);
     expect(
