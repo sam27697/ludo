@@ -1696,7 +1696,7 @@ void main() {
       expect(uri.scheme, 'mailto');
       expect(uri.path, 'support@mohamadfayad.com', reason: g.why('address'));
       final Map<String, String> q = Uri.splitQueryString(uri.query);
-      expect(q['subject'], 'Ludo RNG report', reason: g.why('subject'));
+      expect(q['subject'], 'ProveFair Ludo report', reason: g.why('subject'));
       final String body = q['body'] ?? '';
       expect(
         body,

@@ -444,12 +444,12 @@ void main() {
           reason: 'expected a panel wider than a text line, got $panelRect. $r',
         );
 
-        final Finder label = find.bySemanticsLabel('Ludo RNG');
+        final Finder label = find.bySemanticsLabel('ProveFair Ludo');
         expect(
           label,
           findsWidgets,
           reason:
-              'expected a semantics node labelled "Ludo RNG" '
+              'expected a semantics node labelled "ProveFair Ludo" '
               '(loc.appTitle). $r',
         );
         final bool labelInPanel = _semanticsRects(

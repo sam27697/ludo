@@ -84,7 +84,7 @@ String buildAssetLinksJson(String fingerprint) {
 /// `/r/`, or Chrome builds an intent the app does not answer.
 const String _roomLinkHost = 'ludo.provefair.app';
 
-/// Builds the `intent://` URL behind the page's "Open in Ludo RNG" button
+/// Builds the `intent://` URL behind the page's "Open in ProveFair Ludo" button
 /// for [code], which the caller must already have validated. Chrome turns
 /// it into a VIEW intent for `https://ludo.provefair.app/r/<CODE>` with the
 /// package set, so the installed app gets the room even while the domain is
@@ -144,27 +144,28 @@ class _RoomPageWords {
 
 const _RoomPageWords _enWords = _RoomPageWords(
   title: 'Join room',
-  lead: 'Your friend is waiting for you in Ludo RNG.',
-  open: 'Open in Ludo RNG',
+  lead: 'Your friend is waiting for you in ProveFair Ludo.',
+  open: 'Open in ProveFair Ludo',
   codeLabel: 'Room code',
   copy: 'Copy code',
   copied: 'Copied',
-  newHere: 'New to Ludo RNG? Install it, then type this code on the home '
+  newHere: 'New to ProveFair Ludo? Install it, then type this code on the home '
       'screen.',
-  get: 'Get Ludo RNG on Google Play',
-  fair: 'Every roll in Ludo RNG is verifiable.',
+  get: 'Get ProveFair Ludo on Google Play',
+  fair: 'Every roll in ProveFair Ludo is verifiable.',
 );
 
 const _RoomPageWords _arWords = _RoomPageWords(
   title: 'انضم إلى الغرفة',
-  lead: 'صديقك بانتظارك في Ludo RNG.',
-  open: 'افتح في Ludo RNG',
+  lead: 'صديقك بانتظارك في ProveFair Ludo.',
+  open: 'افتح في ProveFair Ludo',
   codeLabel: 'رمز الغرفة',
   copy: 'انسخ الرمز',
   copied: 'تم النسخ',
-  newHere: 'جديد على Ludo RNG؟ ثبّته، ثم اكتب هذا الرمز في الشاشة الرئيسية.',
-  get: 'احصل على Ludo RNG من Google Play',
-  fair: 'كل رمية في Ludo RNG قابلة للتحقق.',
+  newHere:
+      'جديد على ProveFair Ludo؟ ثبّته، ثم اكتب هذا الرمز في الشاشة الرئيسية.',
+  get: 'احصل على ProveFair Ludo من Google Play',
+  fair: 'كل رمية في ProveFair Ludo قابلة للتحقق.',
 );
 
 /// The words of the closed-test install block, one language's worth.
@@ -191,16 +192,18 @@ class _TesterWords {
 }
 
 const _TesterWords _enTesterWords = _TesterWords(
-  introRoom: 'New to Ludo RNG? It is in testing on Google Play, so installing '
+  introRoom:
+      'New to ProveFair Ludo? It is in testing on Google Play, so installing '
       "it takes three steps, once. Use the Google account your phone's Play "
       'Store uses.',
-  introPlain: 'Ludo RNG is in testing on Google Play, so installing it takes '
+  introPlain:
+      'ProveFair Ludo is in testing on Google Play, so installing it takes '
       "three steps, once. Use the Google account your phone's Play Store uses.",
-  join: 'Join the Ludo RNG testers group',
+  join: 'Join the ProveFair Ludo testers group',
   become: 'Become a tester on Google Play',
-  get: 'Get Ludo RNG on Google Play',
+  get: 'Get ProveFair Ludo on Google Play',
   waitRoom: 'If Play says the app is not found, wait a few minutes and try '
-      'again. Then come back here and tap Open in Ludo RNG, or type the code '
+      'again. Then come back here and tap Open in ProveFair Ludo, or type the code '
       'on the home screen.',
   waitPlain: 'If Play says the app is not found, wait a few minutes and try '
       'again.',
@@ -208,17 +211,19 @@ const _TesterWords _enTesterWords = _TesterWords(
 );
 
 const _TesterWords _arTesterWords = _TesterWords(
-  introRoom: 'جديد على Ludo RNG؟ اللعبة في مرحلة الاختبار على Google Play، '
+  introRoom:
+      'جديد على ProveFair Ludo؟ اللعبة في مرحلة الاختبار على Google Play، '
       'لذلك يحتاج تثبيتها إلى ثلاث خطوات، مرة واحدة فقط. استخدم حساب Google '
       'نفسه الموجود في متجر Play على هاتفك.',
-  introPlain: 'Ludo RNG في مرحلة الاختبار على Google Play، لذلك يحتاج تثبيتها '
+  introPlain:
+      'ProveFair Ludo في مرحلة الاختبار على Google Play، لذلك يحتاج تثبيتها '
       'إلى ثلاث خطوات، مرة واحدة فقط. استخدم حساب Google نفسه الموجود في متجر '
       'Play على هاتفك.',
-  join: 'انضم إلى مجموعة مختبري Ludo RNG',
+  join: 'انضم إلى مجموعة مختبري ProveFair Ludo',
   become: 'سجّل كمختبر على Google Play',
-  get: 'احصل على Ludo RNG من Google Play',
+  get: 'احصل على ProveFair Ludo من Google Play',
   waitRoom: 'إذا ظهر في Play أن التطبيق غير موجود، انتظر بضع دقائق وحاول مرة '
-      'أخرى. ثم ارجع إلى هنا واضغط «افتح في Ludo RNG»، أو اكتب الرمز في '
+      'أخرى. ثم ارجع إلى هنا واضغط «افتح في ProveFair Ludo»، أو اكتب الرمز في '
       'الشاشة الرئيسية.',
   waitPlain: 'إذا ظهر في Play أن التطبيق غير موجود، انتظر بضع دقائق وحاول مرة '
       'أخرى.',
@@ -341,7 +346,7 @@ $htmlOpen
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ludo RNG - $heading</title>
+<title>ProveFair Ludo - $heading</title>
 <style>
 html {
   background: #0A3D38;
@@ -643,7 +648,7 @@ class _HomePageWords {
 const _HomePageWords _enHomeWords = _HomePageWords(
   lead: 'Ludo with your friends in a private room. Make a room, send the '
       'link, play.',
-  get: 'Get Ludo RNG on Google Play',
+  get: 'Get ProveFair Ludo on Google Play',
   fair: 'Every roll is verifiable. At the end of every game, Check the rolls '
       'shows each one.',
   privacy: 'Privacy',
@@ -651,7 +656,7 @@ const _HomePageWords _enHomeWords = _HomePageWords(
 
 const _HomePageWords _arHomeWords = _HomePageWords(
   lead: 'لودو مع أصحابك في غرفة خاصة. أنشئ غرفة، أرسل الرابط، والعب.',
-  get: 'احصل على Ludo RNG من Google Play',
+  get: 'احصل على ProveFair Ludo من Google Play',
   fair: 'كل رمية قابلة للتحقق. في نهاية كل لعبة، يعرض لك «تحقق من الرميات» '
       'كل رمية.',
   privacy: 'الخصوصية',
@@ -736,8 +741,8 @@ String _cardHomePageHtml({
       : '<a id="get-app" class="btn" href="$playUrl">${words.get}</a>';
   return _plainPage(
     isAr: isAr,
-    title: 'Ludo RNG',
-    heading: 'Ludo RNG',
+    title: 'ProveFair Ludo',
+    heading: 'ProveFair Ludo',
     lead: words.lead,
     closedTest: closedTest,
     body: '$installOffer\n'
@@ -764,9 +769,9 @@ String buildLinkNotFoundHtml({
     heading =
         isAr ? 'يبدو أن رابط الدعوة ناقص' : 'This invite link looks cut off';
     lead = isAr
-        ? 'اطلب من صديقك أن يرسل الرابط مرة ثانية، أو افتح Ludo RNG واكتب '
+        ? 'اطلب من صديقك أن يرسل الرابط مرة ثانية، أو افتح ProveFair Ludo واكتب '
             'رمز الغرفة الذي يعطيك إياه.'
-        : 'Ask your friend to send the link again, or open Ludo RNG and type '
+        : 'Ask your friend to send the link again, or open ProveFair Ludo and type '
             'the room code they give you.';
   } else {
     heading = isAr ? 'لا شيء هنا' : 'Nothing here';
@@ -775,13 +780,13 @@ String buildLinkNotFoundHtml({
   final String playUrl = _attributeEscaper.convert(playStoreListingUrl);
   final String getWord = isAr ? _arHomeWords.get : _enHomeWords.get;
   final String homeWord =
-      isAr ? 'الصفحة الرئيسية لـ Ludo RNG' : 'Ludo RNG home';
+      isAr ? 'الصفحة الرئيسية لـ ProveFair Ludo' : 'ProveFair Ludo home';
   final String installOffer = closedTest
       ? _testerBlockHtml(isAr: isAr, room: false)
       : '<a id="get-app" class="btn" href="$playUrl">$getWord</a>';
   return _plainPage(
     isAr: isAr,
-    title: 'Ludo RNG - $heading',
+    title: 'ProveFair Ludo - $heading',
     heading: heading,
     lead: lead,
     closedTest: closedTest,

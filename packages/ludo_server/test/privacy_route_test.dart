@@ -342,7 +342,7 @@ void main() {
 
   test(
       'the body is one complete, self-contained HTML document with doctype, '
-      'html lang=en, a Ludo RNG title and a body tag', () async {
+      'html lang=en, a ProveFair Ludo title and a body tag', () async {
     final ServerHarness harness = ServerHarness.build();
     active = harness;
     await harness.start();
@@ -378,8 +378,8 @@ void main() {
     if (titleMatch != null) {
       expect(
         titleMatch.group(1),
-        contains('Ludo RNG'),
-        reason: 'expected the <title> to contain "Ludo RNG", got '
+        contains('ProveFair Ludo'),
+        reason: 'expected the <title> to contain "ProveFair Ludo", got '
             '"${titleMatch.group(1)}"',
       );
     }

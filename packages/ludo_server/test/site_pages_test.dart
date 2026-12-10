@@ -35,7 +35,7 @@ void main() {
         final Map<String, Object?> data =
             _structuredData(home)! as Map<String, Object?>;
         expect(data['@type'], 'MobileApplication');
-        expect(data['name'], 'Ludo RNG');
+        expect(data['name'], 'ProveFair Ludo');
         expect(data['operatingSystem'], 'Android');
         expect(data['sameAs'], contains('https://github.com/sam27697/ludo'));
         expect(

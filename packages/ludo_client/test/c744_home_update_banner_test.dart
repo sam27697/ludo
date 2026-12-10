@@ -55,9 +55,9 @@ final Uri _webUri = Uri.parse(
 );
 
 const String _enTitle = 'A new version is out';
-const String _enBody = 'Update Ludo RNG to create or join a game.';
+const String _enBody = 'Update ProveFair Ludo to create or join a game.';
 const String _arTitle = 'طلعت نسخة جديدة';
-const String _arBody = 'حدّث Ludo RNG لتقدر تفتح غرفة أو تفوت على لعبة.';
+const String _arBody = 'حدّث ProveFair Ludo لتقدر تفتح غرفة أو تفوت على لعبة.';
 
 /// Answers the floor from [answers] in order, repeating the last one when
 /// they run out, and counts the calls.

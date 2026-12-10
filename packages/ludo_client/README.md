@@ -1,6 +1,6 @@
 # ludo_client
 
-Ludo RNG, a Ludo client
+ProveFair Ludo, a Ludo client
 
 ## Getting Started
 

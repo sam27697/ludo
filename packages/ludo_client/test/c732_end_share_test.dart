@@ -469,23 +469,23 @@ void main() {
       'en': <String, String>{
         'endShareButton': 'Share result',
         'endShareWin':
-            'I won a game of Ludo RNG. Every roll is verifiable, check them '
+            'I won a game of ProveFair Ludo. Every roll is verifiable, check them '
             'here: {link}',
         'endSharePlace':
-            'I came {ordinal} in a game of Ludo RNG. Every roll is '
+            'I came {ordinal} in a game of ProveFair Ludo. Every roll is '
             'verifiable, check them here: {link}',
         'endSharePlayed':
-            'We played a game of Ludo RNG. Every roll is verifiable, check '
+            'We played a game of ProveFair Ludo. Every roll is verifiable, check '
             'them here: {link}',
       },
       'ar': <String, String>{
         'endShareButton': 'شارك النتيجة',
-        'endShareWin': 'فزت بلعبة Ludo RNG. كل رمية قابلة للتحقق، تحقق منها من هون: {link}',
+        'endShareWin': 'فزت بلعبة ProveFair Ludo. كل رمية قابلة للتحقق، تحقق منها من هون: {link}',
         'endSharePlace':
-            'خلّصت بالمركز {ordinal} بلعبة Ludo RNG. كل رمية قابلة '
+            'خلّصت بالمركز {ordinal} بلعبة ProveFair Ludo. كل رمية قابلة '
             'للتحقق، تحقق منها من هون: {link}',
         'endSharePlayed':
-            'لعبنا جولة بـ Ludo RNG. كل رمية قابلة للتحقق، تحقق منها من هون: '
+            'لعبنا جولة بـ ProveFair Ludo. كل رمية قابلة للتحقق، تحقق منها من هون: '
             '{link}',
       },
     };
@@ -501,7 +501,10 @@ void main() {
     }
     final Map<String, Object?> en = _arb('en');
     for (final String k in want['en']!.keys) {
-      final String v = (en[k] as String? ?? '').toLowerCase();
+      // The app's name is not a claim about the dice.
+      final String v = (en[k] as String? ?? '')
+          .replaceAll('ProveFair Ludo', '')
+          .toLowerCase();
       expect(
         v.contains('provably') || v.contains('fair'),
         isFalse,

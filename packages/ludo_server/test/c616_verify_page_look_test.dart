@@ -98,7 +98,7 @@ class _Words {
 
 const Map<String, _Words> _words = <String, _Words>{
   'en': _Words(
-    title: 'Verify game $_gameId - Ludo RNG',
+    title: 'Verify game $_gameId - ProveFair Ludo',
     h1: 'Game $_gameId',
     lead: 'Every roll of this game is verifiable: the server committed to all '
         'of them before the game began, and this page checks each one in '
@@ -117,13 +117,13 @@ const Map<String, _Words> _words = <String, _Words>{
     proofSummary: 'Show every roll and how to check it yourself',
     switchHref: '?lang=ar',
     switchText: 'العربية',
-    nfTitle: 'Record not found - Ludo RNG',
+    nfTitle: 'Record not found - ProveFair Ludo',
     nfH1: 'No record for this id',
     nfParagraph: 'There is no verification record for this id. Records are '
         'kept for 90 days after the game they belong to ends.',
   ),
   'ar': _Words(
-    title: 'التحقق من اللعبة $_gameId - Ludo RNG',
+    title: 'التحقق من اللعبة $_gameId - ProveFair Ludo',
     h1: 'اللعبة $_gameId',
     lead: 'كل رمية في هذه اللعبة قابلة للتحقق: الخادم ثبّتها كلها قبل أن '
         'تبدأ اللعبة، وهذه الصفحة تفحص كل واحدة منها في متصفحك.',
@@ -141,7 +141,7 @@ const Map<String, _Words> _words = <String, _Words>{
     proofSummary: 'اعرض كل رمية وطريقة التحقق منها بنفسك',
     switchHref: '?lang=en',
     switchText: 'English',
-    nfTitle: 'السجل غير موجود - Ludo RNG',
+    nfTitle: 'السجل غير موجود - ProveFair Ludo',
     nfH1: 'لا يوجد سجل بهذا المعرّف',
     nfParagraph: 'لا يوجد سجل تحقق بهذا المعرّف. تُحفظ السجلات 90 يومًا '
         'بعد انتهاء اللعبة التي تخصها.',

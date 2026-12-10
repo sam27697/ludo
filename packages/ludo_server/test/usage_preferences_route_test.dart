@@ -156,7 +156,7 @@ void main() {
     final String text = await body(response);
     expect(response.headers.contentType?.mimeType, 'text/markdown');
     expect(text, llmsTxt);
-    expect(text, startsWith('# Ludo RNG\n'));
+    expect(text, startsWith('# ProveFair Ludo\n'));
     expect(text, contains('(https://provefair.app/faq)'));
   });
 

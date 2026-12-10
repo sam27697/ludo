@@ -1,6 +1,6 @@
 // The public information pages of provefair.app: the home page at `/`, the
 // questions page at `/faq`, `/sitemap.xml` and `/llms.txt`. They exist so a
-// person, a search engine or an AI assistant can learn what Ludo RNG is, how
+// person, a search engine or an AI assistant can learn what ProveFair Ludo is, how
 // a roll is checked and what the app does with data, in English and Arabic.
 //
 // Every claim below is one a reader can check: the fairness wording follows
@@ -40,14 +40,14 @@ class SiteQuestion {
 
 const List<SiteQuestion> _enQuestions = <SiteQuestion>[
   SiteQuestion(
-    'What is Ludo RNG?',
-    'Ludo RNG is an online Ludo game for Android for 2 to 4 players. You can '
+    'What is ProveFair Ludo?',
+    'ProveFair Ludo is an online Ludo game for Android for 2 to 4 players. You can '
         'play with friends by sending a link or a room code, be seated with '
         'other players who are looking for a game, or play against the '
         'computer. It is in English and Arabic.',
   ),
   SiteQuestion(
-    'Are the dice in Ludo RNG fair?',
+    'Are the dice in ProveFair Ludo fair?',
     'Every roll is verifiable. The dice are rolled on the server, never on a '
         'phone. When a room is created, the server publishes a SHA-256 '
         'commitment to its secrets for the whole game. Each player\'s app '
@@ -74,7 +74,7 @@ const List<SiteQuestion> _enQuestions = <SiteQuestion>[
         'sends no seed is shown as not having added its own randomness.',
   ),
   SiteQuestion(
-    'Is Ludo RNG safe? What data does it collect?',
+    'Is ProveFair Ludo safe? What data does it collect?',
     'There is no advertising, no analytics library and no third-party '
         'tracking. You can play without an account. Signing in with Google is '
         'optional and keeps only your name and a coded account number; the '
@@ -84,8 +84,8 @@ const List<SiteQuestion> _enQuestions = <SiteQuestion>[
         'time. The privacy policy has the details.',
   ),
   SiteQuestion(
-    'Does Ludo RNG involve real money or purchases?',
-    'No. Ludo RNG has no purchases, no ads and no prizes, and nothing is '
+    'Does ProveFair Ludo involve real money or purchases?',
+    'No. ProveFair Ludo has no purchases, no ads and no prizes, and nothing is '
         'played for money. It is a game played for fun.',
   ),
   SiteQuestion(
@@ -96,29 +96,29 @@ const List<SiteQuestion> _enQuestions = <SiteQuestion>[
         'needs the author\'s written permission.',
   ),
   SiteQuestion(
-    'Which rules does Ludo RNG use?',
+    'Which rules does ProveFair Ludo use?',
     'A six to leave the yard, a six rolls again, three sixes in a row lose '
         'the turn, landing on a lone token sends it home, starred squares are '
         'safe, two of your tokens block a square, and a token needs the exact '
         'roll to finish.',
   ),
   SiteQuestion(
-    'Who makes Ludo RNG?',
-    'Ludo RNG is made by Mohamad Fayad, an independent developer in the '
+    'Who makes ProveFair Ludo?',
+    'ProveFair Ludo is made by Mohamad Fayad, an independent developer in the '
         'United Arab Emirates. Support: support@mohamadfayad.com.',
   ),
 ];
 
 const List<SiteQuestion> _arQuestions = <SiteQuestion>[
   SiteQuestion(
-    'ما هي Ludo RNG؟',
-    'Ludo RNG لعبة لودو أونلاين لأجهزة Android من 2 إلى 4 لاعبين. يمكنك '
+    'ما هي ProveFair Ludo؟',
+    'ProveFair Ludo لعبة لودو أونلاين لأجهزة Android من 2 إلى 4 لاعبين. يمكنك '
         'اللعب مع أصحابك بإرسال رابط أو رمز غرفة، أو الانضمام إلى لاعبين '
         'آخرين يبحثون عن لعبة، أو اللعب ضد الكمبيوتر. اللعبة بالعربية '
         'والإنجليزية.',
   ),
   SiteQuestion(
-    'هل النرد في Ludo RNG عادل؟',
+    'هل النرد في ProveFair Ludo عادل؟',
     'كل رمية قابلة للتحقق. النرد يُرمى على الخادم، وليس على أي هاتف. عند '
         'إنشاء الغرفة، ينشر الخادم التزاماً بصيغة SHA-256 بأسراره للعبة '
         'كاملة. بعدها يضيف تطبيق كل لاعب بذرة عشوائية خاصة به، فلا يستطيع '
@@ -141,7 +141,7 @@ const List<SiteQuestion> _arQuestions = <SiteQuestion>[
         'يظهر على أنه لم يضف عشوائيته الخاصة.',
   ),
   SiteQuestion(
-    'هل Ludo RNG آمنة؟ وما البيانات التي تجمعها؟',
+    'هل ProveFair Ludo آمنة؟ وما البيانات التي تجمعها؟',
     'لا إعلانات، ولا مكتبة تحليلات، ولا تتبع من أي طرف ثالث. يمكنك اللعب '
         'دون حساب. تسجيل الدخول بحساب Google اختياري، ويُحفظ منه اسمك ورقم '
         'حساب مرمّز فقط، أما البريد الإلكتروني فيُحذف فوراً. يرى الخادم عنوان '
@@ -150,8 +150,8 @@ const List<SiteQuestion> _arQuestions = <SiteQuestion>[
         'سياسة الخصوصية.',
   ),
   SiteQuestion(
-    'هل في Ludo RNG أموال حقيقية أو مشتريات؟',
-    'لا. لا مشتريات ولا إعلانات ولا جوائز في Ludo RNG، ولا يُلعب فيها على أي '
+    'هل في ProveFair Ludo أموال حقيقية أو مشتريات؟',
+    'لا. لا مشتريات ولا إعلانات ولا جوائز في ProveFair Ludo، ولا يُلعب فيها على أي '
         'مال. إنها لعبة للتسلية فقط.',
   ),
   SiteQuestion(
@@ -161,14 +161,14 @@ const List<SiteQuestion> _arQuestions = <SiteQuestion>[
         'مفتوح المصدر: إعادة استخدامه تحتاج إذناً مكتوباً من المؤلف.',
   ),
   SiteQuestion(
-    'ما قواعد اللعب في Ludo RNG؟',
+    'ما قواعد اللعب في ProveFair Ludo؟',
     'الستة تُخرج القطعة من البيت، والستة تعطي رمية إضافية، وثلاث ستات '
         'متتالية تُضيّع الدور، والنزول على قطعة منفردة يعيدها إلى البيت، '
         'والمربعات المعلّمة بنجمة آمنة، وقطعتان لك تغلقان المربع، والقطعة '
         'تحتاج الرقم المضبوط لتصل.',
   ),
   SiteQuestion(
-    'من يطوّر Ludo RNG؟',
+    'من يطوّر ProveFair Ludo؟',
     'يطوّرها محمد فياض، مطوّر مستقل في الإمارات العربية المتحدة. للدعم: '
         'support@mohamadfayad.com.',
   ),
@@ -219,7 +219,7 @@ class _Words {
 }
 
 const _Words _en = _Words(
-  homeTitle: 'Ludo RNG: online Ludo with verifiable dice rolls',
+  homeTitle: 'ProveFair Ludo: online Ludo with verifiable dice rolls',
   homeDescription: 'Play Ludo online with friends by link or room code, with '
       'other players, or against the computer. Every dice roll is '
       'verifiable. No ads, nothing to buy. Android, English and Arabic.',
@@ -228,7 +228,7 @@ const _Words _en = _Words(
       'is verifiable.',
   fair: 'Every roll is verifiable. At the end of every game, Check the rolls '
       'shows each one.',
-  get: 'Get Ludo RNG on Google Play',
+  get: 'Get ProveFair Ludo on Google Play',
   howTitle: 'How every roll can be checked',
   how: <String>[
     'When a room is created, the server publishes a SHA-256 commitment to '
@@ -250,17 +250,18 @@ const _Words _en = _Words(
   source: 'The source code is public so anyone can check how the dice work. '
       'It is source-available for viewing and verifying, not open source.',
   sourceLink: 'Source code on GitHub',
-  faqTitle: 'Ludo RNG questions: fair dice, safety and data',
-  faqDescription: 'Answers about Ludo RNG: how the dice are verified, what '
+  faqTitle: 'ProveFair Ludo questions: fair dice, safety and data',
+  faqDescription:
+      'Answers about ProveFair Ludo: how the dice are verified, what '
       'the check does not prove, what data the app collects, and where the '
       'source code is.',
   faqLink: 'Questions and answers',
   privacy: 'Privacy',
-  home: 'Ludo RNG home',
+  home: 'ProveFair Ludo home',
 );
 
 const _Words _ar = _Words(
-  homeTitle: 'Ludo RNG: لودو أونلاين مع رميات نرد قابلة للتحقق',
+  homeTitle: 'ProveFair Ludo: لودو أونلاين مع رميات نرد قابلة للتحقق',
   homeDescription: 'العب لودو أونلاين مع أصحابك عبر رابط أو رمز غرفة، أو مع '
       'لاعبين آخرين، أو ضد الكمبيوتر. كل رمية نرد قابلة للتحقق. بلا إعلانات '
       'وبلا مشتريات. Android بالعربية والإنجليزية.',
@@ -269,7 +270,7 @@ const _Words _ar = _Words(
       'للتحقق.',
   fair: 'كل رمية قابلة للتحقق. في نهاية كل لعبة، يعرض لك «تحقق من الرميات» '
       'كل رمية.',
-  get: 'احصل على Ludo RNG من Google Play',
+  get: 'احصل على ProveFair Ludo من Google Play',
   howTitle: 'كيف تتحقق من كل رمية',
   how: <String>[
     'عند إنشاء الغرفة، ينشر الخادم التزاماً بصيغة SHA-256 بأسراره للعبة '
@@ -290,12 +291,13 @@ const _Words _ar = _Words(
   source: 'الكود المصدري منشور ليتحقق أي شخص من طريقة عمل النرد. وهو متاح '
       'للاطلاع والتحقق، وليس مفتوح المصدر.',
   sourceLink: 'الكود المصدري على GitHub',
-  faqTitle: 'أسئلة عن Ludo RNG: عدالة النرد والأمان والبيانات',
-  faqDescription: 'أجوبة عن Ludo RNG: كيف يتم التحقق من النرد، وما الذي لا '
+  faqTitle: 'أسئلة عن ProveFair Ludo: عدالة النرد والأمان والبيانات',
+  faqDescription:
+      'أجوبة عن ProveFair Ludo: كيف يتم التحقق من النرد، وما الذي لا '
       'يثبته التحقق، وما البيانات التي يجمعها التطبيق، وأين الكود المصدري.',
   faqLink: 'أسئلة وأجوبة',
   privacy: 'الخصوصية',
-  home: 'الصفحة الرئيسية لـ Ludo RNG',
+  home: 'الصفحة الرئيسية لـ ProveFair Ludo',
 );
 
 /// The canonical URL of [path] in [language]: English at the bare path,
@@ -310,7 +312,7 @@ String _jsonLd(Object value) => jsonEncode(value).replaceAll('<', r'<');
 Map<String, Object?> _appStructuredData(String language) => <String, Object?>{
       '@context': 'https://schema.org',
       '@type': 'MobileApplication',
-      'name': 'Ludo RNG',
+      'name': 'ProveFair Ludo',
       'url': siteUrl('/', language),
       'description': (language == 'ar' ? _ar : _en).homeDescription,
       'applicationCategory': 'GameApplication',
@@ -433,7 +435,7 @@ $htmlOpen
 <link rel="alternate" hreflang="ar" href="${siteUrl(path, 'ar')}">
 <link rel="alternate" hreflang="x-default" href="${siteUrl(path, 'en')}">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Ludo RNG">
+<meta property="og:site_name" content="ProveFair Ludo">
 <meta property="og:title" content="$t">
 <meta property="og:description" content="$d">
 <meta property="og:url" content="$canonical">
@@ -479,7 +481,7 @@ String buildSiteHomeHtml({String language = 'en'}) {
     title: w.homeTitle,
     description: w.homeDescription,
     structuredData: _appStructuredData(lang),
-    body: '<h1>Ludo RNG</h1>\n'
+    body: '<h1>ProveFair Ludo</h1>\n'
         '<p class="lead">${_text.convert(w.lead)}</p>\n'
         '<a id="get-app" class="btn" href="$_playUrl">${w.get}</a>\n'
         '<p class="fair">${_text.convert(w.fair)}</p>\n'
@@ -545,11 +547,12 @@ final String sitemapXml = () {
 /// the information pages.
 final String llmsTxt = () {
   final StringBuffer out = StringBuffer()
-    ..writeln('# Ludo RNG')
+    ..writeln('# ProveFair Ludo')
     ..writeln()
     ..writeln('> ${_en.lead}')
     ..writeln()
-    ..writeln('Ludo RNG is an Android game by Mohamad Fayad. It has no ads, '
+    ..writeln(
+        'ProveFair Ludo is an Android game by Mohamad Fayad. It has no ads, '
         'no purchases and nothing is played for money. Every dice roll is verifiable: the '
         'server commits to its secrets with SHA-256 when a room is created, '
         'each player adds a random seed after that, and every roll can be '

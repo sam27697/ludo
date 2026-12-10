@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "appTitle": "Ludo RNG",
+  "appTitle": "ProveFair Ludo",
   "@appTitle": {
     "description": "The application name, shown as the window/task title and on the home screen."
   },
@@ -109,9 +109,9 @@
   "@updateRequiredTitle": {
     "description": "Title of the card that replaces the lobby, the table and the end card when the server refuses this build of the app as too old. Also spoken once when the card first appears."
   },
-  "updateRequiredBody": "This table needs the newest Ludo RNG. Update it on Google Play, then open the same link or code again.",
+  "updateRequiredBody": "This table needs the newest ProveFair Ludo. Update it on Google Play, then open the same link or code again.",
   "@updateRequiredBody": {
-    "description": "One line under the title of the update card: what to do, and that the same link or room code works again afterwards. The app name is Ludo RNG."
+    "description": "One line under the title of the update card: what to do, and that the same link or room code works again afterwards. The app name is ProveFair Ludo."
   },
   "updateRequiredStoreButton": "Update on Google Play",
   "@updateRequiredStoreButton": {
@@ -121,7 +121,7 @@
   "@homeUpdateBannerTitle": {
     "description": "Title of the banner at the top of home when the server's published minimum build is above this app's build (section 40). Spoken once when the banner appears."
   },
-  "homeUpdateBannerBody": "Update Ludo RNG to create or join a game.",
+  "homeUpdateBannerBody": "Update ProveFair Ludo to create or join a game.",
   "@homeUpdateBannerBody": {
     "description": "The one line under the update banner's title: creating and joining are off until the app is updated."
   },
@@ -823,7 +823,7 @@
   "@lobbyShareButton": {
     "description": "Main lobby button. Opens the phone's share sheet with the room link and a short invite line."
   },
-  "lobbyShareText": "Let's play Ludo! Join my room with this link: {link} or type the code {code} in Ludo RNG.",
+  "lobbyShareText": "Let's play Ludo! Join my room with this link: {link} or type the code {code} in ProveFair Ludo.",
   "@lobbyShareText": {
     "description": "The text placed in the share sheet by the lobby Invite friends button. link is the full room link, code is the room code.",
     "placeholders": {
@@ -1687,7 +1687,7 @@
   "@endShareButton": {
     "description": "Label of the outlined pill beside the Check the rolls pill on the end card. One tap opens the system share sheet with the result and the game's verify link."
   },
-  "endShareWin": "I won a game of Ludo RNG. Every roll is verifiable, check them here: {link}",
+  "endShareWin": "I won a game of ProveFair Ludo. Every roll is verifiable, check them here: {link}",
   "@endShareWin": {
     "description": "Text placed in the share sheet by the end card's share pill when the player won. link is the game's verify link.",
     "placeholders": {
@@ -1697,7 +1697,7 @@
       }
     }
   },
-  "endSharePlace": "I came {ordinal} in a game of Ludo RNG. Every roll is verifiable, check them here: {link}",
+  "endSharePlace": "I came {ordinal} in a game of ProveFair Ludo. Every roll is verifiable, check them here: {link}",
   "@endSharePlace": {
     "description": "Text placed in the share sheet by the end card's share pill when the player finished second or later. ordinal is the place word, link is the game's verify link.",
     "placeholders": {
@@ -1711,7 +1711,7 @@
       }
     }
   },
-  "endSharePlayed": "We played a game of Ludo RNG. Every roll is verifiable, check them here: {link}",
+  "endSharePlayed": "We played a game of ProveFair Ludo. Every roll is verifiable, check them here: {link}",
   "@endSharePlayed": {
     "description": "Text placed in the share sheet by the end card's share pill for a spectator, a seat that left, or a loss with no places list. link is the game's verify link.",
     "placeholders": {

@@ -94,7 +94,7 @@ echo "device-link-probe: control \"$CONTROL_TEXT\", name-required \"$NAME_REQUIR
 # six-letter code with "This invite link looks cut off" and no button.
 LINK_PAGE_HOST="${LINK_PAGE_HOST:-ludo.provefair.app}"
 BUTTON_CODE="probeb-b8nv3k"
-BUTTON_LABEL="Open in Ludo RNG"
+BUTTON_LABEL="Open in ProveFair Ludo"
 BUTTON_PAGE_SECONDS=45
 BUTTON_APP_SECONDS=30
 POLL_DECLINE_MAX=4
@@ -473,7 +473,7 @@ chrome_first_run_tap() {
 
 # page_button_probe
 # Walks the friend's whole path on the device: Chrome shows the room link
-# page, the "Open in Ludo RNG" button is tapped, and the app comes to the
+# page, the "Open in ProveFair Ludo" button is tapped, and the app comes to the
 # front and shows that it read the link id (see the APP branch below). The implicit-tap leg measures
 # whether Android hands a tapped link to the app; this one measures the way
 # in that does not depend on the domain being verified, the intent:// link

@@ -75,34 +75,34 @@ String _testerStepsUrl(String code, String lang) =>
 final Map<String, Map<String, String>> _strings = <String, Map<String, String>>{
   'en': <String, String>{
     'title': 'Join room <CODE>',
-    'lead': 'Your friend is waiting for you in Ludo RNG.',
-    'open': 'Open in Ludo RNG',
+    'lead': 'Your friend is waiting for you in ProveFair Ludo.',
+    'open': 'Open in ProveFair Ludo',
     'codeLabel': 'Room code',
     'copy': 'Copy code',
     'copied': 'Copied',
     'newHere': playClosedTest
-        ? 'New to Ludo RNG? It is in testing on Google Play, so '
+        ? 'New to ProveFair Ludo? It is in testing on Google Play, so '
             'installing it takes three steps, once. Use the Google account '
             "your phone's Play Store uses."
-        : 'New to Ludo RNG? Install it, then type this code on the home '
+        : 'New to ProveFair Ludo? Install it, then type this code on the home '
             'screen.',
-    'get': 'Get Ludo RNG on Google Play',
-    'fair': 'Every roll in Ludo RNG is verifiable.',
+    'get': 'Get ProveFair Ludo on Google Play',
+    'fair': 'Every roll in ProveFair Ludo is verifiable.',
   },
   'ar': <String, String>{
     'title': 'انضم إلى الغرفة <CODE>',
-    'lead': 'صديقك بانتظارك في Ludo RNG.',
-    'open': 'افتح في Ludo RNG',
+    'lead': 'صديقك بانتظارك في ProveFair Ludo.',
+    'open': 'افتح في ProveFair Ludo',
     'codeLabel': 'رمز الغرفة',
     'copy': 'انسخ الرمز',
     'copied': 'تم النسخ',
     'newHere': playClosedTest
-        ? 'جديد على Ludo RNG؟ اللعبة في مرحلة الاختبار على Google Play، '
+        ? 'جديد على ProveFair Ludo؟ اللعبة في مرحلة الاختبار على Google Play، '
             'لذلك يحتاج تثبيتها إلى ثلاث خطوات، مرة واحدة فقط. استخدم حساب '
             'Google نفسه الموجود في متجر Play على هاتفك.'
-        : 'جديد على Ludo RNG؟ ثبّته، ثم اكتب هذا الرمز في الشاشة الرئيسية.',
-    'get': 'احصل على Ludo RNG من Google Play',
-    'fair': 'كل رمية في Ludo RNG قابلة للتحقق.',
+        : 'جديد على ProveFair Ludo؟ ثبّته، ثم اكتب هذا الرمز في الشاشة الرئيسية.',
+    'get': 'احصل على ProveFair Ludo من Google Play',
+    'fair': 'كل رمية في ProveFair Ludo قابلة للتحقق.',
   },
 };
 
@@ -1386,10 +1386,11 @@ void main() {
         );
       });
 
-      test('the $lang <title> is "Ludo RNG - <title string>"', () async {
+      test('the $lang <title> is "ProveFair Ludo - <title string>"', () async {
         final String name = 'D4 title ($lang)';
         final _Res res = await _page(lang);
-        expect(_titleText(res.body), 'Ludo RNG - ${_s(lang, 'title', _code)}',
+        expect(_titleText(res.body),
+            'ProveFair Ludo - ${_s(lang, 'title', _code)}',
             reason: '${_repro(name)}. ${res.describe()}');
       });
 
@@ -1446,7 +1447,7 @@ void main() {
 
       String arText = _visibleText(ar.body);
       for (final String allowed in <String>[
-        'Ludo RNG',
+        'ProveFair Ludo',
         'Google Play',
         // C-633: the closed-test steps name the Google account and the Play
         // Store on their own, inside Arabic sentences.
