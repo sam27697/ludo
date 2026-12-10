@@ -1163,4 +1163,41 @@ void main() {
       textScale: 1.3,
     );
   }
+
+  // Edge-to-edge (lib/src/system_bars.dart): Android 15+ draws the app under
+  // the navigation bar, so a three-button bar of 48 dp sits over the bottom
+  // of the screen. The sheet meets that edge; both buttons must end above
+  // the bar, not under it.
+  _cases(
+    'edge-to-edge: with a 48 dp navigation bar under the sheet, both buttons '
+    'end above the bar',
+    (g) async {
+      const double bar = 48;
+      final double dpr = g.tester.view.devicePixelRatio;
+      final FakeViewPadding inset = FakeViewPadding(
+        top: 24 * dpr,
+        bottom: bar * dpr,
+      );
+      g.tester.view.padding = inset;
+      g.tester.view.viewPadding = inset;
+      addTearDown(g.tester.view.resetPadding);
+      addTearDown(g.tester.view.resetViewPadding);
+      await g.tester.pump();
+      await _openSheet(g);
+      final double screenBottom =
+          g.tester.view.physicalSize.height / g.tester.view.devicePixelRatio;
+      for (final Key k in <Key>[_stayKey, _leaveKey]) {
+        final Rect r = g.tester.getRect(find.byKey(k));
+        expect(
+          r.bottom,
+          lessThanOrEqualTo(screenBottom - bar),
+          reason: g.why(
+            '$k ends above the navigation bar',
+            'rect $r, bar top ${screenBottom - bar}',
+          ),
+        );
+      }
+    },
+    turn: _turnJson(1, 'await_roll'),
+  );
 }

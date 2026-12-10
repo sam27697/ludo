@@ -65,6 +65,7 @@ import 'seat_mark.dart';
 import 'session_memory.dart';
 import 'sound_toggle.dart';
 import 'spoken_line.dart';
+import 'system_bars.dart';
 import 'table_entrance.dart';
 import 'theme.dart';
 import 'update_required_view.dart';
@@ -5865,44 +5866,49 @@ class _GameScreenState extends State<GameScreen> {
           _leaveConfirmRoute = sheetRoute;
         }
         // C-661 S3: the sheet scrolls only when the text does not fit.
-        return SingleChildScrollView(
-          child: Padding(
-            key: const Key('game-leave-confirm'),
-            padding: const EdgeInsets.all(kSpace5),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  loc.gameLeaveConfirmTitle,
-                  style: Theme.of(sheetContext).textTheme.titleMedium,
-                ),
-                const SizedBox(height: kSpace2),
-                Text(_leaveConfirmBody(loc)),
-                const SizedBox(height: kSpace4),
-                FilledButton(
-                  key: const Key('game-leave-confirm-stay'),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
+        // Edge-to-edge: the sheet meets the bottom of the screen, so Leave
+        // keeps clear of the navigation bar (lib/src/system_bars.dart).
+        return SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: Padding(
+              key: const Key('game-leave-confirm'),
+              padding: const EdgeInsets.all(kSpace5),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    loc.gameLeaveConfirmTitle,
+                    style: Theme.of(sheetContext).textTheme.titleMedium,
                   ),
-                  onPressed: () => Navigator.of(sheetContext).pop(),
-                  child: Text(loc.gameLeaveConfirmStay),
-                ),
-                const SizedBox(height: kSpace2),
-                TextButton(
-                  key: const Key('game-leave-confirm-leave'),
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
+                  const SizedBox(height: kSpace2),
+                  Text(_leaveConfirmBody(loc)),
+                  const SizedBox(height: kSpace4),
+                  FilledButton(
+                    key: const Key('game-leave-confirm-stay'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    onPressed: () => Navigator.of(sheetContext).pop(),
+                    child: Text(loc.gameLeaveConfirmStay),
                   ),
-                  onPressed: () {
-                    Navigator.of(sheetContext).pop();
-                    if (mounted) {
-                      _leave();
-                    }
-                  },
-                  child: Text(loc.gameLeaveButton),
-                ),
-              ],
+                  const SizedBox(height: kSpace2),
+                  TextButton(
+                    key: const Key('game-leave-confirm-leave'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    onPressed: () {
+                      Navigator.of(sheetContext).pop();
+                      if (mounted) {
+                        _leave();
+                      }
+                    },
+                    child: Text(loc.gameLeaveButton),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -6166,10 +6172,11 @@ class _GameScreenState extends State<GameScreen> {
     );
     final bool showsChatButton = _showsChatButton(controller, room);
 
-    final SystemUiOverlayStyle overlayStyle =
-        Theme.of(context).brightness == Brightness.light
-        ? SystemUiOverlayStyle.dark
-        : SystemUiOverlayStyle.light;
+    // Icon brightness only, no bar colour: the table runs edge-to-edge
+    // (lib/src/system_bars.dart).
+    final SystemUiOverlayStyle overlayStyle = systemBarsFor(
+      Theme.of(context).brightness,
+    );
 
     return PopScope(
       canPop: !_needsLeaveConfirm(),

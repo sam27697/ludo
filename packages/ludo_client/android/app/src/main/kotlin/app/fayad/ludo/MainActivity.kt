@@ -6,12 +6,14 @@ import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.SoundPool
 import android.os.Build
+import android.os.Bundle
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
-import io.flutter.embedding.android.FlutterActivity
+import androidx.activity.enableEdgeToEdge
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
@@ -25,8 +27,20 @@ import io.flutter.plugin.common.MethodChannel
  * to make one named cue felt on a real device, and how to stay quiet when
  * the system says to: the haptic system switch, an unvibrating device, and
  * a ringer that is not in normal mode are all read here, not in Dart.
+ *
+ * Edge-to-edge: targetSdk 35 and above makes Android 15+ draw the app under
+ * the status bar, the navigation bar and any display cutout whether the app
+ * asks or not. [onCreate] asks for the same thing on every older version too,
+ * through AndroidX's enableEdgeToEdge, so one layout is drawn everywhere and
+ * Play's "Edge-to-edge may not display for all users" check is answered.
+ * enableEdgeToEdge needs a ComponentActivity, which is why this class extends
+ * FlutterFragmentActivity and not FlutterActivity. Dart keeps every control
+ * out of the insets (SafeArea on each screen and sheet) and sets the bar icon
+ * colours (lib/src/system_bars.dart); nothing here sets a bar colour, because
+ * Window.setStatusBarColor and setNavigationBarColor are deprecated and
+ * ignored from Android 15.
  */
-class MainActivity : FlutterActivity() {
+class MainActivity : FlutterFragmentActivity() {
     private val channelName = "app.fayad.ludo/feedback"
     private val appChannelName = "app.fayad.ludo/app"
     private var soundPool: SoundPool? = null
@@ -108,6 +122,13 @@ class MainActivity : FlutterActivity() {
     private val soundVolumes: Map<String, Float> = mapOf(
         "capture_seen" to 0.5f,
     )
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // Before super.onCreate, so the window is edge-to-edge from the
+        // first frame, splash included.
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)

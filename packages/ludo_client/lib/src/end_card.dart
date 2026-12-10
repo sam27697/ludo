@@ -1451,9 +1451,14 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
         if (sheetRoute != null) {
           widget.onFairHintRoute?.call(sheetRoute);
         }
-        return Padding(
-          padding: const EdgeInsets.all(kSpace5),
-          child: Text(loc.endFairHint, textAlign: TextAlign.center),
+        // Edge-to-edge: the sheet meets the bottom of the screen, so its
+        // line keeps clear of the navigation bar (lib/src/system_bars.dart).
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.all(kSpace5),
+            child: Text(loc.endFairHint, textAlign: TextAlign.center),
+          ),
         );
       },
     );
