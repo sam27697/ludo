@@ -1,19 +1,16 @@
 """Android launcher icon generator, built on top of tool/store_graphics.py.
 
-Why this exists: the app ships the stock Flutter template launcher icon.
-tool/store_graphics.py already draws the mark the app should use instead --
-a white die on a purple vertical gradient -- for the Play Store listing. This
-script reuses that exact drawing code (draw_die, vertical_gradient) so the
-launcher icon and the store icon are guaranteed to be the same mark, rather
-than two PNGs somebody has to keep looking alike by eye.
+Both scripts scale the same masters in assets/brand/, so the launcher icon
+and the store icon are the same mark.
 
 It writes two kinds of resource:
 
 - An adaptive icon (mipmap-anydpi-v26/ic_launcher.xml plus a background and
   foreground PNG per density) for API 26 and up. Android composes the two
   layers at 108dp square and only guarantees the centre 66dp is visible, so
-  the foreground die is drawn well inside that 66dp safe zone rather than
-  filling the layer.
+  the foreground die is kept inside that 66dp safe zone rather than filling
+  the layer. The background's gradient spans the centre 72dp, the part a
+  launcher shows, so it keeps the store icon's colours.
 - Legacy full-bleed raster icons at the five existing mipmap-<density>
   densities, for API 24 and 25, which do not support adaptive icons and are
   not masked.
@@ -25,6 +22,7 @@ own file path, not from the current working directory:
 
 Running it twice writes the same bytes both times.
 """
+import math
 import os
 import sys
 
@@ -32,7 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
 
 sys.path.insert(0, HERE)
-from store_graphics import S, DIE_EDGE, draw_die, vertical_gradient  # noqa: E402
+from store_graphics import make_icon, master  # noqa: E402
 
 from PIL import Image
 
@@ -40,10 +38,7 @@ RES_DIR = os.path.join(
     REPO_ROOT, "packages", "ludo_client", "android", "app", "src", "main", "res"
 )
 
-# API 24/25 fallback: full-bleed raster icon at each existing mipmap density,
-# same composition as store_graphics.make_icon() -- gradient ground plus die
-# -- generated at each density's own size rather than downscaled once from a
-# single large image, so small sizes anti-alias instead of stair-stepping.
+# API 24/25 fallback: the store icon at each mipmap density.
 LEGACY_SIZES = {
     "mdpi": 48,
     "hdpi": 72,
@@ -62,19 +57,10 @@ ADAPTIVE_SIZES = {
     "xxxhdpi": 432,
 }
 
-# Fraction of the adaptive layer's edge length passed as draw_die()'s `size`
-# argument for the foreground. Only the centre 66dp of a 108dp layer is
-# guaranteed visible (61 percent of the layer width), and launchers also
-# parallax the two layers against each other, so the die's rotated bounding
-# box is kept well inside that limit rather than against it. Measured at
-# xxxhdpi (432px): this fraction puts the bounding box at 49.5 percent of the
-# layer width, against a 61.1 percent limit -- see the acceptance check.
-FOREGROUND_DIE_FRACTION = 0.45
-
-# Same die-to-canvas ratio store_graphics.make_icon() uses for the full-bleed
-# store icon; the legacy launcher icon is the same full-bleed composition so
-# it reuses the same ratio.
-LEGACY_DIE_FRACTION = 0.62
+# How far the die reaches from the centre of the 108dp layer, as a fraction of
+# the layer's width. Only the centre 66dp is guaranteed visible, a radius of
+# 33/108 = 0.306, so every corner of the die stays inside any launcher mask.
+FOREGROUND_RADIUS = 0.30
 
 
 def _mipmap_dir(density):
@@ -84,37 +70,36 @@ def _mipmap_dir(density):
 
 
 def make_legacy_icon(density, out):
-    w = h = out * S
-    img = vertical_gradient(w, h)
-    draw_die(img, w // 2, h // 2, int(w * LEGACY_DIE_FRACTION))
     path = os.path.join(_mipmap_dir(density), "ic_launcher.png")
-    img.resize((out, out), Image.LANCZOS).save(path)
-    return path
+    return make_icon(path, out)
 
 
 def make_background(density, out):
-    # A plain vertical gradient is already smooth at any size -- each row is
-    # a single flat colour -- so it is generated directly at the target size
-    # rather than supersampled.
-    img = vertical_gradient(out, out)
     path = os.path.join(_mipmap_dir(density), "ic_launcher_background.png")
-    img.save(path)
+    master("background").resize((out, out), Image.LANCZOS).save(path)
     return path
 
 
 def make_foreground(density, out):
-    w = h = out * S
-    # The base canvas is filled with the die's own edge colour at zero alpha,
-    # not black at zero alpha. draw_die's outermost antialiased edge is a
-    # blend between that edge colour (opaque) and whatever the canvas holds
-    # underneath it (transparent); matching the colour means the Lanczos
-    # downsample below blends colour-with-itself at that boundary and only
-    # the alpha ramps, so the transparent edge does not pick up a dark fringe
-    # the way it would against a plain (0, 0, 0, 0) canvas.
-    base = Image.new("RGBA", (w, h), DIE_EDGE + (0,))
-    draw_die(base, w // 2, h // 2, int(w * FOREGROUND_DIE_FRACTION))
+    """The die, centred on the layer and scaled so that its farthest opaque
+    pixel sits FOREGROUND_RADIUS of the layer's width from the centre."""
+    die = master("die", "RGBA")
+    box = die.getchannel("A").getbbox()
+    cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    alpha = die.getchannel("A").resize((256, 256), Image.BOX)
+    k = die.width / 256
+    px = alpha.load()
+    reach = max(
+        math.hypot((x + 0.5) * k - cx, (y + 0.5) * k - cy)
+        for y in range(256) for x in range(256) if px[x, y] > 8
+    )
+    half = reach / FOREGROUND_RADIUS / 2
+    layer = die.transform(
+        (out * 4, out * 4), Image.EXTENT,
+        (cx - half, cy - half, cx + half, cy + half), Image.BICUBIC,
+    )
     path = os.path.join(_mipmap_dir(density), "ic_launcher_foreground.png")
-    base.resize((out, out), Image.LANCZOS).save(path)
+    layer.resize((out, out), Image.LANCZOS).save(path)
     return path
 
 
