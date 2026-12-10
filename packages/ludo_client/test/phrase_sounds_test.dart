@@ -9,6 +9,7 @@
 
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -446,6 +447,237 @@ void main() {
           map,
           contains('"$id"'),
           reason: 'soundResources lost the cue id "$id"',
+        );
+      }
+    });
+  });
+
+  group('race_me voice line (order 761 part A)', () {
+    const String clip = 'qc_race_me';
+
+    File wavFile() => File(
+      p.join(
+        _packageRoot().path,
+        'android',
+        'app',
+        'src',
+        'main',
+        'res',
+        'raw',
+        '$clip.wav',
+      ),
+    );
+
+    // Walks the RIFF chunks; returns null (after a failed expect) when the
+    // clip is missing or is not a RIFF/WAVE file, so the caller stops there.
+    ({int channels, int rate, int bits, int format, Int16List samples})?
+    readWav() {
+      final File f = wavFile();
+      expect(f.existsSync(), isTrue, reason: 'clip missing: ${f.path}');
+      if (!f.existsSync()) {
+        return null;
+      }
+      final Uint8List bytes = f.readAsBytesSync();
+      final bool riff =
+          bytes.length >= 12 &&
+          String.fromCharCodes(bytes.sublist(0, 4)) == 'RIFF' &&
+          String.fromCharCodes(bytes.sublist(8, 12)) == 'WAVE';
+      expect(riff, isTrue, reason: '${f.path} is not a RIFF/WAVE file');
+      if (!riff) {
+        return null;
+      }
+      final ByteData view = ByteData.sublistView(bytes);
+      int? channels, rate, bits, format;
+      Int16List? samples;
+      int pos = 12;
+      while (pos + 8 <= bytes.length) {
+        final String id = String.fromCharCodes(bytes.sublist(pos, pos + 4));
+        final int size = view.getUint32(pos + 4, Endian.little);
+        final int body = pos + 8;
+        if (id == 'fmt ' && body + 16 <= bytes.length) {
+          format = view.getUint16(body, Endian.little);
+          channels = view.getUint16(body + 2, Endian.little);
+          rate = view.getUint32(body + 4, Endian.little);
+          bits = view.getUint16(body + 14, Endian.little);
+        } else if (id == 'data') {
+          final int end = math.min(body + size, bytes.length);
+          final int count = (end - body) ~/ 2;
+          samples = Int16List(count);
+          for (int i = 0; i < count; i++) {
+            samples[i] = view.getInt16(body + i * 2, Endian.little);
+          }
+        }
+        pos = body + size + (size.isOdd ? 1 : 0);
+      }
+      expect(
+        format != null && samples != null,
+        isTrue,
+        reason: '${f.path} lacks a fmt or data chunk',
+      );
+      if (format == null || samples == null) {
+        return null;
+      }
+      return (
+        channels: channels!,
+        rate: rate!,
+        bits: bits!,
+        format: format,
+        samples: samples,
+      );
+    }
+
+    test('race_me pool is exactly [qc_race_me]', () {
+      expect(
+        kPhraseSoundPools['race_me'],
+        <String>[clip],
+        reason:
+            'kPhraseSoundPools["race_me"] must be exactly [$clip]; '
+            'got ${kPhraseSoundPools['race_me']}',
+      );
+    });
+
+    test('no other row uses qc_race_me', () {
+      kPhraseSoundPools.forEach((String id, List<String> pool) {
+        if (id == 'race_me') {
+          return;
+        }
+        expect(
+          pool,
+          isNot(contains(clip)),
+          reason: 'row "$id" lists $clip, which belongs to race_me only: $pool',
+        );
+      });
+    });
+
+    test('the clip is mono s16 44.1 kHz PCM', () {
+      final w = readWav();
+      if (w == null) {
+        return;
+      }
+      expect(w.format, 1, reason: '$clip: format tag ${w.format}, want 1 PCM');
+      expect(w.channels, 1, reason: '$clip: ${w.channels} channels, want 1');
+      expect(w.rate, 44100, reason: '$clip: rate ${w.rate} Hz, want 44100');
+      expect(w.bits, 16, reason: '$clip: ${w.bits} bits, want 16');
+    });
+
+    test('the clip lasts 1.0 to 3.5 seconds', () {
+      final w = readWav();
+      if (w == null) {
+        return;
+      }
+      final double seconds = w.samples.length / 44100;
+      expect(
+        seconds,
+        inInclusiveRange(1.0, 3.5),
+        reason: '$clip lasts $seconds s over ${w.samples.length} samples',
+      );
+    });
+
+    test('the clip is not silent: peak above 0.1 of full scale', () {
+      final w = readWav();
+      if (w == null) {
+        return;
+      }
+      int peak = 0;
+      for (final int s in w.samples) {
+        peak = math.max(peak, s == -32768 ? 32768 : s.abs());
+      }
+      expect(
+        peak / 32768,
+        greaterThan(0.1),
+        reason: '$clip peak is ${peak / 32768} of full scale, want > 0.1',
+      );
+    });
+
+    test('the clip is not clipped flat: under 1% of samples at full scale', () {
+      final w = readWav();
+      if (w == null) {
+        return;
+      }
+      final int full = w.samples
+          .where((int s) => s >= 32767 || s <= -32768)
+          .length;
+      expect(
+        w.samples,
+        isNotEmpty,
+        reason: '$clip has no samples to measure clipping on',
+      );
+      expect(
+        full / math.max(1, w.samples.length),
+        lessThan(0.01),
+        reason:
+            '$clip has $full of ${w.samples.length} samples at full scale, '
+            'want under 1%',
+      );
+    });
+
+    test('MainActivity.kt maps "qc_race_me" to R.raw.qc_race_me', () {
+      final String src = File(
+        p.join(
+          _packageRoot().path,
+          'android',
+          'app',
+          'src',
+          'main',
+          'kotlin',
+          'app',
+          'fayad',
+          'ludo',
+          'MainActivity.kt',
+        ),
+      ).readAsStringSync();
+      expect(
+        RegExp('"$clip"\\s+to\\s+R\\.raw\\.$clip\\b').hasMatch(src),
+        isTrue,
+        reason: 'MainActivity.kt has no "$clip" to R.raw.$clip entry',
+      );
+    });
+
+    test('SOURCES.md mentions qc_race_me and does not claim CC0 for it', () {
+      final File f = File(
+        p.join(_packageRoot().path, 'tool', 'sounds', 'SOURCES.md'),
+      );
+      expect(f.existsSync(), isTrue, reason: 'missing ${f.path}');
+      if (!f.existsSync()) {
+        return;
+      }
+      final List<String> lines = f.readAsLinesSync();
+      final List<int> hits = <int>[
+        for (int i = 0; i < lines.length; i++)
+          if (lines[i].contains(clip)) i,
+      ];
+      expect(
+        hits,
+        isNotEmpty,
+        reason: 'SOURCES.md does not mention $clip anywhere',
+      );
+      for (final int i in hits) {
+        // A table row is judged alone; prose is judged as its paragraph.
+        final StringBuffer text = StringBuffer(lines[i]);
+        if (!lines[i].trimLeft().startsWith('|')) {
+          for (int j = i - 1; j >= 0 && lines[j].trim().isNotEmpty; j--) {
+            text.write(' ${lines[j]}');
+          }
+          for (
+            int j = i + 1;
+            j < lines.length && lines[j].trim().isNotEmpty;
+            j++
+          ) {
+            text.write(' ${lines[j]}');
+          }
+        }
+        // "NOT CC0" is the required denial; any other CC0 is a claim.
+        final String claim = text.toString().replaceAll(
+          RegExp(
+            r'\b(not|never|no)\b[\s:,-]*(under\s+)?CC0',
+            caseSensitive: false,
+          ),
+          '',
+        );
+        expect(
+          claim.toUpperCase(),
+          isNot(contains('CC0')),
+          reason: 'SOURCES.md line ${i + 1} claims CC0 for $clip: $text',
         );
       }
     });

@@ -40,7 +40,13 @@ jobs:
       run:
         working-directory: packages/ludo_client
     steps:
+      # fetch-depth: 0 -- the probe apk is built with
+      # `--build-number="$(git rev-list --count HEAD)"`, and the default
+      # shallow checkout (depth 1) would return 1 no matter how large the
+      # repository's real history is.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
@@ -178,7 +184,13 @@ jobs:
           #     message naming what came back empty and what INSTALL_EXIT
           #     was, so a red run here does not require re-deriving this
           #     order to understand.
-          #  8. build the real app: `flutter build apk --profile`, which
+          #  8. build the real app: `flutter build apk --profile` with
+          #     `--build-number="$(git rev-list --count HEAD)"`, the same
+          #     commit-count build number verify.yml gives a release, so
+          #     the probe apk is not below production's minimum client
+          #     build and the home screen is not gated by the server's
+          #     update-required answer (the pubspec build number is far
+          #     below that floor; run 48601650450). It
           #     overwrites build/app/outputs/flutter-apk/app-profile.apk --
           #     the same path step 5 reinstalled from -- with app.fayad.ludo
           #     built from lib/main.dart instead of from the apk flutter
@@ -241,7 +253,7 @@ jobs:
             MEASURE_EXIT=0;
             if [ "$MEASURE_OK" -eq 0 ]; then echo "device-smoke: App Link measurement produced no usable state -- pm get-app-links returned [$APP_LINKS], the dumpsys domain-verification fallback returned [$DOMAIN_VERIFICATION], and the reinstall exited $INSTALL_EXIT -- see order 115" >&2; MEASURE_EXIT=1; fi;
             echo "device-smoke: building app.fayad.ludo from lib/main.dart for the device link probe -- the apk flutter drive built and step 5 reinstalled has no initial link and no link stream wired in, see order 190 RESPEC 1";
-            flutter build apk --profile;
+            flutter build apk --profile --build-number="$(git rev-list --count HEAD)";
             BUILD_EXIT=$?;
             echo "device-smoke: flutter build apk --profile exit code $BUILD_EXIT";
             if [ "$BUILD_EXIT" -eq 0 ]; then
