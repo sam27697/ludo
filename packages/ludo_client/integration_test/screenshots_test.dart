@@ -17440,29 +17440,34 @@ String _plainTextUnder(WidgetTester tester, Finder root) {
 /// name drop in [_expectEndCardChat] (the Material compact breakpoint).
 const double _kPhoneWidth = 600;
 
-/// Asserts `end-card-chat-<seat>` is on screen and obeys C-500 D5: it shows
-/// [line] whole on one line (no ellipsis), it shows [name] before it exactly
-/// when "name: line" fits one line in the bubble's own text width, and its
-/// live region label is `chatSaid(name, line)` either way. The fit is decided
-/// from the painted text, not from a per-capture expectation: the bubble's
-/// plain text either starts with the name or is the line alone, and when the
-/// name was dropped the same two strings are laid out again here, in the
-/// bubble's own style, text scale and width, to prove they really do not fit.
-/// The width is the bubble's max width less the chrome the bubble measures for
-/// itself (its own size minus its text's). The replay uses the line's weight
-/// for the name, the narrowest the name can be, so a drop is only accepted when
-/// even that does not fit. With [expectNameDroppedOnPhone] set the answer is also
-/// pinned, but only on a phone-wide surface (logical width under [_kPhoneWidth]):
-/// capture 87, text scale 2.0 in Arabic, keeps the name at 360 dp (C-596 D4
-/// lays the bubble out at 1.3, so "name: line" fits the 224 dp), while the
-/// headless tester's wider default surface can hold "name: line" in the 320 dp
-/// cap, and there the consistency checks above are the whole assertion.
-/// Returns true when the name is shown.
+/// Asserts `end-card-chat-<seat>` is on screen and obeys C-500 D5 and order
+/// 760b. The line is [line] whole on one line (no ellipsis), led by [emoji]
+/// (the preset's glyph, typed by the caller, never read from the product
+/// table). What is drawn is decided by fit, in this order: "name: emoji line"
+/// when that fits one line, else "emoji line", else the bare line; an
+/// ellipsis is never accepted. The live region label is `chatSaid(name, line)`
+/// in every case, without the emoji. The fit is decided from the painted
+/// text: the bubble's plain text must be exactly one of the three forms, and
+/// for every form that was not drawn the longer forms are laid out again here,
+/// in the bubble's own style, text scale and width, to prove they really do
+/// not fit. When the name was dropped, "name: emoji line" must not fit; when
+/// the emoji was dropped too, "emoji line" must not fit either. The width is
+/// the bubble's max width less the chrome the bubble measures for itself (its
+/// own size minus its text's). The replay uses the line's weight for the name,
+/// the narrowest the name can be, so a drop is only accepted when even that
+/// does not fit. With [expectNameDroppedOnPhone] set the answer is also
+/// pinned, but only on a phone-wide surface (logical width under
+/// [_kPhoneWidth]): capture 87, text scale 2.0 in Arabic, keeps the name at
+/// 360 dp (C-596 D4 lays the bubble out at 1.3, so the full text fits the
+/// 224 dp), while the headless tester's wider default surface can hold the
+/// full text in the 320 dp cap, and there the consistency checks above are
+/// the whole assertion. Returns true when the name is shown.
 bool _expectEndCardChat(
   WidgetTester tester, {
   required int seat,
   required String name,
   required String line,
+  required String emoji,
   required String shotName,
   required String scenario,
   bool? expectNameDroppedOnPhone,
@@ -17476,15 +17481,18 @@ bool _expectEndCardChat(
         'seat $seat, in FINISHED must show end-card-chat-$seat',
   );
   final String shown = _plainTextUnder(tester, bubble);
-  final bool nameShown = shown.startsWith(name);
+  final String full = '$name: $emoji $line';
+  final String marked = '$emoji $line';
   expect(
-    shown,
-    nameShown ? '$name: $line' : line,
+    <String>[full, marked, line],
+    contains(shown),
     reason:
-        'capture $shotName ($scenario): C-500 D5, end-card-chat-$seat must '
-        'read the line "$line" whole, with or without "$name: " before it, '
+        'capture $shotName ($scenario): order 760b, end-card-chat-$seat '
+        'must read "$full", else "$marked", else "$line", never cut, '
         'got "$shown"',
   );
+  final bool nameShown = shown == full;
+  final bool emojiShown = shown != line;
 
   final Finder paragraph = find.descendant(
     of: bubble,
@@ -17546,52 +17554,72 @@ bool _expectEndCardChat(
   // The bubble lays its text out at the ambient scale clamped to 1.3 (C-596
   // D4), so the replay does too.
   final TextPainter painter = TextPainter(
-    text: TextSpan(
-      style: root.style,
-      children: <InlineSpan>[
-        TextSpan(text: '$name: ', style: lineSpan!.style),
-        lineSpan!,
-      ],
-    ),
     textDirection: Directionality.of(element),
     textScaler: MediaQuery.textScalerOf(element)
         .clamp(maxScaleFactor: _kChatBubbleMaxScale),
     locale: Localizations.maybeLocaleOf(element),
-    maxLines: 1,
-    ellipsis: '\u2026',
-  )..layout(maxWidth: textWidth);
-  final bool wouldFit = !painter.didExceedMaxLines;
-  painter.text = TextSpan(
-    style: root.style,
-    children: <InlineSpan>[
-      TextSpan(text: '$name: ', style: lineSpan!.style),
-      lineSpan!,
-    ],
   );
-  painter
-    ..maxLines = null
-    ..ellipsis = null
-    ..layout();
-  final double wanted = painter.width;
+  // Lays out [prefix] then the line, all in the line's style, and returns
+  // whether that fits one line in [textWidth] and how wide it wants to be.
+  (bool, double) replay(String prefix) {
+    painter
+      ..text = TextSpan(
+        style: root.style,
+        children: <InlineSpan>[
+          TextSpan(text: prefix, style: lineSpan!.style),
+          lineSpan!,
+        ],
+      )
+      ..maxLines = 1
+      ..ellipsis = '…'
+      ..layout(maxWidth: textWidth);
+    final bool fits = !painter.didExceedMaxLines;
+    painter
+      ..maxLines = null
+      ..ellipsis = null
+      ..layout();
+    return (fits, painter.width);
+  }
+
+  final (bool fullFits, double fullWanted) = replay('$name: $emoji ');
+  final (bool markedFits, double markedWanted) = replay('$emoji ');
   painter.dispose();
+  final double wanted = fullWanted;
   if (nameShown) {
     expect(
-      wouldFit,
+      fullFits,
       isTrue,
       reason:
-          'capture $shotName ($scenario): C-500 D5, the name is shown in '
-          'end-card-chat-$seat but "$name: $line" does not fit '
-          '$textWidth dp',
+          'capture $shotName ($scenario): order 760b, the name is shown in '
+          'end-card-chat-$seat but "$full" does not fit $textWidth dp',
     );
   } else {
     expect(
-      wouldFit,
+      fullFits,
       isFalse,
       reason:
-          'capture $shotName ($scenario): C-500 D5, the name was dropped '
-          'from end-card-chat-$seat but "$name: $line" fits $textWidth dp '
-          '(laid out at $wanted dp)',
+          'capture $shotName ($scenario): order 760b, the name was dropped '
+          'from end-card-chat-$seat but "$full" fits $textWidth dp '
+          '(laid out at $fullWanted dp)',
     );
+    if (emojiShown) {
+      expect(
+        markedFits,
+        isTrue,
+        reason:
+            'capture $shotName ($scenario): order 760b, the emoji is shown '
+            'in end-card-chat-$seat but "$marked" does not fit $textWidth dp',
+      );
+    } else {
+      expect(
+        markedFits,
+        isFalse,
+        reason:
+            'capture $shotName ($scenario): order 760b, the emoji was '
+            'dropped from end-card-chat-$seat but "$marked" fits '
+            '$textWidth dp (laid out at $markedWanted dp)',
+      );
+    }
   }
   final double surfaceWidth =
       tester.view.physicalSize.width / tester.view.devicePixelRatio;
@@ -17626,7 +17654,7 @@ bool _expectEndCardChat(
   // ignore: avoid_print
   print(
     'capture $shotName ($scenario): end-card-chat-$seat on a $surfaceWidth '
-    'dp surface, text width $textWidth dp, "$name: $line" needs $wanted dp, '
+    'dp surface, text width $textWidth dp, "$full" needs $wanted dp, '
     'name '
     '${nameShown ? 'shown' : 'dropped'}',
   );
@@ -17891,12 +17919,34 @@ Future<void> _shootEndCardChat(
     // C-492 D2: one line at a time, the newest. Every other seat's bubble,
     // the older emotes' included, is gone by now (the replaced line's fade
     // is 250 ms, shorter than the pump above).
+    // The glyph each preset carries, typed here as an independent statement
+    // of the expected text (order 760c), not read from the product table.
+    const Map<String, String> chatEmojiExpected = <String, String>{
+      'hi': '\u{1F44B}',
+      'good_luck': '\u{1F340}',
+      'your_move': '\u{23F3}',
+      'nice': '\u{1F44F}',
+      'lucky': '\u{1F3B2}',
+      'oops': '\u{1F62C}',
+      'ha_ha': '\u{1F602}',
+      'revenge': '\u{1F608}',
+      'coming': '\u{1F3C3}',
+      'back_home': '\u{1F3E0}',
+      'no_way': '\u{1F631}',
+      'good_game': '\u{1F91D}',
+      'race_me': '\u{1F3C1}',
+      'sparrow': '\u{1F426}',
+      'sakhnoo': '\u{1F525}',
+      'qalo': '\u{1F60F}',
+      'whose_are_you': '\u{1F928}',
+    };
     final (int newestSeat, String newestEmote) = emotes.last;
     _expectEndCardChat(
       tester,
       seat: newestSeat,
       name: names[newestSeat]!,
       line: lines[newestEmote]!,
+      emoji: chatEmojiExpected[newestEmote]!,
       shotName: shotName,
       scenario: scenario,
       expectNameDroppedOnPhone: expectNameDroppedOnPhone,
