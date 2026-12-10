@@ -1,7 +1,9 @@
 /// X251. One short sound bite per quick-chat line. The table below is the one
 /// place that ties a phrase to its clips: swap a clip by changing a row here
 /// and the file `android/app/src/main/res/raw/qc_<name>.wav` that
-/// `tool/build_feedback_sounds.py` writes for it.
+/// `tool/build_feedback_sounds.py` writes for it. The one exception is
+/// `qc_race_me.wav`: it is a voice recording kept in the repository as is,
+/// not built by the tool (see `tool/sounds/SOURCES.md`).
 library;
 
 import 'dart:math' as math;
@@ -16,7 +18,7 @@ const Map<String, List<String>> kPhraseSoundPools = <String, List<String>>{
   // A nudge to move.
   'your_move': <String>['qc_pop', 'qc_pop2'],
   'coming': <String>['qc_whoosh', 'qc_pop'],
-  'race_me': <String>['qc_whoosh', 'qc_tease3', 'qc_cheer3'],
+  'race_me': <String>['qc_race_me'],
   // Praise.
   'nice': <String>['qc_ding', 'qc_ding2'],
   'good_game': <String>['qc_cheer', 'qc_cheer2'],

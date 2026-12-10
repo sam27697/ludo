@@ -111,6 +111,7 @@ class MainActivity : FlutterFragmentActivity() {
         "qc_hello2" to R.raw.qc_hello2,
         "qc_pop" to R.raw.qc_pop,
         "qc_pop2" to R.raw.qc_pop2,
+        "qc_race_me" to R.raw.qc_race_me,
         "qc_tease" to R.raw.qc_tease,
         "qc_tease2" to R.raw.qc_tease2,
         "qc_tease3" to R.raw.qc_tease3,

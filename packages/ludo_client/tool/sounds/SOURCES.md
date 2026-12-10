@@ -88,5 +88,13 @@ quick-chat line to a pool of these ids.
 | `qc_pop2` | Casino Audio | `Audio/chips-handle-6.ogg` | none | CC0 1.0 |
 | `qc_whoosh` | Casino Audio | `Audio/chips-handle-4.ogg` | none | CC0 1.0 |
 
+`qc_race_me` is the one exception to the paragraph above. It is an original
+voice recording made for Ludo RNG, with its pitch altered. All rights are
+reserved under the repository LICENSE; it is not CC0. It is not produced by
+`tool/build_feedback_sounds.py`: the file
+`android/app/src/main/res/raw/qc_race_me.wav` is the altered recording (mono,
+16-bit, 44100 Hz PCM, 2.84 s) with its header reduced to the canonical 44
+bytes.
+
 `invalid_tap` and `tap` have no clip. The 8-bit (`NES`) jingles are not
 used.

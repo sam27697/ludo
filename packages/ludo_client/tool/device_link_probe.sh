@@ -26,11 +26,12 @@
 # which: that one, "room gone", or the update-required card, "update
 # required", whose title is updateRequiredTitle (UpdateRequiredView, shown
 # by LobbyScreen when controller.updateRequired is set by the server's
-# UPDATE_REQUIRED). The second counts because the probe apk carries the
-# pubspec's build number, which is below production's minimum client build,
-# so production answers every join from it with the update gate (run
-# 45525832503 showed it): the gate is the server's answer to the join the
-# link caused. The route does not pop on its own (only Back to home pops
+# UPDATE_REQUIRED). The second stays accepted as an answer: the workflow
+# builds the probe apk with the commit count as its build number, so it
+# should be at or above production's minimum client build and see the room
+# gone card, but a server that raised its floor again would still answer
+# the join with the update gate, and that is the server's answer to the
+# join the link caused. The route does not pop on its own (only Back to home pops
 # it), so no home notice is expected. Two other cards the same route can
 # show are printed, never counted: lobbyErrorTransport (the server was not reached, so nothing was
 # answered) and lobbyErrorRateLimited (answered, but not for this link).
