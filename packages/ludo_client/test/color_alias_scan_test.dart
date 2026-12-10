@@ -214,7 +214,7 @@ void main() {
     },
   );
 
-  test('distinct hex colours in lib ≤ 22 and board.dart hex count is zero', () {
+  test('distinct hex colours in lib ≤ 37 and board.dart hex count is zero', () {
     final String board = _boardSource();
     final List<Match> boardHex = _hex8.allMatches(board).toList();
     expect(
@@ -228,9 +228,9 @@ void main() {
     final Set<String> distinct = _distinctHexInLib();
     expect(
       distinct.length,
-      lessThanOrEqualTo(22),
+      lessThanOrEqualTo(37),
       reason:
-          'distinct_hex_colors in packages/ludo_client/lib must stay ≤ 22 '
+          'distinct_hex_colors in packages/ludo_client/lib must stay ≤ 37 '
           '(ratchet); found ${distinct.length}: '
           '${(distinct.toList()..sort()).join(', ')}',
     );

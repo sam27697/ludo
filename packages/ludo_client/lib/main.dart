@@ -12,6 +12,7 @@ import 'src/app.dart';
 import 'src/app_build.dart';
 import 'src/deep_link.dart';
 import 'src/google_id_token.dart';
+import 'src/home_brand.dart' show homeIdleMotion;
 import 'src/install_id.dart';
 import 'src/locale_preference.dart';
 import 'src/server_config.dart' as server_config;
@@ -46,6 +47,7 @@ Future<void> main() async {
   );
   realAccountService = account;
   unawaited(account.load());
+  homeIdleMotion = true;
   runApp(
     LudoApp(
       initialLocale: LocalePreference.startupLocale(

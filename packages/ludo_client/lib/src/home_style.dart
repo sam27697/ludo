@@ -1,17 +1,40 @@
-// C-678: the one look of the home buttons. A light-gold tint over the felt
-// backdrop, a soft border that fades out toward the bottom edge and a fill
-// that blends into the page instead of sitting on it as a white card. The
-// language button, the sound button, create, join, the join field, the
-// tagline and the last-game card all go through [HomeGoldFrame].
+// The one family of home surfaces. Every framed control on home and on its
+// sheets goes through [HomeGoldFrame], and [HomeTone] says which it is: a
+// candy button on the sky, a pane of glass on the sky, a card on the sky, or
+// the quiet frame of a light sheet.
+
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'home_brand.dart';
 import 'theme.dart';
 
 /// Pill radius used for the round top buttons.
 const double kHomeRadiusPill = 24;
 
-/// Draws the gold-tinted fill and the fading border behind its child.
+/// What a [HomeGoldFrame] is drawn as.
+enum HomeTone {
+  /// The quiet violet frame of a light sheet.
+  sheet,
+
+  /// Translucent lilac on the sky: the round top buttons, the tagline.
+  glass,
+
+  /// A solid light card on the sky, for dark text.
+  card,
+
+  /// The thick yellow button: create.
+  primary,
+
+  /// The thick aqua button: join.
+  secondary,
+}
+
+/// How far a candy button's face stands above its lip.
+const double kHomeButtonLip = 5;
+
+/// Draws the tinted fill and the fading border behind its child.
 ///
 /// [strong] is the heavier tint for the primary action. The border keeps
 /// its darkest stretch at the top edge and falls off to almost nothing at
@@ -23,68 +46,151 @@ class HomeGoldFrame extends StatelessWidget {
     required this.child,
     this.radius = kRadiusControl,
     this.strong = false,
+    this.tone = HomeTone.sheet,
   });
 
   final Widget child;
   final double radius;
   final bool strong;
+  final HomeTone tone;
 
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
-      painter: HomeGoldFramePainter(radius: radius, strong: strong),
+      painter: HomeGoldFramePainter(radius: radius, strong: strong, tone: tone),
       child: child,
     );
   }
 }
 
 class HomeGoldFramePainter extends CustomPainter {
-  const HomeGoldFramePainter({required this.radius, required this.strong});
+  const HomeGoldFramePainter({
+    required this.radius,
+    required this.strong,
+    this.tone = HomeTone.sheet,
+  });
 
   final double radius;
   final bool strong;
+  final HomeTone tone;
 
   static const double stroke = 1.5;
 
   @override
   void paint(Canvas canvas, Size size) {
     final Rect rect = Offset.zero & size;
+    switch (tone) {
+      case HomeTone.primary:
+        _candy(
+          canvas,
+          rect,
+          HomeColors.sunTop,
+          HomeColors.sunBottom,
+          HomeColors.sunLip,
+        );
+      case HomeTone.secondary:
+        _candy(
+          canvas,
+          rect,
+          HomeColors.aquaTop,
+          HomeColors.aquaBottom,
+          HomeColors.aquaLip,
+        );
+      case HomeTone.card:
+        _pane(canvas, rect, HomeColors.lilac, 1.0, 0.94, 0.0);
+      case HomeTone.glass:
+        _pane(canvas, rect, HomeColors.lilac, 0.30, 0.14, 0.5);
+      case HomeTone.sheet:
+        _pane(
+          canvas,
+          rect,
+          HomeColors.violet,
+          strong ? 0.22 : 0.12,
+          strong ? 0.10 : 0.04,
+          0.7,
+        );
+    }
+  }
+
+  /// A fill fading downward from [top] to [bottom] alpha, under a rim that
+  /// is brightest at the top edge.
+  void _pane(
+    Canvas canvas,
+    Rect rect,
+    Color color,
+    double top,
+    double bottom,
+    double rim,
+  ) {
+    LinearGradient fade(double a, double b) => LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: <Color>[
+        color.withValues(alpha: a),
+        color.withValues(alpha: b),
+      ],
+    );
     final RRect body = RRect.fromRectAndRadius(rect, Radius.circular(radius));
-    final double top = strong ? 0.42 : 0.26;
-    final double bottom = strong ? 0.12 : 0.04;
     canvas.drawRRect(
       body,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: <Color>[
-            LudoColors.gold.withValues(alpha: top),
-            LudoColors.gold.withValues(alpha: bottom),
-          ],
-        ).createShader(rect),
+      Paint()..shader = fade(top, bottom).createShader(rect),
+    );
+    if (rim > 0) {
+      canvas.drawRRect(
+        body.deflate(stroke / 2),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke
+          ..shader = fade(rim, rim * 0.2).createShader(rect),
+      );
+    }
+  }
+
+  /// A thick button: a dark lip, a bright face standing on it and a soft
+  /// shine across the top of the face.
+  void _candy(Canvas canvas, Rect rect, Color top, Color bottom, Color lip) {
+    final Radius r = Radius.circular(math.min(radius, rect.height / 2));
+    canvas.drawRRect(RRect.fromRectAndRadius(rect, r), Paint()..color = lip);
+    final Rect face = Rect.fromLTRB(
+      rect.left,
+      rect.top,
+      rect.right,
+      rect.bottom - kHomeButtonLip,
     );
     canvas.drawRRect(
-      body.deflate(stroke / 2),
+      RRect.fromRectAndRadius(face, r),
       Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = stroke
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[top, bottom],
+        ).createShader(face),
+    );
+    final Rect shine = Rect.fromLTRB(
+      face.left + 8,
+      face.top + 4,
+      face.right - 8,
+      face.top + face.height * 0.5,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(shine, r),
+      Paint()
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: <Color>[
-            LudoColors.gold.withValues(alpha: 0.95),
-            LudoColors.gold.withValues(alpha: 0.5),
-            LudoColors.gold.withValues(alpha: 0.08),
+            LudoColors.dieFace.withValues(alpha: 0.50),
+            LudoColors.dieFace.withValues(alpha: 0),
           ],
-          stops: const <double>[0.0, 0.45, 1.0],
-        ).createShader(rect),
+        ).createShader(shine),
     );
   }
 
   @override
   bool shouldRepaint(HomeGoldFramePainter oldDelegate) =>
-      oldDelegate.radius != radius || oldDelegate.strong != strong;
+      oldDelegate.radius != radius ||
+      oldDelegate.strong != strong ||
+      oldDelegate.tone != tone;
 }
 
 /// Button style that lets [HomeGoldFrame] show through: no fill of its own,
@@ -93,13 +199,14 @@ class HomeGoldFramePainter extends CustomPainter {
 ButtonStyle homeGoldButtonStyle({
   double radius = kRadiusControl,
   Size minimumSize = const Size(48, 48),
+  Color foreground = HomeColors.night,
 }) {
   return ButtonStyle(
     backgroundColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
     surfaceTintColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
     shadowColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
     elevation: const WidgetStatePropertyAll<double>(0),
-    foregroundColor: const WidgetStatePropertyAll<Color>(LudoColors.ink),
+    foregroundColor: WidgetStatePropertyAll<Color>(foreground),
     side: const WidgetStatePropertyAll<BorderSide>(BorderSide.none),
     minimumSize: WidgetStatePropertyAll<Size>(minimumSize),
     shape: WidgetStatePropertyAll<OutlinedBorder>(
@@ -111,7 +218,10 @@ ButtonStyle homeGoldButtonStyle({
 /// The frame plus [homeGoldButtonStyle] for the round icon buttons at the top
 /// of home.
 ButtonStyle homeGoldIconStyle() {
-  return homeGoldButtonStyle(radius: kHomeRadiusPill).copyWith(
+  return homeGoldButtonStyle(
+    radius: kHomeRadiusPill,
+    foreground: HomeColors.onSky,
+  ).copyWith(
     fixedSize: const WidgetStatePropertyAll<Size>(Size(48, 48)),
     padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(EdgeInsets.zero),
   );
@@ -140,8 +250,8 @@ Future<T?> showHomeSheet<T>(
     useSafeArea: true,
     isDismissible: dismissible,
     enableDrag: dismissible,
-    backgroundColor: LudoColors.paperElevated,
-    barrierColor: LudoColors.ink.withValues(alpha: 0.45),
+    backgroundColor: HomeColors.sheet,
+    barrierColor: HomeColors.night.withValues(alpha: 0.45),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(
         top: Radius.circular(kHomeSheetRadius),
@@ -152,7 +262,10 @@ Future<T?> showHomeSheet<T>(
         padding: EdgeInsets.only(
           bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
         ),
-        child: builder(sheetContext),
+        child: Theme(
+          data: homeTheme(Theme.of(sheetContext)),
+          child: Builder(builder: builder),
+        ),
       );
       if (dismissible) {
         return sheet;
@@ -225,7 +338,7 @@ class HomeSheetHeader extends StatelessWidget {
                   title,
                   textAlign: TextAlign.center,
                   style: textTheme.titleLarge?.copyWith(
-                    color: LudoColors.ink,
+                    color: HomeColors.night,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -283,7 +396,9 @@ class _HomeSheetTileState extends State<HomeSheetTile> {
   Widget build(BuildContext context) {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final bool reduce = MediaQuery.disableAnimationsOf(context);
-    final Color ink = widget.emphasised ? LudoColors.actionOn : LudoColors.ink;
+    final Color ink = widget.emphasised
+        ? LudoColors.actionOn
+        : HomeColors.night;
     final String? word = widget.word;
     final Widget face = IconTheme.merge(
       data: IconThemeData(color: ink, size: 40),
@@ -323,11 +438,11 @@ class _HomeSheetTileState extends State<HomeSheetTile> {
               gradient: const LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: <Color>[LudoColors.feltLight, LudoColors.action],
+                colors: <Color>[HomeColors.skyTop, HomeColors.violet],
               ),
               boxShadow: <BoxShadow>[
                 BoxShadow(
-                  color: LudoColors.feltDeep.withValues(alpha: 0.35),
+                  color: HomeColors.night.withValues(alpha: 0.35),
                   blurRadius: 10,
                   offset: const Offset(0, 4),
                 ),
