@@ -7,12 +7,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ludo_client/l10n/gen/app_localizations.dart';
 import 'package:ludo_client/src/app.dart' show appSupportedLocales;
 import 'package:ludo_client/src/die_mark.dart';
 import 'package:ludo_client/src/game_screen.dart';
+import 'package:ludo_client/src/home_brand.dart' show kWordmarkFamily;
 import 'package:ludo_client/src/home_screen.dart';
 import 'package:ludo_client/src/lobby_screen.dart';
 import 'package:ludo_client/src/net/room_controller.dart';
@@ -504,6 +506,14 @@ void main() {
   testWidgets('home tall title-to-tagline gap is kSpace2 or kSpace3', (
     WidgetTester tester,
   ) async {
+    // The wordmark shrinks to fit its row. The test font is more than twice
+    // as wide as the wordmark's own, so it would shrink a name that fits on
+    // a phone: measure the real face.
+    await tester.runAsync(
+      () => (FontLoader(
+        kWordmarkFamily,
+      )..addFont(rootBundle.load('fonts/LilitaOne-Regular.ttf'))).load(),
+    );
     await _pumpHome(tester, size: const Size(390, 844));
 
     final AppLocalizations loc = AppLocalizations.of(
