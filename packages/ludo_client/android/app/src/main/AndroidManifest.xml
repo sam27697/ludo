@@ -13,7 +13,7 @@
          waveforms only, a normal permission with no Data safety impact. -->
     <uses-permission android:name="android.permission.VIBRATE"/>
     <application
-        android:label="Ludo RNG"
+        android:label="ProveFair Ludo"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

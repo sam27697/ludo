@@ -39,7 +39,7 @@ const int _kFieldHardCap = 400;
 const String kReportAddress = 'support@mohamadfayad.com';
 
 /// The subject of every report.
-const String kReportSubject = 'Ludo RNG report';
+const String kReportSubject = 'ProveFair Ludo report';
 
 bool _isForbiddenUnit(int c) {
   return c <= 0x1F ||

@@ -90,14 +90,14 @@ const String _testLink = 'https://ludo.provefair.app/r/PLAY42';
 /// assertion itself.
 const String _expectedShareTextEn =
     "Let's play Ludo! Join my room with this link: "
-    'https://ludo.provefair.app/r/PLAY42 or type the code PLAY42 in Ludo '
-    'RNG.';
+    'https://ludo.provefair.app/r/PLAY42 or type the code PLAY42 in '
+    'ProveFair Ludo.';
 
 /// The exact Arabic share line for code PLAY42, spelled out as a literal
 /// copied from app_ar.arb's lobbyShareText entry the same way.
 const String _expectedShareTextAr =
     'تعا نلعب لودو! فوت عغرفتي من هالرابط: '
-    'https://ludo.provefair.app/r/PLAY42 أو اكتب الكود PLAY42 بـ Ludo RNG.';
+    'https://ludo.provefair.app/r/PLAY42 أو اكتب الكود PLAY42 بـ ProveFair Ludo.';
 
 /// Doctrine P7's forbidden words, checked case-insensitively in both
 /// locales' share lines.

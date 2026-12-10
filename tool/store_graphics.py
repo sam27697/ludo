@@ -1,4 +1,4 @@
-"""Ludo RNG store graphics, v3.
+"""ProveFair Ludo store graphics, v3.
 
 The mark is the smiling die (logo C1). Its vector sources and the PNG masters
 rendered from them live in assets/brand/; this script only scales and composes
@@ -45,15 +45,16 @@ def make_feature(path, w=1024, h=500):
     right_limit = W - int(W * 0.045)
     lines = ["Private rooms, played with friends.",
              "Every dice roll can be checked."]
-    ty = int(H * 0.38)
-    d.text((tx, ty + int(H * 0.016)), "Ludo RNG", font=title, fill=SHADOW, anchor="lm")
-    d.text((tx, ty), "Ludo RNG", font=title, fill=WORD, anchor="lm")
-    d.text((tx, int(H * 0.60)), lines[0], font=sub, fill=SUB, anchor="lm")
-    d.text((tx, int(H * 0.70)), lines[1], font=sub, fill=SUB, anchor="lm")
+    words = [("ProveFair", int(H * 0.22)), ("Ludo", int(H * 0.45))]
+    for text, ty in words:
+        d.text((tx, ty + int(H * 0.016)), text, font=title, fill=SHADOW, anchor="lm")
+        d.text((tx, ty), text, font=title, fill=WORD, anchor="lm")
+    d.text((tx, int(H * 0.69)), lines[0], font=sub, fill=SUB, anchor="lm")
+    d.text((tx, int(H * 0.79)), lines[1], font=sub, fill=SUB, anchor="lm")
 
     # A store banner whose text runs off the right edge is the failure this
     # check exists to make impossible: assert every line fits before saving.
-    for text, font in [("Ludo RNG", title)] + [(l, sub) for l in lines]:
+    for text, font in [(t, title) for t, _ in words] + [(l, sub) for l in lines]:
         end = tx + d.textlength(text, font=font)
         if end > right_limit:
             raise SystemExit(

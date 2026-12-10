@@ -83,13 +83,13 @@ import 'net/fake_transport.dart';
 // The exact texts, from the contract's table.
 const String _enTitle = 'Update to keep playing';
 const String _enBody =
-    'This table needs the newest Ludo RNG. Update it on Google Play, then '
+    'This table needs the newest ProveFair Ludo. Update it on Google Play, then '
     'open the same link or code again.';
 const String _enStore = 'Update on Google Play';
 const String _enHome = 'Back to home';
 const String _arTitle = 'حدّث اللعبة لتكمّل';
 const String _arBody =
-    'هاي الطاولة بدها آخر نسخة من Ludo RNG. حدّثها من Google Play، وبعدين '
+    'هاي الطاولة بدها آخر نسخة من ProveFair Ludo. حدّثها من Google Play، وبعدين '
     'افتح نفس الرابط أو الكود مرة تانية.';
 const String _arStore = 'حدّث من Google Play';
 const String _arHome = 'رجوع للشاشة الرئيسية';

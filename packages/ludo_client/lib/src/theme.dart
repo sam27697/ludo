@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// Brand colours for Ludo RNG. Felt-table teal and cool mint paper — not the
+/// Brand colours for ProveFair Ludo. Felt-table teal and cool mint paper: not the
 /// Material 3 default purple, not cream-and-terracotta, not a dark theme.
 abstract final class LudoColors {
   static const Color feltDeep = Color(0xFF0A3D38);

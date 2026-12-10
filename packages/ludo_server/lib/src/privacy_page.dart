@@ -14,7 +14,7 @@
 // edits made converting the draft to HTML are: the bold lead-ins became
 // `<h2>` headings, the publication date replaced the `[DATE OF
 // PUBLICATION]` placeholder, and the one em-dash in the draft's title
-// ("Privacy Policy - Ludo RNG") was rewritten as a hyphen, because hard rule
+// ("Privacy Policy - ProveFair Ludo") was rewritten as a hyphen, because hard rule
 // 5 of the mission forbids an em-dash reaching a public page. Nothing else
 // was added, and nothing else was dropped.
 //
@@ -57,8 +57,9 @@ String buildPrivacyPageHtml({String? contactEmail, String language = 'en'}) {
   body.writeln(switchLink);
   final String htmlTag =
       isAr ? '<html lang="ar" dir="rtl">' : '<html lang="en">';
-  final String title =
-      isAr ? 'سياسة الخصوصية - Ludo RNG' : 'Privacy Policy - Ludo RNG';
+  final String title = isAr
+      ? 'سياسة الخصوصية - ProveFair Ludo'
+      : 'Privacy Policy - ProveFair Ludo';
 
   return '''
 <!DOCTYPE html>
@@ -104,10 +105,10 @@ $body</body>
 
 StringBuffer _englishBody(String? trimmedEmail) {
   final StringBuffer body = StringBuffer()
-    ..writeln('<h1>Privacy Policy - Ludo RNG</h1>')
+    ..writeln('<h1>Privacy Policy - ProveFair Ludo</h1>')
     ..writeln('<p class="updated">Last updated: $privacyLastUpdated</p>')
     ..writeln(
-      '<p>Ludo RNG is a game you play online with people you invite, with '
+      '<p>ProveFair Ludo is a game you play online with people you invite, with '
       'other players who are looking for a game, or against the computer. '
       'This policy explains what the app and its server handle, and what '
       'they do not.</p>',
@@ -115,7 +116,7 @@ StringBuffer _englishBody(String? trimmedEmail) {
     ..writeln('<h2>We collect almost no personal information.</h2>')
     ..writeln(
       '<p>You do not need an account, a sign-in, a password or a profile to '
-      'play Ludo RNG. You do not tell us who you are and we do not ask. The '
+      'play ProveFair Ludo. You do not tell us who you are and we do not ask. The '
       'one optional exception, signing in with Google, is described under '
       '"Signing in with Google (optional)" below.</p>',
     )
@@ -201,7 +202,7 @@ StringBuffer _englishBody(String? trimmedEmail) {
     )
     ..writeln('<h2>Children.</h2>')
     ..writeln(
-      '<p>Ludo RNG is not directed at children under 13. We do not '
+      '<p>ProveFair Ludo is not directed at children under 13. We do not '
       'knowingly collect any personal information from children.</p>',
     )
     ..writeln('<h2>Data you can ask about.</h2>')
@@ -240,14 +241,14 @@ StringBuffer _arabicBody(String? trimmedEmail) {
   final bool hasEmail = trimmedEmail != null;
   final StringBuffer body = StringBuffer()
     ..writeln(
-      '<h1>سياسة الخصوصية - Ludo RNG</h1>',
+      '<h1>سياسة الخصوصية - ProveFair Ludo</h1>',
     )
     ..writeln(
       '<p class="updated">آخر تحديث: '
       '<span dir="ltr">$privacyLastUpdated</span></p>',
     )
     ..writeln(
-      '<p>Ludo RNG لعبة تلعبها عبر الإنترنت مع أشخاص تدعوهم أنت، أو مع '
+      '<p>ProveFair Ludo لعبة تلعبها عبر الإنترنت مع أشخاص تدعوهم أنت، أو مع '
       'لاعبين آخرين يبحثون عن لعبة، أو ضد الكومبيوتر. '
       'توضّح هذه السياسة ما يتعامل معه التطبيق وخادمه من '
       'بيانات، وما لا يتعامل معه.</p>',
@@ -257,7 +258,7 @@ StringBuffer _arabicBody(String? trimmedEmail) {
     )
     ..writeln(
       '<p>لا تحتاج إلى حساب، ولا تسجيل دخول، ولا كلمة مرور، ولا ملف '
-      'شخصي لتلعب Ludo RNG. لا تخبرنا من أنت، ولا نسألك. الاستثناء '
+      'شخصي لتلعب ProveFair Ludo. لا تخبرنا من أنت، ولا نسألك. الاستثناء '
       'الوحيد الاختياري هو تسجيل الدخول بحساب Google، الموضّح أدناه في '
       'فقرة «تسجيل الدخول بحساب Google (اختياري)».</p>',
     )
@@ -354,7 +355,7 @@ StringBuffer _arabicBody(String? trimmedEmail) {
       '<h2>الأطفال.</h2>',
     )
     ..writeln(
-      '<p>Ludo RNG غير موجّهة للأطفال دون 13 عامًا. لا نجمع عن علم '
+      '<p>ProveFair Ludo غير موجّهة للأطفال دون 13 عامًا. لا نجمع عن علم '
       'أي معلومات شخصية من الأطفال.</p>',
     )
     ..writeln(

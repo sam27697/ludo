@@ -145,7 +145,7 @@ Future<String> _bodyOf(HttpClientResponse response) =>
 /// page". `{id}`, `{time}` and `{n}` placeholders are filled with this
 /// file's own fixture values where the sentence embeds one.
 List<String> _arabicOnFoundPage(String gameId) => <String>[
-      'التحقق من اللعبة $gameId - Ludo RNG',
+      'التحقق من اللعبة $gameId - ProveFair Ludo',
       'اللعبة $gameId',
       // C-542: the winner is named by colour; the word itself is pinned in
       // test/verify_page_colour_test.dart, this row keeps the sentence's head.
@@ -179,7 +179,7 @@ List<String> _arabicOnFoundPage(String gameId) => <String>[
 /// order, for decision 2's "none of the English sentences it replaces
 /// appears".
 List<String> _englishReplacedOnFoundPage(String gameId) => <String>[
-      'Verify game $gameId - Ludo RNG',
+      'Verify game $gameId - ProveFair Ludo',
       'Game $gameId',
       'Finished 2026-03-02T00:00:00Z UTC. Winner:',
       'What this proves',
@@ -228,7 +228,7 @@ List<String> _englishReplacedOnFoundPage(String gameId) => <String>[
 /// seat. The colour word itself is pinned in
 /// test/verify_page_colour_test.dart.
 List<String> _englishSentencesOnFfe63fd(String gameId) => <String>[
-      'Verify game $gameId - Ludo RNG',
+      'Verify game $gameId - ProveFair Ludo',
       'Game $gameId',
       'Finished 2026-03-02T00:00:00Z UTC. Winner:',
       'What this proves',

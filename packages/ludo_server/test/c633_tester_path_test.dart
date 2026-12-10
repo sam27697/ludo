@@ -2,7 +2,7 @@
 // decisions D1 to D5. Written from the contract, not from the
 // implementation.
 //
-// Ludo RNG is on the closed testing track, so the Play listing answers 404
+// ProveFair Ludo is on the closed testing track, so the Play listing answers 404
 // for anyone who has not joined the testers group and opted in. Every page
 // that offers the app must lead a friend through the group, the opt-in and
 // the install, in order, in their language, and `closedTest: false` must give
@@ -61,18 +61,18 @@ const String _code = 'ABCDEF';
 const Map<String, Map<String, String>> _words = <String, Map<String, String>>{
   'en': <String, String>{
     'introRoom':
-        'New to Ludo RNG? It is in testing on Google Play, so installing it '
+        'New to ProveFair Ludo? It is in testing on Google Play, so installing it '
             "takes three steps, once. Use the Google account your phone's Play "
             'Store uses.',
     'introPlain':
-        'Ludo RNG is in testing on Google Play, so installing it takes three '
+        'ProveFair Ludo is in testing on Google Play, so installing it takes three '
             "steps, once. Use the Google account your phone's Play Store "
             'uses.',
-    'join': 'Join the Ludo RNG testers group',
+    'join': 'Join the ProveFair Ludo testers group',
     'become': 'Become a tester on Google Play',
-    'get': 'Get Ludo RNG on Google Play',
+    'get': 'Get ProveFair Ludo on Google Play',
     'waitRoom': 'If Play says the app is not found, wait a few minutes and try '
-        'again. Then come back here and tap Open in Ludo RNG, or type the '
+        'again. Then come back here and tap Open in ProveFair Ludo, or type the '
         'code on the home screen.',
     'waitPlain': 'If Play says the app is not found, wait a few minutes and '
         'try again.',
@@ -80,18 +80,18 @@ const Map<String, Map<String, String>> _words = <String, Map<String, String>>{
   },
   'ar': <String, String>{
     'introRoom':
-        'جديد على Ludo RNG؟ اللعبة في مرحلة الاختبار على Google Play، لذلك '
+        'جديد على ProveFair Ludo؟ اللعبة في مرحلة الاختبار على Google Play، لذلك '
             'يحتاج تثبيتها إلى ثلاث خطوات، مرة واحدة فقط. استخدم حساب Google '
             'نفسه الموجود في متجر Play على هاتفك.',
     'introPlain':
-        'Ludo RNG في مرحلة الاختبار على Google Play، لذلك يحتاج تثبيتها إلى '
+        'ProveFair Ludo في مرحلة الاختبار على Google Play، لذلك يحتاج تثبيتها إلى '
             'ثلاث خطوات، مرة واحدة فقط. استخدم حساب Google نفسه الموجود في '
             'متجر Play على هاتفك.',
-    'join': 'انضم إلى مجموعة مختبري Ludo RNG',
+    'join': 'انضم إلى مجموعة مختبري ProveFair Ludo',
     'become': 'سجّل كمختبر على Google Play',
-    'get': 'احصل على Ludo RNG من Google Play',
+    'get': 'احصل على ProveFair Ludo من Google Play',
     'waitRoom': 'إذا ظهر في Play أن التطبيق غير موجود، انتظر بضع دقائق وحاول '
-        'مرة أخرى. ثم ارجع إلى هنا واضغط «افتح في Ludo RNG»، أو اكتب الرمز '
+        'مرة أخرى. ثم ارجع إلى هنا واضغط «افتح في ProveFair Ludo»، أو اكتب الرمز '
         'في الشاشة الرئيسية.',
     'waitPlain': 'إذا ظهر في Play أن التطبيق غير موجود، انتظر بضع دقائق وحاول '
         'مرة أخرى.',
@@ -796,8 +796,8 @@ void main() {
             reason: 'a bare <p class="hint"> is left on the ${p.name}; the '
                 'block must replace the old hint. ${_repro(name)}');
         for (final String old in <String>[
-          'New to Ludo RNG? Install it, then type this code on the home screen.',
-          'جديد على Ludo RNG؟ ثبّته، ثم اكتب هذا الرمز في الشاشة الرئيسية.',
+          'New to ProveFair Ludo? Install it, then type this code on the home screen.',
+          'جديد على ProveFair Ludo؟ ثبّته، ثم اكتب هذا الرمز في الشاشة الرئيسية.',
         ]) {
           expect(p.html, isNot(contains(old)),
               reason: 'the old hint "$old" is still on the ${p.name}. '

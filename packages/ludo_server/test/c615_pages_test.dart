@@ -84,12 +84,12 @@ const String _arabicMarkup = 'lang="ar" dir="rtl"';
 /// D2 and D3 words, exactly as the contract tables give them.
 const Map<String, Map<String, String>> _home = <String, Map<String, String>>{
   'en': <String, String>{
-    'h1': 'Ludo RNG',
-    'title': 'Ludo RNG: online Ludo with verifiable dice rolls',
+    'h1': 'ProveFair Ludo',
+    'title': 'ProveFair Ludo: online Ludo with verifiable dice rolls',
     'lead': 'Online Ludo for 2 to 4 players on Android. Play with friends by '
         'link or room code, with other players, or against the computer. '
         'Every roll is verifiable.',
-    'get': 'Get Ludo RNG on Google Play',
+    'get': 'Get ProveFair Ludo on Google Play',
     'fair': 'Every roll is verifiable. At the end of every game, Check the '
         'rolls shows each one.',
     'privacy': 'Privacy',
@@ -97,12 +97,12 @@ const Map<String, Map<String, String>> _home = <String, Map<String, String>>{
     'switchHref': '?lang=ar',
   },
   'ar': <String, String>{
-    'h1': 'Ludo RNG',
-    'title': 'Ludo RNG: لودو أونلاين مع رميات نرد قابلة للتحقق',
+    'h1': 'ProveFair Ludo',
+    'title': 'ProveFair Ludo: لودو أونلاين مع رميات نرد قابلة للتحقق',
     'lead': 'لودو أونلاين من 2 إلى 4 لاعبين على أندرويد. العب مع أصحابك عبر '
         'رابط أو رمز غرفة، أو مع لاعبين آخرين، أو ضد الكمبيوتر. كل رمية قابلة '
         'للتحقق.',
-    'get': 'احصل على Ludo RNG من Google Play',
+    'get': 'احصل على ProveFair Ludo من Google Play',
     'fair': 'كل رمية قابلة للتحقق. في نهاية كل لعبة، يعرض لك «تحقق من الرميات» '
         'كل رمية.',
     'privacy': 'الخصوصية',
@@ -114,19 +114,21 @@ const Map<String, Map<String, String>> _home = <String, Map<String, String>>{
 const Map<String, Map<String, String>> _cut = <String, Map<String, String>>{
   'en': <String, String>{
     'h1': 'This invite link looks cut off',
-    'lead': 'Ask your friend to send the link again, or open Ludo RNG and type '
-        'the room code they give you.',
-    'get': 'Get Ludo RNG on Google Play',
-    'home': 'Ludo RNG home',
+    'lead':
+        'Ask your friend to send the link again, or open ProveFair Ludo and type '
+            'the room code they give you.',
+    'get': 'Get ProveFair Ludo on Google Play',
+    'home': 'ProveFair Ludo home',
     'switchText': 'العربية',
     'switchHref': '?lang=ar',
   },
   'ar': <String, String>{
     'h1': 'يبدو أن رابط الدعوة ناقص',
-    'lead': 'اطلب من صديقك أن يرسل الرابط مرة ثانية، أو افتح Ludo RNG واكتب '
-        'رمز الغرفة الذي يعطيك إياه.',
-    'get': 'احصل على Ludo RNG من Google Play',
-    'home': 'الصفحة الرئيسية لـ Ludo RNG',
+    'lead':
+        'اطلب من صديقك أن يرسل الرابط مرة ثانية، أو افتح ProveFair Ludo واكتب '
+            'رمز الغرفة الذي يعطيك إياه.',
+    'get': 'احصل على ProveFair Ludo من Google Play',
+    'home': 'الصفحة الرئيسية لـ ProveFair Ludo',
     'switchText': 'English',
     'switchHref': '?lang=en',
   },
@@ -136,16 +138,16 @@ const Map<String, Map<String, String>> _nothing = <String, Map<String, String>>{
   'en': <String, String>{
     'h1': 'Nothing here',
     'lead': 'This page does not exist.',
-    'get': 'Get Ludo RNG on Google Play',
-    'home': 'Ludo RNG home',
+    'get': 'Get ProveFair Ludo on Google Play',
+    'home': 'ProveFair Ludo home',
     'switchText': 'العربية',
     'switchHref': '?lang=ar',
   },
   'ar': <String, String>{
     'h1': 'لا شيء هنا',
     'lead': 'هذه الصفحة غير موجودة.',
-    'get': 'احصل على Ludo RNG من Google Play',
-    'home': 'الصفحة الرئيسية لـ Ludo RNG',
+    'get': 'احصل على ProveFair Ludo من Google Play',
+    'home': 'الصفحة الرئيسية لـ ProveFair Ludo',
     'switchText': 'English',
     'switchHref': '?lang=en',
   },
@@ -230,7 +232,11 @@ Future<_Res> _get(String pathAndQuery, {String? acceptLanguage}) => _request(
       },
     );
 
-String _sha(String text) => sha256.convert(utf8.encode(text)).toString();
+/// The app's name is put back to the one the pinned pages carry, so the hashes
+/// still pin every other byte.
+String _sha(String text) => sha256
+    .convert(utf8.encode(text.replaceAll('ProveFair Ludo', 'Ludo RNG')))
+    .toString();
 
 // ---------------------------------------------------------------------
 // HTML helpers (package:html is not a dependency)
@@ -570,7 +576,7 @@ void _expectNotFoundPage(
   _expectStatus(res, 404, scenario);
   _expectPageHeaders(res, 'no-store', scenario);
   _expectLanguage(res, lang, scenario);
-  _expectHeading(res, w['h1']!, 'Ludo RNG - ${w['h1']}', scenario);
+  _expectHeading(res, w['h1']!, 'ProveFair Ludo - ${w['h1']}', scenario);
   _expectLead(res, w['lead']!, scenario);
   _expectSharedLinks(res, w, scenario, withHome: true);
   _expectLookAndNoScript(res, scenario);
@@ -769,12 +775,12 @@ void main() {
     });
 
     const String latinName =
-        '(b) Arabic home lead and fair line hold no Latin letters but Ludo RNG';
+        '(b) Arabic home lead and fair line hold no Latin letters but ProveFair Ludo';
     test(latinName, () async {
       final _Res res = await _get('/?lang=ar');
       final Map<String, String> w = _home['ar']!;
       for (final String key in <String>['lead', 'fair']) {
-        final String stripped = w[key]!.replaceAll('Ludo RNG', '');
+        final String stripped = w[key]!.replaceAll('ProveFair Ludo', '');
         expect(
           RegExp('[A-Za-z]').hasMatch(stripped),
           isFalse,
@@ -797,9 +803,9 @@ void main() {
       );
       for (final String text in <String>[lead, fairText]) {
         expect(
-          RegExp('[A-Za-z]').hasMatch(text.replaceAll('Ludo RNG', '')),
+          RegExp('[A-Za-z]').hasMatch(text.replaceAll('ProveFair Ludo', '')),
           isFalse,
-          reason: 'Latin letters other than Ludo RNG in "$text". '
+          reason: 'Latin letters other than ProveFair Ludo in "$text". '
               '${_repro(latinName)}. ${res.describe()}',
         );
       }

@@ -90,7 +90,7 @@ class _Words {
 }
 
 const _Words _en = _Words(
-  title: 'Delete your account - Ludo RNG',
+  title: 'Delete your account - ProveFair Ludo',
   holdsHeading: 'What an account holds.',
   holds: 'If you signed in with Google, your account holds your display name, '
       'a coded form of your Google account number that cannot be turned back '
@@ -116,7 +116,7 @@ const _Words _en = _Words(
 );
 
 const _Words _ar = _Words(
-  title: 'حذف حسابك - Ludo RNG',
+  title: 'حذف حسابك - ProveFair Ludo',
   holdsHeading: 'ما يحتويه الحساب.',
   holds: 'إذا سجّلت الدخول بحساب Google، يحتفظ حسابك باسمك الظاهر، وبصيغة '
       'مرمّزة من رقم حساب Google لا يمكن إرجاعها إليه، ووقت إنشاء الحساب '

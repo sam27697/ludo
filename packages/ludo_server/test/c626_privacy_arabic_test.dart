@@ -73,18 +73,18 @@ const String _plainEmail = 'privacy-test@example.invalid';
 // The Arabic text, decision D4, in section order.
 // ---------------------------------------------------------------------------
 
-const String _arH1 = 'سياسة الخصوصية - Ludo RNG';
+const String _arH1 = 'سياسة الخصوصية - ProveFair Ludo';
 const String _arUpdatedPrefix = 'آخر تحديث: ';
 const String _arUpdated =
     '$_arUpdatedPrefix<span dir="ltr">$privacyLastUpdated</span>';
 const String _arIntro =
-    'Ludo RNG لعبة تلعبها عبر الإنترنت مع أشخاص تدعوهم أنت، أو مع '
+    'ProveFair Ludo لعبة تلعبها عبر الإنترنت مع أشخاص تدعوهم أنت، أو مع '
     'لاعبين آخرين يبحثون عن لعبة، أو ضد الكومبيوتر. توضّح هذه السياسة '
     'ما يتعامل معه التطبيق وخادمه من بيانات، وما لا يتعامل معه.';
 const String _arH2Collect = 'نجمع أقل قدر من المعلومات الشخصية.';
 const String _arPCollect =
     'لا تحتاج إلى حساب، ولا تسجيل دخول، ولا كلمة مرور، ولا ملف '
-    'شخصي لتلعب Ludo RNG. لا تخبرنا من أنت، ولا نسألك. الاستثناء '
+    'شخصي لتلعب ProveFair Ludo. لا تخبرنا من أنت، ولا نسألك. الاستثناء '
     'الوحيد الاختياري هو تسجيل الدخول بحساب Google، الموضّح أدناه في '
     'فقرة «تسجيل الدخول بحساب Google (اختياري)».';
 const String _arH2Google = 'تسجيل الدخول بحساب Google (اختياري).';
@@ -154,7 +154,7 @@ const String _arPRolls =
     'بأسمائهم أبدًا، ولا يحتوي أي عنوان IP.';
 const String _arH2Children = 'الأطفال.';
 const String _arPChildren =
-    'Ludo RNG غير موجّهة للأطفال دون 13 عامًا. لا نجمع عن علم '
+    'ProveFair Ludo غير موجّهة للأطفال دون 13 عامًا. لا نجمع عن علم '
     'أي معلومات شخصية من الأطفال.';
 const String _arH2Ask = 'بيانات يمكنك السؤال عنها.';
 const String _arPAskWith =
@@ -178,16 +178,16 @@ const String _arH2Contact = 'التواصل.';
 // The English text, as on base 494c912, in section order.
 // ---------------------------------------------------------------------------
 
-const String _enH1 = 'Privacy Policy - Ludo RNG';
+const String _enH1 = 'Privacy Policy - ProveFair Ludo';
 const String _enIntro =
-    'Ludo RNG is a game you play online with people you invite, with '
+    'ProveFair Ludo is a game you play online with people you invite, with '
     'other players who are looking for a game, or against the computer. '
     'This policy explains what the app and its server handle, and what '
     'they do not.';
 const String _enH2Collect = 'We collect almost no personal information.';
 const String _enPCollect =
     'You do not need an account, a sign-in, a password or a profile to '
-    'play Ludo RNG. You do not tell us who you are and we do not ask. The '
+    'play ProveFair Ludo. You do not tell us who you are and we do not ask. The '
     'one optional exception, signing in with Google, is described under '
     '"Signing in with Google (optional)" below.';
 const String _enH2Google = 'Signing in with Google (optional).';
@@ -264,7 +264,7 @@ const String _enPRolls =
     'and holds no IP address.';
 const String _enH2Children = 'Children.';
 const String _enPChildren =
-    'Ludo RNG is not directed at children under 13. We do not '
+    'ProveFair Ludo is not directed at children under 13. We do not '
     'knowingly collect any personal information from children.';
 const String _enH2Ask = 'Data you can ask about.';
 const String _enPAskWith =
@@ -1291,7 +1291,9 @@ void main() {
         // the install block, which c633 pins. This digest is of base 494c912
         // and is checked against the legacy builder kept for closed mode.
         final String html = buildLegacyHomePageHtml(language: lang)
-            .replaceFirst('href="/privacy?lang=$lang"', 'href="/privacy"');
+            .replaceFirst('href="/privacy?lang=$lang"', 'href="/privacy"')
+            // The app's name, as the base page had it.
+            .replaceAll('ProveFair Ludo', 'Ludo RNG');
         expect(
           sha256.convert(utf8.encode(html)).toString(),
           baseDigest[lang],

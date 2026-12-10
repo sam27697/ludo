@@ -428,7 +428,7 @@ String buildVerifyPageHtml(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>التحقق من اللعبة ${_esc(gameId)} - Ludo RNG</title>
+<title>التحقق من اللعبة ${_esc(gameId)} - ProveFair Ludo</title>
 <style>
 $_sharedStyle
 </style>
@@ -513,7 +513,7 @@ verify.py ${_esc(gameId)}</code></p>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Verify game ${_esc(gameId)} - Ludo RNG</title>
+<title>Verify game ${_esc(gameId)} - ProveFair Ludo</title>
 <style>
 $_sharedStyle
 </style>
@@ -612,7 +612,7 @@ String buildVerifyNotFoundHtml({String language = defaultVerifyLanguage}) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>السجل غير موجود - Ludo RNG</title>
+<title>السجل غير موجود - ProveFair Ludo</title>
 <style>
 $_sharedNotFoundStyle
 </style>
@@ -635,7 +635,7 @@ $_sharedNotFoundStyle
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Record not found - Ludo RNG</title>
+<title>Record not found - ProveFair Ludo</title>
 <style>
 $_sharedNotFoundStyle
 </style>
