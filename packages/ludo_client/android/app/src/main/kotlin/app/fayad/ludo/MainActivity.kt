@@ -12,7 +12,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
-import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -31,14 +31,14 @@ import io.flutter.plugin.common.MethodChannel
  * Edge-to-edge: targetSdk 35 and above makes Android 15+ draw the app under
  * the status bar, the navigation bar and any display cutout whether the app
  * asks or not. [onCreate] asks for the same thing on every older version too,
- * through AndroidX's enableEdgeToEdge, so one layout is drawn everywhere and
- * Play's "Edge-to-edge may not display for all users" check is answered.
- * enableEdgeToEdge needs a ComponentActivity, which is why this class extends
- * FlutterFragmentActivity and not FlutterActivity. Dart keeps every control
- * out of the insets (SafeArea on each screen and sheet) and sets the bar icon
- * colours (lib/src/system_bars.dart); nothing here sets a bar colour, because
- * Window.setStatusBarColor and setNavigationBarColor are deprecated and
- * ignored from Android 15.
+ * so one layout is drawn everywhere. It does not use AndroidX's
+ * enableEdgeToEdge: that helper carries code for each older Android version
+ * which calls Window.setStatusBarColor and setNavigationBarColor and sets
+ * LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES, and Play reports the app for all
+ * three ("Your app uses deprecated APIs or parameters for edge-to-edge"). The
+ * bar colours come from the themes in res/values instead. Dart keeps every
+ * control out of the insets (SafeArea on each screen and sheet) and sets the
+ * bar icon colours (lib/src/system_bars.dart).
  */
 class MainActivity : FlutterFragmentActivity() {
     private val channelName = "app.fayad.ludo/feedback"
@@ -127,7 +127,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before super.onCreate, so the window is edge-to-edge from the
         // first frame, splash included.
-        enableEdgeToEdge()
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         super.onCreate(savedInstanceState)
     }
 

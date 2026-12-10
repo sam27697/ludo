@@ -5,9 +5,10 @@
 // also ask for edge-to-edge on older versions ("Edge-to-edge may not display
 // for all users"). Three things hold that decision in place:
 //
-//  1. MainActivity.kt extends FlutterFragmentActivity (a ComponentActivity,
-//     which AndroidX's enableEdgeToEdge needs) and calls enableEdgeToEdge
-//     before super.onCreate, and calls no deprecated window colour API.
+//  1. MainActivity.kt asks for edge-to-edge before super.onCreate and calls no
+//     deprecated window colour API, nor AndroidX's enableEdgeToEdge, which
+//     calls them on older versions (Play reports the app for it). The themes
+//     set the bar colours.
 //  2. The bar style the app puts over its routes sets icon brightness only,
 //     never a bar colour (a colour goes through the deprecated
 //     Window.setStatusBarColor / setNavigationBarColor).
@@ -82,24 +83,16 @@ String _code(String source) => source
 
 void main() {
   group('MainActivity.kt', () {
-    test('extends FlutterFragmentActivity, a ComponentActivity', () {
-      expect(
-        _code(_mainActivity()),
-        contains('class MainActivity : FlutterFragmentActivity()'),
-        reason:
-            'enableEdgeToEdge is an extension on ComponentActivity; '
-            'FlutterActivity is not one',
-      );
-    });
-
-    test('calls enableEdgeToEdge before super.onCreate', () {
+    test('asks for edge-to-edge before super.onCreate', () {
       final String code = _code(_mainActivity());
       final RegExpMatch? onCreate = RegExp(
         r'override fun onCreate\(savedInstanceState: Bundle\?\) \{([^}]*)\}',
       ).firstMatch(code);
       expect(onCreate, isNotNull, reason: 'MainActivity overrides onCreate');
       final String body = onCreate!.group(1)!;
-      final int edge = body.indexOf('enableEdgeToEdge()');
+      final int edge = body.indexOf(
+        'WindowCompat.setDecorFitsSystemWindows(window, false)',
+      );
       final int sup = body.indexOf('super.onCreate(savedInstanceState)');
       expect(edge, greaterThanOrEqualTo(0), reason: 'onCreate: $body');
       expect(sup, greaterThan(edge), reason: 'onCreate: $body');
@@ -108,15 +101,49 @@ void main() {
     test('calls no deprecated window colour API', () {
       final String code = _code(_mainActivity());
       for (final String api in <String>[
+        'enableEdgeToEdge',
+        'EdgeToEdge.enable',
+        'LAYOUT_IN_DISPLAY_CUTOUT_MODE',
         'statusBarColor',
         'navigationBarColor',
         'navigationBarDividerColor',
-        'setDecorFitsSystemWindows',
         'systemUiVisibility',
       ]) {
         expect(code, isNot(contains(api)), reason: '$api in MainActivity.kt');
       }
     });
+  });
+
+  group('themes', () {
+    for (final String values in <String>['values', 'values-night']) {
+      test('$values: both themes set the bar colours', () {
+        final String xml = File(
+          p.join(
+            _packageRoot().path,
+            'android/app/src/main/res/$values/styles.xml',
+          ),
+        ).readAsStringSync();
+        final List<String> themes = RegExp(
+          r'<style.*?</style>',
+          dotAll: true,
+        ).allMatches(xml).map((RegExpMatch m) => m.group(0)!).toList();
+        expect(themes, hasLength(2));
+        for (final String theme in themes) {
+          expect(
+            theme,
+            contains(
+              '<item name="android:statusBarColor">@android:color/transparent</item>',
+            ),
+          );
+          expect(
+            theme,
+            contains(
+              '<item name="android:navigationBarColor">@color/navigation_bar</item>',
+            ),
+          );
+        }
+      });
+    }
   });
 
   group('systemBarsFor', () {
