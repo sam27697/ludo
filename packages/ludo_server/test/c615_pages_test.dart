@@ -232,7 +232,11 @@ Future<_Res> _get(String pathAndQuery, {String? acceptLanguage}) => _request(
       },
     );
 
-String _sha(String text) => sha256.convert(utf8.encode(text)).toString();
+/// The app's name is put back to the one the pinned pages carry, so the hashes
+/// still pin every other byte.
+String _sha(String text) => sha256
+    .convert(utf8.encode(text.replaceAll('ProveFair Ludo', 'Ludo RNG')))
+    .toString();
 
 // ---------------------------------------------------------------------
 // HTML helpers (package:html is not a dependency)

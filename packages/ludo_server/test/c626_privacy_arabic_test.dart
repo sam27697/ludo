@@ -1291,7 +1291,9 @@ void main() {
         // the install block, which c633 pins. This digest is of base 494c912
         // and is checked against the legacy builder kept for closed mode.
         final String html = buildLegacyHomePageHtml(language: lang)
-            .replaceFirst('href="/privacy?lang=$lang"', 'href="/privacy"');
+            .replaceFirst('href="/privacy?lang=$lang"', 'href="/privacy"')
+            // The app's name, as the base page had it.
+            .replaceAll('ProveFair Ludo', 'Ludo RNG');
         expect(
           sha256.convert(utf8.encode(html)).toString(),
           baseDigest[lang],
