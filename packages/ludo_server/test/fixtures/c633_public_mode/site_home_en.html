@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ludo RNG: online Ludo with verifiable dice rolls</title>
+<meta name="description" content="Play Ludo online with friends by link or room code, with other players, or against the computer. Every dice roll is verifiable. No ads, nothing to buy. Android, English and Arabic.">
+<link rel="canonical" href="https://provefair.app/">
+<link rel="alternate" hreflang="en" href="https://provefair.app/">
+<link rel="alternate" hreflang="ar" href="https://provefair.app/?lang=ar">
+<link rel="alternate" hreflang="x-default" href="https://provefair.app/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ludo RNG">
+<meta property="og:title" content="Ludo RNG: online Ludo with verifiable dice rolls">
+<meta property="og:description" content="Play Ludo online with friends by link or room code, with other players, or against the computer. Every dice roll is verifiable. No ads, nothing to buy. Android, English and Arabic.">
+<meta property="og:url" content="https://provefair.app/">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="ar_AE">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"MobileApplication","name":"Ludo RNG","url":"https://provefair.app/","description":"Play Ludo online with friends by link or room code, with other players, or against the computer. Every dice roll is verifiable. No ads, nothing to buy. Android, English and Arabic.","applicationCategory":"GameApplication","applicationSubCategory":"Board game","operatingSystem":"Android","inLanguage":["en","ar"],"installUrl":"https://play.google.com/store/apps/details?id=app.fayad.ludo","downloadUrl":"https://play.google.com/store/apps/details?id=app.fayad.ludo","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Mohamad Fayad"},"sameAs":["https://play.google.com/store/apps/details?id=app.fayad.ludo","https://github.com/sam27697/ludo"],"isAccessibleForFree":true}</script>
+<style>
+html { background: #0A3D38; }
+body {
+  margin: 0;
+  padding: 1rem;
+  background: linear-gradient(160deg, #0A3D38, #14665C);
+  color: #0A2A27;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    Helvetica, Arial, sans-serif;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem;
+  background: #F7FBFA;
+  border-radius: 1.25rem;
+}
+.seats { display: flex; justify-content: center; gap: 0.5rem; }
+.seats span { width: 0.875rem; height: 0.875rem; border-radius: 50%; }
+.seats .red { background: #D32F2F; }
+.seats .green { background: #388E3C; }
+.seats .yellow { background: #FBC02D; }
+.seats .blue { background: #1976D2; }
+h1 { margin: 1rem 0 0.5rem; font-size: 1.6rem; line-height: 1.25; }
+h2 { margin: 1.75rem 0 0.5rem; font-size: 1.2rem; }
+h3 { margin: 1.25rem 0 0.25rem; font-size: 1.05rem; }
+.lead { font-size: 1.0625rem; }
+.fair { font-size: 0.875rem; }
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.5rem;
+  margin: 1rem 0;
+  border-radius: 0.75rem;
+  background: #0F6B5F;
+  color: #F7FBFA;
+  font-size: 1.2rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+a { color: #0F6B5F; }
+a:focus-visible { outline: 3px solid #1976D2; outline-offset: 2px; }
+nav { margin-top: 1.75rem; display: flex; flex-wrap: wrap; gap: 1rem; }
+nav a, .switch { display: inline-flex; align-items: center; min-height: 3rem; }
+</style>
+</head>
+<body>
+<main>
+<div class="seats" aria-hidden="true"><span class="red"></span><span class="green"></span><span class="yellow"></span><span class="blue"></span></div>
+<h1>Ludo RNG</h1>
+<p class="lead">Online Ludo for 2 to 4 players on Android. Play with friends by link or room code, with other players, or against the computer. Every roll is verifiable.</p>
+<a id="get-app" class="btn" href="https://play.google.com/store/apps/details?id=app.fayad.ludo">Get Ludo RNG on Google Play</a>
+<p class="fair">Every roll is verifiable. At the end of every game, Check the rolls shows each one.</p>
+<h2>How every roll can be checked</h2>
+<ol><li>When a room is created, the server publishes a SHA-256 commitment to its secrets for the whole game.</li><li>Each player's app adds its own random seed after that commitment is public, so the server cannot choose the outcomes.</li><li>Each roll's secret is revealed right after the roll. When the game ends, Check the rolls recomputes every roll in your browser.</li></ol>
+<h2>Safe to play</h2>
+<ul><li>No ads, no purchases and no prizes. Nothing is played for money.</li><li>No account needed. Google sign-in is optional.</li><li>No analytics and no third-party tracking.</li><li>Data is encrypted in transit and your account can be deleted at any time.</li></ul>
+<h2>Open to inspection</h2>
+<p>The source code is public so anyone can check how the dice work. It is source-available for viewing and verifying, not open source.</p>
+<nav><a id="faq" href="/faq">Questions and answers</a><a id="privacy" href="/privacy?lang=en">Privacy</a><a id="source" href="https://github.com/sam27697/ludo">Source code on GitHub</a></nav>
+<a id="lang-switch" class="switch" href="?lang=ar" hreflang="ar" lang="ar">العربية</a>
+</main>
+</body>
+</html>

@@ -31,7 +31,11 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:ludo_server/ludo_server.dart';
 import 'package:ludo_server/src/link_pages.dart'
-    show buildRoomLandingPageHtml, playStoreListingUrl, roomLinkJsSource;
+    show
+        buildRoomLandingPageHtml,
+        playClosedTest,
+        playStoreListingUrl,
+        roomLinkJsSource;
 import 'package:test/test.dart';
 
 const String _testFile = 'test/c615_pages_test.dart';
@@ -81,9 +85,10 @@ const String _arabicMarkup = 'lang="ar" dir="rtl"';
 const Map<String, Map<String, String>> _home = <String, Map<String, String>>{
   'en': <String, String>{
     'h1': 'Ludo RNG',
-    'lead':
-        'Ludo with your friends in a private room. Make a room, send the link, '
-            'play.',
+    'title': 'Ludo RNG: online Ludo with verifiable dice rolls',
+    'lead': 'Online Ludo for 2 to 4 players on Android. Play with friends by '
+        'link or room code, with other players, or against the computer. '
+        'Every roll is verifiable.',
     'get': 'Get Ludo RNG on Google Play',
     'fair': 'Every roll is verifiable. At the end of every game, Check the '
         'rolls shows each one.',
@@ -93,7 +98,10 @@ const Map<String, Map<String, String>> _home = <String, Map<String, String>>{
   },
   'ar': <String, String>{
     'h1': 'Ludo RNG',
-    'lead': 'لودو مع أصحابك في غرفة خاصة. أنشئ غرفة، أرسل الرابط، والعب.',
+    'title': 'Ludo RNG: لودو أونلاين مع رميات نرد قابلة للتحقق',
+    'lead': 'لودو أونلاين من 2 إلى 4 لاعبين على أندرويد. العب مع أصحابك عبر '
+        'رابط أو رمز غرفة، أو مع لاعبين آخرين، أو ضد الكمبيوتر. كل رمية قابلة '
+        'للتحقق.',
     'get': 'احصل على Ludo RNG من Google Play',
     'fair': 'كل رمية قابلة للتحقق. في نهاية كل لعبة، يعرض لك «تحقق من الرميات» '
         'كل رمية.',
@@ -397,11 +405,16 @@ void _expectLookAndNoScript(_Res res, String scenario) {
     reason: 'expected four seat dots (four empty spans) inside the seats '
         'element on ${res.path}. ${_repro(scenario)}. ${res.describe()}',
   );
+  // The home page carries one schema.org data block
+  // (`<script type="application/ld+json">`), which no browser runs. No
+  // other script element is allowed.
   expect(
-    res.body.toLowerCase(),
+    res.body
+        .toLowerCase()
+        .replaceAll('<script type="application/ld+json">', ''),
     isNot(contains('<script')),
-    reason: 'expected no script element on ${res.path}. ${_repro(scenario)}. '
-        '${res.describe()}',
+    reason: 'expected no executable script element on ${res.path}. '
+        '${_repro(scenario)}. ${res.describe()}',
   );
 }
 
@@ -520,7 +533,7 @@ void _expectHomePage(_Res res, String lang, String scenario) {
   _expectStatus(res, 200, scenario);
   _expectPageHeaders(res, 'public, max-age=300', scenario);
   _expectLanguage(res, lang, scenario);
-  _expectHeading(res, w['h1']!, 'Ludo RNG', scenario);
+  _expectHeading(res, w['h1']!, w['title']!, scenario);
   _expectLead(res, w['lead']!, scenario);
   final _Tag fair =
       _one(res, _tagsWithClass(res.body, 'fair'), 'class="fair"', scenario);
@@ -1043,9 +1056,9 @@ void main() {
       });
       expect(
         _sha(res.body.replaceAll(id, 'ABCDEF')),
-        _roomPageClosedEnSha,
+        playClosedTest ? _roomPageClosedEnSha : _roomPageEnSha,
         reason: 'served /r/$id body (id shown as ABCDEF) differs from the '
-            'closed-test page. '
+            'page for the current Play mode. '
             '${_repro(servedName)}. ${res.describe()}',
       );
     });
@@ -1058,10 +1071,9 @@ void main() {
       _expectStatus(res, 200, servedArName);
       expect(
         _sha(res.body.replaceAll(id, 'ABCDEF')),
-        _roomPageClosedArSha,
+        playClosedTest ? _roomPageClosedArSha : _roomPageArSha,
         reason: 'served Arabic /r/$id body (id shown as ABCDEF) differs from '
-            'the closed-test '
-            'page. '
+            'the page for the current Play mode. '
             '${_repro(servedArName)}. ${res.describe()}',
       );
     });

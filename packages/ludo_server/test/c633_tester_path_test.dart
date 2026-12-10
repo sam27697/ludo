@@ -444,8 +444,9 @@ void main() {
       expect(
           testerOptInUrl, 'https://play.google.com/apps/testing/app.fayad.ludo',
           reason: 'D1 testerOptInUrl. ${_repro('D1 the three constants')}');
-      expect(playClosedTest, isTrue,
-          reason: 'D1 playClosedTest is true until the day of promotion. '
+      expect(playClosedTest, isFalse,
+          reason: 'D1 playClosedTest is false since the production launch '
+              'on 2026-12-08. '
               '${_repro('D1 the three constants')}');
       expect(
         playStoreListingUrl,
@@ -498,8 +499,8 @@ void main() {
       for (final String f in <String>[
         'room_en.html',
         'room_ar.html',
-        'home_en.html',
-        'home_ar.html',
+        'site_home_en.html',
+        'site_home_ar.html',
         'notfound_cut_en.html',
         'notfound_cut_ar.html',
         'notfound_plain_en.html',
@@ -517,9 +518,12 @@ void main() {
           buildRoomLandingPageHtml(_code, language: 'en', closedTest: false),
       'room_ar.html': () =>
           buildRoomLandingPageHtml(_code, language: 'ar', closedTest: false),
-      'home_en.html': () =>
+      // 2026-12-09: the public home page is the information page of
+      // site_pages.dart, pinned by site_home_*.html. home_*.html stay as the
+      // a828fb5 layout the closed-test home page keeps (D4d, D5).
+      'site_home_en.html': () =>
           buildHomePageHtml(language: 'en', closedTest: false),
-      'home_ar.html': () =>
+      'site_home_ar.html': () =>
           buildHomePageHtml(language: 'ar', closedTest: false),
       'notfound_cut_en.html': () => buildLinkNotFoundHtml(
           cutInvite: true, language: 'en', closedTest: false),
@@ -542,8 +546,8 @@ void main() {
     test('D3 closedTest: false with no language equals the English golden',
         () async {
       const String name = 'D3 closedTest false default language';
-      expect(
-          buildHomePageHtml(closedTest: false), await _golden('home_en.html'),
+      expect(buildHomePageHtml(closedTest: false),
+          await _golden('site_home_en.html'),
           reason: _repro(name));
       expect(buildRoomLandingPageHtml(_code, closedTest: false),
           await _golden('room_en.html'),
@@ -637,7 +641,8 @@ void main() {
             reason: 'the $l page open-app href (unescaped) must equal '
                 'buildOpenInAppUrl(code, language: $l). ${_repro(name)}');
       }
-      final String ar = buildRoomLandingPageHtml(_code, language: 'ar');
+      final String ar =
+          buildRoomLandingPageHtml(_code, language: 'ar', closedTest: true);
       expect(_tagsWithId(ar, 'open-app').single.attrs['href'],
           expectedIntent(_code, 'ar'),
           reason: 'a person on the Arabic page who taps Open without the app '
@@ -1137,28 +1142,38 @@ void main() {
       final int status = r[1]! as int;
       final String kind = r[2]! as String;
       final String lang = r[3]! as String;
-      test('6 GET $routeName answers $status with the tester steps', () async {
+      test('6 GET $routeName answers $status in the current Play mode',
+          () async {
         final String path = routeName.replaceAll('<ID>', liveId);
         final String name = '6 GET $routeName';
         final _Res res = await _get(path);
         expect(res.status, status,
             reason: 'GET $path must answer $status as today. '
                 '${_repro(name)}. ${res.describe()}');
-        final List<_Tag> steps = _tagsWithId(res.body, 'tester-steps');
-        expect(steps.length, 1,
-            reason: 'GET $path must carry exactly one #tester-steps, found '
-                '${steps.length}. ${_repro(name)}. ${res.describe()}');
-        expect(steps.single.name, 'ol', reason: _repro(name));
-        final List<_Tag> join = _tagsWithId(res.body, 'join-group');
-        expect(join.length, 1, reason: '#join-group count. ${_repro(name)}');
-        expect(join.single.attrs['href'], testerGroupUrl,
-            reason: '#join-group href on GET $path. ${_repro(name)}');
-        expect(_tagsWithId(res.body, 'become-tester').single.attrs['href'],
-            testerOptInUrl,
-            reason: '#become-tester href. ${_repro(name)}');
-        expect(_tagsWithId(res.body, 'get-app').single.attrs['href'],
-            playStoreListingUrl,
-            reason: '#get-app href. ${_repro(name)}');
+        if (playClosedTest) {
+          final List<_Tag> steps = _tagsWithId(res.body, 'tester-steps');
+          expect(steps.length, 1,
+              reason: 'GET $path must carry exactly one #tester-steps, found '
+                  '${steps.length}. ${_repro(name)}. ${res.describe()}');
+          expect(steps.single.name, 'ol', reason: _repro(name));
+          final List<_Tag> join = _tagsWithId(res.body, 'join-group');
+          expect(join.length, 1, reason: '#join-group count. ${_repro(name)}');
+          expect(join.single.attrs['href'], testerGroupUrl,
+              reason: '#join-group href on GET $path. ${_repro(name)}');
+          expect(_tagsWithId(res.body, 'become-tester').single.attrs['href'],
+              testerOptInUrl,
+              reason: '#become-tester href. ${_repro(name)}');
+          expect(_tagsWithId(res.body, 'get-app').single.attrs['href'],
+              playStoreListingUrl,
+              reason: '#get-app href. ${_repro(name)}');
+        } else {
+          expect(_tagsWithId(res.body, 'tester-steps'), isEmpty,
+              reason: 'GET $path must carry no #tester-steps once the app is '
+                  'public. ${_repro(name)}. ${res.describe()}');
+          expect(_tagsWithId(res.body, 'get-app').single.attrs['href'],
+              playStoreListingUrl,
+              reason: '#get-app href. ${_repro(name)}');
+        }
 
         final String built;
         switch (kind) {
