@@ -24,7 +24,6 @@
 // filled in ascending order of the occupants' *old* seat numbers
 // (`registry.dart:788-800`). Every scenario below that predicts which seat
 // moves where is predicting that mapping, not guessing it.
-import 'package:fair_dice/fair_dice.dart' show hexEncode;
 import 'package:ludo_engine/ludo_engine.dart' as engine;
 import 'package:test/test.dart';
 
@@ -472,17 +471,6 @@ void main() {
           'move for the seat that rolled it',
     );
 
-    // The draw sequence this scenario's setup performs is exactly the one
-    // scripted_bytes.dart's own offsets assume: one createRoom (4p, though
-    // the player count does not change how many bytes createRoom itself
-    // draws), one joinRoom, set_players (draws nothing --
-    // registry.dart:761-809 never touches _secure), two set_seed calls
-    // (draws nothing), then start_game with both seats already seeded, so
-    // only game_id is drawn, at the same gameIdOffset buildScript assumes.
-    final List<int> gameIdProbe =
-        buildScript(secret: List<int>.filled(serverSecretDraws, 0));
-    final String gameId = hexEncode(
-        gameIdProbe.sublist(gameIdOffset, gameIdOffset + gameIdDraws));
     const String hostSeed = 's6-host-seed';
     const String guestSeed = 's6-guest-seed';
     // Ascending seat index *after* the reseat this scenario drives: host
@@ -491,9 +479,9 @@ void main() {
 
     final SteeredSecret steered = findSecretForFaces(
       wanted: wanted!,
-      gameId: gameId,
       clientSeeds: clientSeeds,
     );
+    final String gameId = gameIdOfSecret(steered.secret);
     harness = ServerHarness.build(
       secure: ScriptedBytesRandom(buildScript(secret: steered.secret)),
     );

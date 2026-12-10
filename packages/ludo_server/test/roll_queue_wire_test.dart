@@ -41,7 +41,7 @@
 
 import 'dart:convert';
 
-import 'package:fair_dice/fair_dice.dart' show drawDie, hexEncode, verifyReveal;
+import 'package:fair_dice/fair_dice.dart' show drawDie, verifyReveal;
 import 'package:ludo_engine/ludo_engine.dart' as engine;
 import 'package:ludo_server/ludo_server.dart';
 import 'package:test/test.dart';
@@ -62,17 +62,6 @@ const List<int> _twoSeats = <int>[0, 2];
 const String _hostSeed = 'rollq-host-seed';
 const String _guestSeed = 'rollq-guest-seed';
 const String _clientSeeds = '0:$_hostSeed|2:$_guestSeed';
-
-/// `test/support/scripted_bytes.dart`'s filler-byte formula at
-/// `gameIdOffset` does not depend on the secret spliced in ahead of it, so
-/// `game_id` can be predicted before a room exists -- the same trick
-/// `dice_steering_test.dart`, `turn_loop_test.dart` and
-/// `verify_record_test.dart` all use.
-String _predictedGameId() {
-  final List<int> probe =
-      buildScript(secret: List<int>.filled(serverSecretDraws, 0));
-  return hexEncode(probe.sublist(gameIdOffset, gameIdOffset + gameIdDraws));
-}
 
 void main() {
   final List<WireTestClient> clients = <WireTestClient>[];
@@ -113,7 +102,6 @@ void main() {
   }) async {
     final SteeredSecret steered = findSecretForFaces(
       wanted: wanted,
-      gameId: _predictedGameId(),
       clientSeeds: _clientSeeds,
     );
     final ServerHarness harness = ServerHarness.build(

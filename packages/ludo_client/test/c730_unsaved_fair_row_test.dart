@@ -45,7 +45,8 @@ const String _arNoPage =
 
 const String _realUrl = 'https://c730-unsaved.invalid/v/real-game';
 const String _seeds = 'sam-seed,bob-seed';
-const String _gameId = 'c730-game-one';
+// gameIdForChain of the chain _Real builds.
+const String _gameId = '8431a49c8adc8c8c';
 
 const List<Locale> _locales = <Locale>[Locale('en'), Locale('ar')];
 

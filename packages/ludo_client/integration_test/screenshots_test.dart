@@ -4066,7 +4066,7 @@ void main() {
       tester,
       factory,
       capture: 'capture 19-end-winner-en',
-      gameName: 'host_wins_1',
+      gameName: 'host_wins_2',
       seat: 0,
       localeName: 'en',
     );
@@ -4148,7 +4148,7 @@ void main() {
       tester,
       factory,
       capture: 'capture 20-end-winner-ar',
-      gameName: 'host_wins_1',
+      gameName: 'host_wins_2',
       seat: 0,
       localeName: 'ar',
     );
@@ -4238,7 +4238,7 @@ void main() {
       tester,
       factory,
       capture: 'capture 21-end-loser-en',
-      gameName: 'guest_wins_1',
+      gameName: 'guest_wins_2',
       seat: 0,
       localeName: 'en',
     );
@@ -4320,7 +4320,7 @@ void main() {
       tester,
       factory,
       capture: 'capture 22-end-loser-ar',
-      gameName: 'guest_wins_1',
+      gameName: 'guest_wins_2',
       seat: 0,
       localeName: 'ar',
     );
@@ -4413,7 +4413,7 @@ void main() {
       tester,
       factory,
       capture: 'capture 23-rematch-ask-en',
-      gameName: 'host_wins_1',
+      gameName: 'host_wins_2',
       seat: 2,
       localeName: 'en',
     );
@@ -4575,7 +4575,7 @@ void main() {
       tester,
       factory,
       capture: 'capture 24-rematch-waiting-ar',
-      gameName: 'host_wins_1',
+      gameName: 'host_wins_2',
       seat: 0,
       localeName: 'ar',
     );
@@ -5802,7 +5802,7 @@ void main() {
         tester,
         factory40,
         capture: 'capture 37-40 large text',
-        gameName: 'guest_wins_1',
+        gameName: 'guest_wins_2',
         seat: 0,
         localeName: 'ar',
       );
@@ -6352,7 +6352,7 @@ void main() {
       binding,
       shotName: '84-end-lose-chat-en',
       locale: const Locale('en'),
-      gameName: 'guest_wins_1',
+      gameName: 'guest_wins_2',
       viewerSeat: 0,
       fourSeats: false,
       winnerSeat: 2,
@@ -6367,7 +6367,7 @@ void main() {
       binding,
       shotName: '85-end-lose-chat-ar',
       locale: const Locale('ar'),
-      gameName: 'guest_wins_1',
+      gameName: 'guest_wins_2',
       viewerSeat: 0,
       fourSeats: false,
       winnerSeat: 2,
@@ -6382,7 +6382,7 @@ void main() {
       binding,
       shotName: '86-end-win-chat-en',
       locale: const Locale('en'),
-      gameName: 'four_seats_1',
+      gameName: 'four_seats_2',
       viewerSeat: 1,
       fourSeats: true,
       winnerSeat: 1,
@@ -6397,7 +6397,7 @@ void main() {
       binding,
       shotName: '87-end-lose-chat-ar-large-text',
       locale: const Locale('ar'),
-      gameName: 'guest_wins_1',
+      gameName: 'guest_wins_2',
       viewerSeat: 0,
       fourSeats: false,
       winnerSeat: 2,
@@ -6424,7 +6424,7 @@ void main() {
       binding,
       shotName: '88-end-chat-replace-en',
       locale: const Locale('en'),
-      gameName: 'host_wins_1',
+      gameName: 'host_wins_2',
       viewerSeat: 0,
       fourSeats: false,
       winnerSeat: 0,
@@ -24433,7 +24433,7 @@ Future<void> _shootRematchWarning(
     tester,
     factory,
     capture: capture,
-    gameName: 'four_seats_1',
+    gameName: 'four_seats_2',
     seat: viewerSeat,
     localeName: locale.languageCode,
     seatAllBeforeStart: true,
@@ -24820,7 +24820,7 @@ Future<void> _shootSeatMoved(
     tester,
     factory,
     capture: capture,
-    gameName: 'four_seats_1',
+    gameName: 'four_seats_2',
     seat: viewerSeat,
     localeName: locale.languageCode,
   );
@@ -26261,7 +26261,7 @@ Future<void> _shootEndFourLarge(
     addTearDown(tester.view.resetDevicePixelRatio);
   }
 
-  final _RealGame game = _realGame('four_seats_1');
+  final _RealGame game = _realGame('four_seats_2');
   final List<int> seats = <int>[
     for (final Object? s in game.json['seats']! as List<Object?>) s! as int,
   ]..sort();
@@ -26276,7 +26276,7 @@ Future<void> _shootEndFourLarge(
             : seats.firstWhere((int s) => s != winnerSeat));
   final bool viewerIsHost = viewerSeat == hostSeat;
   final String scenario =
-      'fixture game "four_seats_1", viewer seat $viewerSeat '
+      'fixture game "four_seats_2", viewer seat $viewerSeat '
       '(${viewerWins ? 'the winner' : 'a loser'}, '
       '${viewerIsHost ? 'the host' : 'a guest, the host is seat $hostSeat'}), '
       'winner seat $winnerSeat, locale ${locale.languageCode}, text scale 2.0'
@@ -26315,7 +26315,7 @@ Future<void> _shootEndFourLarge(
     tester,
     factory,
     capture: 'capture $shotName',
-    gameName: 'four_seats_1',
+    gameName: 'four_seats_2',
     seat: viewerSeat,
     localeName: locale.languageCode,
     seatAllBeforeStart: viewerIsHost,
@@ -26735,7 +26735,7 @@ Future<void> _shootEndNoRecord(
   tester.platformDispatcher.clearTextScaleFactorTestValue();
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-  final _RealGame game = _realGame('host_wins_1');
+  final _RealGame game = _realGame('host_wins_2');
   final List<int> seats = <int>[
     for (final Object? s in game.json['seats']! as List<Object?>) s! as int,
   ]..sort();
@@ -26744,7 +26744,7 @@ Future<void> _shootEndNoRecord(
       ? winnerSeat
       : seats.firstWhere((int s) => s != winnerSeat);
   final String scenario =
-      'fixture game "host_wins_1", viewer seat $viewerSeat '
+      'fixture game "host_wins_2", viewer seat $viewerSeat '
       '(${viewerWins ? 'the winner' : 'the loser'}), winner seat '
       '$winnerSeat, locale ${locale.languageCode}, text scale $textScale, '
       'game_over verify_url ""';
@@ -26770,7 +26770,7 @@ Future<void> _shootEndNoRecord(
     tester,
     factory,
     capture: 'capture $shotName',
-    gameName: 'host_wins_1',
+    gameName: 'host_wins_2',
     seat: viewerSeat,
     localeName: locale.languageCode,
   );

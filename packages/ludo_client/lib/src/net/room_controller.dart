@@ -24,6 +24,7 @@ import '../code_ban_notice.dart';
 import '../install_id.dart';
 import '../session_memory.dart';
 import '../typed_chat.dart';
+import '../fair_check.dart' show FairSeedPin;
 import 'client_seed.dart';
 import 'connection.dart';
 import 'frame.dart';
@@ -589,7 +590,7 @@ class RoomController extends ChangeNotifier {
     _seedSentOn = connection;
     _seedSentCode = room.code;
     _seedSentChain = room.chainIndex;
-    _sendSeed(connection);
+    _sendSeed(connection, room);
   }
 
   /// The id of the `set_seed` frame sent and not yet answered with an error,
@@ -601,14 +602,34 @@ class RoomController extends ChangeNotifier {
   /// running and the seat's seed stays null (the server gives that seat its
   /// own seed at start). A closed connection is not a verdict on the seed:
   /// the reconnect path opens a new connection, which may send again.
-  void _sendSeed(RoomConnection connection) {
+  void _sendSeed(RoomConnection connection, RoomSnapshot room) {
+    final String seed = newClientSeed();
+    final String? token = _cachedSeatToken;
+    if (token != null) {
+      final FairSeedPin pin = _seedPins[(token, room.chainIndex)] ??=
+          FairSeedPin(chainCommit: room.chainCommit);
+      pin.seeds.add(seed);
+    }
     try {
       _seedRequestId = connection.sendOnly('set_seed', <String, Object?>{
-        'client_seed': newClientSeed(),
+        'client_seed': seed,
       });
     } on ConnectionClosedException {
       _seedRequestId = null;
     }
+  }
+
+  /// What this phone saw and sent before each game of the seats it has held,
+  /// by seat token and chain, for the end card's check. Kept in memory only:
+  /// an app that was closed in between has none.
+  final Map<(String, int), FairSeedPin> _seedPins =
+      <(String, int), FairSeedPin>{};
+
+  /// The [FairSeedPin] of the game of [room] at this phone's seat, or null
+  /// when this phone sent no seed for it.
+  FairSeedPin? seedPinOf(RoomSnapshot room) {
+    final String? token = _cachedSeatToken;
+    return token == null ? null : _seedPins[(token, room.chainIndex)];
   }
 
   /// An `error` frame answering the kept `set_seed` id records only its code
@@ -1078,9 +1099,10 @@ class RoomController extends ChangeNotifier {
   /// Section 34 item 2: a new room against computer seats, [players] 2 or 4,
   /// with this phone as host. Sent on the line's socket when it is open (the
   /// server drops the ticket itself, so no `cancel_find` goes first),
-  /// otherwise on a fresh one. The `room` answer lands as a create does; the
-  /// seeds, `game_started` and the first `turn` follow and are reduced as
-  /// any push. The `client_seed` is a fresh one of the `set_seed` shape.
+  /// otherwise on a fresh one. The `room` answer lands as a create does, with
+  /// the room's `chain_commit`; this phone's seed goes out after it, as in
+  /// every lobby ([_maybeSendSeed]), and the server starts the game on it
+  /// (section 45).
   Future<void> playComputer({
     required String name,
     required int players,
@@ -1117,7 +1139,7 @@ class RoomController extends ChangeNotifier {
           name: name,
           players: players,
           install: install,
-          clientSeed: newMessageId(),
+          awaitSeed: true,
         );
         if (_disposed) {
           return;

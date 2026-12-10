@@ -20,7 +20,7 @@
 // own lifetime. `test/support/scripted_random.dart` -- the room-code-only
 // seam an earlier draft of this file blamed for all three -- is untouched
 // and unused by anything below; it was never the seam this file needed.
-import 'package:fair_dice/fair_dice.dart' show drawDie, hexEncode, verifyReveal;
+import 'package:fair_dice/fair_dice.dart' show drawDie, verifyReveal;
 import 'package:ludo_engine/ludo_engine.dart' show GameState, TurnEndReason;
 import 'package:ludo_server/ludo_server.dart' show Room, RoomState;
 import 'package:test/test.dart';
@@ -411,17 +411,6 @@ void main() {
   const String guestSteerSeed = 'turn-loop-guest-seed';
   const String steerClientSeeds = '0:$hostSteerSeed|2:$guestSteerSeed';
 
-  /// The `game_id` any steered room below will report, computed offline
-  /// exactly as test/dice_steering_test.dart does: buildScript's
-  /// filler-byte formula at the game_id offset does not depend on the
-  /// secret spliced in ahead of it, so this is fixed before
-  /// findSecretForFaces has even chosen one.
-  String predictedGameId() {
-    final List<int> probe =
-        buildScript(secret: List<int>.filled(serverSecretDraws, 0));
-    return hexEncode(probe.sublist(gameIdOffset, gameIdOffset + gameIdDraws));
-  }
-
   /// Builds a fresh 2-seat room whose die faces are steered to [wanted] for
   /// `k = 1..wanted.length` (test/support/dice_oracle.dart's
   /// `findSecretForFaces`, searched before a single frame is sent), joins a
@@ -435,12 +424,11 @@ void main() {
     List<int> wanted, {
     Map<String, Object?> rules = const <String, Object?>{},
   }) async {
-    final String gameId = predictedGameId();
     final SteeredSecret steered = findSecretForFaces(
       wanted: wanted,
-      gameId: gameId,
       clientSeeds: steerClientSeeds,
     );
+    final String gameId = gameIdOfSecret(steered.secret);
     harness = ServerHarness.build(
       secure: ScriptedBytesRandom(buildScript(secret: steered.secret)),
     );

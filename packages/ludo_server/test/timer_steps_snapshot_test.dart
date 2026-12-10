@@ -60,7 +60,6 @@
 // to reproduce it. There is no randomness beyond the scripted byte source and
 // no wall-clock wait.
 
-import 'package:fair_dice/fair_dice.dart' show hexEncode;
 import 'package:ludo_engine/ludo_engine.dart' as engine;
 import 'package:ludo_server/ludo_server.dart';
 import 'package:test/test.dart';
@@ -78,12 +77,6 @@ const String _guestSeed = 'order432-guest-seed';
 const String _clientSeeds = '0:$_hostSeed|2:$_guestSeed';
 
 const String _file = 'test/timer_steps_snapshot_test.dart';
-
-String _predictedGameId() {
-  final List<int> probe =
-      buildScript(secret: List<int>.filled(serverSecretDraws, 0));
-  return hexEncode(probe.sublist(gameIdOffset, gameIdOffset + gameIdDraws));
-}
 
 /// A closing-roll sequence whose last roll leaves a legal move for the seat
 /// that did not open the game: the host passes with a non-6, the guest queues
@@ -449,12 +442,11 @@ void main() {
   /// A two-seat table whose first `faces.length` dice are steered, both seats
   /// seeded, started, with the opening turn consumed on both sockets.
   Future<_Table> steeredTable(String scenario, List<int> faces) async {
-    final String gameId = _predictedGameId();
     final SteeredSecret steered = findSecretForFaces(
       wanted: faces,
-      gameId: gameId,
       clientSeeds: _clientSeeds,
     );
+    final String gameId = gameIdOfSecret(steered.secret);
     harness = ServerHarness.build(
       secure: ScriptedBytesRandom(buildScript(secret: steered.secret)),
       automaticTurnExpiry: false,

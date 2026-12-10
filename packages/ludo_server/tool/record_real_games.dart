@@ -5,6 +5,7 @@
 //   dart run tool/record_real_games.dart --target ws://127.0.0.1:8096/ws
 //       [--players 2|3|4] [--choice-seed N] [--max-games N]
 //       [--host-name NAME] [--guest-name NAME] [--names A,B,C,D]
+//       [--host-seed yes|no]
 //       [--append-to PATH] [--out PATH] [--timeout-seconds N]
 //
 // The dice are the server's. This tool never rolls, never picks a face and
@@ -129,6 +130,8 @@ usage: dart run tool/record_real_games.dart --target <ws-url> [options]
   --guest-name <name>    seat 2 display name, two players (default Karim)
   --names <a,b,c,d>      display names by seat, three or four players
                          (default Priya,Karim,Lina,Tariq)
+  --host-seed <yes|no>   whether the host sends set_seed (default yes); with
+                         no, every seat plays with the server's seed
   --append-to <path>     keep this fixture's top-level fields and games and
                          add the new game(s) after them; written to --out
   --out <path>           output file (default: ludo_client's
@@ -146,6 +149,7 @@ class _Args {
     required this.maxGames,
     required this.players,
     required this.names,
+    required this.hostSeed,
     required this.appendTo,
     required this.out,
     required this.timeoutSeconds,
@@ -159,6 +163,9 @@ class _Args {
 
   /// Display names by join order, [players] of them.
   final List<String> names;
+
+  /// Whether the host sends `set_seed`.
+  final bool hostSeed;
   final String? appendTo;
   final String out;
   final int timeoutSeconds;
@@ -184,6 +191,7 @@ _Args _parseArgs(List<String> argv) {
     '--host-name',
     '--guest-name',
     '--names',
+    '--host-seed',
     '--append-to',
     '--out',
     '--timeout-seconds',
@@ -275,12 +283,18 @@ _Args _parseArgs(List<String> argv) {
     }
   }
 
+  final String hostSeed = values['--host-seed'] ?? 'yes';
+  if (hostSeed != 'yes' && hostSeed != 'no') {
+    throw _UsageError('--host-seed needs yes or no, got "$hostSeed"');
+  }
+
   return _Args(
     target: target,
     choiceSeed: intFlag('--choice-seed', 1, min: -1 << 31),
     maxGames: maxGames,
     players: players,
     names: names,
+    hostSeed: hostSeed == 'yes',
     appendTo: values['--append-to'],
     out: values['--out'] ??
         Platform.script
@@ -628,13 +642,16 @@ class _Recorder {
 
   /// Brings the lobby to a started game and returns the opening `turn` frame.
   /// The host fixes its own seed once the lobby's `chain_commit` is in hand;
-  /// the guests leave theirs to the server.
+  /// the guests leave theirs to the server, and with `--host-seed no` so does
+  /// the host.
   Future<Frame> _begin() async {
-    final String seed = 'rec-${args.choiceSeed}-g${gamesPlayed + 1}';
-    await host.send('set_seed', <String, Object?>{'client_seed': seed});
-    await _awaitType(host, 'seat_seed', because: 'the host set_seed');
-    for (final SimSocket guest in guests) {
-      await _awaitType(guest, 'seat_seed', because: 'the host set_seed');
+    if (args.hostSeed) {
+      final String seed = 'rec-${args.choiceSeed}-g${gamesPlayed + 1}';
+      await host.send('set_seed', <String, Object?>{'client_seed': seed});
+      await _awaitType(host, 'seat_seed', because: 'the host set_seed');
+      for (final SimSocket guest in guests) {
+        await _awaitType(guest, 'seat_seed', because: 'the host set_seed');
+      }
     }
     await host.send('start_game', <String, Object?>{});
     await _awaitType(host, 'game_started', because: 'game start');
@@ -793,8 +810,21 @@ class _Recorder {
     }
     return <Frame>[
       for (final Frame f in socket.log.sublist(0, end + 1))
-        if (frameType(f) != 'pong') f,
+        if (frameType(f) != 'pong') _withoutPre(f),
     ];
+  }
+
+  /// [f] without the `pre` of PROTOCOL.md section 35, which only the seat on
+  /// turn is sent: the views of one game are the pushes every seat got.
+  Frame _withoutPre(Frame f) {
+    final Object? d = f['d'];
+    if (d is! Map<String, Object?> || !d.containsKey('pre')) {
+      return f;
+    }
+    return <String, Object?>{
+      ...f,
+      'd': <String, Object?>{...d}..remove('pre')
+    };
   }
 
   Future<void> _settle(_Played played) async {

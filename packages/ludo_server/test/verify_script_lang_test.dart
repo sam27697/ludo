@@ -30,7 +30,7 @@ import 'dart:io';
 
 import 'package:fair_dice/fair_dice.dart' show DiceChain, drawDie;
 import 'package:ludo_server/ludo_server.dart'
-    show verifyJsSource, verifyRecordFormat;
+    show verifyJsSource, verifyRecordFormat, verifyRecordFormatDerived;
 import 'package:test/test.dart';
 
 Future<void> _requireInterpreter(String executable) async {
@@ -238,7 +238,7 @@ Map<String, Object?> _buildGoodRecord({int rollCount = 5}) {
 /// stable `{reason}` ("format") and no per-roll work to wait on.
 Map<String, Object?> _buildFormatBrokenRecord() {
   final Map<String, Object?> good = _buildGoodRecord(rollCount: 1);
-  return <String, Object?>{...good, 'format': verifyRecordFormat + 1};
+  return <String, Object?>{...good, 'format': verifyRecordFormatDerived + 1};
 }
 
 void main() {

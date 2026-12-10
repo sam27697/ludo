@@ -35,7 +35,8 @@ import 'package:ludo_server/ludo_server.dart'
         buildVerifyNotFoundHtml,
         buildVerifyPageHtml,
         verifyJsSource,
-        verifyRecordFormat;
+        verifyRecordFormat,
+        verifyRecordFormatDerived;
 import 'package:test/test.dart';
 
 const List<String> _langs = <String>['en', 'ar'];
@@ -157,6 +158,10 @@ const Map<String, Map<String, String>> _summaryData =
     'data-reason-format': 'this record is in a format this page does not know',
     'data-reason-client-seeds':
         'the players\' seeds in the record disagree with each other',
+    'data-reason-game-id':
+        'the game id is not the one the server\'s commitment gives',
+    'data-reason-seat-seed':
+        'a seed the server added is not the one its commitment gives',
     'data-reason-roll-sequence':
         'the rolls in the record are missing or out of order',
     'data-reason-mismatch':
@@ -168,6 +173,8 @@ const Map<String, Map<String, String>> _summaryData =
     'data-fail': 'فشل الفحص: {reason}.',
     'data-reason-format': 'سجل اللعبة بصيغة لا تعرفها هذه الصفحة',
     'data-reason-client-seeds': 'بذور اللاعبين في السجل لا تتفق مع بعضها',
+    'data-reason-game-id': 'رقم اللعبة ليس الذي يعطيه تثبيت الخادم',
+    'data-reason-seat-seed': 'بذرة أضافها الخادم ليست التي يعطيها تثبيته',
     'data-reason-roll-sequence': 'رميات السجل ناقصة أو بغير ترتيبها',
     'data-reason-mismatch': 'رمية واحدة على الأقل لا تطابق ما ثبّته الخادم',
     'data-reason-error': 'تعذّر على هذا المتصفح إجراء الفحص',
@@ -229,9 +236,9 @@ Map<String, Object?> _dieAltered(int k) {
   return record;
 }
 
-Map<String, Object?> _formatTwo() {
+Map<String, Object?> _formatUnknown() {
   final Map<String, Object?> record = _deepCopy(_goodRecord());
-  record['format'] = verifyRecordFormat + 1;
+  record['format'] = verifyRecordFormatDerived + 1;
   return record;
 }
 
@@ -1772,7 +1779,7 @@ void main() {
       final Map<String, (Map<String, Object?>, String, String)> failures =
           <String, (Map<String, Object?>, String, String)>{
         'one die altered': (_dieAltered(3), 'real', 'mismatch'),
-        'format unknown': (_formatTwo(), 'real', 'format'),
+        'format unknown': (_formatUnknown(), 'real', 'format'),
         'client seeds disagree': (_seedsDisagree(), 'real', 'client-seeds'),
         'roll out of order': (_rollOutOfOrder(), 'real', 'roll-sequence'),
         'odd-length reveal throws inside the check': (

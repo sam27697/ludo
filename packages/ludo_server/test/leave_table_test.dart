@@ -19,7 +19,6 @@
 // bullets are numbered 1-8 in docs/PROTOCOL.md; this file numbers its
 // groups the same way).
 
-import 'package:fair_dice/fair_dice.dart' show hexEncode;
 import 'package:ludo_engine/ludo_engine.dart' as engine;
 import 'package:ludo_server/ludo_server.dart';
 import 'package:test/test.dart';
@@ -439,20 +438,15 @@ void main() {
     test(
         'the verify record of the finished game is byte-identical before '
         'and after the leave', () {
-      final String predictedGameId = hexEncode(
-        buildThreeSeatScript(secret: List<int>.filled(serverSecretDraws, 0))
-            .sublist(
-                threeSeatGameIdOffset, threeSeatGameIdOffset + gameIdDraws),
-      );
       const String seedA = 'leave-table-seat0-seed';
       const String seedB = 'leave-table-seat1-seed';
       const String seedC = 'leave-table-seat2-seed';
       final String clientSeeds = '0:$seedA|1:$seedB|2:$seedC';
       final SteeredSecret steered = findSecretForFaces(
         wanted: const <int>[1, 1],
-        gameId: predictedGameId,
         clientSeeds: clientSeeds,
       );
+      final String predictedGameId = gameIdOfSecret(steered.secret);
 
       final FakeClock clock = FakeClock(DateTime.utc(2026, 5, 1));
       final MemoryVerifyStore store = MemoryVerifyStore(clock);

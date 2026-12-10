@@ -16,10 +16,15 @@ import 'package:ludo_engine/ludo_engine.dart' show GameState;
 
 import 'room.dart';
 
-/// The record format this file produces. Bump this, and the shape below,
-/// together if the table of `docs/VERIFY.md` section 1.1 ever changes; a
-/// checker reading an older record is expected to key off this field.
+/// Record format 1: `game_id` and the seeds of seats that sent none carry no
+/// rule a checker can apply. Every game before format 2, and a game against
+/// the computer started by an app that sends its seed with the request.
 const int verifyRecordFormat = 1;
+
+/// Record format 2, the same keys: `game_id` and every seed of origin
+/// `"server"` follow from `chain_commit` (`docs/FAIRNESS.md` section 2.5),
+/// and the checkers fail a record where they do not.
+const int verifyRecordFormatDerived = 2;
 
 /// Builds the verification record for [room], a game that has just been won
 /// by [winner] at [finishedAt]. Every value comes from [room] and the two
@@ -64,7 +69,8 @@ Map<String, Object?> buildVerifyRecord(
   final GameState? game = room.game;
 
   return <String, Object?>{
-    'format': verifyRecordFormat,
+    'format':
+        room.seedBeforeChain ? verifyRecordFormat : verifyRecordFormatDerived,
     'game_id': gameId,
     'chain_commit': room.chain.commit,
     'chain_index': room.chainIndex,

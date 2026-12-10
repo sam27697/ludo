@@ -210,9 +210,9 @@ Future<void> _checkJsonRecord({
   }
 
   final Object? format = record['format'];
-  if (format != 1) {
+  if (format != 1 && format != 2) {
     throw ScenarioFailure(
-      'the record at $jsonUri has format=$format, expected 1',
+      'the record at $jsonUri has format=$format, expected 1 or 2',
     );
   }
   final Object? recordGameId = record['game_id'];

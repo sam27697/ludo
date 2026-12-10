@@ -49,7 +49,6 @@
 // 6. Both tests drive the handoff the same way; they differ only in where
 // the non-host socket is closed -- before its own rolls (`await_roll`) or
 // after the closing roll, before the move (`await_move`).
-import 'package:fair_dice/fair_dice.dart' show hexEncode;
 import 'package:ludo_engine/ludo_engine.dart' show GameState;
 import 'package:test/test.dart';
 
@@ -67,17 +66,6 @@ const List<int> _steeredSeats = <int>[0, 2];
 const String _hostSteerSeed = 'resume-holding-turn-host-seed';
 const String _guestSteerSeed = 'resume-holding-turn-guest-seed';
 const String _steerClientSeeds = '0:$_hostSteerSeed|2:$_guestSteerSeed';
-
-/// The `game_id` any steered room below reports, computed offline exactly
-/// as `dice_steering_test.dart` and `turn_loop_test.dart` do: `buildScript`'s
-/// filler-byte formula at the `game_id` offset does not depend on the
-/// secret spliced in ahead of it, so this is fixed before
-/// `findSecretForFaces` has even chosen one.
-String _predictedGameId() {
-  final List<int> probe =
-      buildScript(secret: List<int>.filled(serverSecretDraws, 0));
-  return hexEncode(probe.sublist(gameIdOffset, gameIdOffset + gameIdDraws));
-}
 
 /// The shortest face sequence, found offline against the pure engine under
 /// [serverRoomRules], whose last roll leaves a legal move for a seat other
@@ -134,12 +122,11 @@ void main() {
   Future<(WireTestLobby, Map<String, Object?>)> buildSteeredLobby(
     List<int> wanted,
   ) async {
-    final String gameId = _predictedGameId();
     final SteeredSecret steered = findSecretForFaces(
       wanted: wanted,
-      gameId: gameId,
       clientSeeds: _steerClientSeeds,
     );
+    final String gameId = gameIdOfSecret(steered.secret);
     harness = ServerHarness.build(
       secure: ScriptedBytesRandom(buildScript(secret: steered.secret)),
     );

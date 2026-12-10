@@ -586,14 +586,16 @@ void main() {
           reason: 'install shape, got ${d['install']}. ${r.repro}',
         );
         expect(
-          d['client_seed'],
-          isA<String>().having(
-            (String s) => clientSeedShape.hasMatch(s),
-            'set_seed shape',
-            isTrue,
-          ),
+          d['await_seed'],
+          isTrue,
           reason:
-              'client_seed must be 1..64 of [A-Za-z0-9_-] like set_seed, got ${d['client_seed']}. ${r.repro}',
+              'the room must wait for this player\'s seed, got ${d['await_seed']}. ${r.repro}',
+        );
+        expect(
+          d,
+          isNot(contains('client_seed')),
+          reason:
+              'no seed before the room frame has shown chain_commit, got $d. ${r.repro}',
         );
         expect(
           r.sent('cancel_find'),

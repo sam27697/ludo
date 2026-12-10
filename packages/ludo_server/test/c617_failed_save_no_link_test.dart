@@ -31,7 +31,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:fair_dice/fair_dice.dart' show hexEncode;
 import 'package:ludo_engine/ludo_engine.dart' show GameState, GameWon;
 import 'package:ludo_server/ludo_server.dart';
 import 'package:test/test.dart';
@@ -149,17 +148,11 @@ class _Armed {
 
 final Map<String, SteeredSecret> _steeredCache = <String, SteeredSecret>{};
 
-String _predictedGameId() => hexEncode(
-      buildScript(secret: List<int>.filled(serverSecretDraws, 0))
-          .sublist(gameIdOffset, gameIdOffset + gameIdDraws),
-    );
-
 SteeredSecret _steer(String hostSeed, String guestSeed) {
   return _steeredCache.putIfAbsent(
     '$hostSeed|$guestSeed',
     () => findSecretForFaces(
       wanted: const <int>[1, 1],
-      gameId: _predictedGameId(),
       clientSeeds: '0:$hostSeed|2:$guestSeed',
     ),
   );
@@ -216,7 +209,7 @@ _Armed _arm(VerifyStore store, List<String> seeds, {FakeClock? clock}) {
   final Room room = started.room;
   expect(
     room.gameId,
-    _predictedGameId(),
+    gameIdOfSecret(steered.secret),
     reason: 'setup: the predicted game_id did not match the room\'s; the '
         'draw order in registry.dart and test/support/scripted_bytes.dart '
         'disagree (seeds $seeds)',
@@ -542,7 +535,10 @@ void main() {
           DateTime.utc(2026, 11, 10),
         ));
         const String other = '{"someone":"else"}';
-        expect(store.save(_predictedGameId(), other), isTrue);
+        expect(
+            store.save(
+                gameIdOfSecret(_steer(seeds[0], seeds[1]).secret), other),
+            isTrue);
         final _Armed a = _arm(store, seeds);
         final MoveOk win = _winByClient(a, '(b) preloaded store');
         expect(win.verifyUrl, '',

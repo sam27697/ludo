@@ -274,6 +274,7 @@ named in `verify_url`.
 | `--players` | 2 | Seats in the room: 2, 3 or 4. Three or four play each game with one socket per seat, the others joining by code in turn onto seats `[0, 1, 2]` or `[0, 1, 2, 3]`, and keep one game instead of the four-game cover: the shortest (fewest frames in seat 0's view) complete game with at least one capture, named `three_seats_N` or `four_seats_N`. Every seat's view is recorded and compared with seat 0's, push for push. |
 | `--host-name`, `--guest-name` | `Priya`, `Karim` | Display names of seat 0 and seat 2, two players only. |
 | `--names` | `Priya,Karim,Lina,Tariq` | Display names by seat, three or four players only, as many as players. |
+| `--host-seed` | yes | `no` leaves the host's seed to the server as well. An app that replays such a game as any seat holds the seed its own fairness check expects (`docs/FAIRNESS.md` section 2.5), which a capture of a `fair` end card needs. |
 | `--append-to` | none | Read this fixture and write it to `--out` with the newly kept game(s) after its existing ones. The top-level fields and the bytes of every existing game stay as they were (the line that closes the last old game gains a comma). Each added game carries `"recorded": {"server_version", "recorded_at", "choice_seed"}` for this run. A name already in the file is counted on from, so `four_seats_2` follows `four_seats_1`. |
 | `--out` | the fixture path | Where to write. Use a path under `/tmp` for a trial run. |
 | `--timeout-seconds` | 3000 | Bound on the whole run. |

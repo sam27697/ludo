@@ -40,8 +40,9 @@ import 'net/fake_transport.dart';
 
 const String _testUrl = 'wss://c704-fair-row.invalid/ws';
 const String _seeds = 'sam-seed,bob-seed';
-const String _gameOne = 'c704-game-one';
-const String _gameTwo = 'c704-game-two';
+// gameIdForChain of the chains _Real builds for tags 1 and 2.
+const String _gameOne = '8431a49c8adc8c8c';
+const String _gameTwo = '51b91278d337a155';
 
 const Key _checking = Key('end-fair-checking');
 const Key _unavailable = Key('end-fair-unavailable');

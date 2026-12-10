@@ -26,7 +26,11 @@ import 'dart:math' show pow;
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:fair_dice/fair_dice.dart' show DiceChain, drawDie;
 import 'package:ludo_server/ludo_server.dart'
-    show buildVerifyPageHtml, verifyJsSource, verifyRecordFormat;
+    show
+        buildVerifyPageHtml,
+        verifyJsSource,
+        verifyRecordFormat,
+        verifyRecordFormatDerived;
 import 'package:test/test.dart';
 
 const String _tick = '✓';
@@ -203,9 +207,9 @@ Map<String, Object?> _lastRevealAltered() {
   return record;
 }
 
-Map<String, Object?> _formatTwo() {
+Map<String, Object?> _formatUnknown() {
   final Map<String, Object?> record = _deepCopy(_goodRecord());
-  record['format'] = verifyRecordFormat + 1;
+  record['format'] = verifyRecordFormatDerived + 1;
   return record;
 }
 
@@ -664,9 +668,11 @@ void main() {
         }
       });
 
-      test('(c) $lang: format 2 gets the format sentence', () async {
+      test('(c) $lang: an unknown format gets the format sentence', () async {
         final _Outcome o = await run(
-            '(c) $lang: format 2 gets the format sentence', lang, _formatTwo());
+            '(c) $lang: an unknown format gets the format sentence',
+            lang,
+            _formatUnknown());
         expect(o.timedOut, isFalse,
             reason:
                 'the summary never reached a verify-ok or verify-fail state; ${o.why}');
@@ -762,7 +768,7 @@ void main() {
             '(l) $lang: an unknown future error token maps to the error '
             'sentence',
             lang,
-            _formatTwo(),
+            _formatUnknown(),
             verifyJs: patched);
         expect(o.timedOut, isFalse,
             reason:
@@ -781,7 +787,7 @@ void main() {
   group('(h) a page without the per-cause attributes', () {
     final Map<String, Map<String, Object?> Function()> causes =
         <String, Map<String, Object?> Function()>{
-      'format': _formatTwo,
+      'format': _formatUnknown,
       'client_seeds': _seedsDisagree,
       'roll_sequence': _rollOutOfOrder,
       'mismatch': () => _dieAltered(2),
@@ -805,8 +811,8 @@ void main() {
           final List<String> removed = <String>[];
           final _Outcome o = await run(name, lang, build(),
               editHtml: (String html) => _stripSummaryData(html, removed));
-          expect(removed.length, 5,
-              reason: 'the page should carry five per-cause data attributes '
+          expect(removed.length, 7,
+              reason: 'the page should carry seven per-cause data attributes '
                   'on #summary besides data-ok and data-fail (one per D2 '
                   'cause); found ${removed.length}: $removed; ${o.why}');
           expect(o.timedOut, isFalse,
@@ -1012,7 +1018,7 @@ void main() {
       'roll 5 removed': _gapAtFive(),
       'client_seeds changed': _seedsDisagree30(),
       'chain_commit changed': _chainCommitChanged(),
-      'format 2': _formatTwo30(),
+      'format 3': _formatUnknown30(),
       'dice drawn under another game_id': _gameIdMismatch(),
     };
     const Map<String, String> pinnedResultHash = <String, String>{
@@ -1030,7 +1036,7 @@ void main() {
           '89814b14440d483249452bb57690228e652ce68ac85f622d54ff3be2d9b15f55',
       'chain_commit changed':
           '7e45e560aeb24ad9e45443fe8d247f26523394ddb91430bb3e7c354da60c0f3c',
-      'format 2':
+      'format 3':
           'fd38128a36361fe258f8658604e59991f920399ff9fdefec447c934c1a0c080d',
       'dice drawn under another game_id':
           '21d869de9a67f026ea1baefefaf5499dcfdc7af802f05eaa2a50311d8101b7de',
@@ -1090,7 +1096,7 @@ const input = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
 
     test(
         'the source of verifyRecord and the module exports are '
-        'byte-identical to 413ddf2 (D5)', () {
+        'byte-identical to the pinned ones (D5)', () {
       const String head = 'async function verifyRecord(record) {';
       final int start = verifyJsSource.indexOf(head);
       expect(start, greaterThanOrEqualTo(0),
@@ -1107,13 +1113,13 @@ const input = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
   });
 }
 
-/// sha256 of verifyRecord's source text on 413ddf2: from the line
+/// sha256 of verifyRecord's source text as of record format 2: from the line
 /// `async function verifyRecord(record) {` through its closing `}` and
 /// newline. Taken with:
-///   sed -n '/^async function verifyRecord/,/^}$/p' <verify_scripts.dart at
-///   413ddf2> | sha256sum
+///   sed -n '/^async function verifyRecord/,/^}$/p' <verify.js>
+///   | sha256sum
 const String _verifyRecordSrcHash =
-    '5fc3701879c0c6e7e03f3a1c8f3abe60e77e18286fc78d52b813770ce8e87d2e';
+    '62e7a2df21bf41179fe4c126c45f6b4111c968ce78129db10f1c8ccaf4d2ad26';
 
 // ---------------------------------------------------------------------
 // (j) fixtures, rebuilt from verify_checkers_test.dart.
@@ -1211,9 +1217,9 @@ Map<String, Object?> _chainCommitChanged() {
   return record;
 }
 
-Map<String, Object?> _formatTwo30() {
+Map<String, Object?> _formatUnknown30() {
   final Map<String, Object?> record = _deepCopy(_jGood());
-  record['format'] = verifyRecordFormat + 1;
+  record['format'] = verifyRecordFormatDerived + 1;
   return record;
 }
 

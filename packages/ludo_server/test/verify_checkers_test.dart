@@ -13,9 +13,14 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:fair_dice/fair_dice.dart' show DiceChain, drawDie;
+import 'package:fair_dice/fair_dice.dart'
+    show DiceChain, drawDie, gameIdForChain, seatSeedForChain;
 import 'package:ludo_server/ludo_server.dart'
-    show verifyJsSource, verifyPySource, verifyRecordFormat;
+    show
+        verifyJsSource,
+        verifyPySource,
+        verifyRecordFormat,
+        verifyRecordFormatDerived;
 import 'package:test/test.dart';
 
 // ---------------------------------------------------------------------
@@ -395,7 +400,7 @@ Map<String, Object?> _tamperChainCommitChanged(Map<String, Object?> good) {
 
 Map<String, Object?> _tamperFormat(Map<String, Object?> good) {
   final Map<String, Object?> record = _deepCopy(good);
-  record['format'] = verifyRecordFormat + 1;
+  record['format'] = verifyRecordFormatDerived + 1;
   return record;
 }
 
@@ -438,6 +443,48 @@ Map<String, Object?> _buildGameIdMismatchRecord() {
       },
     ],
     'rolls': rolls,
+    'winner': 0,
+    'finished_at': '2026-01-01T00:00:00Z',
+  };
+}
+
+// ---------------------------------------------------------------------
+// docs/VERIFY.md section 7 checks 6 and 7: a format 2 record. Every roll is
+// drawn from the id and seeds the record states, so nothing but the checked
+// input can fail it.
+// ---------------------------------------------------------------------
+
+Map<String, Object?> _buildDerivedRecord({
+  String? gameId,
+  String? serverSeed,
+  int format = verifyRecordFormatDerived,
+}) {
+  final List<int> secret =
+      List<int>.generate(32, (int i) => (i * 13 + 9) % 256);
+  final DiceChain chain = DiceChain.build(secret);
+  final String id = gameId ?? gameIdForChain(chain.commit);
+  final String seed1 = serverSeed ?? seatSeedForChain(chain.commit, 1);
+  final String clientSeeds = '0:alice|1:$seed1';
+  return <String, Object?>{
+    'format': format,
+    'game_id': id,
+    'chain_commit': chain.commit,
+    'chain_index': 0,
+    'chain_length': chain.chainLength,
+    'client_seeds': clientSeeds,
+    'seeds': <Map<String, Object?>>[
+      <String, Object?>{'seat': 0, 'seed': 'alice', 'origin': 'player'},
+      <String, Object?>{'seat': 1, 'seed': seed1, 'origin': 'server'},
+    ],
+    'rolls': <Map<String, Object?>>[
+      for (int k = 1; k <= 5; k++)
+        <String, Object?>{
+          'k': k,
+          'seat': k.isOdd ? 0 : 1,
+          'reveal': chain.reveal(k),
+          'die': drawDie(chain.reveal(k), id, clientSeeds, k, 0),
+        },
+    ],
     'winner': 0,
     'finished_at': '2026-01-01T00:00:00Z',
   };
@@ -710,5 +757,49 @@ void main() {
     final Map<String, Object?> pyResult =
         await _pyVerifyRecord(tempDir, pyFile, pyDriverFile, mismatched);
     expect(pyResult['ok'], isFalse, reason: 'python3 result: $pyResult');
+  });
+  group('format 2: what the server adds follows from chain_commit', () {
+    final Map<String, (Map<String, Object?>, bool, String?)> cases =
+        <String, (Map<String, Object?>, bool, String?)>{
+      'an honest record': (_buildDerivedRecord(), true, null),
+      'a game_id the server picked': (
+        _buildDerivedRecord(gameId: '0123456789abcdef'),
+        false,
+        'game_id',
+      ),
+      'a seed the server picked': (
+        _buildDerivedRecord(serverSeed: 'f' * 32),
+        false,
+        'seat_seed',
+      ),
+      'the same picked game_id in a format 1 record': (
+        _buildDerivedRecord(
+          gameId: '0123456789abcdef',
+          format: verifyRecordFormat,
+        ),
+        true,
+        null,
+      ),
+      'the same picked seed in a format 1 record': (
+        _buildDerivedRecord(serverSeed: 'f' * 32, format: verifyRecordFormat),
+        true,
+        null,
+      ),
+    };
+    cases
+        .forEach((String name, (Map<String, Object?>, bool, String?) expected) {
+      final (Map<String, Object?> record, bool ok, String? error) = expected;
+      test('$name: JS', () async {
+        final Map<String, Object?> got =
+            await _jsVerifyRecord(tempDir, jsFile, jsDriverFile, record);
+        expect(got['ok'], ok, reason: '$got');
+        expect(got['error'], error, reason: '$got');
+      });
+      test('$name: Python', () async {
+        final Map<String, Object?> got =
+            await _pyVerifyRecord(tempDir, pyFile, pyDriverFile, record);
+        expect(got['ok'], ok, reason: '$got');
+      });
+    });
   });
 }

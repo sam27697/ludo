@@ -29,7 +29,6 @@
 //   dart test test/away_timer_test.dart -r expanded
 import 'dart:math' show Random;
 
-import 'package:fair_dice/fair_dice.dart' show hexEncode;
 import 'package:test/test.dart';
 
 import 'support/dice_oracle.dart';
@@ -160,7 +159,6 @@ class _Table {
         : _secrets.putIfAbsent('$players:${faces.join(',')}:$clientSeeds', () {
             return findSecretForFaces(
               wanted: faces,
-              gameId: _predictedGameId(players),
               clientSeeds: clientSeeds!,
               // Six faces are 6^6 trials on average. One prefix missed the
               // default 200000, so a six-face search looks further.
@@ -344,7 +342,7 @@ class _Table {
     if (steered != null) {
       expect(
         startedData!['game_id'],
-        _predictedGameId(seats.length),
+        gameIdOfSecret(steered.secret),
         reason: 'setup: game_id does not match the steered script. $debug',
       );
       expect(
@@ -1046,14 +1044,6 @@ String _clientSeeds(int players) {
     return '0:$_hostSeed|2:$_guestSeed';
   }
   return '0:$_hostSeed|1:$_midSeed|2:$_farSeed';
-}
-
-String _predictedGameId(int players) {
-  final List<int> script = players == 2
-      ? buildScript(secret: List<int>.filled(serverSecretDraws, 0))
-      : buildThreeSeatScript(secret: List<int>.filled(serverSecretDraws, 0));
-  final int offset = players == 2 ? gameIdOffset : threeSeatGameIdOffset;
-  return hexEncode(script.sublist(offset, offset + gameIdDraws));
 }
 
 _Frame _data(_Frame frame) {
