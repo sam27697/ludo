@@ -8,6 +8,7 @@ import 'deep_link.dart';
 import 'feedback.dart';
 import 'home_screen.dart';
 import 'locale_preference.dart';
+import 'system_bars.dart';
 import 'theme.dart';
 
 export 'theme.dart' show buildAppTheme, LudoBrand, LudoColors, LudoColorsDark;
@@ -129,6 +130,10 @@ class _LudoAppState extends State<LudoApp> {
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: buildAppTheme(),
+        // Dark bar icons over the app's light surface on every route; the
+        // app runs edge-to-edge, so the bars have no colour of their own.
+        builder: (BuildContext context, Widget? child) =>
+            SystemBarsRegion(child: child!),
         locale: _locale,
         supportedLocales: appSupportedLocales,
         localizationsDelegates: const [

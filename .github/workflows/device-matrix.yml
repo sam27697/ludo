@@ -9,6 +9,12 @@ name: device-matrix
 # clips at start) do, or how Arabic shapes on an old system font. A red level
 # here is the result, not a defect of the workflow.
 #
+# API 35 (Android 15) is in the table too: it is the first level that draws
+# a targetSdk 35+ app edge-to-edge whether the app asks or not, and the home
+# screenshot there is the check that nothing sits under the status bar, the
+# navigation bar or a cutout. MainActivity.kt asks for edge-to-edge on every
+# level, so the older levels' screenshots show the same layout.
+#
 # Triggers: workflow_dispatch, a weekly schedule, and a pull_request filter on
 # this file alone so the PR that adds or edits it measures itself. Not push:
 # every order is judged against verify.yml, and five emulator boots have no
@@ -41,7 +47,7 @@ jobs:
       # whole table.
       fail-fast: false
       matrix:
-        api: [24, 26, 28, 30, 33]
+        api: [24, 26, 28, 30, 33, 35]
     defaults:
       run:
         working-directory: packages/ludo_client

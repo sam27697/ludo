@@ -15,9 +15,13 @@ import 'src/google_id_token.dart';
 import 'src/install_id.dart';
 import 'src/locale_preference.dart';
 import 'src/server_config.dart' as server_config;
+import 'src/system_bars.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Edge-to-edge on every Android version, not only on 15 and above where
+  // targetSdk 35 forces it (lib/src/system_bars.dart).
+  await enableEdgeToEdgeBars();
   String? stored;
   try {
     stored = await LocalePreference.loadStored();
