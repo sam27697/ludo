@@ -12,7 +12,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:fair_dice/fair_dice.dart' show hexEncode;
 import 'package:ludo_engine/ludo_engine.dart' as engine;
 import 'package:ludo_server/ludo_server.dart';
 import 'package:test/test.dart';
@@ -80,12 +79,11 @@ class Steer {
   /// A secret whose first faces are exactly [wanted].
   static Steer faces(List<int> wanted, {int players = 2}) {
     return _cache.putIfAbsent('faces:$players:${jsonOf(wanted)}', () {
-      final String gameId = predictedGameId(players);
       final SteeredSecret s = findSecretForFaces(
         wanted: wanted,
-        gameId: gameId,
         clientSeeds: seedsFor(players),
       );
+      final String gameId = gameIdOfSecret(s.secret);
       return Steer._(
         'steered so that rolls 1..${wanted.length} are $wanted '
         '($players seats)',
@@ -100,12 +98,10 @@ class Steer {
   /// A secret whose first [count] faces are all different from 6.
   static Steer noSix(int count, {int players = 2}) {
     return _cache.putIfAbsent('nosix:$players:$count', () {
-      final String gameId = predictedGameId(players);
       for (int i = 0; i < 20000; i++) {
         final List<int> secret = candidateSecretAt(i);
         final List<int> faces = facesFor(
           secret,
-          gameId: gameId,
           clientSeeds: seedsFor(players),
           count: count,
         );
@@ -114,7 +110,7 @@ class Steer {
             'steered so that rolls 1..$count are never 6 '
             '(candidate $i, faces $faces, $players seats)',
             secret,
-            gameId,
+            gameIdOfSecret(secret),
             seedsFor(players),
             players,
           );
@@ -123,15 +119,6 @@ class Steer {
       throw StateError('no candidate gave $count rolls without a 6');
     });
   }
-}
-
-String predictedGameId([int players = 2]) {
-  final List<int> zero = List<int>.filled(serverSecretDraws, 0);
-  final List<int> probe = players == 2
-      ? buildScript(secret: zero)
-      : buildThreeSeatScript(secret: zero);
-  final int offset = players == 2 ? gameIdOffset : threeSeatGameIdOffset;
-  return hexEncode(probe.sublist(offset, offset + gameIdDraws));
 }
 
 class Fixture {

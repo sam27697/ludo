@@ -64,7 +64,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:fair_dice/fair_dice.dart' show hexEncode;
 import 'package:ludo_server/ludo_server.dart';
 import 'package:test/test.dart';
 
@@ -79,17 +78,6 @@ import 'support/wire_harness.dart';
 const String _hostSeed = 'order136-host-seed';
 const String _guestSeed = 'order136-guest-seed';
 const String _clientSeeds = '0:$_hostSeed|2:$_guestSeed';
-
-/// The `game_id` any steered room below reports: `buildScript`'s filler-byte
-/// formula at the game_id offset does not depend on the secret spliced in
-/// ahead of it, so this is fixed before `findSecretForFaces` has even chosen
-/// a secret.
-String _predictedGameId() {
-  final List<int> probe = buildScript(
-    secret: List<int>.filled(serverSecretDraws, 0),
-  );
-  return hexEncode(probe.sublist(gameIdOffset, gameIdOffset + gameIdDraws));
-}
 
 /// `key=value` pairs, space-separated, out of one captured print line.
 /// Deliberately not a byte-for-byte comparison against the frozen format, so
@@ -157,12 +145,11 @@ Future<_SteeredGame> _buildSteeredGame(
   List<WireTestClient> clients,
   List<int> wanted,
 ) async {
-  final String gameId = _predictedGameId();
   final SteeredSecret steered = findSecretForFaces(
     wanted: wanted,
-    gameId: gameId,
     clientSeeds: _clientSeeds,
   );
+  final String gameId = gameIdOfSecret(steered.secret);
   final ServerHarness harness = ServerHarness.build(
     secure: ScriptedBytesRandom(buildScript(secret: steered.secret)),
   );

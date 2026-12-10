@@ -40,19 +40,6 @@ const String _guestSeed = 'guest-seed';
 /// any room exists, from the seeds this file itself chooses.
 const String _clientSeeds = '0:$_hostSeed|2:$_guestSeed';
 
-/// A `game_id` this file can predict before creating a room: the filler byte
-/// formula `buildScript` documents (`i % 256` at script position `i`,
-/// outside the secret window) does not depend on the secret, so the 8 bytes
-/// at [gameIdOffset] are the same for every secret. Used only to run the
-/// offline search in [_armRoom]; every test below still checks this
-/// prediction against `game_started.game_id` read off a real socket, rather
-/// than trusting it blind.
-String _predictedGameId() {
-  final List<int> probe =
-      buildScript(secret: List<int>.filled(serverSecretDraws, 0));
-  return hexEncode(probe.sublist(gameIdOffset, gameIdOffset + gameIdDraws));
-}
-
 /// One roll this suite actually observed over the wire: the fields `rolled`
 /// carries that this file's assertions need, kept as plain values rather
 /// than the raw frame.
@@ -296,15 +283,14 @@ void main() {
   /// determinism test to reuse a secret [findSecretForFaces] already found
   /// for a second, independent room.
   Future<_ArmedRoom> armRoom({List<int>? wanted, List<int>? secret}) async {
-    final String gameId = _predictedGameId();
     final SteeredSecret? steered = secret == null
         ? findSecretForFaces(
             wanted: wanted ?? _wantedFaces,
-            gameId: gameId,
             clientSeeds: _clientSeeds,
           )
         : null;
     final List<int> chosenSecret = secret ?? steered!.secret;
+    final String gameId = gameIdOfSecret(chosenSecret);
 
     final ServerHarness harness = ServerHarness.build(
         secure: ScriptedBytesRandom(buildScript(secret: chosenSecret)));
@@ -346,8 +332,8 @@ void main() {
     expect(
       startedData['game_id'],
       gameId,
-      reason: 'predicted game_id (computed offline from buildScript\'s '
-          'filler bytes at gameIdOffset, before this room was created) did '
+      reason: 'predicted game_id (computed offline from the secret\'s '
+          'chain commitment, before this room was created) did '
           'not match game_started.game_id read off the wire; the draw-order '
           'picture in scripted_bytes.dart no longer matches registry.dart',
     );

@@ -62,7 +62,6 @@
 // wire in both scenarios below, never hardcoded, per this order's own
 // instruction -- Sam's open decision on 45 vs. 90 seconds
 // (`c-20260905-2326-307e`) is not this file's to settle.
-import 'package:fair_dice/fair_dice.dart' show hexEncode;
 import 'package:ludo_engine/ludo_engine.dart' as engine;
 import 'package:test/test.dart';
 
@@ -80,15 +79,6 @@ const List<int> _steeredSeats = <int>[0, 2];
 const String _hostSteerSeed = 'resume-after-expiry-host-seed';
 const String _guestSteerSeed = 'resume-after-expiry-guest-seed';
 const String _steerClientSeeds = '0:$_hostSteerSeed|2:$_guestSteerSeed';
-
-/// Computed offline exactly as `resume_holding_turn_test.dart` and
-/// `turn_loop_test.dart` do: `buildScript`'s filler-byte formula at the
-/// `game_id` offset does not depend on the secret spliced in ahead of it.
-String _predictedGameId() {
-  final List<int> probe =
-      buildScript(secret: List<int>.filled(serverSecretDraws, 0));
-  return hexEncode(probe.sublist(gameIdOffset, gameIdOffset + gameIdDraws));
-}
 
 /// S1's face sequence, under [serverRoomRules]. The last roll leaves a
 /// legal move for the non-host seat. On a fresh yard that is a passing
@@ -195,12 +185,11 @@ void main() {
   Future<(WireTestLobby, Map<String, Object?>)> buildSteeredLobby(
     List<int> wanted,
   ) async {
-    final String gameId = _predictedGameId();
     final SteeredSecret steered = findSecretForFaces(
       wanted: wanted,
-      gameId: gameId,
       clientSeeds: _steerClientSeeds,
     );
+    final String gameId = gameIdOfSecret(steered.secret);
     harness = ServerHarness.build(
       secure: ScriptedBytesRandom(buildScript(secret: steered.secret)),
       automaticTurnExpiry: false,

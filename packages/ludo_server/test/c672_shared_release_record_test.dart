@@ -134,7 +134,7 @@ void main() {
               }
             ],
             'record.grants');
-        fx.eq(rec['format'], 1, 'record.format');
+        fx.eq(rec['format'], 2, 'record.format');
         final List<Object?> rolls = rec['rolls']! as List<Object?>;
         fx.eq(rolls.length, 19,
             'one entry per fair draw: the banked six and the take add none');

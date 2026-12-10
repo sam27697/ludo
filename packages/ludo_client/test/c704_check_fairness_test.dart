@@ -13,7 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ludo_client/src/fair_check.dart';
 import 'package:ludo_client/src/net/frame.dart';
 
-const String _gameId = 'c704-game-0001';
+// gameIdForChain of the chain secret tag 3 gives (docs/FAIRNESS.md 2.5).
+const String _gameId = '6e0bdae5454486cf';
 const String _seeds = '0:sam-seed,1:bob-seed';
 const int _chainLength = 64;
 

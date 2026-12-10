@@ -1,8 +1,7 @@
 // A `Random` source a dice-steering test can hand to `RoomRegistry` (via
 // `ServerHarness.build`'s `secure` parameter, added additively in
 // `wire_harness.dart` for order 052) so a room's whole draw sequence -- room
-// code, seat tokens, the dice chain's server secret, `game_id`, and the
-// engine's own opaque seed -- is fixed bytes chosen ahead of time by the
+// code, seat tokens, the dice chain's server secret and the engine's own opaque seed -- is fixed bytes chosen ahead of time by the
 // test, rather than `Random.secure()`'s.
 //
 // docs/PROTOCOL.md section 11.1/11.2 and `lib/src/registry.dart` together
@@ -23,8 +22,9 @@
 //     4. generateSeatToken()              -- 32 draws, nextInt(256)
 //        (:382)
 //   RoomRegistry.startGame, once every seat already holds a client_seed
-//     5. room.gameId = _drawBytes(8)      -- 8 draws, nextInt(256)
-//        (:447)
+//     5. room.gameId                      -- no draws: it follows from the
+//        chain's commitment (docs/FAIRNESS.md section 2.5), and so does the
+//        seed of a seat that sent none
 //     6. _secureSeed()                    -- 2 draws, nextInt(1 << 32)
 //        (:459, :906-909)
 //
@@ -40,7 +40,7 @@
 // reveal-verification test checks every reveal it reads off the wire against
 // the `chain_commit` the same room published, using `verifyReveal` from
 // `package:fair_dice`, and its `game_started.game_id` check compares against
-// the exact bytes this file put at [gameIdOffset]. Either one failing is the
+// the one the secret gives. Either one failing is the
 // signal that this file's picture of the draw order no longer matches
 // `registry.dart`, not a hand-tuned constant quietly producing the wrong
 // answer.
@@ -67,10 +67,6 @@ const int seatTokenDraws = 32;
 /// (`lib/src/registry.dart`'s `_serverSecretBytes`), step 3 above.
 const int serverSecretDraws = 32;
 
-/// `nextInt(256)` draws for `game_id` (`lib/src/registry.dart`'s
-/// `_gameIdBytes`), step 5 above.
-const int gameIdDraws = 8;
-
 /// `nextInt(1 << 32)` draws for `_secureSeed`, step 6 above. Each one costs
 /// 4 script bytes under [ScriptedBytesRandom.nextInt], not 1.
 const int secureSeedDraws = 2;
@@ -80,16 +76,10 @@ const int secureSeedDraws = 2;
 /// 1) and the host's seat token (step 2) have already been drawn.
 const int serverSecretOffset = roomCodeDraws + seatTokenDraws;
 
-/// The offset, in script bytes, of the first of [gameIdDraws] bytes that
-/// become `game_id`: step 5, after the room code, the host's seat token, the
-/// server secret and the guest's seat token (steps 1-4) have all already
-/// been drawn.
-const int gameIdOffset =
-    serverSecretOffset + serverSecretDraws + seatTokenDraws;
-
 /// Total script bytes one full create + join + start sequence (steps 1-5
 /// above) draws in `nextInt(256)`-or-smaller units.
-const int _byteSizedDraws = gameIdOffset + gameIdDraws;
+const int _byteSizedDraws =
+    serverSecretOffset + serverSecretDraws + seatTokenDraws;
 
 /// Bytes a script needs to cover steps 1-6 above once, with no fallback ever
 /// required: [_byteSizedDraws] one-byte draws plus [secureSeedDraws] draws
@@ -169,13 +159,9 @@ class ScriptedBytesRandom implements Random {
 /// (exactly [serverSecretDraws] bytes) spliced in at [serverSecretOffset]
 /// and every other byte deterministic filler, `i % 256` at script position
 /// `i`. The filler is not chosen to look like anything in particular; it is
-/// chosen only so the room code, seat tokens, `game_id` and engine seed this
-/// script produces are fixed and repeatable within one test run. A test that
-/// cares what `game_id` results should read the bytes at [gameIdOffset]
-/// (`hexEncode(script.sublist(gameIdOffset, gameIdOffset + gameIdDraws))`
-/// from `package:fair_dice`) before creating the room, so it can assert
-/// `game_started.game_id` off the wire against a prediction, rather than
-/// trusting this file's offsets blind.
+/// chosen only so the room code, seat tokens and engine seed this script
+/// produces are fixed and repeatable within one test run. A test that cares
+/// what `game_id` results asks `dice_oracle.dart`'s `gameIdOfSecret`.
 List<int> buildScript({required List<int> secret}) {
   if (secret.length != serverSecretDraws) {
     throw ArgumentError.value(
@@ -195,24 +181,16 @@ List<int> buildScript({required List<int> secret}) {
 // -----------------------------------------------------------------------
 // Additive below this line, order 315 (docs/PROTOCOL.md section 18). A
 // three-seat room draws one extra seat token -- a second `joinRoom` call,
-// one per guest -- before `game_id`, so its script is longer than the
+// one per guest -- so its script is longer than the
 // single-join layout above by exactly one [seatTokenDraws]. Nothing above
 // this line changes; every existing offset and every existing script built
 // from them keeps meaning exactly what it always meant.
 // -----------------------------------------------------------------------
 
-/// The offset, in script bytes, of the first of [gameIdDraws] bytes that
-/// become `game_id` in a three-seat room: step 5 of the header comment
-/// above, after the room code, the host's seat token, the server secret and
-/// *two* guest seat tokens (one more join than the two-seat layout
-/// [gameIdOffset] describes) have all already been drawn.
-const int threeSeatGameIdOffset =
-    serverSecretOffset + serverSecretDraws + seatTokenDraws * 2;
-
 /// Total script bytes a three-seat room's create + join + join + start
 /// sequence draws -- the three-seat counterpart of [fullScriptLength].
 final int threeSeatFullScriptLength =
-    threeSeatGameIdOffset + gameIdDraws + secureSeedDraws * 4;
+    _byteSizedDraws + seatTokenDraws + secureSeedDraws * 4;
 
 /// [buildScript]'s three-seat counterpart: the same fixed filler and the
 /// same [secret] splice at [serverSecretOffset], sized for a room with two

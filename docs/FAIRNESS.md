@@ -29,6 +29,13 @@ claim is narrower than "absolute randomness" and a technical player will check.
 
 **NOT proven, and it must not be claimed:**
 
+- That a player at the table is not working with the server. The last seed to
+  arrive is sent by somebody who has seen the others, so a server that secretly
+  held a seat could send that seat's seed last. Your own seed protects you
+  against the server; it cannot tell you who your opponents are.
+- That every player's seed arrived. A seed lost on the way leaves its seat with
+  the seed of section 2.5, and the page shows that seat as having added none. A
+  game in which no player sent a seed rests on the server's commitment alone.
 - That the server's secret came from a good entropy source. A server drawing
   its secret from a broken generator passes every check in this document. The
   only fixes are a third-party randomness beacon or an audited build, and
@@ -99,8 +106,8 @@ close that, because they arrive **after** the commitment is public.
 - Any seated player MAY send `set_seed` once, in LOBBY only, after receiving
   the `room` frame that carries `chain_commit`. 1 to 64 characters of
   `[A-Za-z0-9_-]`.
-- A seat that sends none is given a server-generated 16-byte hex seed, recorded
-  with `origin: "server"`. **The UI must show that seat as not having
+- A seat that sends none is given the 16-byte hex seed section 2.5 works out
+  from `chain_commit`, recorded with `origin: "server"`. **The UI must show that seat as not having
   contributed entropy.** It is still auditable; it is simply a seat that chose
   to trust the server.
 - At `game_started` the server freezes and publishes the combined string:
@@ -125,8 +132,8 @@ Read `digest` as eight big-endian 32-bit words. Take the first word `u` with
 astronomically rare (4 in 2^32 per word); if all eight words are rejected,
 re-HMAC with `msg + "|r1"`, then `|r2`, and so on.
 
-`game_id` is a server-generated 16-hex-character identifier published in
-`game_started`. It is the key of the verification permalink and it is not the
+`game_id` is a 16-hex-character identifier, worked out from `chain_commit` as
+section 2.5 says and published in `game_started`. It is the key of the verification permalink and it is not the
 room code, because room codes are reissued after 24 hours.
 
 ### 2.4 Test vectors -- the implementation is checked against these
@@ -160,6 +167,39 @@ trials above the p<0.05 threshold of 11.07 where about 1 is expected, and
 **0 of 20** above the p<0.001 threshold. A single earlier 61,440-draw sample
 read 21.9 and was noise; one sample is not a distribution test, and the spec
 requires the multi-trial form.
+
+### 2.5 What the server adds follows from the commitment
+
+A roll depends on four things: `s[k]`, `game_id`, `client_seeds` and `k`. The
+server adds to the first three, and everything it adds is fixed by
+`chain_commit`, which every player has before any seed is sent:
+
+    game_id              = first 16 hex characters of SHA-256("game-id|" + chain_commit)
+    seed of seat n that
+    sent none            = first 32 hex characters of SHA-256("seat-seed|" + chain_commit + "|" + n)
+
+`chain_commit` is the 64 lowercase hex characters, `n` is the seat index in
+decimal, and both texts are hashed as UTF-8. The seed belongs to the seat index:
+a player with no seed who moves to another seat gets that seat's seed. A seed a
+player chose moves with the player.
+
+With `chain_commit` = `a` repeated 64 times:
+
+    game_id      55e74e08e99d2b37
+    seat 0       b30aa1937a9ff007c513d08fb971e57f
+    seat 1       7a2e827cd78a2292375868217528d038
+    seat 2       093828de5c3426024c7699a1d91b7b3e
+
+Both checkers test this for every record of format 2 (`docs/VERIFY.md` section
+7). The app tests it at the end of every game, and tests two things only it can
+know: that `chain_commit` is still the one it was shown before it sent its seed,
+and that its own seat rolled with the seed it sent. The app holds those in
+memory, so a phone whose app was closed during the game checks the rest without
+them.
+
+A game stored before this rule, or started by an app that sent its seed along
+with the request for the room, has a record of format 1. Its rolls verify as they
+always did, and the page says the two checks above do not apply to it.
 
 ## 3. What this forces to change, and it is not small
 

@@ -19,13 +19,20 @@ shows no link.
 Only finished games get a record. A room reaped mid-game has no `verify_url`
 and no record.
 
-### 1.1 The record, format 1
+### 1.1 The record, formats 1 and 2
+
+The two formats have the same keys. A record of format 2 says one thing more:
+its `game_id`, and the seed of every seat whose `origin` is `"server"`, are the
+ones `chain_commit` gives (FAIRNESS.md section 2.5). Every game is stored as
+format 2, except a game against the computer whose player's seed came inside
+`play_computer` (PROTOCOL.md section 45), which is stored as format 1. Records
+stored before format 2 stay format 1 and verify as before.
 
 A JSON object with exactly these keys:
 
 | Key | Type | Value |
 |---|---|---|
-| `format` | int | `1` |
+| `format` | int | `1` or `2` |
 | `game_id` | string | `room.gameId`, 16 lowercase hex |
 | `chain_commit` | string | `room.chain.commit`, 64 lowercase hex |
 | `chain_index` | int | `room.chainIndex` |
@@ -259,12 +266,19 @@ chain_commit <commit>` and exits 0, or `FAIL: <what>` and exits 1. Importable:
 
 Both checkers apply exactly these checks, and any one failing fails the record:
 
-1. `format == 1`.
+1. `format` is 1 or 2.
 2. `client_seeds` equals the `seeds` list joined as `seat:seed` with `|`.
 3. `rolls[i].k == i + 1` for every `i` (starts at 1, no gap, no repeat).
 4. Chain: `sha256(bytes(reveal_k)) == previous`, where previous is
    `chain_commit` for `k = 1` and `reveal_(k-1)` after that.
 5. Die: `draw_die(reveal_k, game_id, client_seeds, k, 0) == die`.
+6. Format 2: `game_id` is the one `chain_commit` gives (FAIRNESS.md section 2.5).
+7. Format 2: the seed of every seat whose `origin` is not `"player"` is the one
+   `chain_commit` gives that seat.
+
+`verify.js` reports a record that fails 1, 2, 3, 6 or 7 with the error `format`,
+`client_seeds`, `roll_sequence`, `game_id` or `seat_seed`, and checks no roll of
+it. The page also says, in words, whether checks 6 and 7 apply.
 
 ## 8. Configuration and deployment
 

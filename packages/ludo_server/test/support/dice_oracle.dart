@@ -6,10 +6,9 @@
 // `reveal = chain.reveal(k)` and `value = drawDie(reveal, game_id,
 // client_seeds, k, 0)`. Section 11.2: the chain is rooted at a 32-byte server
 // secret drawn once at room creation, and `s[k-1] = SHA-256(s[k])` for
-// `k = chainLength .. 1`. Both `game_id` and `client_seeds` are fixed before
-// the first roll and neither depends on the secret, so for a *known*
-// `game_id` and `client_seeds`, the whole face sequence a room will produce
-// is a pure function of that one secret. This file inverts that function:
+// `k = chainLength .. 1`. `game_id` follows from the chain's commitment
+// (docs/FAIRNESS.md section 2.5), so for a *known* `client_seeds` the whole
+// face sequence a room will produce is a pure function of that one secret. This file inverts that function:
 // given a wanted prefix of faces, it searches for a secret that produces it.
 //
 // Nothing here is random. `candidateSecretAt` is a deterministic function of
@@ -89,18 +88,24 @@ List<String> revealsFor(
 /// chain of [chainLength] rooted at [secret].
 List<int> facesFor(
   List<int> secret, {
-  required String gameId,
+  String? gameId,
   required String clientSeeds,
   required int count,
   int chainLength = defaultChainLength,
 }) {
   final List<String> reveals =
       revealsFor(secret, count: count, chainLength: chainLength);
+  final String id =
+      gameId ?? gameIdForChain(chainCommit(secret, chainLength: chainLength));
   return <int>[
     for (int j = 0; j < count; j++)
-      drawDie(reveals[j], gameId, clientSeeds, j + 1, 0),
+      drawDie(reveals[j], id, clientSeeds, j + 1, 0),
   ];
 }
+
+/// The `game_id` of the game a room rooted at [secret] plays
+/// (docs/FAIRNESS.md section 2.5).
+String gameIdOfSecret(List<int> secret) => gameIdForChain(chainCommit(secret));
 
 /// `T[0]`: the fixed 32-byte root every candidate secret is ultimately
 /// derived from. `SHA-256` of a fixed label, already exactly 32 bytes, so
@@ -134,7 +139,8 @@ List<int> candidateSecretAt(int index) {
 
 /// Searches candidate secrets, produced by calling [nextCandidate] with
 /// `0, 1, 2, ...` in order, until one's first `wanted.length` faces equal
-/// [wanted], for the given [gameId] and [clientSeeds]. Throws a
+/// [wanted], for the given [clientSeeds] and [gameId] -- or, with no [gameId],
+/// the one each candidate's own chain gives. Throws a
 /// [StateError] carrying [wanted], [gameId] and [clientSeeds] -- everything
 /// needed to reproduce the search -- if none of the first [maxCandidates]
 /// candidates match.
@@ -155,7 +161,7 @@ List<int> candidateSecretAt(int index) {
 /// is known to produce.
 SteeredSecret findSecretForFaces({
   required List<int> wanted,
-  required String gameId,
+  String? gameId,
   required String clientSeeds,
   List<int> Function(int candidateIndex) nextCandidate = candidateSecretAt,
   int maxCandidates = 200000,
@@ -174,16 +180,18 @@ SteeredSecret findSecretForFaces({
     final List<int> secret = nextCandidate(i);
     final List<String> reveals =
         revealsFor(secret, count: wanted.length, chainLength: chainLength);
+    final String commit = chainCommit(secret, chainLength: chainLength);
+    final String id = gameId ?? gameIdForChain(commit);
     final List<int> faces = <int>[
       for (int j = 0; j < wanted.length; j++)
-        drawDie(reveals[j], gameId, clientSeeds, j + 1, 0),
+        drawDie(reveals[j], id, clientSeeds, j + 1, 0),
     ];
     if (_sameFaces(faces, wanted)) {
       return SteeredSecret(
         secret: secret,
         faces: faces,
         reveals: reveals,
-        chainCommit: chainCommit(secret, chainLength: chainLength),
+        chainCommit: commit,
       );
     }
   }
@@ -265,7 +273,7 @@ Iterable<_WindowedCandidate> _candidateWindowWalk({
 /// candidate's faces match [wanted] or [maxCandidates] is exhausted.
 SteeredSecret _findSecretForFacesFast({
   required List<int> wanted,
-  required String gameId,
+  required String? gameId,
   required String clientSeeds,
   required int maxCandidates,
   required int chainLength,
@@ -276,9 +284,10 @@ SteeredSecret _findSecretForFacesFast({
     if (candidate.index >= maxCandidates) {
       break;
     }
+    final String id = gameId ?? gameIdForChain(candidate.chainCommit);
     final List<int> faces = <int>[
       for (int j = 0; j < count; j++)
-        drawDie(candidate.reveals[j], gameId, clientSeeds, j + 1, 0),
+        drawDie(candidate.reveals[j], id, clientSeeds, j + 1, 0),
     ];
     if (_sameFaces(faces, wanted)) {
       return SteeredSecret(
@@ -327,13 +336,13 @@ SteeredSecret _findSecretForFacesFast({
 
 String _exhaustedMessage({
   required List<int> wanted,
-  required String gameId,
+  required String? gameId,
   required String clientSeeds,
   required int maxCandidates,
 }) =>
     'no secret among $maxCandidates candidates (indices 0..'
     '${maxCandidates - 1}) produced the wanted face sequence $wanted for '
-    'game_id=$gameId, client_seeds=$clientSeeds; expected roughly '
+    'game_id=${gameId ?? 'derived'}, client_seeds=$clientSeeds; expected roughly '
     '6^${wanted.length} candidates on average, so this should not happen -- '
     'rerun with a larger maxCandidates if it does, and report it, since a '
     'search this far from its own expectation is itself worth investigating';

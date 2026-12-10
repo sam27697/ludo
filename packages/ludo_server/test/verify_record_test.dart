@@ -31,7 +31,7 @@
 
 import 'dart:convert';
 
-import 'package:fair_dice/fair_dice.dart' show drawDie, hexEncode;
+import 'package:fair_dice/fair_dice.dart' show drawDie;
 import 'package:ludo_engine/ludo_engine.dart'
     show GamePhase, GameState, GameWon, Rolled;
 import 'package:ludo_server/ludo_server.dart';
@@ -128,22 +128,13 @@ _PlayedGame _playToWin({
   String guestSeed = 'verify-record-guest-seed-ozzy',
   int turnSeconds = 15,
 }) {
-  // game_id's bytes sit at a fixed script offset that no secret ever
-  // overlaps (see test/support/scripted_bytes.dart's own header), so it can
-  // be predicted from a placeholder secret before the real one is even
-  // chosen -- the same trick test/turn_loop_test.dart's own
-  // predictedGameId() uses.
-  final String predictedGameId = hexEncode(
-    buildScript(secret: List<int>.filled(serverSecretDraws, 0))
-        .sublist(gameIdOffset, gameIdOffset + gameIdDraws),
-  );
   final String clientSeeds = '0:$hostSeed|2:$guestSeed';
 
   final SteeredSecret steered = findSecretForFaces(
     wanted: const <int>[1, 1],
-    gameId: predictedGameId,
     clientSeeds: clientSeeds,
   );
+  final String predictedGameId = gameIdOfSecret(steered.secret);
 
   final RoomRegistry registry = RoomRegistry(
     clock: clock,
@@ -376,8 +367,8 @@ void main() {
       );
     });
 
-    test('format is 1', () {
-      expect(record['format'], 1);
+    test('format is 2', () {
+      expect(record['format'], 2);
     });
 
     test('game_id is room.gameId, 16 lowercase hex', () {

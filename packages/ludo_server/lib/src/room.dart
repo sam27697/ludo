@@ -142,7 +142,7 @@ class Seat {
 
   /// `docs/PROTOCOL.md` section 11.2. Null until this seat's seed is fixed,
   /// which happens exactly once: either an accepted `set_seed` in LOBBY, or
-  /// a server-drawn seed handed out at `start_game` to any seat that sent
+  /// a server-set seed handed out at `start_game` to any seat that sent
   /// none. Never null again after that, and never overwritten once set --
   /// the registry is the only thing that assigns it and it never assigns it
   /// twice for the same seat.
@@ -376,6 +376,15 @@ class Room {
   /// early would reveal the root, and every roll after it, before their
   /// turns are due.
   DiceChain chain;
+
+  /// `docs/PROTOCOL.md` section 45: true while a room made by
+  /// `play_computer` with `await_seed` waits in LOBBY for its host's seed.
+  bool startOnSeed = false;
+
+  /// True when the host's seed came before this room's chain did, as it does
+  /// with a `play_computer` that carries `client_seed`. Such a game is kept
+  /// as a format 1 record (`docs/VERIFY.md` section 1.1).
+  bool seedBeforeChain = false;
 
   /// `docs/PROTOCOL.md` section 11.2's `chain_index`, `0` for the first
   /// chain of the room. Order 008 is the only thing that ever advances this

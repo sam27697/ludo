@@ -23,7 +23,6 @@
 
 import 'dart:convert';
 
-import 'package:fair_dice/fair_dice.dart' show hexEncode;
 import 'package:ludo_engine/ludo_engine.dart' show GameState;
 import 'package:ludo_server/ludo_server.dart'
     show Room, RoomState, maxFrameBytes;
@@ -200,21 +199,14 @@ void main() {
   const String guestSteerSeed = 'protocol-conformance-guest-seed';
   const String steerClientSeeds = '0:$hostSteerSeed|2:$guestSteerSeed';
 
-  String predictedGameId() {
-    final List<int> probe =
-        buildScript(secret: List<int>.filled(serverSecretDraws, 0));
-    return hexEncode(probe.sublist(gameIdOffset, gameIdOffset + gameIdDraws));
-  }
-
   Future<(WireTestLobby, Map<String, Object?>)> buildSteeredLobby(
     List<int> wanted,
   ) async {
-    final String gameId = predictedGameId();
     final SteeredSecret steered = findSecretForFaces(
       wanted: wanted,
-      gameId: gameId,
       clientSeeds: steerClientSeeds,
     );
+    final String gameId = gameIdOfSecret(steered.secret);
     harness = ServerHarness.build(
       secure: ScriptedBytesRandom(buildScript(secret: steered.secret)),
     );

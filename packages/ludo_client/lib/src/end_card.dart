@@ -489,6 +489,9 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
     final FairCheck result = checkFairness(
       chainCommit: source.chainCommit,
       frames: frames,
+      serverSeats: source.serverSeats,
+      pin: source.pin,
+      mySeat: source.mySeat,
     );
     if (!result.isFair) {
       debugPrint(

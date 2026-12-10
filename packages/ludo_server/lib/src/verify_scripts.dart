@@ -101,14 +101,30 @@ async function chainLinkOk(revealHex, parentHex) {
   return bytesToHex(digest) === parentHex.toLowerCase();
 }
 
+// docs/FAIRNESS.md section 2.5: the two inputs the server adds besides the
+// chain both follow from chain_commit, which was public before any player's
+// seed. Record format 2.
+async function derivedGameId(chainCommit) {
+  const text = 'game-id|' + chainCommit.toLowerCase();
+  return bytesToHex(await sha256(new TextEncoder().encode(text))).slice(0, 16);
+}
+
+async function derivedSeatSeed(chainCommit, seat) {
+  const text = 'seat-seed|' + chainCommit.toLowerCase() + '|' + seat;
+  return bytesToHex(await sha256(new TextEncoder().encode(text))).slice(0, 32);
+}
+
 // Every check of docs/VERIFY.md section 7, in the same order:
-//   1. format == 1
+//   1. format is 1 or 2
 //   2. client_seeds equals the seeds list joined as "seat:seed" with "|"
 //   3. rolls[i].k == i + 1 for every i
 //   4. chain: sha256(reveal_k) == previous
 //   5. die: drawDie(reveal_k, ...) == die
+//   6. format 2: game_id is the one chain_commit gives
+//   7. format 2: every seed of origin "server" is the one chain_commit gives
+//      its seat
 //
-// `error` is set only for a failure of checks 1 to 3, which make the record
+// `error` is set only for a failure of checks 1 to 3, 6 or 7, which make the record
 // as a whole unreadable; a failure of check 4 or 5 for one particular roll
 // is instead visible on that roll's own `chainOk`/`dieOk`, with `ok` false
 // overall and `error` left null, since the record was perfectly readable,
@@ -116,7 +132,7 @@ async function chainLinkOk(revealHex, parentHex) {
 async function verifyRecord(record) {
   const rollsOut = [];
 
-  if (record.format !== 1) {
+  if (record.format !== 1 && record.format !== 2) {
     return { ok: false, error: 'format', rolls: rollsOut };
   }
 
@@ -128,6 +144,19 @@ async function verifyRecord(record) {
     .join('|');
   if (expectedClientSeeds !== record.client_seeds) {
     return { ok: false, error: 'client_seeds', rolls: rollsOut };
+  }
+
+  if (record.format === 2) {
+    if (record.game_id !== (await derivedGameId(record.chain_commit))) {
+      return { ok: false, error: 'game_id', rolls: rollsOut };
+    }
+    for (let i = 0; i < seeds.length; i++) {
+      const s = seeds[i];
+      if (s.origin !== 'player' &&
+          s.seed !== (await derivedSeatSeed(record.chain_commit, s.seat))) {
+        return { ok: false, error: 'seat_seed', rolls: rollsOut };
+      }
+    }
   }
 
   const rolls = record.rolls || [];
@@ -186,6 +215,8 @@ if (typeof module !== 'undefined' && module.exports) {
     const REASON_FALLBACK = {
       format: 'this record is in a format this page does not know',
       client_seeds: 'the players\' seeds in the record disagree with each other',
+      game_id: 'the game id is not the one the server\'s commitment gives',
+      seat_seed: 'a seed the server added is not the one its commitment gives',
       roll_sequence: 'the rolls in the record are missing or out of order',
       mismatch: 'at least one roll does not match what the server committed to',
       error: 'this browser could not run the check',
@@ -193,6 +224,8 @@ if (typeof module !== 'undefined' && module.exports) {
     const REASON_ATTRIBUTE = {
       format: 'reasonFormat',
       client_seeds: 'reasonClientSeeds',
+      game_id: 'reasonGameId',
+      seat_seed: 'reasonSeatSeed',
       roll_sequence: 'reasonRollSequence',
       mismatch: 'reasonMismatch',
       error: 'reasonError',
@@ -345,22 +378,38 @@ def _chain_link_ok(reveal_hex, parent_hex):
     return digest == parent_hex.lower()
 
 
+def derived_game_id(chain_commit):
+    """docs/FAIRNESS.md section 2.5. Record format 2."""
+    text = 'game-id|{}'.format(chain_commit.lower())
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()[:16]
+
+
+def derived_seat_seed(chain_commit, seat):
+    """docs/FAIRNESS.md section 2.5: the seed of a seat that sent none.
+    Record format 2."""
+    text = 'seat-seed|{}|{}'.format(chain_commit.lower(), seat)
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()[:32]
+
+
 def verify_record(record):
     """Every check of docs/VERIFY.md section 7, in the same order:
 
-        1. format == 1
+        1. format is 1 or 2
         2. client_seeds equals the seeds list joined as "seat:seed" with "|"
         3. rolls[i].k == i + 1 for every i
         4. chain: sha256(reveal_k) == previous
         5. die: draw_die(reveal_k, ...) == die
+        6. format 2: game_id is the one chain_commit gives
+        7. format 2: every seed of origin "server" is the one chain_commit
+           gives its seat
 
     Returns (ok, lines): one line per roll when the record is readable
-    (checks 1 to 3 passed), followed by one final PASS or FAIL line; a
+    (checks 1 to 3, 6 and 7 passed), followed by one final PASS or FAIL line; a
     single FAIL line with no per-roll lines when the record itself is not
     readable.
     """
-    if record.get('format') != 1:
-        return False, ['FAIL: format is not 1']
+    if record.get('format') not in (1, 2):
+        return False, ['FAIL: format is not 1 or 2']
 
     seeds = record.get('seeds', [])
     expected_client_seeds = '|'.join(
@@ -368,6 +417,19 @@ def verify_record(record):
     )
     if expected_client_seeds != record.get('client_seeds'):
         return False, ['FAIL: client_seeds does not match the seeds list']
+
+    if record['format'] == 2:
+        commit = record['chain_commit']
+        if record['game_id'] != derived_game_id(commit):
+            return False, ['FAIL: game_id is not the one chain_commit gives']
+        for seed in seeds:
+            if seed['origin'] != 'player' and seed['seed'] != derived_seat_seed(
+                commit, seed['seat']
+            ):
+                return False, [
+                    'FAIL: the seed of seat {} is not the one chain_commit '
+                    'gives'.format(seed['seat'])
+                ]
 
     rolls = record.get('rolls', [])
     for i, roll in enumerate(rolls):

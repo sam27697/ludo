@@ -596,19 +596,22 @@ class RoomConnection {
   }
 
   /// docs/PROTOCOL.md section 34 item 2: a new room against computer seats.
-  /// Answered by `room` (after `seat_assigned`); the seeds, `game_started`
-  /// and the first `turn` follow as pushes.
+  /// Answered by `room` (after `seat_assigned`). With [awaitSeed] (section
+  /// 45) the room stays in its lobby until this seat's `set_seed`, which
+  /// starts the game.
   Future<RoomSnapshot> playComputer({
     required String name,
     required int players,
     String? install,
     String? clientSeed,
+    bool awaitSeed = false,
   }) async {
     final Frame frame = await request('play_computer', <String, Object?>{
       'name': name,
       'players': players,
       'install': ?install,
       'client_seed': ?clientSeed,
+      if (awaitSeed) 'await_seed': true,
     });
     return _asRoomSnapshot(frame);
   }

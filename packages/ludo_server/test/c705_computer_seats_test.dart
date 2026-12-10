@@ -1529,6 +1529,7 @@ void main() {
           reason: 'PL-02: every computer seat acted; only $actors did',
         );
       },
+      seed: 706,
       timeout: const Timeout(Duration(minutes: 8)),
     );
 

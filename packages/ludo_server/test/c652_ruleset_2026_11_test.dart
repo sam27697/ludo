@@ -36,7 +36,6 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
 
-import 'package:fair_dice/fair_dice.dart' show hexEncode;
 import 'package:ludo_engine/ludo_engine.dart' as engine;
 import 'package:ludo_server/ludo_server.dart';
 import 'package:test/test.dart';
@@ -100,12 +99,11 @@ class _Steer {
   /// A secret whose first faces are exactly [wanted].
   static _Steer faces(List<int> wanted) {
     return _cache.putIfAbsent('faces:${_j(wanted)}', () {
-      final String gameId = _predictedGameId();
       final SteeredSecret s = findSecretForFaces(
         wanted: wanted,
-        gameId: gameId,
         clientSeeds: _seedsFor2,
       );
+      final String gameId = gameIdOfSecret(s.secret);
       return _Steer._(
         'steered so that rolls 1..${wanted.length} are $wanted',
         s.secret,
@@ -118,12 +116,10 @@ class _Steer {
   /// A secret whose first [count] faces are all different from 6.
   static _Steer noSix(int count) {
     return _cache.putIfAbsent('nosix:$count', () {
-      final String gameId = _predictedGameId();
       for (int i = 0; i < 20000; i++) {
         final List<int> secret = candidateSecretAt(i);
         final List<int> faces = facesFor(
           secret,
-          gameId: gameId,
           clientSeeds: _seedsFor2,
           count: count,
         );
@@ -132,7 +128,7 @@ class _Steer {
             'steered so that rolls 1..$count are never 6 '
             '(candidate $i, faces $faces)',
             secret,
-            gameId,
+            gameIdOfSecret(secret),
             _seedsFor2,
           );
         }
@@ -143,12 +139,6 @@ class _Steer {
 }
 
 const String _seedsFor2 = '0:seed-s0|2:seed-s2';
-
-String _predictedGameId() {
-  final List<int> probe =
-      buildScript(secret: List<int>.filled(serverSecretDraws, 0));
-  return hexEncode(probe.sublist(gameIdOffset, gameIdOffset + gameIdDraws));
-}
 
 class _Fixture {
   _Fixture._(this.scenario, this.ruleset, this.steer);

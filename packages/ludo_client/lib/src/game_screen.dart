@@ -9412,6 +9412,12 @@ class _GameScreenState extends State<GameScreen> {
       gameId: gameId,
       chainCommit: finished.chainCommit,
       loadFrames: () => _fairCheckFrames(gameId),
+      serverSeats: <int>{
+        for (final SeatState s in finished.seats)
+          if (s.seedOrigin == SeedOrigin.server) s.seat,
+      },
+      pin: widget.controller.seedPinOf(finished),
+      mySeat: widget.controller.seat,
     );
   }
 

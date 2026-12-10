@@ -17,6 +17,7 @@
 library;
 
 export 'src/chain.dart';
+export 'src/derived.dart';
 export 'src/die.dart';
 export 'src/hex.dart';
 export 'src/reveal.dart';

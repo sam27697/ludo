@@ -505,8 +505,9 @@ telling it "wrong phase" is the accurate answer. Say it, do not repair it.
 **`seat_seed`** (server to client) is broadcast to the whole room when a seat's
 seed is fixed: `{ "seat": int, "client_seed": string, "origin":
 "player"|"server" }`, plus `seq`. Fixed happens twice: on an accepted
-`set_seed`, and at `start_game` for every seat that sent none, which the server
-gives a 16-byte hex seed with `origin: "server"`.
+`set_seed`, and at `start_game` for every seat that sent none, which gets the
+16-byte hex seed FAIRNESS.md section 2.5 works out from `chain_commit`, with
+`origin: "server"`.
 
 **The UI must show a `"server"` seat as not having contributed entropy.** It is
 still fully auditable; it is a seat that chose to trust the server, and a player
@@ -520,8 +521,8 @@ is entitled to see which of their friends did that.
 > casual test. Nothing about the cryptography changes. `seat_seed` also reads
 > correctly, because the frame is about a seat.
 
-**`game_started`** gains `game_id` (16 lowercase hex characters, server
-generated, the key of the verification permalink and **not** the room code,
+**`game_started`** gains `game_id` (16 lowercase hex characters,
+worked out from `chain_commit` as FAIRNESS.md section 2.5 says, the key of the verification permalink and **not** the room code,
 which is reissued after 24 hours) and `client_seeds` (the frozen combined
 string: seats in ascending index, `seat:seed`, joined by `|`, for example
 `0:alice-seed|2:bob-seed`). It **drops `seed_commit`**. `chain_commit` is not
@@ -567,6 +568,8 @@ reconnect snapshot carries the same value.
   tops out at 945 intentions so this never happens in practice, but a silent
   wrap is indistinguishable from a forgery and must be impossible rather than
   unlikely.
+- Never choose a `game_id` or the seed of a seat that sent none. Both follow from
+  `chain_commit` (FAIRNESS.md section 2.5).
 - Never accept a `set_seed` after `start_game`, and never let a seat's seed
   change once fixed. The seed is an input to every face of the game.
 
@@ -2283,7 +2286,7 @@ Contract for X222 and X225. A computer seat is a seat the server plays. It never
    server at once (`seat_seed`, `origin: "server"`). A room that holds a computer seat has
    `open: false` and is never matchable (section 33 item 2).
 2. **`play_computer`** `{ "name": string, "players": 2|4, "install": string?, "client_seed":
-   string? }`. `name` as section 4, `install` as section 31 item 2, `client_seed` as `set_seed`.
+   string?, "await_seed": bool? }`. `await_seed` as section 45. `name` as section 4, `install` as section 31 item 2, `client_seed` as `set_seed`.
    Any other `players`, or a wrong shape, is `BAD_FIELD`. The socket must hold no seat
    (`ALREADY_SEATED`); a ticket or an open knock is dropped first. It counts against the room
    creation limit as `create_room` does. The server creates a room as `create_room` would
@@ -3041,3 +3044,25 @@ Game history linked to a signed-in account is new collected data: "App activity:
 `/account/delete`. The privacy page (section 36's) gains one paragraph naming them. Leg B must not be
 released to testers until Sam has updated the Data safety form; leg A changes nothing a player can
 reach and may ship first.
+
+## 45. A computer game starts on its player's seed, 2026-12-10
+
+`play_computer` (section 34 item 2) answers with the room and starts the game in one go, so its player
+cannot read `chain_commit` before sending a seed. This section adds the order every other room has:
+commitment first, seed second, play third.
+
+1. **`await_seed`**, an optional bool in `play_computer`. `false` is as if it were absent. Not a bool, or
+   `true` beside a `client_seed`, is `BAD_FIELD`.
+2. **With `true`** the server makes and fills the room as section 34 item 2 says and does not start it. The
+   caller gets `seat_assigned`, then `room` with `re`, in LOBBY with every seat filled and no seed on any
+   seat. Nothing else follows until item 3.
+3. **The host's `set_seed`** (section 11.2) starts the game. Every socket in the room gets the host's
+   `seat_seed` (`re` on the host's copy), then, none with `re`, the `seat_seed` of every other seat,
+   `game_started` and the first `turn`, each one `seq` step after the last.
+4. **`start_game`** from the host still starts the room, with the host's seed the one FAIRNESS.md section
+   2.5 gives. A waiting room is an ordinary LOBBY in every other way: it is reaped, closed and resumed as
+   one, and a resumed host whose seat has no seed may still send one.
+5. **`client_seed` in `play_computer` still works**, for apps that predate this section. Its seed was sent
+   before the room's chain was shown, so the game's record is format 1 (VERIFY.md section 1.1).
+6. **Order of release.** A server that predates this section answers `BAD_FIELD` to the new key, so the
+   server ships before the app that sends it.

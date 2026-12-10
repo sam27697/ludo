@@ -25,7 +25,6 @@
 // documents and justifies at length; that one test is therefore registry-
 // level, not wire-level, for the same reason its model is.
 
-import 'package:fair_dice/fair_dice.dart' show hexEncode;
 import 'package:ludo_engine/ludo_engine.dart' as engine;
 import 'package:ludo_server/ludo_server.dart';
 import 'package:test/test.dart';
@@ -397,18 +396,14 @@ void main() {
     test(
         'the old game\'s verify record is untouched by the rematch, byte for '
         'byte', () async {
-      final predictedGameId = hexEncode(
-        buildScript(secret: List<int>.filled(serverSecretDraws, 0))
-            .sublist(gameIdOffset, gameIdOffset + gameIdDraws),
-      );
       const String hostSeed = 'rematch-verify-host-seed';
       const String guestSeed = 'rematch-verify-guest-seed';
       final String clientSeeds = '0:$hostSeed|2:$guestSeed';
       final SteeredSecret steered = findSecretForFaces(
         wanted: const <int>[1, 1],
-        gameId: predictedGameId,
         clientSeeds: clientSeeds,
       );
+      final String predictedGameId = gameIdOfSecret(steered.secret);
 
       final FakeClock clock = FakeClock(DateTime.utc(2026, 4, 1));
       final MemoryVerifyStore store = MemoryVerifyStore(clock);

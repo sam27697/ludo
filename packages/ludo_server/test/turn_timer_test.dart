@@ -24,7 +24,6 @@
 // `phase`.
 import 'dart:math';
 
-import 'package:fair_dice/fair_dice.dart' show hexEncode;
 import 'package:ludo_engine/ludo_engine.dart' as engine;
 import 'package:ludo_server/ludo_server.dart';
 import 'package:test/test.dart';
@@ -73,24 +72,15 @@ const String _hostSteerSeed = 'turn-timer-host-seed';
 const String _guestSteerSeed = 'turn-timer-guest-seed';
 const String _steerClientSeeds = '0:$_hostSteerSeed|2:$_guestSteerSeed';
 
-String _predictedGameId() {
-  final List<int> probe = buildScript(
-    secret: List<int>.filled(serverSecretDraws, 0),
-  );
-  return hexEncode(probe.sublist(gameIdOffset, gameIdOffset + gameIdDraws));
-}
-
 /// A started 2-seat game whose first [wanted] die faces are fixed by the
 /// chain, not by `Random.secure`. Both seats set a client seed before
-/// `startGame`, so that call draws no server seed and [gameIdOffset] still
-/// names `game_id`.
+/// `startGame`, so that call derives no seed of its own.
 _Table _steeredTable(List<int> wanted) {
-  final String gameId = _predictedGameId();
   final SteeredSecret steered = findSecretForFaces(
     wanted: wanted,
-    gameId: gameId,
     clientSeeds: _steerClientSeeds,
   );
+  final String gameId = gameIdOfSecret(steered.secret);
   final FakeClock clock = FakeClock(DateTime.utc(2026, 1, 1));
   final RoomRegistry registry = RoomRegistry(
     clock: clock,

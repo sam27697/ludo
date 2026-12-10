@@ -1141,6 +1141,7 @@ class Connection {
       'players',
       'install',
       'client_seed',
+      'await_seed',
     };
     if (!envelope.data.keys.every(allowedKeys.contains)) {
       _reject(envelope, ProtocolError.badField);
@@ -1164,10 +1165,18 @@ class Connection {
       return;
     }
 
+    // Section 45: true asks for the room first and the start on the seed.
+    final Object? rawAwait = envelope.data['await_seed'];
+    if (envelope.data.containsKey('await_seed') && rawAwait is! bool) {
+      _reject(envelope, ProtocolError.badField);
+      return;
+    }
+
     final PlayComputerResult result = registry.playComputer(
       name: rawName,
       players: rawPlayers,
       clientSeed: rawSeed,
+      awaitSeed: rawAwait == true,
       install: rawInstall is String ? rawInstall : null,
       ip: ip,
     );
@@ -1194,9 +1203,21 @@ class Connection {
         ),
       );
     }
+    final StartOk? start = ok.start;
+    if (start == null) {
+      _log(
+        type: envelope.type,
+        id: envelope.id,
+        outcome: 'ok awaiting seed',
+        room: ok.room.code,
+        seat: ok.seat.seat,
+        seq: ok.room.seq,
+      );
+      return;
+    }
     _publishStart(
       envelope,
-      ok.start,
+      start,
       unsolicited: true,
       logName: envelope.type,
     );
@@ -1684,7 +1705,7 @@ class Connection {
 
   /// Every frame a successful start decided on, in order: `docs/PROTOCOL.md`
   /// section 16.4's host-forced removal and re-seat, if this start came from
-  /// that path, then section 11.2's server-drawn `seat_seed`s, then
+  /// that path, then section 11.2's server-set `seat_seed`s, then
   /// `game_started`, then section 13.1's standalone `turn`. Shared by
   /// [_handleStartGame] and the section 16.4 "Everyone accepted" auto-start
   /// inside [_handleRematch], so the one client message that triggered this
@@ -1779,7 +1800,7 @@ class Connection {
       );
     }
 
-    // docs/PROTOCOL.md section 11.2: each server-drawn seed handed out here
+    // docs/PROTOCOL.md section 11.2: each server-set seed handed out here
     // is its own fixed-seed broadcast, at the `seq` that fix itself
     // carried, sent before `game_started` since its `seq` values are all
     // earlier. Every socket attached to the room gets exactly one copy,
@@ -1975,7 +1996,7 @@ class Connection {
       seat: ok.seat.seat,
       clientSeed: ok.seat.clientSeed!,
       origin: ok.seat.seedOrigin!,
-      seq: ok.room.seq,
+      seq: ok.seq,
     );
 
     _send(type: 'seat_seed', data: data, re: envelope.id);
@@ -1991,8 +2012,17 @@ class Connection {
       outcome: 'ok',
       room: ok.room.code,
       seat: ok.seat.seat,
-      seq: ok.room.seq,
+      seq: ok.seq,
     );
+    final StartOk? start = ok.start;
+    if (start != null) {
+      _publishStart(
+        envelope,
+        start,
+        unsolicited: true,
+        logName: envelope.type,
+      );
+    }
   }
 
   /// `leave_room`, docs/PROTOCOL.md section 4, section 16.3 and section 18.

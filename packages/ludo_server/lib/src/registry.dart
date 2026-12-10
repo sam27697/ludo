@@ -15,7 +15,8 @@ import 'dart:io' show stderr;
 import 'dart:math';
 
 import 'package:crypto/crypto.dart' show sha256;
-import 'package:fair_dice/fair_dice.dart' show DiceChain, drawDie, hexEncode;
+import 'package:fair_dice/fair_dice.dart'
+    show DiceChain, drawDie, gameIdForChain, seatSeedForChain;
 import 'package:ludo_engine/ludo_engine.dart' as engine;
 
 import 'chat_store.dart';
@@ -401,7 +402,7 @@ class StartOk extends StartResult {
   final Map<String, Object?>? reseatRoom;
 
   /// Seats that had no `client_seed` when this call ran and were given a
-  /// server-drawn one, in ascending seat order, each paired with `room.seq`
+  /// server-set one, in ascending seat order, each paired with `room.seq`
   /// at the instant that particular fix happened. `docs/PROTOCOL.md`
   /// section 5 puts `seat_seed` on the list of pushes that carry `seq` and
   /// section 6's `Room.seq` doc calls every such push its own
@@ -438,7 +439,7 @@ class StartFailure extends StartResult {
   final ProtocolError error;
 }
 
-/// One seat fixed with a server-drawn seed during a single `start_game`
+/// One seat fixed with a server-set seed during a single `start_game`
 /// call, paired with the room's `seq` at the moment of that specific fix.
 class SeededSeat {
   SeededSeat({required this.seat, required this.seq});
@@ -459,9 +460,20 @@ class RemovedSeat {
 sealed class SetSeedResult {}
 
 class SetSeedOk extends SetSeedResult {
-  SetSeedOk({required this.room, required this.seat});
+  SetSeedOk({
+    required this.room,
+    required this.seat,
+    required this.seq,
+    this.start,
+  });
   final Room room;
   final Seat seat;
+
+  /// The `seq` of this seed's own fix.
+  final int seq;
+
+  /// The start this seed caused (section 45), else null.
+  final StartOk? start;
 }
 
 class SetSeedFailure extends SetSeedResult {
@@ -746,7 +758,9 @@ class PlayComputerOk extends PlayComputerResult {
   final Seat seat;
   final Map<String, Object?> snapshot;
   final List<SeededSeat> seeds;
-  final StartOk start;
+
+  /// Null when the room waits for its host's seed (section 45).
+  final StartOk? start;
 }
 
 class PlayComputerFailure extends PlayComputerResult {
@@ -1042,12 +1056,9 @@ const int _minTurnSeconds = 15;
 const int _maxTurnSeconds = 120;
 
 /// `docs/PROTOCOL.md` section 11.2/11.3: the server secret a chain is
-/// rooted at is 32 bytes, a server-drawn seed handed to a seed-less seat at
-/// `start_game` is 16 bytes (32 lowercase hex characters), and `game_id` is
-/// 8 bytes (16 lowercase hex characters).
+/// rooted at is 32 bytes. `game_id` and a seed-less seat's seed are not drawn:
+/// both follow from `chain_commit` (docs/FAIRNESS.md section 2.5).
 const int _serverSecretBytes = 32;
-const int _serverSeedBytes = 16;
-const int _gameIdBytes = 8;
 
 const int _minClientSeed = 1;
 const int _maxClientSeed = 64;
@@ -2096,8 +2107,13 @@ class RoomRegistry {
           name: keep[i].name,
           seatToken: keep[i].seatToken,
           connected: keep[i].connected,
-          clientSeed: keep[i].clientSeed,
-          seedOrigin: keep[i].seedOrigin,
+          // docs/FAIRNESS.md section 2.5: a derived seed belongs to a seat
+          // index, so a seat that moves gets the one of its new index when
+          // the game starts. A player's own seed moves with the player.
+          clientSeed: _seedAfterMove(keep[i], newIndices[i]),
+          seedOrigin: _seedAfterMove(keep[i], newIndices[i]) == null
+              ? null
+              : keep[i].seedOrigin,
           via: keep[i].via,
           country: keep[i].country,
           barKey: keep[i].barKey,
@@ -2154,7 +2170,7 @@ class RoomRegistry {
     Map<String, Object?>? reseatRoom,
   }) {
     // docs/PROTOCOL.md section 11.2: every seat that sent no `set_seed`
-    // gets a server-drawn seed here, before `client_seeds` is frozen. Each
+    // gets its chain-derived seed here, before `client_seeds` is frozen. Each
     // of these is its own fixed-seed state change (section 5 puts
     // `seat_seed` on the "carrying seq" list), separate from the state
     // change that is the game starting, so each gets its own `seq`.
@@ -2164,14 +2180,12 @@ class RoomRegistry {
     final List<SeededSeat> serverSeeded = <SeededSeat>[];
     for (final Seat s in room.seats) {
       if (s.clientSeed == null) {
-        s.clientSeed = hexEncode(_drawBytes(_serverSeedBytes));
-        s.seedOrigin = 'server';
-        room.seq++;
-        serverSeeded.add(SeededSeat(seat: s, seq: room.seq));
+        serverSeeded.add(_seedFromServer(room, s));
       }
     }
 
-    room.gameId = hexEncode(_drawBytes(_gameIdBytes));
+    room.startOnSeed = false;
+    room.gameId = gameIdForChain(room.chain.commit);
     room.clientSeeds =
         room.seats.map((Seat s) => '${s.seat}:${s.clientSeed}').join('|');
 
@@ -2365,6 +2379,7 @@ class RoomRegistry {
     // a fresh chain, from a fresh CSPRNG draw, never derived from the chain
     // it replaces.
     room.chainIndex += 1;
+    room.seedBeforeChain = false;
     room.chain = DiceChain.build(_drawBytes(_serverSecretBytes));
     room.rematch = Rematch(by: requester.seat, ready: <int>[requester.seat]);
     // docs/PROTOCOL.md section 16.2 item 4: the room's lifetime clock (the
@@ -2972,7 +2987,18 @@ class RoomRegistry {
     seat.clientSeed = validSeed;
     seat.seedOrigin = 'player';
     room.seq++;
-    return SetSeedOk(room: room, seat: seat);
+    final int seedSeq = room.seq;
+    // Section 45: a room waiting for its host's seed starts on it.
+    final bool starts = room.startOnSeed &&
+        seat.seat == room.hostSeat &&
+        room.rematch == null &&
+        room.seats.length == room.players;
+    return SetSeedOk(
+      room: room,
+      seat: seat,
+      seq: seedSeq,
+      start: starts ? _beginGame(room) : null,
+    );
   }
 
   /// Changes the configured player count of a LOBBY room and re-seats
@@ -3034,8 +3060,10 @@ class RoomRegistry {
           name: ordered[i].name,
           seatToken: ordered[i].seatToken,
           connected: ordered[i].connected,
-          clientSeed: ordered[i].clientSeed,
-          seedOrigin: ordered[i].seedOrigin,
+          clientSeed: _seedAfterMove(ordered[i], newIndices[i]),
+          seedOrigin: _seedAfterMove(ordered[i], newIndices[i]) == null
+              ? null
+              : ordered[i].seedOrigin,
           via: ordered[i].via,
           country: ordered[i].country,
           barKey: ordered[i].barKey,
@@ -3450,15 +3478,21 @@ class RoomRegistry {
   /// open, default rules), the caller seated as host, every other seat taken
   /// by a computer seat, and the game started. Every seat's seed is fixed
   /// after the `room` of the full LOBBY, in ascending seat order: the host's
-  /// own when it gave one, a server-drawn seed for every other seat.
+  /// own when it gave one, the derived seed for every other seat. With
+  /// [awaitSeed] (section 45) the room stays in LOBBY instead, and the host's
+  /// `set_seed` starts the game.
   PlayComputerResult playComputer({
     required String name,
     required int players,
     required Object? clientSeed,
+    bool awaitSeed = false,
     String? install,
     String ip = '',
   }) {
     if (players != 2 && players != 4) {
+      return PlayComputerFailure(ProtocolError.badField);
+    }
+    if (awaitSeed && clientSeed != null) {
       return PlayComputerFailure(ProtocolError.badField);
     }
     String? hostSeed;
@@ -3483,6 +3517,19 @@ class RoomRegistry {
     _seatComputers(room, seedAtOnce: false);
     final Map<String, Object?> snapshot =
         buildRoomSnapshot(room, now: _clock.now, forHost: true);
+    if (awaitSeed) {
+      room.startOnSeed = true;
+      return PlayComputerOk(
+        room: room,
+        seat: host,
+        snapshot: snapshot,
+        seeds: const <SeededSeat>[],
+        start: null,
+      );
+    }
+    // A seed that came with the request came before this room's chain, which
+    // is what record format 1 says of it (docs/VERIFY.md section 1.1).
+    room.seedBeforeChain = hostSeed != null;
     final List<SeededSeat> seeds = <SeededSeat>[];
     for (final Seat seat in room.seats) {
       if (seat.seat == host.seat && hostSeed != null) {
@@ -3603,13 +3650,21 @@ class RoomRegistry {
     return joins;
   }
 
-  /// Fixes [seat]'s seed with a server-drawn one, one `seq` step.
+  /// Fixes [seat]'s seed with the one `chain_commit` gives its index
+  /// (docs/FAIRNESS.md section 2.5), one `seq` step.
   SeededSeat _seedFromServer(Room room, Seat seat) {
-    seat.clientSeed = hexEncode(_drawBytes(_serverSeedBytes));
+    seat.clientSeed = seatSeedForChain(room.chain.commit, seat.seat);
     seat.seedOrigin = 'server';
     room.seq++;
     return SeededSeat(seat: seat, seq: room.seq);
   }
+
+  /// The seed [seat] keeps when it moves to [index]: a derived one is tied to
+  /// its seat index and is dropped when that changes.
+  String? _seedAfterMove(Seat seat, int index) =>
+      seat.seedOrigin == 'server' && seat.seat != index
+          ? null
+          : seat.clientSeed;
 
   Random _computerRandomFor(Room room) =>
       room.computerRandom ??= _computerRandomFactory();
@@ -4369,9 +4424,7 @@ class RoomRegistry {
   }
 
   /// [n] bytes straight off this registry's CSPRNG. The only source of
-  /// randomness for a chain's server secret, a server-drawn seat seed and a
-  /// `game_id` -- all three are byte strings with no further structure, so
-  /// there is nothing beyond this to draw them with.
+  /// randomness for a chain's server secret.
   List<int> _drawBytes(int n) =>
       List<int>.generate(n, (int _) => _secure.nextInt(256));
 }

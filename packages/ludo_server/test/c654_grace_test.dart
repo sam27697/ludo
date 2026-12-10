@@ -23,7 +23,6 @@
 import 'dart:io';
 import 'dart:math';
 
-import 'package:fair_dice/fair_dice.dart' show hexEncode;
 import 'package:ludo_engine/ludo_engine.dart' as engine;
 import 'package:ludo_server/ludo_server.dart';
 import 'package:test/test.dart';
@@ -85,12 +84,6 @@ String _j(Object? value) => _canon(value).toString();
 // Steering: a server secret whose first faces are exactly the wanted ones.
 // ---------------------------------------------------------------------------
 
-String _predictedGameId() {
-  final List<int> probe =
-      buildScript(secret: List<int>.filled(serverSecretDraws, 0));
-  return hexEncode(probe.sublist(gameIdOffset, gameIdOffset + gameIdDraws));
-}
-
 class _Steer {
   _Steer._(this.description, this.secret, this.gameId);
 
@@ -104,12 +97,11 @@ class _Steer {
 
   static _Steer faces(List<int> wanted) {
     return _cache.putIfAbsent('faces:$wanted', () {
-      final String gameId = _predictedGameId();
       final SteeredSecret s = findSecretForFaces(
         wanted: wanted,
-        gameId: gameId,
         clientSeeds: _seedsFor2,
       );
+      final String gameId = gameIdOfSecret(s.secret);
       return _Steer._(
         'dice steered so that rolls 1..${wanted.length} are $wanted',
         s.secret,

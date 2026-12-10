@@ -27,6 +27,7 @@
 import 'dart:convert';
 
 import 'ruleset.dart';
+import 'verify_record.dart' show verifyRecordFormatDerived;
 
 const HtmlEscape _escaper = HtmlEscape();
 
@@ -228,6 +229,22 @@ String buildVerifyPageHtml(
       (botSeats.contains(seat) ? ' (${_esc(botWord)})' : '');
   final String winnerMarkup = seatName(winner);
 
+  // docs/VERIFY.md section 1.1: in a format 2 record the game id and every
+  // seed the server added follow from the chain commitment. A format 1
+  // record does not show that, and the page says so.
+  final bool derived = record['format'] == verifyRecordFormatDerived;
+  final String formatLine = isAr
+      ? (derived
+          ? 'رقم اللعبة وكل بذرة أضافها الخادم محسوبة من تثبيت السلسلة.'
+          : 'هذا السجل بالصيغة 1: رقم اللعبة وبذور الخادم فيه ليست محسوبة '
+              'من تثبيت السلسلة، فهذه الصفحة لا تفحصها.')
+      : (derived
+          ? 'The game id and every seed the server added are worked out from '
+              'the chain commitment.'
+          : 'This record is format 1: its game id and the seeds the server '
+              'added are not worked out from the chain commitment, so this '
+              'page does not check them.');
+
   final StringBuffer seedRows = StringBuffer();
   for (final Object? entry in seeds) {
     final Map<String, Object?> seed = entry as Map<String, Object?>;
@@ -235,9 +252,14 @@ String buildVerifyPageHtml(
     final String originText = origin == 'player'
         ? (isAr ? 'اختارها هذا اللاعب' : 'chosen by this player')
         : (isAr
-            ? 'سحبها الخادم: هذا اللاعب لم يضف عشوائية من عنده'
-            : 'drawn by the server: this player added no randomness of '
-                'their own');
+            ? (derived
+                ? 'محسوبة من تثبيت السلسلة: هذا اللاعب لم يضف عشوائية من عنده'
+                : 'سحبها الخادم: هذا اللاعب لم يضف عشوائية من عنده')
+            : (derived
+                ? 'worked out from the chain commitment: this player added '
+                    'no randomness of their own'
+                : 'drawn by the server: this player added no randomness of '
+                    'their own'));
     seedRows
       ..write('<tr><td data-label="$labelPlayer" data-seat="')
       ..write(_esc(seed['seat']))
@@ -371,6 +393,8 @@ String buildVerifyPageHtml(
     const String reasonFormat = 'سجل اللعبة بصيغة لا تعرفها هذه الصفحة';
     const String reasonClientSeeds = 'بذور اللاعبين في السجل لا تتفق مع بعضها';
     const String reasonRollSequence = 'رميات السجل ناقصة أو بغير ترتيبها';
+    const String reasonGameId = 'رقم اللعبة ليس الذي يعطيه تثبيت الخادم';
+    const String reasonSeatSeed = 'بذرة أضافها الخادم ليست التي يعطيها تثبيته';
     const String reasonMismatch =
         'رمية واحدة على الأقل لا تطابق ما ثبّته الخادم';
     const String reasonError = 'تعذّر على هذا المتصفح إجراء الفحص';
@@ -418,6 +442,8 @@ $_sharedStyle
 <p id="summary" data-ok="$dataOk" data-fail="$dataFail"
 data-reason-format="$reasonFormat"
 data-reason-client-seeds="$reasonClientSeeds"
+data-reason-game-id="$reasonGameId"
+data-reason-seat-seed="$reasonSeatSeed"
 data-reason-roll-sequence="$reasonRollSequence"
 data-reason-mismatch="$reasonMismatch"
 data-reason-error="$reasonError">$notCheckedSummary</p>
@@ -443,6 +469,7 @@ data-reason-error="$reasonError">$notCheckedSummary</p>
 <h2>التثبيت</h2>
 <p>تثبيت السلسلة: <code class="hex"$ltrAttr>${_esc(chainCommit)}</code></p>
 <p>طول السلسلة: <span$ltrAttr>${_esc(chainLength)}</span></p>
+<p id="record-format">${_esc(formatLine)}</p>
 
 <h2>البذور</h2>
 <div class="table-scroll">
@@ -500,6 +527,8 @@ $_sharedStyle
 <p id="summary" data-ok="checked: all {n} rolls verified" data-fail="Check failed: {reason}."
 data-reason-format="this record is in a format this page does not know"
 data-reason-client-seeds="the players' seeds in the record disagree with each other"
+data-reason-game-id="the game id is not the one the server's commitment gives"
+data-reason-seat-seed="a seed the server added is not the one its commitment gives"
 data-reason-roll-sequence="the rolls in the record are missing or out of order"
 data-reason-mismatch="at least one roll does not match what the server committed to"
 data-reason-error="this browser could not run the check">not checked</p>
@@ -529,6 +558,7 @@ build, and neither is in place here.</li>
 <h2>Commitment</h2>
 <p>Chain commitment: <code class="hex"$ltrAttr>${_esc(chainCommit)}</code></p>
 <p>Chain length: <span$ltrAttr>${_esc(chainLength)}</span></p>
+<p id="record-format">${_esc(formatLine)}</p>
 
 <h2>Seeds</h2>
 <div class="table-scroll">

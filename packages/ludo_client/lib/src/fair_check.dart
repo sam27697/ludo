@@ -8,7 +8,12 @@
 //    section 2.1;
 //  - each face equals drawDie(reveal, game_id, client_seeds, k, 0),
 //    docs/FAIRNESS.md section 2.3 with Ludo's die index 0 (PROTOCOL.md
-//    section 11.2).
+//    section 11.2);
+//  - everything the server added besides the chain is what `chain_commit`
+//    gives, docs/FAIRNESS.md section 2.5: the game_id, and the seed of every
+//    seat known to have sent none;
+//  - the commitment is the one this phone saw before it sent its seed, and
+//    this phone's seat rolled with that seed ([FairSeedPin]).
 //
 // The hashing and the draw are `packages/fair_dice`, the same code the
 // server rolls with; nothing here reimplements them. Pure: no clock, no I/O,
@@ -39,11 +44,11 @@ class FairCheck {
 
   /// The first roll number that failed, null when fair. On a `gap` it is the
   /// roll number that was due and did not come next. Null for
-  /// `no_game_started` and `no_rolls`, which name no roll.
+  /// every reason that names no roll.
   final int? badK;
 
-  /// `'gap'`, `'chain'`, `'value'`, `'no_game_started'` or `'no_rolls'`;
-  /// null when fair.
+  /// `'gap'`, `'chain'`, `'value'`, `'no_game_started'`, `'no_rolls'`,
+  /// `'commit'`, `'game_id'`, `'seat_seed'` or `'own_seed'`; null when fair.
   final String? reason;
 
   bool get isFair => verdict == FairVerdict.fair;
@@ -76,9 +81,16 @@ final RegExp _link = RegExp(r'^[0-9a-f]{64}$');
 /// the `rolled` frames after it are read; every other frame is ignored. A
 /// `game_started` without a string `game_id` and `client_seeds` cannot seed
 /// a single draw and counts as no `game_started`.
+///
+/// [serverSeats] are the seats whose seed the server said it gave itself.
+/// [pin] is what this phone sent for this game, when it sent a seed, and
+/// [mySeat] the seat it holds.
 FairCheck checkFairness({
   required String chainCommit,
   required List<Frame> frames,
+  Set<int> serverSeats = const <int>{},
+  FairSeedPin? pin,
+  int? mySeat,
 }) {
   int start = -1;
   for (int i = 0; i < frames.length; i++) {
@@ -144,6 +156,36 @@ FairCheck checkFairness({
       reason: 'no_rolls',
     );
   }
+  FairCheck wrong(String reason) =>
+      FairCheck(verdict: FairVerdict.mismatch, rolls: checked, reason: reason);
+  if (pin != null && pin.chainCommit != chainCommit) {
+    return wrong('commit');
+  }
+  if (gameId != gameIdForChain(chainCommit)) {
+    return wrong('game_id');
+  }
+  for (final String entry in clientSeeds.split('|')) {
+    final int colon = entry.indexOf(':');
+    final int? seat = colon == -1
+        ? null
+        : int.tryParse(entry.substring(0, colon));
+    if (seat == null) {
+      continue;
+    }
+    final String seed = entry.substring(colon + 1);
+    final bool derived = seed == seatSeedForChain(chainCommit, seat);
+    if (serverSeats.contains(seat) && !derived) {
+      return wrong('seat_seed');
+    }
+    // A seed that never reached the server leaves this seat the derived one.
+    if (pin != null &&
+        seat == mySeat &&
+        !derived &&
+        !pin.seeds.contains(seed)) {
+      return wrong('own_seed');
+    }
+  }
+
   return FairCheck(verdict: FairVerdict.fair, rolls: checked);
 }
 
@@ -184,6 +226,16 @@ List<Frame>? wholeGameFrames(List<Frame> frames, {required String gameId}) {
   return null;
 }
 
+/// What this phone saw and sent before a game: the `chain_commit` it had when
+/// it first sent a seed for that game, and every seed it sent (a second one
+/// goes out after a reconnect to a seat that still has none).
+class FairSeedPin {
+  FairSeedPin({required this.chainCommit});
+
+  final String chainCommit;
+  final Set<String> seeds = <String>{};
+}
+
 /// C-704: what the end card needs to recheck every roll of the game it
 /// shows: the game's id, the `chain_commit` the room published before the
 /// game began, and where the game's frames come from. [loadFrames] completes
@@ -195,6 +247,9 @@ class EndCardFairSource {
     required this.gameId,
     required this.chainCommit,
     required this.loadFrames,
+    this.serverSeats = const <int>{},
+    this.pin,
+    this.mySeat,
   });
 
   /// The finished game's `game_id`. A new id is a new game: the card drops
@@ -205,6 +260,11 @@ class EndCardFairSource {
   final String chainCommit;
 
   final Future<List<Frame>> Function() loadFrames;
+
+  /// As [checkFairness] takes them.
+  final Set<int> serverSeats;
+  final FairSeedPin? pin;
+  final int? mySeat;
 }
 
 /// Test seam for games whose dice are scripted, so their reveals are not a

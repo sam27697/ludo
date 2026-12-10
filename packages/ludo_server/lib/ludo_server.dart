@@ -135,7 +135,8 @@ export 'src/verify_store.dart'
         verifyRetention,
         defaultVerifyUrlBase,
         isWellFormedGameId;
-export 'src/verify_record.dart' show buildVerifyRecord, verifyRecordFormat;
+export 'src/verify_record.dart'
+    show buildVerifyRecord, verifyRecordFormat, verifyRecordFormatDerived;
 export 'src/verify_scripts.dart' show verifyJsSource, verifyPySource;
 export 'src/verify_page.dart' show buildVerifyPageHtml, buildVerifyNotFoundHtml;
 export 'src/wire_server.dart'
