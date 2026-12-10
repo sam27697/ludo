@@ -83,6 +83,33 @@ const int _lifeMs = 2500;
 /// C-596 D1: a line keeps the screen this long before a newer one may take it.
 final int _dwellMs = kChatMinDwell.inMilliseconds;
 
+/// X251 (order 760): the emoji a preset is painted with, typed out from the
+/// order's table as code points. The painted text of a preset bubble is the
+/// emoji, one space, then the line; the spoken label has no emoji.
+const Map<String, String> _x251Emoji = <String, String>{
+  'hi': '\u{1F44B}',
+  'good_luck': '\u{1F340}',
+  'your_move': '\u{23F3}',
+  'nice': '\u{1F44F}',
+  'lucky': '\u{1F3B2}',
+  'oops': '\u{1F62C}',
+  'ha_ha': '\u{1F602}',
+  'revenge': '\u{1F608}',
+  'coming': '\u{1F3C3}',
+  'back_home': '\u{1F3E0}',
+  'no_way': '\u{1F631}',
+  'good_game': '\u{1F91D}',
+  'race_me': '\u{1F3C1}',
+  'sparrow': '\u{1F426}',
+  'sakhnoo': '\u{1F525}',
+  'qalo': '\u{1F60F}',
+  'whose_are_you': '\u{1F928}',
+};
+
+/// What a preset bubble paints for [id]: the X251 emoji, one space, the line.
+String shownLine(String id, {required bool ar}) =>
+    '${_x251Emoji[id]!} ${endLine(id, ar: ar)}';
+
 /// (label, seat, id) pushes that are not a line: C-478 D5.4 by way of D4.
 const List<(String, Object?, Object?)> _notALine = <(String, Object?, Object?)>[
   ('unknown id', 1, 'nope'),
@@ -393,15 +420,24 @@ RenderParagraph _paragraph(WidgetTester tester, Finder bubble) =>
 
 /// C-500 D5 when the line alone does not fit: the line is drawn without the
 /// name, ellipsised, and the label still names the speaker.
-void _expectLineAloneEllipsised(EndGame g, int seat, String name, String line) {
+///
+/// [shown] is what the line paints: an ellipsised line never carries the X251
+/// emoji (760b B2), so it is the bare line; [line] stays the spoken form.
+void _expectLineAloneEllipsised(
+  EndGame g,
+  int seat,
+  String name,
+  String line,
+  String shown,
+) {
   final Finder bubble = find.byKey(chatLineKey(seat));
   final String text = textUnder(g.tester, bubble);
   expect(
     text,
-    line,
+    shown,
     reason: g.why(
-      'end-card-chat-$seat draws the line alone ("$line"), not "$name: '
-      '$line"; reads "$text"',
+      'end-card-chat-$seat draws the bare line alone ("$shown", no emoji '
+      'once ellipsised), not "$name: $line"; reads "$text"',
     ),
   );
   expect(
@@ -551,7 +587,7 @@ Future<void> _expectMaxWidthByLongLine(
         '$bubble, row $row, max $maxWidth',
       ),
     );
-    _expectLineAloneEllipsised(g, 1, 'Bob', line);
+    _expectLineAloneEllipsised(g, 1, 'Bob', line, line);
     _expectSaidLabel(g, 1, 'Bob', line);
     _expectInsideInsets(g, bubble, row);
     expect(
@@ -1641,11 +1677,12 @@ void main() {
   // -------------------------------------------------------------------
   group('born geometry', () {
     // Seat 1's name and what the line is. At 360 dp the span is 188 dp with
-    // the chat button (112 + 60) and 240 dp without it (60 + 60); nine "M"
-    // and a preset measure about 225 dp, ten about 238 dp (see group fit),
-    // so the long name is dropped in the 188 dp span and drawn in the 240 dp
-    // one.
-    const String longName = 'MMMMMMMMMM';
+    // the chat button (112 + 60) and 240 dp without it (60 + 60). With the
+    // X251 emoji in the line, nine "M" and the preset measure 235.4 dp (en)
+    // and 201.3 dp (ar), ten 248.4 dp (en), so nine is the long name that is
+    // dropped in the 188 dp span and drawn in the 240 dp one (see group D5).
+    // It was ten "M" before the emoji; ten no longer fits 240 dp in en.
+    const String longName = 'MMMMMMMMM';
 
     for (final bool ar in const <bool>[false, true]) {
       for (final (String, String, bool) shape in const <(String, String, bool)>[
@@ -1689,7 +1726,7 @@ void main() {
               if (dropped) {
                 expect(
                   textBefore,
-                  line,
+                  shownLine('good_game', ar: ar),
                   reason: g.why(
                     'fixture: "$name" and the line do not fit the 188 dp '
                     'span, so the line is alone, reads "$textBefore"',
@@ -1816,7 +1853,7 @@ void main() {
             final Rect first = tester.getRect(find.byKey(chatLineKey(1)));
             expect(
               textUnder(tester, find.byKey(chatLineKey(1))),
-              line,
+              shownLine('good_game', ar: ar),
               reason: g.why('fixture: the first line is alone at 188 dp'),
             );
             await g.gameOver(0);
@@ -1944,12 +1981,14 @@ void main() {
       EndGame g,
       String name,
       String line,
+      String shown,
     ) async {
+      // [shown] is the painted preset: the X251 emoji, a space, the line.
       final String text = textUnder(tester, find.byKey(chatLineKey(1)));
       expect(
         text,
-        line,
-        reason: g.why('the line alone "$line" is drawn, reads "$text"'),
+        shown,
+        reason: g.why('the line alone "$shown" is drawn, reads "$text"'),
       );
       expect(
         text,
@@ -1979,7 +2018,13 @@ void main() {
         try {
           await g.emote(1, 'good_game');
           await g.at(400);
-          await expectAlone(tester, g, name, endLine('good_game', ar: ar));
+          await expectAlone(
+            tester,
+            g,
+            name,
+            endLine('good_game', ar: ar),
+            shownLine('good_game', ar: ar),
+          );
         } finally {
           handle.dispose();
           await g.done();
@@ -2005,12 +2050,15 @@ void main() {
       });
     }
 
-    // On Poppins at 360 dp the span is 240 dp: nine "M" and the line measure
-    // 224.6 dp, ten 237.6 dp, eleven about 250 dp. The last that fits, and the
-    // first that does not.
+    // On Poppins at 360 dp the span is 240 dp. The bubble is 16 dp of chrome
+    // plus the name ("M" x n, ": ") and the line. Each "M" adds 12.95 dp.
+    // Before X251 nine "M" and the line measured 224.6 dp, ten 237.6 dp,
+    // eleven about 250 dp. The X251 emoji and its space add 10.84 dp (the
+    // emoji, one space, in the same style): nine "M" now 235.44 dp, the last
+    // that fits; ten 248.39 dp, the first that does not.
     for (final (int, bool) edge in const <(int, bool)>[
-      (10, true),
-      (11, false),
+      (9, true),
+      (10, false),
     ]) {
       testWidgets('360 x 800 at 1.0, en: a name of ${edge.$1} "M" '
           '${edge.$2 ? 'still fits with the line' : 'no longer fits with the '
@@ -2028,7 +2076,13 @@ void main() {
           if (edge.$2) {
             await expectJoined(tester, g, name, 'Good game');
           } else {
-            await expectAlone(tester, g, name, 'Good game');
+            await expectAlone(
+              tester,
+              g,
+              name,
+              'Good game',
+              shownLine('good_game', ar: false),
+            );
           }
         } finally {
           handle.dispose();

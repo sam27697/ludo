@@ -36,6 +36,32 @@ const List<String> kQuickChatIds = <String>[
   'whose_are_you',
 ];
 
+/// One emoji per preset line, drawn before the line wherever the line is shown
+/// as a preset. Decoration only, like the country flag: never in a semantics
+/// label, never on a typed line.
+const Map<String, String> kQuickChatEmoji = <String, String>{
+  'hi': '\u{1F44B}',
+  'good_luck': '\u{1F340}',
+  'your_move': '\u{23F3}',
+  'nice': '\u{1F44F}',
+  'lucky': '\u{1F3B2}',
+  'oops': '\u{1F62C}',
+  'ha_ha': '\u{1F602}',
+  'revenge': '\u{1F608}',
+  'coming': '\u{1F3C3}',
+  'back_home': '\u{1F3E0}',
+  'no_way': '\u{1F631}',
+  'good_game': '\u{1F91D}',
+  'race_me': '\u{1F3C1}',
+  'sparrow': '\u{1F426}',
+  'sakhnoo': '\u{1F525}',
+  'qalo': '\u{1F60F}',
+  'whose_are_you': '\u{1F928}',
+};
+
+/// The emoji for [id], or null for an id not in [kQuickChatIds].
+String? quickChatEmoji(String id) => kQuickChatEmoji[id];
+
 /// How long this device's own button rests after a send that came back.
 const Duration kQuickChatCooldown = Duration(milliseconds: 3000);
 
@@ -285,6 +311,7 @@ class _QuickChatSheet extends StatelessWidget {
                                 _QuickChatChip(
                                   id: id,
                                   line: quickChatLine(loc, id) ?? '',
+                                  emoji: quickChatEmoji(id),
                                   onTap: () => onPick(id),
                                 ),
                             ],
@@ -337,15 +364,21 @@ class _QuickChatSheet extends StatelessWidget {
 
 /// One preset as a [SpeechChip], keyed `quick-chat-<id>`.
 class _QuickChatChip extends StatelessWidget {
-  _QuickChatChip({required this.id, required this.line, required this.onTap})
-    : super(key: Key('quick-chat-$id'));
+  _QuickChatChip({
+    required this.id,
+    required this.line,
+    required this.emoji,
+    required this.onTap,
+  }) : super(key: Key('quick-chat-$id'));
 
   final String id;
   final String line;
+  final String? emoji;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => SpeechChip(line: line, onTap: onTap);
+  Widget build(BuildContext context) =>
+      SpeechChip(line: line, emoji: emoji, onTap: onTap);
 }
 
 /// The switch row, laid out like the settings sheet's rows: the whole row at

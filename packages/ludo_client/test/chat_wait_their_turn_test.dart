@@ -587,45 +587,60 @@ Future<Map<String, _Measured>> _measureAll(
 /// the 747 tree (widest bubble in the table: whose_are_you at 165.45, under
 /// the 188 dp cap); the other ten Arabic rows and every English row measured
 /// identical.
+///
+/// Order 760 (X251 part 2a) put one emoji and one space before every preset
+/// line. Every width below is the base width plus the width of that emoji and
+/// its space in the bubble's own text style: 10.84 dp in en, 10.64 dp in ar,
+/// the same for all seventeen (measured by TextPainter on the bubble's line
+/// style as the difference between the width of `<emoji> <line>` and of the
+/// line; hi: 93.91 + 10.84 = 104.75, 138.47 + 10.64 = 149.11). Heights do not
+/// change: the emoji sits in the same 14 px line.
 const Map<String, Map<String, (double, double)>> _baseSizeAt1 =
     <String, Map<String, (double, double)>>{
       'en': <String, (double, double)>{
-        'hi': (93.91, 32.00),
-        'good_luck': (130.87, 32.00),
-        'your_move': (169.14, 32.00),
-        'nice': (134.76, 32.00),
-        'lucky': (122.72, 32.00),
-        'oops': (96.49, 32.00),
-        'ha_ha': (123.81, 32.00),
-        'revenge': (169.98, 32.00),
-        'coming': (177.56, 32.00),
-        'back_home': (148.78, 32.00),
-        'no_way': (116.27, 32.00),
-        'good_game': (144.10, 32.00),
-        'race_me': (160.14, 32.00),
-        'sparrow': (129.27, 32.00),
-        'sakhnoo': (130.69, 32.00),
-        'qalo': (165.35, 32.00),
+        'hi': (104.75, 32.00),
+        'good_luck': (141.71, 32.00),
+        'your_move': (179.98, 32.00),
+        'nice': (145.60, 32.00),
+        'lucky': (133.56, 32.00),
+        'oops': (107.33, 32.00),
+        'ha_ha': (134.65, 32.00),
+        'revenge': (180.82, 32.00),
+        // Includes the X251 emoji. Name and line now need 172.40 dp of text,
+        // over the 168 dp the 188 dp span leaves, so the name is dropped:
+        // 118.35 + 10.84 + 16 = 145.19.
+        'coming': (145.19, 32.00),
+        'back_home': (159.62, 32.00),
+        'no_way': (127.11, 32.00),
+        'good_game': (154.94, 32.00),
+        'race_me': (170.98, 32.00),
+        'sparrow': (140.11, 32.00),
+        'sakhnoo': (141.53, 32.00),
+        'qalo': (176.19, 32.00),
+        // The line alone is 169.40 dp, the emoji and its space add 10.84
+        // for 180.24, over the 168 dp the 188 dp span leaves. The emoji
+        // yields first (order 760b), so the line is shown alone with no
+        // emoji and no ellipsis: 169.40 + 16 = 185.40, the pre-emoji width.
         'whose_are_you': (185.40, 32.00),
       },
       'ar': <String, (double, double)>{
-        'hi': (138.47, 32.00),
-        'good_luck': (105.32, 32.00),
-        'your_move': (114.59, 32.00),
-        'nice': (112.64, 32.00),
-        'lucky': (121.24, 32.00),
-        'oops': (90.30, 32.00),
-        'ha_ha': (102.45, 32.00),
-        'revenge': (128.89, 32.00),
-        'coming': (132.17, 32.00),
-        'back_home': (133.89, 32.00),
-        'no_way': (112.54, 32.00),
-        'good_game': (110.12, 32.00),
-        'race_me': (142.12, 32.00),
-        'sparrow': (104.48, 32.00),
-        'sakhnoo': (103.04, 32.00),
-        'qalo': (160.13, 32.00),
-        'whose_are_you': (165.45, 32.00),
+        'hi': (149.11, 32.00),
+        'good_luck': (115.96, 32.00),
+        'your_move': (125.23, 32.00),
+        'nice': (123.28, 32.00),
+        'lucky': (131.88, 32.00),
+        'oops': (100.94, 32.00),
+        'ha_ha': (113.09, 32.00),
+        'revenge': (139.53, 32.00),
+        'coming': (142.81, 32.00),
+        'back_home': (144.53, 32.00),
+        'no_way': (123.18, 32.00),
+        'good_game': (120.76, 32.00),
+        'race_me': (152.76, 32.00),
+        'sparrow': (115.12, 32.00),
+        'sakhnoo': (113.68, 32.00),
+        'qalo': (170.77, 32.00),
+        'whose_are_you': (176.09, 32.00),
       },
     };
 
@@ -1374,7 +1389,9 @@ void main() {
       '2.0 a name that fits at 1.3 is kept, one that does not is dropped', (
     tester,
   ) async {
-    const List<String> names = <String>['Jo', 'Marianne', 'Alexandra Maria'];
+    // 'Marian' (was 'Marianne'): with the X251 emoji in the line, 'Marianne'
+    // needs 159.19 dp at 1.3, between the kept and the dropped bands.
+    const List<String> names = <String>['Jo', 'Marian', 'Alexandra Maria'];
     List<Map<String, Object?>> seatsOf() => <Map<String, Object?>>[
       seatJson(0, name: 'Sam'),
       for (int i = 0; i < names.length; i++) seatJson(i + 1, name: names[i]),
@@ -1402,7 +1419,9 @@ void main() {
       final TextScaler clamped = const TextScaler.linear(2.0)
           .clamp(maxScaleFactor: 1.3);
       const TextScaler raw = TextScaler.linear(2.0);
-      final String line = f.text('hi');
+      // X251 (order 760): the preset is painted as the emoji, one space,
+      // then the line, so that is what the fit rule measures.
+      final String line = '\u{1F44B} ${f.text('hi')}';
       int keptOnlyByClamp = 0;
       for (int i = 0; i < names.length; i++) {
         final int seat = i + 1;

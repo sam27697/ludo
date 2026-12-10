@@ -46,6 +46,48 @@ import 'support/c468_harness.dart';
 import 'support/end_card_chat_harness.dart';
 import 'support/roll_tray_harness.dart';
 
+/// Order 760: the emoji painted before each preset line, typed as escapes.
+const Map<String, String> _emojiOf = <String, String>{
+  'hi': '\u{1F44B}',
+  'good_luck': '\u{1F340}',
+  'your_move': '\u{23F3}',
+  'nice': '\u{1F44F}',
+  'lucky': '\u{1F3B2}',
+  'oops': '\u{1F62C}',
+  'ha_ha': '\u{1F602}',
+  'revenge': '\u{1F608}',
+  'coming': '\u{1F3C3}',
+  'back_home': '\u{1F3E0}',
+  'no_way': '\u{1F631}',
+  'good_game': '\u{1F91D}',
+  'race_me': '\u{1F3C1}',
+  'sparrow': '\u{1F426}',
+  'sakhnoo': '\u{1F525}',
+  'qalo': '\u{1F60F}',
+  'whose_are_you': '\u{1F928}',
+};
+
+/// The painted text of a preset: emoji, one space, line.
+String _painted(String id, String line) => '${_emojiOf[id]} $line';
+
+/// Whether the reply row paints its emoji: all or none, only when the one row
+/// with every emoji fits the width the row was given (order 760b).
+bool _emojiFits(WidgetTester tester, List<String> ids, {required bool ar}) {
+  final Finder row = find.byKey(kQuickRepliesKey);
+  final BuildContext context = tester.element(row);
+  final double room =
+      (tester.renderObject(row) as RenderBox).constraints.maxWidth;
+  double sum = kSpace2 * (ids.length - 1);
+  for (final String id in ids) {
+    sum += SpeechChip.naturalWidth(
+      context,
+      endLine(id, ar: ar),
+      emoji: _emojiOf[id],
+    );
+  }
+  return sum <= room;
+}
+
 const Key _winKey = Key('end-card-win');
 const Key _loseKey = Key('end-card-lose');
 const Key _endedKey = Key('end-card-ended');
@@ -249,6 +291,7 @@ void main() {
               _idsFor(kind),
               reason: g.why('the ${kind.name} chips, in order'),
             );
+            final bool withEmoji = _emojiFits(tester, _idsFor(kind), ar: ar);
             for (final String id in _idsFor(kind)) {
               expect(
                 find.descendant(
@@ -260,8 +303,12 @@ void main() {
               );
               expect(
                 textUnder(tester, find.byKey(replyKey(id))),
-                endLine(id, ar: ar),
-                reason: g.why('chip $id reads "${endLine(id, ar: ar)}"'),
+                withEmoji
+                    ? _painted(id, endLine(id, ar: ar))
+                    : endLine(id, ar: ar),
+                reason: g.why(
+                  'chip $id reads "${withEmoji ? _painted(id, endLine(id, ar: ar)) : endLine(id, ar: ar)}"',
+                ),
               );
             }
             expect(tester.takeException(), isNull);
@@ -950,8 +997,8 @@ void main() {
       for (final String id in kLoserReplies) {
         expect(
           textUnder(tester, find.byKey(replyKey(id))),
-          endLine(id, ar: true),
-          reason: 'chip $id reads Arabic',
+          _painted(id, endLine(id, ar: true)),
+          reason: 'chip $id reads Arabic, with its emoji',
         );
       }
       expect(

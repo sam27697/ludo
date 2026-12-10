@@ -40,12 +40,16 @@ class EndCardChatLine {
     required this.name,
     required this.text,
     required this.serial,
+    this.emoji,
   });
 
   final int seat;
   final String name;
   final String text;
   final int serial;
+
+  /// The preset's emoji, or null for a typed line.
+  final String? emoji;
 }
 
 /// Where the tail stands along the body's edge.
@@ -185,10 +189,14 @@ class SpeechChip extends StatelessWidget {
     required this.line,
     required this.onTap,
     this.compact = false,
+    this.emoji,
   });
 
   final String line;
   final VoidCallback onTap;
+
+  /// Painted before the line, outside semantics. Null paints none.
+  final String? emoji;
 
   /// Start and end padding [kSpace2] instead of [kSpace3], nothing else.
   /// Only the end card's reply row sets it, when that buys one row. C-498 D2.
@@ -206,23 +214,35 @@ class SpeechChip extends StatelessWidget {
     BuildContext context,
     String line, {
     bool compact = false,
+    String? emoji,
   }) {
     final TextStyle style = DefaultTextStyle.of(context).style
         .merge(_lineStyle(context));
-    final TextPainter painter = TextPainter(
-      text: TextSpan(text: line, style: style),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      locale: Localizations.maybeLocaleOf(context),
-    )..layout();
-    final double width = painter.width;
-    painter.dispose();
+    double measure(String text) {
+      final TextPainter painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        locale: Localizations.maybeLocaleOf(context),
+      )..layout();
+      final double width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    // The chip paints the emoji and its space as one paragraph, then the
+    // line as another; measure the same two paragraphs.
+    double width = measure(line);
+    if (emoji != null) {
+      width += measure('$emoji ');
+    }
     return width + 2 * _side(compact);
   }
 
   @override
   Widget build(BuildContext context) {
     final TextStyle? style = _lineStyle(context);
+    final String? mark = emoji;
     return Semantics(
       button: true,
       container: true,
@@ -254,7 +274,24 @@ class SpeechChip extends StatelessWidget {
                   alignment: AlignmentDirectional.centerStart,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: kSpace3),
-                    child: Text(line, style: style),
+                    child: mark == null
+                        ? Text(line, style: style)
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              ExcludeSemantics(
+                                child: RichText(
+                                  text: TextSpan(
+                                    text: '$mark ',
+                                    style: DefaultTextStyle.of(context).style
+                                        .merge(style),
+                                  ),
+                                  textScaler: MediaQuery.textScalerOf(context),
+                                ),
+                              ),
+                              Flexible(child: Text(line, style: style)),
+                            ],
+                          ),
                   ),
                 ),
               ),
@@ -268,10 +305,10 @@ class SpeechChip extends StatelessWidget {
 
 /// The quick message line, drawn by the game screen in the header band on
 /// every body: a rounded paper pill with the seat-colour border, one line, the
-/// name in w700 then the line in w500. When name and line do not both fit
-/// [maxWidth] the line is drawn alone (the border still says who), and when
-/// the line alone does not fit it ends in an ellipsis; the label stays the
-/// spoken form either way. The root key is `end-card-chat-<seat>`. Pops in and
+/// name in w700 then the line in w500. When name, emoji and line do not all
+/// fit [maxWidth] the name goes (the border still says who), then the emoji,
+/// and only when the bare line does not fit it ends in an ellipsis; the label
+/// stays the spoken form either way. The root key is `end-card-chat-<seat>`. Pops in and
 /// fades out and starts over when [serial] changes. C-485 D5.2, C-492 D1,
 /// C-500 D5.
 class EndCardChatBubble extends StatefulWidget {
@@ -282,6 +319,7 @@ class EndCardChatBubble extends StatefulWidget {
     required this.label,
     required this.serial,
     required this.maxWidth,
+    this.emoji,
   }) : super(key: Key('end-card-chat-$seat'));
 
   final int seat;
@@ -292,6 +330,9 @@ class EndCardChatBubble extends StatefulWidget {
   final String label;
   final int serial;
   final double maxWidth;
+
+  /// The preset's emoji, painted before the line and left out of [label].
+  final String? emoji;
 
   @override
   State<EndCardChatBubble> createState() => _EndCardChatBubbleState();
@@ -340,23 +381,39 @@ class _EndCardChatBubbleState extends State<EndCardChatBubble>
     final TextStyle lineStyle = ambient.merge(
       base?.copyWith(fontWeight: FontWeight.w500),
     );
-    final TextSpan withName = TextSpan(
+    final String? mark = widget.emoji;
+    final TextDirection direction = Directionality.of(context);
+    final Locale? locale = Localizations.maybeLocaleOf(context);
+    final double room = widget.maxWidth - _kChatBubbleChrome;
+    final TextSpan lineOnly = TextSpan(
+      children: <InlineSpan>[TextSpan(text: widget.text, style: lineStyle)],
+    );
+    final TextSpan markedLine = TextSpan(
       children: <InlineSpan>[
-        TextSpan(text: '${widget.name}: ', style: nameStyle),
+        if (mark != null) TextSpan(text: '$mark ', style: lineStyle),
         TextSpan(text: widget.text, style: lineStyle),
       ],
     );
-    // The name goes before the line is cut. Measured from the real text at
-    // the real scale, never by counting characters. C-500 D5.
+    final TextSpan withName = TextSpan(
+      children: <InlineSpan>[
+        TextSpan(text: '${widget.name}: ', style: nameStyle),
+        ...markedLine.children!,
+      ],
+    );
+    // Fit order, each step measured from the real text at the real scale,
+    // never by counting characters: name + emoji + line, else emoji + line,
+    // else the line alone. The emoji is decoration and yields before the
+    // line is cut, so it is never the reason a line ends in an ellipsis.
+    // C-500 D5, order 760b.
     final bool showName =
         widget.name.isNotEmpty &&
-        _fitsOneLine(
-          withName,
-          widget.maxWidth - _kChatBubbleChrome,
-          Directionality.of(context),
-          scaler,
-          Localizations.maybeLocaleOf(context),
-        );
+        _fitsOneLine(withName, room, direction, scaler, locale);
+    final bool showMark =
+        mark != null &&
+        (showName || _fitsOneLine(markedLine, room, direction, scaler, locale));
+    final TextSpan shown = showName
+        ? withName
+        : (showMark ? markedLine : lineOnly);
     return Semantics(
       container: true,
       liveRegion: true,
@@ -392,9 +449,7 @@ class _EndCardChatBubbleState extends State<EndCardChatBubble>
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 child: Text.rich(
-                  showName
-                      ? withName
-                      : TextSpan(text: widget.text, style: lineStyle),
+                  shown,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,

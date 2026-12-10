@@ -47,13 +47,36 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ludo_client/l10n/gen/app_localizations.dart';
 import 'package:ludo_client/src/chat_bubble.dart';
 import 'package:ludo_client/src/end_card.dart';
 import 'package:ludo_client/src/feedback.dart';
+import 'package:ludo_client/src/quick_chat.dart' show quickChatLine;
 import 'package:ludo_client/src/theme.dart';
 
 import 'support/end_card_chat_harness.dart';
 import 'support/roll_tray_harness.dart';
+
+/// Order 760: the emoji painted before each preset line, typed as escapes.
+const Map<String, String> _emojiOf = <String, String>{
+  'hi': '\u{1F44B}',
+  'good_luck': '\u{1F340}',
+  'your_move': '\u{23F3}',
+  'nice': '\u{1F44F}',
+  'lucky': '\u{1F3B2}',
+  'oops': '\u{1F62C}',
+  'ha_ha': '\u{1F602}',
+  'revenge': '\u{1F608}',
+  'coming': '\u{1F3C3}',
+  'back_home': '\u{1F3E0}',
+  'no_way': '\u{1F631}',
+  'good_game': '\u{1F91D}',
+  'race_me': '\u{1F3C1}',
+  'sparrow': '\u{1F426}',
+  'sakhnoo': '\u{1F525}',
+  'qalo': '\u{1F60F}',
+  'whose_are_you': '\u{1F928}',
+};
 
 const Key _askKey = Key('end-card-rematch-ask');
 
@@ -110,19 +133,27 @@ double _nextUp(double v) => _step(v, 1);
 double _nextDown(double v) => _step(v, -1);
 
 /// The one place a chip is built for measuring.
-Widget _chip(String line, {required bool compact}) =>
-    SpeechChip(line: line, onTap: () {}, compact: compact);
+Widget _chip(String line, {required bool compact, String? emoji}) =>
+    SpeechChip(line: line, onTap: () {}, compact: compact, emoji: emoji);
 
 List<String> _linesFor(List<String> ids, {required bool ar}) => <String>[
   for (final String id in ids) endLine(id, ar: ar),
 ];
 
-/// The chips of decision 3 measured alone, one per line, normal and compact.
+/// The chips of decision 3 measured alone, one per line, normal and compact,
+/// plus the normal chips as the product builds them with their emoji (empty
+/// when the caller measured bare lines only).
 class _Alone {
-  _Alone(this.normal, this.compact);
+  _Alone(this.normal, this.compact, [this.emoji = const <double>[]]);
 
   final List<double> normal;
   final List<double> compact;
+  final List<double> emoji;
+
+  /// The normal row with every chip's emoji, all or none.
+  double get ne => emoji.isEmpty
+      ? double.infinity
+      : _sum(emoji) + kSpace2 * (emoji.length - 1);
 
   double get n => _sum(normal) + kSpace2 * (normal.length - 1);
 
@@ -134,9 +165,10 @@ class _Alone {
 
 enum _Branch { normal, compact, wrap }
 
-/// Decision 3, as written.
+/// Decision 3 with order 760b: normal chips with emoji, else normal bare, else
+/// compact bare, else normal bare wrapping.
 _Branch _branchOf(_Alone alone, double w) {
-  if (alone.n <= w) {
+  if (alone.ne <= w || alone.n <= w) {
     return _Branch.normal;
   }
   if (alone.c <= w) {
@@ -153,14 +185,20 @@ Future<_Alone> _measure(
   List<String> lines, {
   required Locale locale,
   required double textScale,
+  List<String>? ids,
 }) async {
-  Widget row(String tag, int i, bool compact) => UnconstrainedBox(
-    alignment: AlignmentDirectional.centerStart,
-    child: KeyedSubtree(
-      key: ValueKey<String>('alone-$tag-$i'),
-      child: _chip(lines[i], compact: compact),
-    ),
-  );
+  Widget row(String tag, int i, bool compact, {bool emoji = false}) =>
+      UnconstrainedBox(
+        alignment: AlignmentDirectional.centerStart,
+        child: KeyedSubtree(
+          key: ValueKey<String>('alone-$tag-$i'),
+          child: _chip(
+            lines[i],
+            compact: compact,
+            emoji: emoji ? _emojiOf[ids![i]] : null,
+          ),
+        ),
+      );
   await tester.pumpWidget(
     rollTrayHarness(
       Scaffold(
@@ -170,6 +208,9 @@ Future<_Alone> _measure(
             children: <Widget>[
               for (int i = 0; i < lines.length; i++) row('n', i, false),
               for (int i = 0; i < lines.length; i++) row('c', i, true),
+              if (ids != null)
+                for (int i = 0; i < lines.length; i++)
+                  row('e', i, false, emoji: true),
             ],
           ),
         ),
@@ -184,6 +225,10 @@ Future<_Alone> _measure(
   return _Alone(
     <double>[for (int i = 0; i < lines.length; i++) width('n', i)],
     <double>[for (int i = 0; i < lines.length; i++) width('c', i)],
+    <double>[
+      if (ids != null)
+        for (int i = 0; i < lines.length; i++) width('e', i),
+    ],
   );
 }
 
@@ -263,7 +308,7 @@ double _widthGiven(WidgetTester tester) {
 String _f(double v) => v.toStringAsFixed(2);
 
 String _nums(_Alone a, double w) =>
-    'N=${_f(a.n)} (${a.normal.map(_f).join('+')}+${kSpace2}x${a.normal.length - 1}) '
+    'NE=${_f(a.ne)} N=${_f(a.n)} (${a.normal.map(_f).join('+')}+${kSpace2}x${a.normal.length - 1}) '
     'C=${_f(a.c)} (${a.compact.map(_f).join('+')}+${kSpace1}x${a.compact.length - 1}) '
     'W=${_f(w)} -> ${_branchOf(a, w).name}';
 
@@ -340,8 +385,11 @@ _Branch _expectRow(
   }
 
   final double spacing = branch == _Branch.compact ? kSpace1 : kSpace2;
+  final bool emojiPainted = branch == _Branch.normal && alone.ne <= w;
   final List<double> expectedWidths = branch == _Branch.compact
       ? alone.compact
+      : emojiPainted
+      ? alone.emoji
       : alone.normal;
   final List<Rect> rects = <Rect>[
     for (final String id in ids) tester.getRect(find.byKey(replyKey(id))),
@@ -543,6 +591,7 @@ Future<(EndGame, _Alone)> _openLoser(
   final _Alone alone = await _measure(
     tester,
     _linesFor(_idsFor(kind), ar: locale.languageCode == 'ar'),
+    ids: _idsFor(kind),
     locale: locale,
     textScale: textScale,
   );
@@ -584,6 +633,7 @@ void main() {
       final _Alone alone = await _measure(
         tester,
         _linesFor(ids, ar: false),
+        ids: ids,
         locale: const Locale('en'),
         textScale: 1.0,
       );
@@ -610,6 +660,7 @@ void main() {
       final _Alone alone = await _measure(
         tester,
         _linesFor(ids, ar: false),
+        ids: ids,
         locale: const Locale('en'),
         textScale: 1.0,
       );
@@ -815,6 +866,7 @@ void main() {
       final _Alone alone = await _measure(
         tester,
         _linesFor(kLoserReplies, ar: false),
+        ids: kLoserReplies,
         locale: const Locale('en'),
         textScale: 1.0,
       );
@@ -838,6 +890,7 @@ void main() {
       final _Alone alone = await _measure(
         tester,
         _linesFor(kLoserReplies, ar: true),
+        ids: kLoserReplies,
         locale: ar,
         textScale: 1.0,
       );
@@ -923,6 +976,7 @@ void main() {
       final _Alone alone = await _measure(
         tester,
         _linesFor(kLoserReplies, ar: false),
+        ids: kLoserReplies,
         locale: const Locale('en'),
         textScale: 1.3,
       );
@@ -957,6 +1011,7 @@ void main() {
           final _Alone alone = await _measure(
             tester,
             _linesFor(_idsFor(kind), ar: ar),
+            ids: _idsFor(kind),
             locale: c.$3,
             textScale: 1.0,
           );
@@ -997,6 +1052,7 @@ void main() {
       final _Alone alone = await _measure(
         tester,
         _linesFor(kLoserReplies, ar: false),
+        ids: kLoserReplies,
         locale: const Locale('en'),
         textScale: 1.0,
       );
@@ -1133,6 +1189,7 @@ void main() {
         final _Alone alone = await _measure(
           tester,
           _linesFor(kLoserReplies, ar: false),
+          ids: kLoserReplies,
           locale: const Locale('en'),
           textScale: 1.0,
         );
@@ -1212,26 +1269,35 @@ void main() {
             isNotEmpty,
             reason: g.why('fixture: the sheet has preset chips'),
           );
+          final AppLocalizations loc = AppLocalizations.of(
+            tester.element(find.byKey(kSheetKey)),
+          );
+          final List<String> ids = <String>[];
           final List<String> lines = <String>[];
           final List<double> widths = <double>[];
           for (final Element e in chips) {
             final Finder f = find.byWidget(e.widget);
-            lines.add(textUnder(tester, f));
+            final String id = (e.widget.key! as ValueKey<String>).value
+                .substring('quick-chat-'.length);
+            ids.add(id);
+            lines.add(quickChatLine(loc, id)!);
             widths.add(tester.getSize(f).width);
           }
           final _Alone alone = await _measure(
             tester,
             lines,
+            ids: ids,
             locale: c.$2,
             textScale: 1.0,
           );
           for (int i = 0; i < lines.length; i++) {
             expect(
               widths[i],
-              closeTo(alone.normal[i], _eps),
+              closeTo(alone.emoji[i], _eps),
               reason: g.why(
-                'sheet chip "${lines[i]}" is ${_f(widths[i])} wide, the '
-                'normal chip measured alone is ${_f(alone.normal[i])} '
+                'sheet chip "${ids[i]}: ${lines[i]}" is ${_f(widths[i])} wide, '
+                'the normal chip with its emoji measured alone is '
+                '${_f(alone.emoji[i])} '
                 '(compact would be ${_f(alone.compact[i])})',
               ),
             );

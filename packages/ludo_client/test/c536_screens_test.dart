@@ -50,6 +50,30 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'net/fake_transport.dart';
 import 'support/end_card_chat_harness.dart';
 
+/// Order 760: the emoji painted before each preset line, typed as escapes.
+const Map<String, String> _emojiOf = <String, String>{
+  'hi': '\u{1F44B}',
+  'good_luck': '\u{1F340}',
+  'your_move': '\u{23F3}',
+  'nice': '\u{1F44F}',
+  'lucky': '\u{1F3B2}',
+  'oops': '\u{1F62C}',
+  'ha_ha': '\u{1F602}',
+  'revenge': '\u{1F608}',
+  'coming': '\u{1F3C3}',
+  'back_home': '\u{1F3E0}',
+  'no_way': '\u{1F631}',
+  'good_game': '\u{1F91D}',
+  'race_me': '\u{1F3C1}',
+  'sparrow': '\u{1F426}',
+  'sakhnoo': '\u{1F525}',
+  'qalo': '\u{1F60F}',
+  'whose_are_you': '\u{1F928}',
+};
+
+/// The painted text of a preset: emoji, one space, line.
+String _painted(String id, String line) => '${_emojiOf[id]} $line';
+
 /// One locale under test: the default name a first-timer is given, and the
 /// "You" chip text.
 class _Lang {
@@ -733,7 +757,7 @@ void main() {
           final String text = textUnder(tester, lineOf(g, 1));
           final String expected = said(
             _label(tester, lang.player, 2),
-            endLine('good_game', ar: lang.tag == 'ar'),
+            _painted('good_game', endLine('good_game', ar: lang.tag == 'ar')),
           );
           expect(
             text,
@@ -763,7 +787,7 @@ void main() {
           final String text = textUnder(tester, lineOf(g, 0));
           final String expected = said(
             lang.player,
-            endLine('good_game', ar: lang.tag == 'ar'),
+            _painted('good_game', endLine('good_game', ar: lang.tag == 'ar')),
           );
           expect(
             text,
@@ -792,9 +816,9 @@ void main() {
         final String text = textUnder(tester, lineOf(g, 1));
         expect(
           text,
-          said('Bob', 'Good game'),
+          said('Bob', _painted('good_game', 'Good game')),
           reason: g.why(
-            'end-card-chat-1 reads "Bob: Good game", reads "$text"',
+            'end-card-chat-1 reads "Bob: \u{1F91D} Good game", reads "$text"',
           ),
         );
       } finally {
