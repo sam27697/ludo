@@ -24391,7 +24391,7 @@ Future<void> _shootNextSeat(
 }
 
 /// Captures 144 and 145 (order 593, C-591 D2 and D3). The device is
-/// [viewerSeat] of the recorded game four_seats_1; the recorded frames play
+/// [viewerSeat] of the recorded game four_seats_2; the recorded frames play
 /// through `game_over`, then the rematch LOBBY is built the way capture 24
 /// builds one: the host's own tap on Play again when the device is the host
 /// (the server's reply puts the host alone in `rematch.ready`), the host's
@@ -24689,7 +24689,7 @@ Future<void> _shootRematchWarning(
   );
   // ignore: avoid_print
   print(
-    'screenshots_test: $capture replays "four_seats_1" from seat $viewerSeat '
+    'screenshots_test: $capture replays "four_seats_2" from seat $viewerSeat '
     '(host seat $hostSeat) to game_over, then a rematch LOBBY with ready '
     '$readySeats; ${replay.re.pushed} recorded frames pushed',
   );
@@ -24776,7 +24776,7 @@ Future<void> _shootRematchWarning(
 }
 
 /// Captures 146a, 146 and 147 (order 594, C-592 D2 and C-591). The device is
-/// seat 3 of the recorded game four_seats_1, a guest; the recorded frames play
+/// seat 3 of the recorded game four_seats_2, a guest; the recorded frames play
 /// through `game_over`. The rematch LOBBY then grows by protocol frames the way
 /// captures 144 and 145 build one: the host (seat 0) is in, then seat 1. The
 /// card the device sees there carries `end-card-rematch-may-start` above Play
@@ -24947,7 +24947,7 @@ Future<void> _shootSeatMoved(
   if (!toTheStart) {
     // ignore: avoid_print
     print(
-      'screenshots_test: $capture replays "four_seats_1" from seat '
+      'screenshots_test: $capture replays "four_seats_2" from seat '
       '$viewerSeat: $framesBeforeOver recorded frames before game_over, then '
       'game_over and ${seq - replay.gameOverSeq} frames after it (rematch '
       'rooms with ready [0], [0, 1])',
@@ -25183,7 +25183,7 @@ Future<void> _shootSeatMoved(
   // seat_assigned carries no seq, so it is the one frame not counted in seq.
   // ignore: avoid_print
   print(
-    'screenshots_test: $capture replays "four_seats_1" from seat '
+    'screenshots_test: $capture replays "four_seats_2" from seat '
     '$viewerSeat: $framesBeforeOver recorded frames before game_over, then '
     'game_over and ${seq - replay.gameOverSeq + 1} frames after it (rooms '
     'with ready [0], [0, 1], [0, 1, 3], player_left 2, seat_assigned 2, the '
@@ -26230,7 +26230,7 @@ Future<void> _shootSharedCellThreeSeats(
 /// device, which keeps its own size.
 const bool _x167Phone = bool.fromEnvironment('X167_PHONE');
 
-/// Captures 153 to 157 (order 611, X167). The recorded game four_seats_1 is
+/// Captures 153 to 157 (order 611, X167). The recorded game four_seats_2 is
 /// replayed from the home screen to its `game_over` at system text scale 2.0,
 /// as the winner when [viewerWins], else as the losing seat that is the host
 /// (the lowest other seat when the winner is the host). With [rematch] the
@@ -26428,7 +26428,7 @@ Future<void> _shootEndFourLarge(
     );
   }
 
-  // C-704: four_seats_1 is a recorded real game, so the card's own check
+  // C-704: four_seats_2 is a recorded real game, so the card's own check
   // finds every roll fair; the shot shows that verdict, not the line that
   // stands while the check runs.
   await _awaitEndFairOk(
@@ -26707,7 +26707,7 @@ Future<List<String>> _measureEndCardX167(
 }
 
 /// Captures 158 to 161 (order 622, X178). The recorded two-seat game
-/// host_wins_1 is replayed from the home screen to its `game_over`, as the
+/// host_wins_2 is replayed from the home screen to its `game_over`, as the
 /// winner when [viewerWins], else as the losing seat, at system text scale
 /// [textScale]. The `game_over` pushed is the recorded frame with its
 /// `verify_url` set to the empty string and nothing else changed, so the
