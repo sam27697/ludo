@@ -213,9 +213,14 @@ class DieMark extends StatelessWidget {
     this.rotation = -0.12,
     this.semanticsLabel,
     this.child,
+    this.art,
   });
 
   final double size;
+
+  /// Drawn in place of the painted die, upright, in the same [size] box:
+  /// home's mascot. Null draws the die.
+  final Widget? art;
 
   /// Radians. Slightly off-square so it reads as an object, not a UI tile.
   final double rotation;
@@ -230,6 +235,10 @@ class DieMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Widget? art = this.art;
+    if (art != null) {
+      return SizedBox.square(dimension: size, child: art);
+    }
     final Widget paint = Transform.rotate(
       angle: rotation,
       child: CustomPaint(

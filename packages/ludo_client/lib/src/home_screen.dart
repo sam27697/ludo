@@ -14,11 +14,12 @@ import 'app_floor.dart';
 import 'code_ban_notice.dart';
 import 'create_room_sheet.dart';
 import 'deep_link.dart';
-import 'die_mark.dart';
+import 'die_mark.dart' show dieMarkSize, homeDieMarkSize;
 import 'directional_icon.dart';
 import 'feedback.dart';
 import 'google_mark.dart';
 import 'game_screen.dart' show GameScreenResult;
+import 'home_brand.dart';
 import 'home_logo_panel.dart';
 import 'home_style.dart';
 import 'lobby_screen.dart' show LobbyAction;
@@ -33,6 +34,7 @@ import 'server_config.dart';
 import 'refused_shake.dart';
 import 'session_memory.dart';
 import 'sound_toggle.dart';
+import 'system_bars.dart';
 import 'theme.dart';
 import 'update_required_view.dart' show UpdateLauncher, openUpdateStore;
 import 'verify_link.dart';
@@ -1954,9 +1956,20 @@ class _HomeScreenState extends State<HomeScreen>
       overflow: TextOverflow.ellipsis,
     );
     final ButtonStyle style =
-        homeGoldButtonStyle(minimumSize: const Size(48, 56)).copyWith(
+        homeGoldButtonStyle(
+          radius: kHomeButtonRadius,
+          minimumSize: const Size(48, 56),
+        ).copyWith(
           padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
             EdgeInsets.symmetric(horizontal: kSpace4, vertical: kSpace2),
+          ),
+          textStyle: const WidgetStatePropertyAll<TextStyle>(
+            TextStyle(
+              fontFamily: kLudoFontFamily,
+              fontFamilyFallback: kLudoFontFallbacks,
+              fontWeight: FontWeight.w700,
+              fontSize: kTypeTitle,
+            ),
           ),
         );
     final Widget button = primary
@@ -1979,7 +1992,14 @@ class _HomeScreenState extends State<HomeScreen>
     // colour: the banner above it says why.
     final Widget dimmed = _dimmedWhenOff(
       off: onPressed == null,
-      child: HomeGoldFrame(strong: primary, child: button),
+      child: HomePressSink(
+        enabled: onPressed != null,
+        child: HomeGoldFrame(
+          radius: kHomeButtonRadius,
+          tone: primary ? HomeTone.primary : HomeTone.secondary,
+          child: button,
+        ),
+      ),
     );
     final String? which = key == const Key('create-room-button')
         ? 'create'
@@ -2093,7 +2113,7 @@ class _HomeScreenState extends State<HomeScreen>
         constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
         icon: const Icon(
           Icons.account_circle_rounded,
-          color: LudoColors.action,
+          color: HomeColors.violet,
           size: 28,
         ),
       ),
@@ -2120,6 +2140,7 @@ class _HomeScreenState extends State<HomeScreen>
           onTap: _accountBusy ? _onGoogleSignIn : null,
           child: HomeGoldFrame(
             radius: kHomeRadiusPill,
+            tone: HomeTone.glass,
             child: IconButton(
               key: const Key('home-google-sign-in'),
               onPressed: _accountBusy ? null : _onGoogleSignIn,
@@ -2225,17 +2246,21 @@ class _HomeScreenState extends State<HomeScreen>
             style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
             decoration: InputDecoration(
               hintText: loc.homeNameFieldLabel,
+              hintStyle: textTheme.titleMedium?.copyWith(
+                color: HomeColors.night.withValues(alpha: 0.62),
+                fontWeight: FontWeight.w500,
+              ),
               filled: true,
-              fillColor: LudoColors.paperElevated,
+              fillColor: HomeColors.sheet,
               isDense: compact,
               border: border(_nameRequired ? LudoColors.error : null),
               enabledBorder: border(_nameRequired ? LudoColors.error : null),
               focusedBorder: border(
-                _nameRequired ? LudoColors.error : LudoColors.action,
+                _nameRequired ? LudoColors.error : HomeColors.sunTop,
               ),
               prefixIcon: CircleAvatar(
                 radius: 16,
-                backgroundColor: LudoColors.action,
+                backgroundColor: HomeColors.violet,
                 foregroundColor: LudoColors.actionOn,
                 child: trimmed.isEmpty
                     ? const Icon(
@@ -2255,7 +2280,7 @@ class _HomeScreenState extends State<HomeScreen>
                   ? _accountChip(loc)
                   : const Icon(
                       Icons.edit_outlined,
-                      color: LudoColors.inkMuted,
+                      color: HomeColors.violet,
                       size: 20,
                     ),
             ),
@@ -2274,7 +2299,13 @@ class _HomeScreenState extends State<HomeScreen>
               key: const Key('home-name-required'),
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
-                const RefusalNoticeMark(size: 20),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: HomeColors.onSky,
+                    shape: BoxShape.circle,
+                  ),
+                  child: RefusalNoticeMark(size: 20),
+                ),
                 const SizedBox(width: kSpace2),
                 Flexible(
                   child: Semantics(
@@ -2283,7 +2314,7 @@ class _HomeScreenState extends State<HomeScreen>
                       loc.homeNameRequired,
                       textAlign: TextAlign.center,
                       style: textTheme.bodyMedium?.copyWith(
-                        color: LudoColors.error,
+                        color: HomeColors.refusalOnSky,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -2360,7 +2391,7 @@ class _HomeScreenState extends State<HomeScreen>
     required bool withVerify,
   }) {
     final TextStyle? style = textTheme.bodyMedium?.copyWith(
-      color: LudoColors.ink,
+      color: HomeColors.onSky,
       height: 1.3,
     );
     if (!withVerify) {
@@ -2417,14 +2448,19 @@ class _HomeScreenState extends State<HomeScreen>
         message: loc.homeVerifyRecentLabel,
         child: HomeGoldFrame(
           radius: kHomeRadiusPill,
+          tone: HomeTone.glass,
           child: TextButton(
             key: const Key('home-verify-recent'),
             onPressed: _openLastGameVerifyUrl,
-            style: homeGoldButtonStyle(radius: kHomeRadiusPill).copyWith(
-              padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
-                EdgeInsetsDirectional.symmetric(horizontal: kSpace3),
-              ),
-            ),
+            style:
+                homeGoldButtonStyle(
+                  radius: kHomeRadiusPill,
+                  foreground: HomeColors.onSky,
+                ).copyWith(
+                  padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
+                    EdgeInsetsDirectional.symmetric(horizontal: kSpace3),
+                  ),
+                ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
@@ -2503,239 +2539,116 @@ class _HomeScreenState extends State<HomeScreen>
           ),
         );
 
-    return Scaffold(
-      backgroundColor: LudoColors.paper,
-      body: FeltBackdrop(
-        // C-276 rule 1: no AppBar; the body's SafeArea keeps top: true
-        // (the status bar inset is now the body's), while FeltBackdrop still
-        // paints edge to edge.
-        child: SafeArea(
-          top: true,
-          child: LayoutBuilder(
-            builder: (BuildContext context, BoxConstraints box) {
-              final double scale = _homeScale(media, box);
-              final bool tablet = scale > 1.0;
-              // C-398: compact is the height inside the safe area, not the raw screen
-              // height. The 800x600 widget-test surface stays compact (600 < 640).
-              // A 640-tall phone with a status bar and a nav bar is short once those
-              // insets are subtracted. The threshold stays 640.
-              final double safeHeight =
-                  media.size.height - media.padding.top - media.padding.bottom;
-              // Die size flips at 640 (C-398). The stacked hero needs more than that
-              // before the join step still fits at text scale 1.3, so a safe height
-              // under 800 keeps the side-by-side hero and only the die grows.
-              final bool compact = tablet
-                  ? box.maxHeight / scale < 640
-                  : safeHeight < 640;
-              // On a tablet the design is scaled up, so the die is drawn
-              // larger in design units and the gaps open a little: the
-              // composition reads as one tall front door, not a small card.
-              final double dieSize = tablet
-                  ? kHomeTabletDieSize
-                  : math.min(dieMarkSize(compact), homeDieMarkSize(compact));
-              final double afterBrand = compact ? kSpace3 : kSpace6;
-              final double afterDie = compact ? kSpace4 : kSpace7;
-              final double beforeCreate = compact ? kSpace3 : kSpace4;
-              final double betweenButtons = compact ? kSpace2 : kSpace3;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: systemBarsFor(Brightness.dark),
+      child: Theme(
+        data: homeTheme(Theme.of(context)),
+        child: Scaffold(
+          backgroundColor: HomeColors.skyMid,
+          body: HomeBackdrop(
+            // C-276 rule 1: no AppBar; the body's SafeArea keeps top: true
+            // (the status bar inset is now the body's), while HomeBackdrop still
+            // paints edge to edge.
+            child: SafeArea(
+              top: true,
+              child: LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints box) {
+                  final double scale = _homeScale(media, box);
+                  final bool tablet = scale > 1.0;
+                  // C-398: compact is the height inside the safe area, not the raw screen
+                  // height. The 800x600 widget-test surface stays compact (600 < 640).
+                  // A 640-tall phone with a status bar and a nav bar is short once those
+                  // insets are subtracted. The threshold stays 640.
+                  final double safeHeight =
+                      media.size.height -
+                      media.padding.top -
+                      media.padding.bottom;
+                  // Die size flips at 640 (C-398). The stacked hero needs more than that
+                  // before the join step still fits at text scale 1.3, so a safe height
+                  // under 800 keeps the side-by-side hero and only the die grows.
+                  final bool compact = tablet
+                      ? box.maxHeight / scale < 640
+                      : safeHeight < 640;
+                  // On a tablet the design is scaled up, so the die is drawn
+                  // larger in design units and the gaps open a little: the
+                  // composition reads as one tall front door, not a small card.
+                  final double dieSize = tablet
+                      ? kHomeTabletDieSize
+                      : math.min(
+                          dieMarkSize(compact),
+                          homeDieMarkSize(compact),
+                        );
+                  final double afterBrand = compact ? kSpace3 : kSpace6;
+                  final double afterDie = compact ? kSpace4 : kSpace7;
+                  final double beforeCreate = compact ? kSpace3 : kSpace4;
+                  final double betweenButtons = compact ? kSpace2 : kSpace3;
 
-              final Widget content = Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      top: kSpace2,
-                      end: kSpace2,
-                    ),
-                    child: Align(
-                      alignment: AlignmentDirectional.topEnd,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (_account.available && !_account.signedIn) ...[
-                            _googleSignInIcon(loc),
-                            const SizedBox(width: kSpace2),
-                          ],
-                          // C-523 D7: the one sound switch, in the frame the
-                          // settings button had.
-                          HomeGoldFrame(
-                            radius: kHomeRadiusPill,
-                            child: SoundToggleButton(
-                              key: const Key('home-sound-toggle'),
-                              style: homeGoldIconStyle(),
-                            ),
-                          ),
-                          const SizedBox(width: kSpace2),
-                          HomeGoldFrame(
-                            radius: kHomeRadiusPill,
-                            child: TextButton(
-                              key: const Key('locale-toggle-button'),
-                              onPressed: widget.onToggleLocale,
-                              style: homeGoldIconStyle(),
-                              child: Semantics(
-                                label: loc.homeLocaleToggleLabel,
-                                excludeSemantics: true,
-                                child: Tooltip(
-                                  message: loc.homeLocaleToggleTooltip,
-                                  child: SizedBox(
-                                    width: 40,
-                                    height: 40,
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: <Widget>[
-                                          const Icon(
-                                            Icons.translate_rounded,
-                                            size: 18,
-                                          ),
-                                          Text(
-                                            loc.homeLocaleToggleCode,
-                                            style: const TextStyle(
-                                              fontSize: kTypeCode,
-                                              fontWeight: FontWeight.w700,
-                                              height: 1.1,
-                                              letterSpacing: 0.5,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    // Top-aligned, not centred: a notice that appears below the
-                    // die must not move the logo and tagline above it.
-                    child: Align(
-                      alignment: Alignment.topCenter,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: tablet ? kHomeDesignWidth : 400,
+                  final Widget content = Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          top: kSpace2,
+                          end: kSpace2,
                         ),
-                        child: SingleChildScrollView(
-                          padding: EdgeInsets.fromLTRB(
-                            kSpace6,
-                            compact ? kSpace1 : kSpace2,
-                            kSpace6,
-                            compact ? kSpace5 : kSpace7,
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                        child: Align(
+                          alignment: AlignmentDirectional.topEnd,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              // Section 40 rule 5: first in the content, above the
-                              // wordmark, so it is in view without scrolling.
-                              _updateBannerSlot(loc, gated, compact),
-                              FadeTransition(
-                                opacity: brandOpacity,
-                                child: SlideTransition(
-                                  position: brandSlide,
-                                  child: FadeTransition(
-                                    opacity: dieOpacity,
-                                    child: ScaleTransition(
-                                      scale: dieScale,
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          const HomeLogoPanel(),
-                                          const SizedBox(height: kSpace1),
-                                          HomeGoldFrame(
-                                            key: const Key('home-tagline'),
-                                            child: _taglineBody(
-                                              loc,
-                                              textTheme,
-                                              withVerify:
-                                                  googleSignedIn &&
-                                                  _showLastGame,
-                                            ),
-                                          ),
-                                          SizedBox(height: afterBrand),
-                                          Center(child: DieMark(size: dieSize)),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
+                              if (_account.available && !_account.signedIn) ...[
+                                _googleSignInIcon(loc),
+                                const SizedBox(width: kSpace2),
+                              ],
+                              // C-523 D7: the one sound switch, in the frame the
+                              // settings button had.
+                              HomeGoldFrame(
+                                radius: kHomeRadiusPill,
+                                tone: HomeTone.glass,
+                                child: SoundToggleButton(
+                                  key: const Key('home-sound-toggle'),
+                                  style: homeGoldIconStyle(),
                                 ),
                               ),
-                              SizedBox(height: afterDie),
-                              FadeTransition(
-                                opacity: formOpacity,
-                                child: SlideTransition(
-                                  position: formSlide,
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      if (_codeBan != null) ...[
-                                        CodeBanNotice(
-                                          key: const Key('home-code-ban'),
-                                          ban: _codeBan!,
-                                          dismissLabel: loc.homeNoticeDismiss,
-                                          onDismiss: _dismissNotice,
-                                        ),
-                                        SizedBox(
-                                          height: compact ? kSpace3 : kSpace4,
-                                        ),
-                                      ],
-                                      if (_hasNotice && _hasPlainNotice) ...[
-                                        _noticeCard(loc),
-                                        SizedBox(
-                                          height: compact ? kSpace3 : kSpace4,
-                                        ),
-                                      ],
-                                      if (seatRecord != null) ...[
-                                        _rejoinControl(
-                                          gated: gated,
-                                          child: ElevatedButton.icon(
-                                            key: const Key(
-                                              'home-rejoin-button',
-                                            ),
-                                            onPressed: gated
-                                                ? null
-                                                : () => _rejoinRoom(seatRecord),
-                                            icon: const Icon(
-                                              Icons.play_arrow_rounded,
-                                            ),
-                                            label: Text(
-                                              loc.homeRejoinButton(
-                                                seatRecord.code,
+                              const SizedBox(width: kSpace2),
+                              HomeGoldFrame(
+                                radius: kHomeRadiusPill,
+                                tone: HomeTone.glass,
+                                child: TextButton(
+                                  key: const Key('locale-toggle-button'),
+                                  onPressed: widget.onToggleLocale,
+                                  style: homeGoldIconStyle(),
+                                  child: Semantics(
+                                    label: loc.homeLocaleToggleLabel,
+                                    excludeSemantics: true,
+                                    child: Tooltip(
+                                      message: loc.homeLocaleToggleTooltip,
+                                      child: SizedBox(
+                                        width: 40,
+                                        height: 40,
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: <Widget>[
+                                              const Icon(
+                                                Icons.translate_rounded,
+                                                size: 18,
                                               ),
-                                            ),
+                                              Text(
+                                                loc.homeLocaleToggleCode,
+                                                style: const TextStyle(
+                                                  fontSize: kTypeCode,
+                                                  fontWeight: FontWeight.w700,
+                                                  height: 1.1,
+                                                  letterSpacing: 0.5,
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ),
-                                        SizedBox(
-                                          height: compact ? kSpace3 : kSpace5,
-                                        ),
-                                      ],
-                                      _nameField(loc, textTheme, compact),
-                                      SizedBox(height: beforeCreate),
-                                      _homeButton(
-                                        key: const Key('create-room-button'),
-                                        onPressed: gated
-                                            ? null
-                                            : _onCreateTapped,
-                                        label: loc.homeCreateRoomButton,
-                                        icon: const Icon(Icons.add_rounded),
-                                        primary: true,
                                       ),
-                                      SizedBox(height: betweenButtons),
-                                      _homeButton(
-                                        key: const Key('join-game-button'),
-                                        onPressed: gated ? null : _onJoinTapped,
-                                        label: loc.homeJoinGameButton,
-                                        icon: const DirectionalIcon(
-                                          Icons.login_rounded,
-                                        ),
-                                        primary: false,
-                                      ),
-                                    ],
+                                    ),
                                   ),
                                 ),
                               ),
@@ -2743,35 +2656,193 @@ class _HomeScreenState extends State<HomeScreen>
                           ),
                         ),
                       ),
+                      Expanded(
+                        // Top-aligned, not centred: a notice that appears below the
+                        // die must not move the logo and tagline above it.
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: tablet ? kHomeDesignWidth : 400,
+                            ),
+                            child: SingleChildScrollView(
+                              padding: EdgeInsets.fromLTRB(
+                                kSpace6,
+                                compact ? kSpace1 : kSpace2,
+                                kSpace6,
+                                compact ? kSpace5 : kSpace7,
+                              ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  // Section 40 rule 5: first in the content, above the
+                                  // wordmark, so it is in view without scrolling.
+                                  _updateBannerSlot(loc, gated, compact),
+                                  FadeTransition(
+                                    opacity: brandOpacity,
+                                    child: SlideTransition(
+                                      position: brandSlide,
+                                      child: FadeTransition(
+                                        opacity: dieOpacity,
+                                        child: ScaleTransition(
+                                          scale: dieScale,
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              const HomeLogoPanel(),
+                                              const SizedBox(height: kSpace1),
+                                              HomeGoldFrame(
+                                                key: const Key('home-tagline'),
+                                                tone: HomeTone.glass,
+                                                child: _taglineBody(
+                                                  loc,
+                                                  textTheme,
+                                                  withVerify:
+                                                      googleSignedIn &&
+                                                      _showLastGame,
+                                                ),
+                                              ),
+                                              SizedBox(height: afterBrand),
+                                              Center(
+                                                child: HomeMascot(
+                                                  size: dieSize,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  SizedBox(height: afterDie),
+                                  FadeTransition(
+                                    opacity: formOpacity,
+                                    child: SlideTransition(
+                                      position: formSlide,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          if (_codeBan != null) ...[
+                                            CodeBanNotice(
+                                              key: const Key('home-code-ban'),
+                                              ban: _codeBan!,
+                                              dismissLabel:
+                                                  loc.homeNoticeDismiss,
+                                              onDismiss: _dismissNotice,
+                                            ),
+                                            SizedBox(
+                                              height: compact
+                                                  ? kSpace3
+                                                  : kSpace4,
+                                            ),
+                                          ],
+                                          if (_hasNotice &&
+                                              _hasPlainNotice) ...[
+                                            _noticeCard(loc),
+                                            SizedBox(
+                                              height: compact
+                                                  ? kSpace3
+                                                  : kSpace4,
+                                            ),
+                                          ],
+                                          if (seatRecord != null) ...[
+                                            _rejoinControl(
+                                              gated: gated,
+                                              child: ElevatedButton.icon(
+                                                key: const Key(
+                                                  'home-rejoin-button',
+                                                ),
+                                                onPressed: gated
+                                                    ? null
+                                                    : () => _rejoinRoom(
+                                                        seatRecord,
+                                                      ),
+                                                icon: const Icon(
+                                                  Icons.play_arrow_rounded,
+                                                ),
+                                                label: Text(
+                                                  loc.homeRejoinButton(
+                                                    seatRecord.code,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                            SizedBox(
+                                              height: compact
+                                                  ? kSpace3
+                                                  : kSpace5,
+                                            ),
+                                          ],
+                                          _nameField(loc, textTheme, compact),
+                                          SizedBox(height: beforeCreate),
+                                          _homeButton(
+                                            key: const Key(
+                                              'create-room-button',
+                                            ),
+                                            onPressed: gated
+                                                ? null
+                                                : _onCreateTapped,
+                                            label: loc.homeCreateRoomButton,
+                                            icon: const Icon(Icons.add_rounded),
+                                            primary: true,
+                                          ),
+                                          SizedBox(height: betweenButtons),
+                                          _homeButton(
+                                            key: const Key('join-game-button'),
+                                            onPressed: gated
+                                                ? null
+                                                : _onJoinTapped,
+                                            label: loc.homeJoinGameButton,
+                                            icon: const DirectionalIcon(
+                                              Icons.login_rounded,
+                                            ),
+                                            primary: false,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                  if (!tablet) {
+                    return content;
+                  }
+                  // Tablet: the phone composition is laid out at a design size
+                  // and scaled uniformly to fill the area; FittedBox keeps hit
+                  // testing and the keyboard-scroll behaviour of the content.
+                  return SizedBox(
+                    width: box.maxWidth,
+                    height: box.maxHeight,
+                    child: FittedBox(
+                      fit: BoxFit.fill,
+                      child: SizedBox(
+                        width: box.maxWidth / scale,
+                        height: box.maxHeight / scale,
+                        child: content,
+                      ),
                     ),
-                  ),
-                ],
-              );
-              if (!tablet) {
-                return content;
-              }
-              // Tablet: the phone composition is laid out at a design size
-              // and scaled uniformly to fill the area; FittedBox keeps hit
-              // testing and the keyboard-scroll behaviour of the content.
-              return SizedBox(
-                width: box.maxWidth,
-                height: box.maxHeight,
-                child: FittedBox(
-                  fit: BoxFit.fill,
-                  child: SizedBox(
-                    width: box.maxWidth / scale,
-                    height: box.maxHeight / scale,
-                    child: content,
-                  ),
-                ),
-              );
-            },
+                  );
+                },
+              ),
+            ),
           ),
         ),
       ),
     );
   }
 }
+
+/// Corner radius of the two big home buttons.
+const double kHomeButtonRadius = 22;
 
 /// Home tablet fill: the shortest side from which the composition scales,
 /// the design size it is laid out at, and the largest factor it grows by.
@@ -3120,7 +3191,7 @@ class _HomeUpdateBannerState extends State<_HomeUpdateBanner> {
   Widget build(BuildContext context) {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final Widget card = HomeGoldFrame(
-      strong: true,
+      tone: HomeTone.card,
       child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(
           kSpace4,

@@ -108,7 +108,13 @@ flutter:
 
   uses-material-design: true
 
+  assets:
+    - assets/brand/
+
   fonts:
+    - family: Lilita One
+      fonts:
+        - asset: fonts/LilitaOne-Regular.ttf
     - family: Poppins
       fonts:
         - asset: fonts/Poppins-Regular.ttf

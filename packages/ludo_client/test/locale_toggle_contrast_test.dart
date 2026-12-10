@@ -29,8 +29,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ludo_client/l10n/gen/app_localizations.dart';
 import 'package:ludo_client/src/app.dart';
+import 'package:ludo_client/src/home_brand.dart' show HomeColors;
 import 'package:ludo_client/src/home_style.dart';
-import 'package:ludo_client/src/theme.dart';
 
 import 'support/home_flow.dart';
 
@@ -73,12 +73,12 @@ CustomPaint _toggleFrame(WidgetTester tester) {
 }
 
 /// The backdrop colours the home page paints under the toggle: the
-/// [FeltBackdrop] wash stops. The toggle sits at the top, but the check
+/// [HomeBackdrop] sky stops. The toggle sits at the top, but the check
 /// takes the worst of all three so a change of wash cannot hide a failure.
 const List<Color> _backdrops = <Color>[
-  LudoColors.paperWashTop,
-  LudoColors.paper,
-  LudoColors.paperWashBottom,
+  HomeColors.skyTop,
+  HomeColors.skyMid,
+  HomeColors.skyBottom,
 ];
 
 /// The frame's worst fill under the label: the painter's own fill composited

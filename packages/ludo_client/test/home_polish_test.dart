@@ -358,17 +358,20 @@ Future<void> _expectGoldStyle(
           'expected no white pixel in the frame painted for $what; '
           '$whitePixels of $opaque are near white. $r',
     );
-    // Fade: the fill is stronger at the top edge than at the bottom edge.
+    // Shade: the fill changes from the upper third to the lower third, so
+    // the control is never a flat box.
     final int midX = w ~/ 2;
     final int top = size.height.ceil() ~/ 3;
     final int bottom = size.height.ceil() - 1 - size.height.ceil() ~/ 3;
-    int alphaAt(int y) => px.getUint8((y * w + midX) * 4 + 3);
+    List<int> rgbaAt(int y) => <int>[
+      for (int k = 0; k < 4; k++) px.getUint8((y * w + midX) * 4 + k),
+    ];
     expect(
-      alphaAt(top),
-      greaterThan(alphaAt(bottom)),
+      rgbaAt(top),
+      isNot(rgbaAt(bottom)),
       reason:
-          'expected the frame fill of $what to fade out downward, alpha '
-          '${alphaAt(top)} at y=$top vs ${alphaAt(bottom)} at y=$bottom. $r',
+          'expected the frame fill of $what to be shaded downward, got '
+          '${rgbaAt(top)} at y=$top and at y=$bottom. $r',
     );
   }
 }

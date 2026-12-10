@@ -13,7 +13,7 @@
 // keep content off the gesture bar, not leave a bare strip under it.
 //
 // Written against lib/src/home_screen.dart as it stands before order 196:
-// FeltBackdrop's child is a bare SingleChildScrollView with no SafeArea
+// HomeBackdrop's child is a bare SingleChildScrollView with no SafeArea
 // anywhere in the tree. IN-LINK, IN-END and IN-AR are therefore expected to
 // fail here, on the bottom-inset bound, each with a reason naming its own
 // case id. IN-BACKDROP and IN-ZERO are expected to pass here already, and
@@ -41,7 +41,7 @@ import 'package:ludo_client/l10n/gen/app_localizations.dart';
 import 'package:ludo_client/src/app.dart' show appSupportedLocales;
 import 'package:ludo_client/src/deep_link.dart';
 import 'package:ludo_client/src/home_screen.dart';
-import 'package:ludo_client/src/theme.dart' show FeltBackdrop;
+import 'package:ludo_client/src/home_brand.dart' show HomeBackdrop;
 
 import 'support/home_flow.dart';
 
@@ -266,7 +266,7 @@ void main() {
   );
 
   testWidgets(
-    'IN-BACKDROP: FeltBackdrop still fills the whole view with a 48px '
+    'IN-BACKDROP: HomeBackdrop still fills the whole view with a 48px '
     'bottom inset',
     (tester) async {
       _useInsetSurface(tester, bottomInset: _kBottomInset);
@@ -274,13 +274,13 @@ void main() {
       await tester.pumpWidget(_homeScreenApp());
       await tester.pump();
 
-      final Rect rect = tester.getRect(find.byType(FeltBackdrop));
+      final Rect rect = tester.getRect(find.byType(HomeBackdrop));
       final double viewHeight = _viewHeight(tester);
       expect(
         rect.bottom,
         viewHeight,
         reason:
-            'IN-BACKDROP: FeltBackdrop must still fill the whole view '
+            'IN-BACKDROP: HomeBackdrop must still fill the whole view '
             '(bottom == $viewHeight) with a bottom inset in effect -- '
             'keeping content out of the inset must not leave a bare strip '
             'of unfilled view under the gesture bar; got rect $rect against '
