@@ -632,6 +632,34 @@ class RoomController extends ChangeNotifier {
     return token == null ? null : _seedPins[(token, room.chainIndex)];
   }
 
+  /// Marks the seed of this phone's own seat as acknowledged once the server
+  /// has confirmed it there with origin `player`: the seat's `clientSeed` is
+  /// one this phone sent for the room's chain. Called after every reduction
+  /// that takes the room from server data. Set once; never cleared or
+  /// replaced by a later frame.
+  void _noteAcknowledgedSeed() {
+    final RoomSnapshot? room = _room;
+    final int? mySeat = _cachedSeat;
+    final String? token = _cachedSeatToken;
+    if (room == null || mySeat == null || token == null) {
+      return;
+    }
+    final FairSeedPin? pin = _seedPins[(token, room.chainIndex)];
+    if (pin == null || pin.acknowledged != null) {
+      return;
+    }
+    for (final SeatState s in room.seats) {
+      final String? seed = s.clientSeed;
+      if (s.seat == mySeat &&
+          s.seedOrigin == SeedOrigin.player &&
+          seed != null &&
+          pin.seeds.contains(seed)) {
+        pin.acknowledged = seed;
+        return;
+      }
+    }
+  }
+
   /// An `error` frame answering the kept `set_seed` id records only its code
   /// in [seedRefusal]; the room, [phase] and the error fields stay as they
   /// were. Returns true when the frame was that answer.
@@ -1054,6 +1082,7 @@ class RoomController extends ChangeNotifier {
     _errorCode = null;
     _errorMessage = null;
     _syncSeatCache();
+    _noteAcknowledgedSeed();
     notifyListeners();
   }
 
@@ -1154,6 +1183,7 @@ class RoomController extends ChangeNotifier {
         _errorCode = null;
         _errorMessage = null;
         _syncSeatCache();
+        _noteAcknowledgedSeed();
         notifyListeners();
       } catch (error) {
         _failFromRequest(error);
@@ -1224,6 +1254,7 @@ class RoomController extends ChangeNotifier {
       _recordLastFinished(snapshot);
       _writeCachedSeat(connection.seat ?? seat);
       _cachedSeatToken = seatToken;
+      _noteAcknowledgedSeed();
       _phase = RoomPhase.connected;
       _blocked = false;
       _seatTakenOver = false;
@@ -1288,6 +1319,7 @@ class RoomController extends ChangeNotifier {
       _errorCode = null;
       _errorMessage = null;
       _syncSeatCache();
+      _noteAcknowledgedSeed();
       notifyListeners();
     } catch (error) {
       _failFromRequest(error);
@@ -1409,6 +1441,7 @@ class RoomController extends ChangeNotifier {
         return;
       }
       _room = snapshot;
+      _noteAcknowledgedSeed();
       _landedPre = null;
       _recordLastFinished(snapshot);
       _phase = RoomPhase.connected;
@@ -1587,6 +1620,7 @@ class RoomController extends ChangeNotifier {
         return;
       }
       _room = snapshot;
+      _noteAcknowledgedSeed();
       notifyListeners();
     } catch (error) {
       _failFromSetPlayers(error);
@@ -2493,6 +2527,7 @@ class RoomController extends ChangeNotifier {
     _errorCode = null;
     _errorMessage = null;
     _syncSeatCache();
+    _noteAcknowledgedSeed();
     notifyListeners();
   }
 
@@ -2826,6 +2861,7 @@ class RoomController extends ChangeNotifier {
       _askStartAvailableAt = null;
     }
     _room = decoded;
+    _noteAcknowledgedSeed();
     _landedPre = null;
     _recordLastFinished(decoded);
     _hasDesynced = false;
@@ -3026,6 +3062,7 @@ class RoomController extends ChangeNotifier {
       seedOrigin: origin,
     );
     _room = room.copyWith(seats: seats, seq: seqValue);
+    _noteAcknowledgedSeed();
     notifyListeners();
   }
 
@@ -3773,6 +3810,7 @@ class RoomController extends ChangeNotifier {
             }
             _resyncInFlight = false;
             _room = snapshot;
+            _noteAcknowledgedSeed();
             _landedPre = null;
             _recordLastFinished(snapshot);
             _hasDesynced = false;

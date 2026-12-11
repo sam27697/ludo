@@ -13,7 +13,9 @@
 //    gives, docs/FAIRNESS.md section 2.5: the game_id, and the seed of every
 //    seat known to have sent none;
 //  - the commitment is the one this phone saw before it sent its seed, and
-//    this phone's seat rolled with that seed ([FairSeedPin]).
+//    this phone's seat rolled with that seed ([FairSeedPin]); once the server
+//    acknowledged a seed this phone sent, that seat rolled with that seed
+//    only, the derived one included.
 //
 // The hashing and the draw are `packages/fair_dice`, the same code the
 // server rolls with; nothing here reimplements them. Pure: no clock, no I/O,
@@ -177,6 +179,12 @@ FairCheck checkFairness({
     if (serverSeats.contains(seat) && !derived) {
       return wrong('seat_seed');
     }
+    // Once the server acknowledged this phone's seed, nothing else stands at
+    // its seat, the derived seed included.
+    final String? acknowledged = pin?.acknowledged;
+    if (seat == mySeat && acknowledged != null && seed != acknowledged) {
+      return wrong('own_seed');
+    }
     // A seed that never reached the server leaves this seat the derived one.
     if (pin != null &&
         seat == mySeat &&
@@ -234,6 +242,10 @@ class FairSeedPin {
 
   final String chainCommit;
   final Set<String> seeds = <String>{};
+
+  /// The seed of this pin that the server confirmed at this phone's seat with
+  /// origin `player`; null until then. Set once by the room controller.
+  String? acknowledged;
 }
 
 /// C-704: what the end card needs to recheck every roll of the game it
