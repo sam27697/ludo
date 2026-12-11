@@ -195,7 +195,8 @@ Both checkers test this for every record of format 2 (`docs/VERIFY.md` section
 know: that `chain_commit` is still the one it was shown before it sent its seed,
 and that its own seat rolled with the seed it sent. The app holds those in
 memory, so a phone whose app was closed during the game checks the rest without
-them.
+them. Once the server has acknowledged this phone's seed at its seat, the app
+accepts only that seed there, the derived one included.
 
 A game stored before this rule, or started by an app that sent its seed along
 with the request for the room, has a record of format 1. Its rolls verify as they
