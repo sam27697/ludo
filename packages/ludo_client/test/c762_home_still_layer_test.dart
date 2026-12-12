@@ -100,6 +100,9 @@ void main() {
       for (int i = 0; i < 6; i++) {
         await tester.pump(const Duration(seconds: 1));
       }
+      // The binding checks its render debug variables before teardowns run,
+      // so the hook is released here, once the counting is over.
+      debugOnProfilePaint = hookBefore;
 
       final Element backdrop = tester.element(find.byType(HomeBackdrop));
       final RenderObject stack = tester.renderObject(
