@@ -2402,15 +2402,10 @@ class _HomeScreenState extends State<HomeScreen>
           top: kSpace1,
           bottom: kSpace2,
         ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            loc.homeTagline,
-            maxLines: 1,
-            softWrap: false,
-            textAlign: TextAlign.center,
-            style: style,
-          ),
+        child: Text(
+          loc.homeTagline,
+          textAlign: TextAlign.center,
+          style: style?.copyWith(fontSize: 13),
         ),
       );
     }
