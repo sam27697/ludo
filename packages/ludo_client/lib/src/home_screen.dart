@@ -114,6 +114,7 @@ class _HomeScreenState extends State<HomeScreen>
   // under the field until the field is edited; [_nameShake] is the refused
   // tap's shake.
   final FocusNode _nameFocusNode = FocusNode();
+  final GlobalKey _nameLineKey = GlobalKey();
   late final AnimationController _nameShake;
 
   // Refused-tap motion counters (X255): each bump plays one shake or pulse.
@@ -403,6 +404,7 @@ class _HomeScreenState extends State<HomeScreen>
       _nameRequired = true;
     });
     _nameFocusNode.requestFocus();
+    _revealNameLineWhenReduced();
   }
 
   /// The name field's keyboard action. A link waiting for a name joins now;
@@ -439,6 +441,15 @@ class _HomeScreenState extends State<HomeScreen>
     _nameFocusNode.requestFocus();
     if (!MediaQuery.disableAnimationsOf(context)) {
       _nameShake.forward(from: 0);
+    }
+    _revealNameLineWhenReduced();
+  }
+
+  /// With reduced motion the line takes its place on the next frame and no
+  /// size animation ends to say so, so reveal it after that frame.
+  void _revealNameLineWhenReduced() {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _revealNameLine());
     }
   }
 
@@ -2216,6 +2227,24 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  /// The focus scroll keeps the field in view, and the line under it grows
+  /// in after that. Once it has grown, scroll by the least distance that
+  /// shows all of it, so the reason the join is waiting is never off screen.
+  void _revealNameLine() {
+    final BuildContext? line = _nameLineKey.currentContext;
+    if (!mounted || !_nameRequired || line == null || !line.mounted) {
+      return;
+    }
+    unawaited(
+      Scrollable.ensureVisible(
+        line,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        duration: kMotionShort,
+        curve: Curves.easeOut,
+      ),
+    );
+  }
+
   /// The name row: the field (its label the hint, C-701), and under it the
   /// red name-required line with the refusal mark while it stands. A refused
   /// tap shakes the field; under reduced motion the line and the mark carry
@@ -2291,6 +2320,7 @@ class _HomeScreenState extends State<HomeScreen>
     );
     final Widget line = _nameRequired
         ? Padding(
+            key: _nameLineKey,
             padding: const EdgeInsetsDirectional.only(
               top: kSpace2,
               start: kSpace3,
@@ -2346,6 +2376,7 @@ class _HomeScreenState extends State<HomeScreen>
             duration: kMotionShort,
             curve: Curves.easeOut,
             alignment: Alignment.topCenter,
+            onEnd: _revealNameLine,
             child: line,
           ),
       ],
@@ -2406,7 +2437,7 @@ class _HomeScreenState extends State<HomeScreen>
         child: Text(
           loc.homeTagline,
           textAlign: TextAlign.center,
-          style: style?.copyWith(fontSize: 13),
+          style: style?.copyWith(fontSize: kTypeNote, height: 1.2),
         ),
       );
     }
@@ -2574,6 +2605,19 @@ class _HomeScreenState extends State<HomeScreen>
                           dieMarkSize(compact),
                           homeDieMarkSize(compact),
                         );
+                  // The fairness line grows with the text size and the form
+                  // under it must stay reachable, so the mascot gives way
+                  // first: it is drawn only while the safe height, measured
+                  // in the player's own text size, leaves room for it.
+                  final double textScale =
+                      media.textScaler.scale(kTypeLabel) / kTypeLabel;
+                  // A standing notice takes the same room, so on a screen
+                  // shorter than the design height it sends the mascot away
+                  // too, and the buttons under the notice stay in reach.
+                  final bool showMascot =
+                      tablet ||
+                      (safeHeight / textScale >= kHomeMascotMinHeight &&
+                          (!_hasNotice || safeHeight >= kHomeDesignHeight));
                   final double afterBrand = compact ? kSpace3 : kSpace6;
                   final double afterDie = compact ? kSpace4 : kSpace7;
                   final double beforeCreate = compact ? kSpace3 : kSpace4;
@@ -2700,11 +2744,29 @@ class _HomeScreenState extends State<HomeScreen>
                                                       _showLastGame,
                                                 ),
                                               ),
-                                              SizedBox(height: afterBrand),
-                                              Center(
-                                                child: HomeMascot(
-                                                  size: dieSize,
-                                                ),
+                                              AnimatedSize(
+                                                duration: kMotionShort,
+                                                curve: Curves.easeOut,
+                                                alignment: Alignment.topCenter,
+                                                child: showMascot
+                                                    ? Column(
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .stretch,
+                                                        children: [
+                                                          SizedBox(
+                                                            height: afterBrand,
+                                                          ),
+                                                          Center(
+                                                            child: HomeMascot(
+                                                              size: dieSize,
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      )
+                                                    : const SizedBox(
+                                                        width: double.infinity,
+                                                      ),
                                               ),
                                             ],
                                           ),
@@ -2847,6 +2909,10 @@ const double kHomeDesignWidth = 460;
 const double kHomeDesignHeight = 780;
 const double kHomeMaxScale = 2.2;
 const double kHomeTabletDieSize = 124;
+
+/// The mascot is drawn while the safe height divided by the text scale is at
+/// least this; below it the mascot gives its room to the text and the form.
+const double kHomeMascotMinHeight = 400;
 
 /// The longest name the server takes: a trimmed 1 to 24 UTF-16 code units
 /// (`_validName` in the server's registry).

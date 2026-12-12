@@ -117,6 +117,9 @@ const double kTypeTitle = 18;
 const double kTypeLabel = 16;
 const double kTypeCode = 13;
 
+/// The smallest size the app draws running text at (the fairness line on home).
+const double kTypeNote = 12;
+
 /// Motion duration tokens: short UI at most 300ms, long transitions at most 500ms.
 const Duration kMotionShort = Duration(milliseconds: 200);
 const Duration kMotionLong = Duration(milliseconds: 400);
