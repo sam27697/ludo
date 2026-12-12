@@ -26,6 +26,7 @@ import 'package:flutter/services.dart';
 SystemUiOverlayStyle systemBarsFor(Brightness surface) {
   final bool light = surface == Brightness.light;
   return SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
     statusBarIconBrightness: light ? Brightness.dark : Brightness.light,
     // iOS reads statusBarBrightness as the bar's background, the opposite
     // sense of the Android field above.
