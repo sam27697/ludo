@@ -156,6 +156,9 @@ class HomeBackdrop extends StatelessWidget {
             ),
           ),
         ),
+        const RepaintBoundary(
+          child: CustomPaint(painter: _StillPainter(), size: Size.infinite),
+        ),
         RepaintBoundary(
           child: HomeIdleLoop(
             period: const Duration(seconds: 24),
@@ -169,22 +172,9 @@ class HomeBackdrop extends StatelessWidget {
   }
 }
 
-class _SkyPainter extends CustomPainter {
-  _SkyPainter(this.t) : super(repaint: t);
-
-  final Animation<double> t;
-
-  // x and y as fractions of the screen, size in dp, die (0) or pawn (1).
-  static const List<(double, double, double, int)> _bits =
-      <(double, double, double, int)>[
-        (0.07, 0.05, 30, 0),
-        (0.08, 0.22, 46, 1),
-        (0.93, 0.21, 40, 0),
-        (0.90, 0.34, 30, 1),
-        (0.12, 0.33, 22, 0),
-        (0.07, 0.64, 34, 0),
-        (0.92, 0.66, 44, 1),
-      ];
+/// The glow and the board: drawn once, in a layer of their own.
+class _StillPainter extends CustomPainter {
+  const _StillPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -202,59 +192,6 @@ class _SkyPainter extends CustomPainter {
         ).createShader(all),
     );
     _board(canvas, size);
-    for (int i = 0; i < _bits.length; i++) {
-      final (double fx, double fy, double s, int kind) = _bits[i];
-      final double a = 2 * math.pi * (t.value + i / _bits.length);
-      canvas
-        ..save()
-        ..translate(
-          fx * size.width + 6 * math.sin(a),
-          fy * size.height + 12 * math.cos(a),
-        )
-        ..rotate(0.35 * math.sin(a + i) + (i.isEven ? 0.3 : -0.25));
-      final Paint p = Paint()..color = HomeColors.lilac.withValues(alpha: 0.20);
-      if (kind == 0) {
-        _die(canvas, s, p);
-      } else {
-        _pawn(canvas, s, p);
-      }
-      canvas.restore();
-    }
-  }
-
-  void _die(Canvas canvas, double s, Paint p) {
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset.zero, width: s, height: s),
-        Radius.circular(s * 0.28),
-      ),
-      p,
-    );
-    final Paint pip = Paint()
-      ..color = HomeColors.skyMid.withValues(alpha: 0.55);
-    for (final Offset o in const <Offset>[
-      Offset(-0.2, -0.2),
-      Offset(0.2, 0.2),
-      Offset.zero,
-    ]) {
-      canvas.drawCircle(o * s, s * 0.09, pip);
-    }
-  }
-
-  void _pawn(Canvas canvas, double s, Paint p) {
-    final Path skirt = Path()
-      ..moveTo(-s * 0.13, -s * 0.16)
-      ..quadraticBezierTo(-s * 0.15, s * 0.18, -s * 0.36, s * 0.34)
-      ..quadraticBezierTo(-s * 0.42, s * 0.5, -s * 0.26, s * 0.5)
-      ..lineTo(s * 0.26, s * 0.5)
-      ..quadraticBezierTo(s * 0.42, s * 0.5, s * 0.36, s * 0.34)
-      ..quadraticBezierTo(s * 0.15, s * 0.18, s * 0.13, -s * 0.16)
-      ..close();
-    final Path head = Path()
-      ..addOval(
-        Rect.fromCircle(center: Offset(0, -s * 0.30), radius: s * 0.21),
-      );
-    canvas.drawPath(Path.combine(PathOperation.union, skirt, head), p);
   }
 
   /// A Ludo board lying at the foot of the screen and running off it, seen
@@ -349,6 +286,85 @@ class _SkyPainter extends CustomPainter {
         ..restore();
     }
     canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_StillPainter oldDelegate) => false;
+}
+
+/// The drifting dice and pawns.
+class _SkyPainter extends CustomPainter {
+  _SkyPainter(this.t) : super(repaint: t);
+
+  final Animation<double> t;
+
+  // x and y as fractions of the screen, size in dp, die (0) or pawn (1).
+  static const List<(double, double, double, int)> _bits =
+      <(double, double, double, int)>[
+        (0.07, 0.05, 30, 0),
+        (0.08, 0.22, 46, 1),
+        (0.93, 0.21, 40, 0),
+        (0.90, 0.34, 30, 1),
+        (0.12, 0.33, 22, 0),
+        (0.07, 0.64, 34, 0),
+        (0.92, 0.66, 44, 1),
+      ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (int i = 0; i < _bits.length; i++) {
+      final (double fx, double fy, double s, int kind) = _bits[i];
+      final double a = 2 * math.pi * (t.value + i / _bits.length);
+      canvas
+        ..save()
+        ..translate(
+          fx * size.width + 6 * math.sin(a),
+          fy * size.height + 12 * math.cos(a),
+        )
+        ..rotate(0.35 * math.sin(a + i) + (i.isEven ? 0.3 : -0.25));
+      final Paint p = Paint()..color = HomeColors.lilac.withValues(alpha: 0.20);
+      if (kind == 0) {
+        _die(canvas, s, p);
+      } else {
+        _pawn(canvas, s, p);
+      }
+      canvas.restore();
+    }
+  }
+
+  void _die(Canvas canvas, double s, Paint p) {
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset.zero, width: s, height: s),
+        Radius.circular(s * 0.28),
+      ),
+      p,
+    );
+    final Paint pip = Paint()
+      ..color = HomeColors.skyMid.withValues(alpha: 0.55);
+    for (final Offset o in const <Offset>[
+      Offset(-0.2, -0.2),
+      Offset(0.2, 0.2),
+      Offset.zero,
+    ]) {
+      canvas.drawCircle(o * s, s * 0.09, pip);
+    }
+  }
+
+  void _pawn(Canvas canvas, double s, Paint p) {
+    final Path skirt = Path()
+      ..moveTo(-s * 0.13, -s * 0.16)
+      ..quadraticBezierTo(-s * 0.15, s * 0.18, -s * 0.36, s * 0.34)
+      ..quadraticBezierTo(-s * 0.42, s * 0.5, -s * 0.26, s * 0.5)
+      ..lineTo(s * 0.26, s * 0.5)
+      ..quadraticBezierTo(s * 0.42, s * 0.5, s * 0.36, s * 0.34)
+      ..quadraticBezierTo(s * 0.15, s * 0.18, s * 0.13, -s * 0.16)
+      ..close();
+    final Path head = Path()
+      ..addOval(
+        Rect.fromCircle(center: Offset(0, -s * 0.30), radius: s * 0.21),
+      );
+    canvas.drawPath(Path.combine(PathOperation.union, skirt, head), p);
   }
 
   @override

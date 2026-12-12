@@ -5,6 +5,7 @@
 // closes it seated, `find_cancelled` closes it cancelled, a failure the line
 // cannot recover from closes it failed and home says why.
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -15,6 +16,7 @@ import 'directional_icon.dart';
 import 'feedback.dart';
 import 'home_style.dart';
 import 'net/room_controller.dart';
+import 'net/snapshot.dart';
 import 'theme.dart';
 
 /// How the waiting window closed.
@@ -32,6 +34,10 @@ enum QueueOutcome {
 /// One full turn of the waiting die. Slow on purpose: it says "still
 /// looking", not "rolling now".
 const Duration kQueueDieTurn = Duration(seconds: 6);
+
+/// How long the window stays up after a computer game's room answers in LOBBY,
+/// waiting for `game_started`. When it runs out the lobby route takes over.
+const Duration kComputerStartHold = Duration(seconds: 4);
 
 /// Opens the waiting window over [controller], which has already been asked
 /// to [RoomController.findGame]. [playerName] is the name a computer game is
@@ -71,6 +77,7 @@ class _QueueSheetState extends State<QueueSheet>
   bool _computerSent = false;
   bool _closed = false;
   bool _motionArmed = false;
+  Timer? _holdTimer;
 
   @override
   void initState() {
@@ -96,6 +103,7 @@ class _QueueSheetState extends State<QueueSheet>
   @override
   void dispose() {
     widget.controller.removeListener(_onControllerChanged);
+    _holdTimer?.cancel();
     _turn.dispose();
     super.dispose();
   }
@@ -106,7 +114,23 @@ class _QueueSheetState extends State<QueueSheet>
     }
     final RoomController controller = widget.controller;
     if (controller.room != null) {
-      _close(QueueOutcome.seated);
+      // A computer game starts by itself once the seed is in: the window
+      // stays up while the room is in LOBBY so the lobby is never shown for
+      // it. A dropped socket or the hold running out hands over to the lobby.
+      final bool holding =
+          _computerSent &&
+          controller.room!.state == RoomState.lobby &&
+          controller.room!.seats.length >= controller.room!.players &&
+          controller.phase == RoomPhase.connected;
+      if (!holding) {
+        _close(QueueOutcome.seated);
+        return;
+      }
+      _holdTimer ??= Timer(kComputerStartHold, () {
+        if (mounted && !_closed) {
+          _close(QueueOutcome.seated);
+        }
+      });
       return;
     }
     if (controller.phase == RoomPhase.failed ||
@@ -125,6 +149,7 @@ class _QueueSheetState extends State<QueueSheet>
 
   void _close(QueueOutcome outcome) {
     _closed = true;
+    _holdTimer?.cancel();
     _turn.stop();
     Navigator.of(context).pop(outcome);
   }

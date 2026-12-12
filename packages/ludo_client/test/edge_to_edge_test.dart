@@ -9,9 +9,10 @@
 //     deprecated window colour API, nor AndroidX's enableEdgeToEdge, which
 //     calls them on older versions (Play reports the app for it). The themes
 //     set the bar colours.
-//  2. The bar style the app puts over its routes sets icon brightness only,
-//     never a bar colour (a colour goes through the deprecated
-//     Window.setStatusBarColor / setNavigationBarColor).
+//  2. The bar style the app puts over its routes sets icon brightness, a fully
+//     transparent status bar colour, and no navigation bar colour (a
+//     navigation bar colour goes through the deprecated
+//     Window.setNavigationBarColor).
 //  3. LudoApp puts that style over every route, dark icons on the light
 //     surface.
 //
@@ -148,9 +149,13 @@ void main() {
 
   group('systemBarsFor', () {
     for (final Brightness surface in Brightness.values) {
-      test('a ${surface.name} surface sets icon brightness only', () {
+      test('a ${surface.name} surface sets icon brightness and a clear '
+          'status bar, never a navigation bar colour', () {
         final SystemUiOverlayStyle style = systemBarsFor(surface);
-        expect(style.statusBarColor, isNull);
+        // Order 762 (X260): the status bar is fully transparent so the
+        // surface shows through it; every other bar colour stays unset.
+        expect(style.statusBarColor, Colors.transparent);
+        expect(style.statusBarColor?.toARGB32(), 0x00000000);
         expect(style.systemNavigationBarColor, isNull);
         expect(style.systemNavigationBarDividerColor, isNull);
         final Brightness icons = surface == Brightness.light

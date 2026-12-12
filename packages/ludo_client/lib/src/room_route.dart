@@ -27,6 +27,7 @@ class RoomRoute extends StatefulWidget {
     this.resume,
     this.fromLink = false,
     this.open = false,
+    this.newGame = false,
   });
 
   final RoomController controller;
@@ -50,6 +51,12 @@ class RoomRoute extends StatefulWidget {
 
   /// Forwarded to [LobbyScreen] unchanged; see its own field for the meaning.
   final bool open;
+
+  /// The route opens onto a game that has just started (the queue sheet held
+  /// the waiting window until game_started). When the room is PLAYING at
+  /// mount, the GameScreen plays its new-game entrance. Default false asks
+  /// for nothing on a mount onto a game in progress.
+  final bool newGame;
 
   @override
   State<RoomRoute> createState() => _RoomRouteState();
@@ -91,6 +98,9 @@ class _RoomRouteState extends State<RoomRoute> {
     super.initState();
     _sawLobby = widget.controller.room?.state == RoomState.lobby;
     _showGame = _roomIsInGame(widget.controller.room);
+    if (widget.newGame && widget.controller.room?.state == RoomState.playing) {
+      _gameFromLobby = true;
+    }
     widget.controller.addListener(_onControllerChanged);
   }
 

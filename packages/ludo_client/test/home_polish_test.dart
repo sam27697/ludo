@@ -8,8 +8,10 @@
 //   3. One button style on all five home buttons: a gradient fill and no
 //      white fill or border, read from the widget tree; the join field still
 //      shows a different border when focused (read from painted pixels).
-//   4. home-tagline: one line, FittedBox scaleDown, sentence unchanged, no
-//      white card behind it.
+//   4. home-tagline (X261, supersedes the one-line rule): at least 12 dp at
+//      scale 1.0, wraps with no maxLines cap and no FittedBox, grows with text
+//      scale, never overflows width or viewport, sentence unchanged, no white
+//      card behind it.
 //   5. No name chip and no recent-code chips, while session memory keeps the
 //      data.
 //   6. At 393x780, scale 1.0, en and ar, name field, create and join are in
@@ -771,7 +773,7 @@ void main() {
   });
 
   // ---------------------------------------------------------------- item 4
-  group('item 4: one-line tagline', () {
+  group('item 4: tagline wraps, at least 12 dp, grows with scale', () {
     const List<Size> sizes = <Size>[Size(320, 640), Size(393, 780)];
     for (final Locale locale in _locales) {
       final String sentence = locale == _en ? _taglineEn : _taglineAr;
@@ -800,47 +802,58 @@ void main() {
               reason: 'expected the full sentence unchanged. $r',
             );
 
-            final Finder fitted = find.descendant(
-              of: tag,
-              matching: find.byType(FittedBox),
+            expect(
+              find.descendant(of: tag, matching: find.byType(FittedBox)),
+              findsNothing,
+              reason:
+                  'expected no FittedBox inside home-tagline (the line wraps '
+                  'instead of shrinking). $r',
             );
             expect(
-              fitted,
-              findsWidgets,
-              reason: 'expected a FittedBox inside home-tagline. $r',
+              t.maxLines,
+              isNull,
+              reason:
+                  'expected no maxLines cap on the tagline, got '
+                  '${t.maxLines}. $r',
             );
             expect(
-              tester
-                  .widgetList<FittedBox>(fitted)
-                  .any((FittedBox f) => f.fit == BoxFit.scaleDown),
-              isTrue,
-              reason: 'expected FittedBox with BoxFit.scaleDown. $r',
+              t.overflow,
+              isNull,
+              reason:
+                  'expected no overflow mode on the tagline, got '
+                  '${t.overflow}. $r',
             );
 
             final RenderParagraph paragraph = tester.renderObject(
               find.descendant(of: tag, matching: find.byType(RichText)),
             );
-            final TextPainter oneLine = TextPainter(
-              text: paragraph.text,
-              textDirection: paragraph.textDirection,
-              textScaler: paragraph.textScaler,
-              locale: paragraph.locale,
-              strutStyle: paragraph.strutStyle,
-              textWidthBasis: paragraph.textWidthBasis,
-              textHeightBehavior: paragraph.textHeightBehavior,
-            )..layout();
-            final double oneLineHeight = oneLine.height;
-            final int lines = oneLine.computeLineMetrics().length;
-            oneLine.dispose();
-            expect(lines, 1, reason: 'sentence must be one line. $r');
             expect(
-              paragraph.size.height,
-              closeTo(oneLineHeight, 1.5),
-              reason:
-                  'expected the laid-out paragraph to be one line high '
-                  '($oneLineHeight), got ${paragraph.size.height}: the text '
-                  'wrapped. $r',
+              paragraph.maxLines,
+              isNull,
+              reason: 'expected the laid-out paragraph uncapped. $r',
             );
+            final double? declared = paragraph.text.style?.fontSize;
+            expect(
+              declared,
+              isNotNull,
+              reason: 'expected a font size on the tagline style. $r',
+            );
+            expect(
+              declared!,
+              greaterThanOrEqualTo(12.0),
+              reason:
+                  'expected the tagline at least 12 dp at text scale 1.0, '
+                  'style font size is $declared. $r',
+            );
+            final double rendered = paragraph.textScaler.scale(declared);
+            expect(
+              rendered,
+              closeTo(declared * scale, 0.01),
+              reason:
+                  'expected the rendered size to follow text scale $scale '
+                  '(declared $declared), got $rendered. $r',
+            );
+
             final Rect shown = tester.getRect(
               find.descendant(of: tag, matching: find.byType(RichText)),
             );
@@ -851,11 +864,86 @@ void main() {
                   'expected the tagline inside the ${size.width} dp '
                   'screen, painted at $shown. $r',
             );
+            final Rect box = tester.getRect(tag);
             expect(
-              shown.width,
-              lessThanOrEqualTo(paragraph.size.width + 0.5),
-              reason: 'scaleDown must never enlarge the text. $r',
+              shown.left >= box.left - 0.5 && shown.right <= box.right + 0.5,
+              isTrue,
+              reason:
+                  'expected the text inside its home-tagline box $box, '
+                  'painted at $shown. $r',
             );
+
+            final TextPainter natural = TextPainter(
+              text: paragraph.text,
+              textDirection: paragraph.textDirection,
+              textScaler: paragraph.textScaler,
+              locale: paragraph.locale,
+              strutStyle: paragraph.strutStyle,
+              textWidthBasis: paragraph.textWidthBasis,
+              textHeightBehavior: paragraph.textHeightBehavior,
+            )..layout();
+            final double naturalWidth = natural.width;
+            final double lineHeight = natural.preferredLineHeight;
+            natural.layout(maxWidth: paragraph.size.width);
+            final int lines = natural.computeLineMetrics().length;
+            natural.dispose();
+            if (naturalWidth > paragraph.size.width + 0.5) {
+              expect(
+                lines,
+                greaterThan(1),
+                reason:
+                    'expected the sentence (one-line width $naturalWidth) to '
+                    'wrap inside ${paragraph.size.width} dp, got $lines '
+                    'line(s). $r',
+              );
+            }
+            expect(
+              paragraph.size.height,
+              greaterThanOrEqualTo(lines * lineHeight * 0.9),
+              reason:
+                  'expected every one of $lines lines to be given room '
+                  '(line height $lineHeight), paragraph is '
+                  '${paragraph.size}. $r',
+            );
+            expect(
+              tester.takeException(),
+              isNull,
+              reason: 'expected no layout overflow exception. $r',
+            );
+
+            if (scale > 1.0) {
+              await _mount(tester, size: size, locale: locale, textScale: 1.0);
+              final RenderParagraph base = tester.renderObject(
+                find.descendant(
+                  of: find.byKey(_taglineKey),
+                  matching: find.byType(RichText),
+                ),
+              );
+              final double baseSize = base.textScaler.scale(
+                base.text.style!.fontSize!,
+              );
+              expect(
+                rendered,
+                greaterThan(baseSize),
+                reason:
+                    'expected the tagline to grow with text scale: '
+                    '$baseSize at 1.0, $rendered at $scale. $r',
+              );
+              expect(
+                base.size.height,
+                lessThan(paragraph.size.height + 0.01),
+                reason:
+                    'expected the tagline block no shorter at scale $scale '
+                    '(${paragraph.size.height}) than at 1.0 '
+                    '(${base.size.height}). $r',
+              );
+              await _mount(
+                tester,
+                size: size,
+                locale: locale,
+                textScale: scale,
+              );
+            }
 
             for (final Element e in <Element>[
               ...tag.evaluate(),
