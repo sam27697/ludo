@@ -3,5 +3,6 @@
     <!-- Behind the navigation bar. Android 8.0 and older always draw light
          buttons, so the app shows through a dark veil there. -->
     <!-- values-v27 has the colour for every later version. -->
+    <color name="home_sky_top">#6A2BE8</color>
     <color name="navigation_bar">#801B1B1B</color>
 </resources>
