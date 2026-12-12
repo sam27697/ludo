@@ -1804,6 +1804,7 @@ class _HomeScreenState extends State<HomeScreen>
           action: controller.isHost ? LobbyAction.create : LobbyAction.join,
           code: room.code,
           playerName: name,
+          newGame: room.state == RoomState.playing,
         ),
       ),
     );
