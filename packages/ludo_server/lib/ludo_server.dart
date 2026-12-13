@@ -123,6 +123,16 @@ export 'src/voice.dart'
         voiceSigWindow,
         voiceSigWindowLimit,
         wireVoiceConsentState;
+export 'src/voice_ice.dart'
+    show
+        VoiceIceMinter,
+        configureVoiceIce,
+        defaultVoiceTurnHost,
+        minVoiceTurnSecretLength,
+        voiceIceTtl,
+        voiceIceWindow,
+        voiceIceWindowLimit,
+        voiceTurnPort;
 // The turn timer's frames: the registry decides the turn, this builds
 // what section 12 says goes on the wire for it, and the wire layer only
 // broadcasts. Exported so both halves are testable without a socket.

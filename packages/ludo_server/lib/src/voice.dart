@@ -7,6 +7,7 @@
 
 import 'client_build.dart' show kVoiceMinBuild;
 import 'room.dart';
+import 'voice_ice.dart' show voiceIceWindow, voiceIceWindowLimit;
 
 /// Section 46.4 rule 4: how long a seat's socket may stay disconnected before
 /// the one-second sweep clears its `mic_on` flag.
@@ -76,6 +77,8 @@ class VoiceRoomState {
   final Map<String, List<DateTime>> _sigAdmits = <String, List<DateTime>>{};
   final Map<String, Set<String>> _reports = <String, Set<String>>{};
   final Map<String, int> _clientBuilds = <String, int>{};
+  final Map<String, List<DateTime>> _iceAdmits = <String, List<DateTime>>{};
+  final Map<String, String> _iceIds = <String, String>{};
 
   bool _pendingStatePush = false;
 
@@ -241,6 +244,36 @@ class VoiceRoomState {
     hits.removeWhere((DateTime t) => now.difference(t) >= voiceSigWindow);
     hits.add(now);
   }
+
+  /// Section 46.6 item 5: true when [seatToken] already has
+  /// [voiceIceWindowLimit] admitted `voice_ice` requests inside the
+  /// [voiceIceWindow] ending at [now]. A refused request is not counted.
+  bool isIceRateLimited(String seatToken, DateTime now) {
+    final List<DateTime>? hits = _iceAdmits[seatToken];
+    if (hits == null) {
+      return false;
+    }
+    hits.removeWhere((DateTime t) => now.difference(t) >= voiceIceWindow);
+    if (hits.isEmpty) {
+      _iceAdmits.remove(seatToken);
+      return false;
+    }
+    return hits.length >= voiceIceWindowLimit;
+  }
+
+  /// Records one admitted `voice_ice` at [now] for [seatToken].
+  void recordIceAdmit(String seatToken, DateTime now) {
+    final List<DateTime> hits =
+        _iceAdmits.putIfAbsent(seatToken, () => <DateTime>[]);
+    hits.removeWhere((DateTime t) => now.difference(t) >= voiceIceWindow);
+    hits.add(now);
+  }
+
+  /// Section 46.6 item 2: the opaque relay id of [seatToken] in this room,
+  /// made by [fresh] the first time and kept until the room is reaped. A new
+  /// seat token gets a new id.
+  String iceIdFor(String seatToken, String Function() fresh) =>
+      _iceIds.putIfAbsent(seatToken, fresh);
 
   /// True when `(speakerToken, listenerToken)` is accepted, unmuted, and both
   /// seats are voice-capable.

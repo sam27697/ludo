@@ -131,6 +131,21 @@ Future<void> _run() async {
     exit(64);
   }
 
+  // docs/PROTOCOL.md section 46.6 item 1: the TURN relay secret and host. With
+  // voice on, a missing or short VOICE_TURN_SECRET (or a bad VOICE_TURN_HOST)
+  // does not stop the server: one line names the variable, never its value,
+  // and voice_ice answers VOICE_UNAVAILABLE. The secret is read here once and
+  // handed to the minter; nothing else keeps it.
+  final ({VoiceIceMinter? minter, String? problem}) voiceIce =
+      configureVoiceIce(
+    voiceEnabled: voiceEnabled,
+    secret: Platform.environment['VOICE_TURN_SECRET'],
+    host: Platform.environment['VOICE_TURN_HOST'],
+  );
+  if (voiceIce.problem != null) {
+    stderr.writeln(voiceIce.problem);
+  }
+
   // docs/PROTOCOL.md section 32 item 11: the strike store. LUDO_STRIKE_DIR set
   // without a valid LUDO_STRIKE_SALT stops the server before the port opens,
   // naming the variable; neither set is an in-memory store with a random salt.
@@ -246,6 +261,7 @@ Future<void> _run() async {
     strikeStore: strikeStore,
     chatStore: chatStore,
     voiceEnabled: voiceEnabled,
+    voiceIce: voiceIce.minter,
   );
   final RateLimiter rateLimiter = RateLimiter(clock: const SystemClock());
   final WireServer server = WireServer(

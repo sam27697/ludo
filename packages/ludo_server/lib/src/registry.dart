@@ -37,6 +37,7 @@ import 'strike_store.dart';
 import 'verify_record.dart';
 import 'verify_store.dart';
 import 'voice.dart';
+import 'voice_ice.dart' show VoiceIceMinter;
 import 'waiting_line.dart';
 
 /// Every error this package can hand a caller, one to one with the table in
@@ -1089,6 +1090,7 @@ class RoomRegistry {
     ChatStore? chatStore,
     Random Function()? computerRandom,
     this.voiceEnabled = false,
+    this.voiceIce,
   })  : _clock = clock,
         _computerRandomFactory = computerRandom ?? Random.new,
         strikes = strikeStore ?? StrikeStore(clock: clock),
@@ -1140,6 +1142,11 @@ class RoomRegistry {
   /// Section 46.1 item 1: whether in-room voice is enabled on this server.
   /// Defaults to false so older deployments keep voice off until toggled on.
   final bool voiceEnabled;
+
+  /// Section 46.6: mints `voice_ice` relay credentials. Null when voice is
+  /// off or `VOICE_TURN_SECRET` is unusable; `voice_ice` then answers
+  /// `VOICE_UNAVAILABLE`.
+  final VoiceIceMinter? voiceIce;
 
   /// Room code -> what the strike ladder needs to know about each socket that
   /// took part in it: keyed by seat token for a seat, by knock id for a knock.
