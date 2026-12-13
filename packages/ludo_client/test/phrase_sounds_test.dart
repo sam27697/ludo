@@ -481,6 +481,12 @@ void main() {
         if (cue == FeedbackCue.tap || cue == FeedbackCue.invalidTap) {
           continue;
         }
+        // X250: the voice cues reuse game clips by design (DESIGN-X250
+        // section 8), and voiceDeclined is haptic only. They ship behind
+        // the voice flag; giving them clips of their own is open work.
+        if (cue.name.startsWith('voice')) {
+          continue;
+        }
         final String? resource = cueToResource[cue.id];
         expect(
           resource,

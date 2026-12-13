@@ -592,19 +592,24 @@ void main() {
             '${FeedbackCue.values.length}: ${FeedbackCue.values}',
       );
       expect(
-        FeedbackCue.values.skip(11).take(4).toList(),
+        FeedbackCue.values.skip(11).take(12).toList(),
         equals(<FeedbackCue>[
           FeedbackCue.values.byName('dieLand'),
           FeedbackCue.values.byName('gloat'),
           FeedbackCue.values.byName('captureSeen'),
           FeedbackCue.values.byName('friendJoined'),
+          FeedbackCue.values.byName('voiceAsk'),
+          FeedbackCue.values.byName('voiceAccepted'),
+          FeedbackCue.values.byName('voiceDeclined'),
+          FeedbackCue.values.byName('voiceOn'),
+          FeedbackCue.values.byName('voiceOff'),
           FeedbackCue.values.byName('enter'),
           FeedbackCue.values.byName('six'),
           FeedbackCue.values.byName('timerLow'),
         ]),
         reason:
-            'C-468 D6, C-588 D1, C-599 D1, X-A11Y-1: dieLand, gloat, '
-            'captureSeen, friendJoined, enter, six and timerLow come in that '
+            'C-468 D6, C-588 D1, C-599 D1, X250, X-A11Y-1: dieLand, gloat, '
+            'captureSeen, friendJoined, the voice cues, enter, six and timerLow come in that '
             'order after tap; got ${FeedbackCue.values}',
       );
     });
