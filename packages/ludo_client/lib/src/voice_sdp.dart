@@ -124,5 +124,6 @@ String _opusFmtp(String line, String opus, int maxBitrate) {
   kept
     ..add('usedtx=1')
     ..add('maxaveragebitrate=$maxBitrate');
-  return '$prefix${kept.join(';')}';
+  final String fmtpLine = '$prefix${kept.join(';')}';
+  return fmtpLine;
 }
