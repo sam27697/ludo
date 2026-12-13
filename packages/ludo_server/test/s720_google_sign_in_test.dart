@@ -10,6 +10,10 @@ import 'package:ludo_server/ludo_server.dart';
 import 'package:pointycastle/export.dart';
 import 'package:test/test.dart';
 
+/// Section 44.1: the 200 answer of `/auth/google` also carries a new
+/// account key, 43 characters of base64url.
+final Matcher _accountKeyShape = matches(RegExp(r'^[A-Za-z0-9_-]{43}$'));
+
 const String _clientId = 'client-123.apps.example';
 const String _salt = 'a-test-salt-of-at-least-32-characters-long';
 
@@ -270,7 +274,10 @@ void main() {
         () async {
       final (int status, String body, _) = await signIn(_token(clock));
       expect(status, 200);
-      expect(jsonDecode(body), <String, Object?>{'name': 'Ada Lovelace'});
+      expect(jsonDecode(body), <String, Object?>{
+        'name': 'Ada Lovelace',
+        'account_key': _accountKeyShape
+      });
       final List<FileSystemEntity> files = _accountFilesOf(dir);
       expect(files, hasLength(1));
       expect(_tmpLeftIn(dir), isEmpty);
@@ -365,10 +372,12 @@ void main() {
 
     test('name is optional and capped at 40', () async {
       final (_, String none, _) = await signIn(_token(clock, drop: ['name']));
-      expect(jsonDecode(none), <String, Object?>{'name': ''});
+      expect(jsonDecode(none),
+          <String, Object?>{'name': '', 'account_key': _accountKeyShape});
       final (_, String long, _) =
           await signIn(_token(clock, payload: {'name': 'x' * 60}));
-      expect(jsonDecode(long), <String, Object?>{'name': 'x' * 40});
+      expect(jsonDecode(long),
+          <String, Object?>{'name': 'x' * 40, 'account_key': _accountKeyShape});
     });
 
     test('key set: one refetch per 60 s for an unknown kid, max-age honoured',

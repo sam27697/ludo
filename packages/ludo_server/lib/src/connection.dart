@@ -51,6 +51,7 @@ import 'dart:math';
 import 'package:ludo_engine/ludo_engine.dart' as engine;
 import 'package:web_socket_channel/web_socket_channel.dart';
 
+import 'account_games.dart';
 import 'clock.dart';
 import 'chat_filter.dart';
 import 'chat_store.dart' show ChatMute;
@@ -377,6 +378,12 @@ void publishKnockEvents(
       case KnockSeated():
         final Object? owner = event.knock.owner;
         if (owner is Connection) {
+          final Room? seatedRoom = owner.registry.lookup(code);
+          if (seatedRoom != null) {
+            owner._attachAccount(
+                seatedRoom, event.seat, owner._pendingAccountKey);
+          }
+          owner._pendingAccountKey = null;
           owner.roomCode = code;
           owner.seatToken = event.seat.seatToken;
           event.room.voice.setClientBuild(
@@ -432,6 +439,8 @@ void serveWaitingLine(RoomRegistry registry, RoomHub hub) {
     final Object? owner = event.ticket.owner;
     final Connection? conn = owner is Connection ? owner : null;
     if (conn != null) {
+      conn._attachAccount(event.room, event.seat, conn._pendingAccountKey);
+      conn._pendingAccountKey = null;
       conn.roomCode = code;
       conn.seatToken = event.seat.seatToken;
       event.room.voice.setClientBuild(event.seat.seatToken, conn.clientBuild);
@@ -520,6 +529,22 @@ class Connection {
   /// waiting at. Null when none. At most one at a time.
   String? pendingKnockId;
   String? pendingKnockRoom;
+
+  /// Section 44.6: the `account_key` of this socket's open knock or waiting
+  /// line ticket, given to the seat when it arrives. Memory only, never
+  /// logged.
+  Object? _pendingAccountKey;
+
+  /// Section 44.6: gives [seat] the account [rawKey] names, or leaves it a
+  /// guest. Does nothing while sign-in is off.
+  void _attachAccount(Room room, Seat seat, Object? rawKey) {
+    final AccountGames? games = registry.accountGames;
+    if (games == null) {
+      seat.accountHash = null;
+      return;
+    }
+    games.attach(room, seat, rawKey);
+  }
 
   bool _closed = false;
 
@@ -786,6 +811,7 @@ class Connection {
       'rules',
       'install',
       'open',
+      'account_key',
     };
     if (!envelope.data.keys.every(allowedKeys.contains)) {
       _reject(envelope, ProtocolError.badField);
@@ -842,6 +868,7 @@ class Connection {
       return;
     }
     final CreateOk ok = result as CreateOk;
+    _attachAccount(ok.room, ok.seat, envelope.data['account_key']);
 
     roomCode = ok.room.code;
     seatToken = ok.seat.seatToken;
@@ -881,7 +908,13 @@ class Connection {
 
     // Section 31 item 2: the room is named by `code` or by `link`, never both
     // and never neither; `install` may ride on either.
-    const Set<String> allowedKeys = <String>{'code', 'link', 'name', 'install'};
+    const Set<String> allowedKeys = <String>{
+      'code',
+      'link',
+      'name',
+      'install',
+      'account_key',
+    };
     if (!envelope.data.keys.every(allowedKeys.contains)) {
       _reject(envelope, ProtocolError.badField);
       return;
@@ -967,6 +1000,7 @@ class Connection {
       return;
     }
     if (result is JoinKnocked) {
+      _pendingAccountKey = envelope.data['account_key'];
       pendingKnockId = result.knock.id;
       pendingKnockRoom = result.room.code;
       _send(
@@ -988,6 +1022,7 @@ class Connection {
       return;
     }
     final JoinOk ok = result as JoinOk;
+    _attachAccount(ok.room, ok.seat, envelope.data['account_key']);
 
     roomCode = ok.room.code;
     seatToken = ok.seat.seatToken;
@@ -1074,7 +1109,12 @@ class Connection {
     _withdrawOwnKnock();
     _dropOwnTicket();
 
-    const Set<String> allowedKeys = <String>{'name', 'install', 'ticket'};
+    const Set<String> allowedKeys = <String>{
+      'name',
+      'install',
+      'ticket',
+      'account_key',
+    };
     if (!envelope.data.keys.every(allowedKeys.contains)) {
       _reject(envelope, ProtocolError.badField, room: '-');
       return;
@@ -1122,6 +1162,7 @@ class Connection {
         if (held != null) {
           registry.line.remove(held);
         }
+        _attachAccount(result.room, result.seat, envelope.data['account_key']);
         roomCode = result.room.code;
         seatToken = result.seat.seatToken;
         result.room.voice.setClientBuild(result.seat.seatToken, clientBuild);
@@ -1160,6 +1201,7 @@ class Connection {
       );
     }
 
+    _pendingAccountKey = envelope.data['account_key'];
     final Ticket ticket = held ??
         registry.line.enqueue(
           name: name,
@@ -1211,6 +1253,7 @@ class Connection {
       'install',
       'client_seed',
       'await_seed',
+      'account_key',
     };
     if (!envelope.data.keys.every(allowedKeys.contains)) {
       _reject(envelope, ProtocolError.badField);
@@ -1254,6 +1297,7 @@ class Connection {
       return;
     }
     final PlayComputerOk ok = result as PlayComputerOk;
+    _attachAccount(ok.room, ok.seat, envelope.data['account_key']);
 
     roomCode = ok.room.code;
     seatToken = ok.seat.seatToken;
@@ -1505,7 +1549,11 @@ class Connection {
     }
     _withdrawOwnKnock();
 
-    const Set<String> allowedKeys = <String>{'code', 'seat_token'};
+    const Set<String> allowedKeys = <String>{
+      'code',
+      'seat_token',
+      'account_key',
+    };
     if (!envelope.data.keys.every(allowedKeys.contains)) {
       _reject(envelope, ProtocolError.badField);
       return;
@@ -1525,6 +1573,8 @@ class Connection {
       return;
     }
     final ResumeOk ok = result as ResumeOk;
+    // Section 44.6: a resume sets the seat's account from what it carries.
+    _attachAccount(ok.room, ok.seat, envelope.data['account_key']);
 
     roomCode = ok.room.code;
     seatToken = ok.seat.seatToken;
@@ -3541,6 +3591,9 @@ class Connection {
       // ignore: avoid_print
       print('pre_failed room=${roomCode ?? '-'} error=${logSafeError(error)}');
     }
+    if (type == 'game_over') {
+      out = _withFriendRefs(out);
+    }
     final String id = generateMessageId(random);
     channel.sink.add(
       encodeEnvelope(type: type, id: id, data: out, re: re),
@@ -3550,6 +3603,34 @@ class Connection {
     if (preK != null && code != null && token != null) {
       recordPreSent(registry, code: code, seatToken: token, k: preK);
     }
+  }
+
+  /// Section 44.3.4: this socket's own copy of the `game_over` that recorded
+  /// its seat carries a friend ref for each other recorded seat. [data] is
+  /// never changed; every other copy goes out as it is.
+  Map<String, Object?> _withFriendRefs(Map<String, Object?> data) {
+    final String? code = roomCode;
+    final String? token = seatToken;
+    if (code == null || token == null) {
+      return data;
+    }
+    final Room? room = registry.lookup(code);
+    if (room == null ||
+        room.friendRefsSeq == null ||
+        data['seq'] != room.friendRefsSeq) {
+      return data;
+    }
+    final List<Map<String, Object?>>? refs = room.friendRefs[token];
+    if (refs == null || refs.isEmpty) {
+      return data;
+    }
+    return <String, Object?>{
+      ...data,
+      'friend_refs': <Object?>[
+        for (final Map<String, Object?> r in refs)
+          <String, Object?>{'seat': r['seat'], 'ref': r['ref']},
+      ],
+    };
   }
 
   /// `docs/PROTOCOL.md` section 35 item 1: this socket's own copy of a `turn`

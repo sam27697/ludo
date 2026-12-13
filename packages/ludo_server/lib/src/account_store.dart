@@ -85,6 +85,14 @@ class AccountStore {
   String hashOf(String sub) =>
       _hmac.convert(utf8.encode('google:$sub')).toString();
 
+  /// Section 44.4: the id [viewerHash] sees for its friend [friendHash], the
+  /// first 16 hex characters of HMAC-SHA256(salt, "friend:" + viewer + ":" +
+  /// friend). Stable per viewer and useless to anyone else.
+  String friendIdFor(String viewerHash, String friendHash) => _hmac
+      .convert(utf8.encode('friend:$viewerHash:$friendHash'))
+      .toString()
+      .substring(0, 16);
+
   /// Creates the account, or updates its name and last sign-in time and keeps
   /// its creation time and every other field. A new account, or a version 1
   /// file, gets a friend code. Throws on I/O failure.

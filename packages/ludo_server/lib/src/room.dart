@@ -102,7 +102,16 @@ class Seat {
     this.barKey,
     this.bot,
     this.country,
+    this.accountHash,
   });
+
+  /// Section 44.6: the account the socket that holds this seat presented
+  /// with `account_key`, as its account hash. Null for a guest, for a
+  /// computer seat, and for a seat whose key was unknown or whose account
+  /// already holds another seat of the room. Set again by each `resume`;
+  /// kept across a reseat and a rematch. Room state only: never on the wire,
+  /// never logged.
+  String? accountHash;
 
   /// Section 39 item 3: the two-letter country of the socket that took this
   /// seat, resolved once at seating and fixed like [via]. Null when unknown,
@@ -259,6 +268,16 @@ class Room {
   /// Section 31 item 5: whether a typed-code join knocks instead of seating.
   /// False at creation, kept across a rematch.
   bool guestApproval = false;
+
+  /// Section 44.3.4: the friend refs of the last `game_over`, keyed by the
+  /// seat token of the recorded seat that receives them, each list in seat
+  /// order. Only the copy of the `game_over` at [friendRefsSeq] sent to
+  /// that seat's socket carries its list. Room state only, never logged.
+  Map<String, List<Map<String, Object?>>> friendRefs =
+      const <String, List<Map<String, Object?>>>{};
+
+  /// The `seq` of the `game_over` [friendRefs] belong to, or null.
+  int? friendRefsSeq;
 
   /// Section 33 item 1: the server may seat strangers here from the waiting
   /// line. Fixed at creation and kept across a rematch; only a computer seat

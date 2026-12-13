@@ -35,6 +35,10 @@ import 'package:test/test.dart';
 
 import 'support/c720_jwt.dart';
 
+/// Section 44.1: the 200 answer of `/auth/google` also carries a new
+/// account key, 43 characters of base64url.
+final Matcher _accountKeyShape = matches(RegExp(r'^[A-Za-z0-9_-]{43}$'));
+
 const String _salt = 'c720-salt-0123456789-abcdefghijklmnop';
 const String _jsonType = 'application/json; charset=utf-8';
 const String _htmlType = 'text/html; charset=utf-8';
@@ -679,8 +683,10 @@ void main() {
       expect(res.status, 200, reason: 'good sign-in: ${res.body}');
       expect(res.header('content-type'), _jsonType,
           reason: 'content type of a successful sign-in');
-      expect(res.json, <String, Object?>{'name': 'Ann'},
-          reason: '36.4: the 200 answer is {"name": ...} and nothing else; '
+      expect(res.json,
+          <String, Object?>{'name': 'Ann', 'account_key': _accountKeyShape},
+          reason:
+              '44.1: the 200 answer is {"name", "account_key"} and nothing else; '
               'got ${res.body}');
       expect(f.accountFile('sub-a'), isNotNull,
           reason: 'the account file must be named by the 64 hex digits of '
@@ -760,7 +766,8 @@ void main() {
       final _Fixture f = await start();
       await f.signIn(f.token(sub: 'sub-a', name: 'Ann'));
       final _Res res = await f.signIn(f.token(sub: 'sub-a', name: 'Anna'));
-      expect(res.json, <String, Object?>{'name': 'Anna'},
+      expect(res.json,
+          <String, Object?>{'name': 'Anna', 'account_key': _accountKeyShape},
           reason: 'the answer carries the new name; got ${res.body}');
       expect(f.accountJson('sub-a')['name'], 'Anna',
           reason: 'the file carries the new name');
@@ -782,7 +789,8 @@ void main() {
       final _Fixture f = await start();
       final _Res res =
           await f.signIn(f.token(sub: 'sub-a', name: '   Ann Lee \t\n'));
-      expect(res.json, <String, Object?>{'name': 'Ann Lee'},
+      expect(res.json,
+          <String, Object?>{'name': 'Ann Lee', 'account_key': _accountKeyShape},
           reason: '36.1.1: the name is trimmed; got ${res.body}');
       expect(f.accountJson('sub-a')['name'], 'Ann Lee',
           reason: 'the stored name is trimmed too');
@@ -793,11 +801,13 @@ void main() {
       final _Fixture f = await start();
       final String forty = 'n' * 40;
       final _Res whole = await f.signIn(f.token(sub: 'sub-a', name: forty));
-      expect(whole.json, <String, Object?>{'name': forty},
+      expect(whole.json,
+          <String, Object?>{'name': forty, 'account_key': _accountKeyShape},
           reason: '36.1.1: 40 characters is within the limit; got '
               '${whole.body}');
       final _Res cut = await f.signIn(f.token(sub: 'sub-b', name: 'm' * 60));
-      expect(cut.json, <String, Object?>{'name': 'm' * 40},
+      expect(cut.json,
+          <String, Object?>{'name': 'm' * 40, 'account_key': _accountKeyShape},
           reason: '36.1.1: at most 40 characters, so 60 become 40; got '
               '${cut.body}');
       expect(f.accountJson('sub-b')['name'], 'm' * 40,
@@ -819,7 +829,8 @@ void main() {
         expect(res.status, 200,
             reason: 'a missing or odd name is not a refusal (36.3); '
                 'sub ${subs[i]}: ${res.body}');
-        expect(res.json, <String, Object?>{'name': ''},
+        expect(res.json,
+            <String, Object?>{'name': '', 'account_key': _accountKeyShape},
             reason: '36.3: display name "" for sub ${subs[i]}; got '
                 '${res.body}');
         expect(f.accountJson(subs[i]!)['name'], '',

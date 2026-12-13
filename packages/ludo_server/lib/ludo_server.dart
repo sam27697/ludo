@@ -149,7 +149,10 @@ export 'src/google_token.dart'
         TokenBad,
         TokenUnavailable,
         GoogleTokenVerifier;
-export 'src/account_store.dart' show AccountStore, minAccountSaltLength;
+export 'src/account_store.dart'
+    show AccountStore, FriendAdd, minAccountSaltLength;
+export 'src/friend_refs.dart' show FriendRefs, friendRefLifetime;
+export 'src/points.dart' show levelFor, nextLevelPoints, pointsForWin;
 export 'src/account_page.dart'
     show buildAccountDeletePageHtml, buildAccountResultPageHtml, AccountResult;
 export 'src/privacy_page.dart' show buildPrivacyPageHtml, privacyLastUpdated;

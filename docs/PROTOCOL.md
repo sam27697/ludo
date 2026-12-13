@@ -3006,6 +3006,13 @@ a key, a hash, a code or a name).
 | 400 | `BAD_FRIEND` | adding oneself; both or neither of `code` and `ref`; a code not 8 characters of the alphabet (case-insensitive, upper-cased before lookup) |
 | 409 | `FRIENDS_FULL` | a 201st friend |
 
+Checks run in this order: the method (405 for any other), for a POST the shared 429 window, then
+`SIGN_IN_OFF`, then the key (401), and only then the body (413 over the cap; 400 `BAD_REQUEST` for a
+body that is not a JSON object, has a key the route does not name, or a `code`, `ref` or `id` that is
+not a string). The GET routes are not counted by the 429 window. The bearer scheme is matched without
+regard to case. Adding a friend already in the list answers 200 and changes nothing. A ref is spent
+only by an add that answers 200; removing an id that matches no friend answers `{ "removed": false }`.
+
 ### 44.5 Points and level (the formula)
 
 Points never go down. A loss gives 0 and is still counted. This is P6: the loser's numbers only grow.
@@ -3028,12 +3035,36 @@ Points never go down. A loss gives 0 and is still counted. This is P6: the loser
   `levelFor(int points)` in `packages/ludo_server/lib/src/points.dart`, so legs B and C and the tests
   share one definition.
 
-### 44.6 The socket (leg B, summary; the full text lands with leg B)
+### 44.6 The socket (leg B)
 
-`create`, `join` and `resume` gain an optional `account_key`. An unknown key is ignored (the seat plays
-as a guest) and is never an error, so a stale key never blocks play. At `game_over` the server appends
-one history entry per signed-in seat and updates its counters, after the verify record is stored (so
-`verify_url` is known); a store failure is logged and never delays or changes `game_over`.
+1. **Where the key goes.** `create_room`, `join_room`, `resume`, `play_computer` and `find_game` take an
+   optional `account_key` (the string from 44.1). `play_computer` and `find_game` are the section 34
+   and 33 ways to create and to join, so a computer game and a public game are recorded too. A
+   `join_room` that becomes a knock keeps the key until the knock is accepted; a `find_game` that is
+   queued keeps it until the line seats the socket.
+2. **A key that does not count.** A key that is not a string, is unknown, or names an account that
+   already holds another seat of the room (44.5: one account, one seat) is ignored: the seat plays as a
+   guest and nothing is answered differently. While sign-in is off (36.4) every key is ignored.
+3. **Resume.** A `resume` sets the seat's account from what it carries: a good key attaches its account,
+   no key or an unknown key leaves the seat a guest from then on. A player who signs out mid-game is
+   not recorded.
+4. **Who is recorded.** At `game_over`, after the verify record is stored, every seat still playing
+   (not retired, 28 rule 4) whose account is known gets one history entry (44.2) at the head of its
+   list: `at_ms` from the server clock, `seats` the room's seat count, `won`, `place_points` (44.5, with
+   H the other seats that are not computer seats, retired ones included), `verify_url` (`""` when the
+   record was not stored), and `opponents`: every other seat in seat order, retired ones included, each
+   `{ "name", "friend" }` where `friend` says the opponent's account is in the recorder's own list.
+   `games` and `wins` or `losses` move by one. A retired seat is not recorded. Guests and computer seats
+   have no account and nothing is written for them.
+5. **Friend refs.** The copy of that `game_over` sent to a recorded seat's own socket carries
+   `friend_refs: [ { "seat": int, "ref": string } ]`, one per other recorded seat, in seat order (44.3.4:
+   good for 24 hours, once, and only for the receiving account). The key is absent when the list would be
+   empty; every other copy of `game_over` is exactly as before. `game_over` carries no points: the client
+   reads them from `history[0]` of `GET /account/profile`.
+6. **Failure.** A store failure for one account is logged (`account_record outcome=store_failed` with
+   counts only) and skips that account. It never delays or changes `game_over`, and the refs are still
+   sent. No log line carries a key, a hash, a friend code, a name, a room code next to an account, or an
+   IP.
 
 ### 44.7 The client (leg C, summary)
 
