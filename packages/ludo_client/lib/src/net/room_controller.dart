@@ -17,6 +17,7 @@
 
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert' show utf8;
 
 import 'package:flutter/foundation.dart';
 
@@ -2226,6 +2227,9 @@ class RoomController extends ChangeNotifier {
     _frameSub = null;
     unawaited(_connection?.close());
     _connection = null;
+    if (!_voiceSignals.isClosed) {
+      unawaited(_voiceSignals.close());
+    }
     if (!_framesController.isClosed) {
       unawaited(_framesController.close());
     }
@@ -2409,9 +2413,12 @@ class RoomController extends ChangeNotifier {
       // A quick message is chatter, not game record (section 25.5): it is
       // not in the server's game_log and must not be in this transcript.
       // A typed line (section 42 rule 9) is the same.
+      // Voice frames (section 46.2) are not game record either, and a
+      // `voice_sig` carries network addresses that must never be kept.
       if (frame.type != 'game_log' &&
           frame.type != 'emote' &&
-          frame.type != 'say') {
+          frame.type != 'say' &&
+          !frame.type.startsWith('voice_')) {
         _gameTranscript.add(frame);
       }
     }
@@ -2465,6 +2472,10 @@ class RoomController extends ChangeNotifier {
     }
     if (frame.type == 'voice_ask') {
       _onVoiceAsk(frame);
+      return;
+    }
+    if (frame.type == 'voice_sig') {
+      _onVoiceSig(frame);
       return;
     }
     if (frame.type == 'lobby_closing') {
@@ -2658,6 +2669,86 @@ class RoomController extends ChangeNotifier {
   /// `voice_report {seat}`.
   Future<bool> sendVoiceReport(int seat) =>
       _voiceRequest('voice_report', <String, Object?>{'seat': seat});
+
+  // == Voice signalling (section 46.2, order 767) ========================
+  //
+  // `voice_sig` is relayed, never answered: the server sends nothing back
+  // on success, so it goes out with [RoomConnection.sendOnly]. A refusal
+  // (VOICE_NOT_CONSENTED) arrives as an error with `re` that nothing waits
+  // on and is dropped. Payloads are never logged or kept.
+
+  final StreamController<VoiceSignal> _voiceSignals =
+      StreamController<VoiceSignal>.broadcast();
+
+  /// Every `voice_sig` the server relayed to this seat, in the room this
+  /// phone holds now.
+  Stream<VoiceSignal> get voiceSignals => _voiceSignals.stream;
+
+  void _onVoiceSig(Frame frame) {
+    final VoiceSignal? signal = VoiceSignal.tryParse(frame.data);
+    final int? me = _cachedSeat;
+    if (signal == null ||
+        me == null ||
+        signal.to != me ||
+        signal.from == me ||
+        !_voiceForThisRoom ||
+        _voiceSignals.isClosed) {
+      return;
+    }
+    _voiceSignals.add(signal);
+  }
+
+  /// Sends `voice_sig {to, kind, payload}` without waiting. False when
+  /// nothing went: no voice in this room, no open socket, or a payload
+  /// outside 1 to 4096 UTF-8 bytes.
+  bool sendVoiceSig(int to, String kind, String payload) {
+    final RoomConnection? connection = _connection;
+    final int bytes = utf8.encode(payload).length;
+    if (_disposed ||
+        _phase != RoomPhase.connected ||
+        connection == null ||
+        voiceState == null ||
+        !kVoiceSigKinds.contains(kind) ||
+        bytes < 1 ||
+        bytes > 4096) {
+      return false;
+    }
+    try {
+      connection.sendOnly('voice_sig', <String, Object?>{
+        'to': to,
+        'kind': kind,
+        'payload': payload,
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// `voice_ice`: short-lived TURN credentials for new peer connections.
+  /// Null on VOICE_UNAVAILABLE (no relay on this server yet), a malformed
+  /// answer, a timeout or a closed socket.
+  Future<VoiceIceGrant?> requestVoiceIce() async {
+    final RoomConnection? connection = _connection;
+    if (_disposed ||
+        _phase != RoomPhase.connected ||
+        connection == null ||
+        voiceState == null) {
+      return null;
+    }
+    try {
+      final Frame reply = await connection.request(
+        'voice_ice',
+        const <String, Object?>{},
+      );
+      if (reply.type != 'voice_ice') {
+        return null;
+      }
+      return VoiceIceGrant.tryParse(reply.data);
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// Section 33 items 3 and 4: the answer to `find_game` and every later
   /// change of place. Ignored once the line is over.

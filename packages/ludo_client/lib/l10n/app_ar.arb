@@ -407,5 +407,12 @@
   "voiceRowLabel": "{name}: {state}",
   "voiceMicButton": "احكي صوتي",
   "voiceReport": "بلّغ عن صوت {name}",
-  "voiceReported": "انبعت البلاغ"
+  "voiceReported": "انبعت البلاغ",
+  "voiceMicOff": "سكّر المايك",
+  "voicePromptLine": "تلفونك رح يسألك هلق إذا بتسمح بالمايك.",
+  "voiceMicDenied": "ما سمحت بالمايك، ما حدا سامعك",
+  "voiceMicBlocked": "المايك مسكّر من إعدادات تلفونك. اسمح فيه من هنيك لتحكي.",
+  "voiceMicFailed": "المايك ما فتح، ما حدا سامعك",
+  "voiceMicLost": "الاتصال تغيّر، المايك تسكّر",
+  "voiceNobodyYet": "لسا ما حدا قبل، ما حدا سامعك"
 }
