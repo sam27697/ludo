@@ -1308,8 +1308,10 @@ class WireServer {
   /// whatever text matched the path pattern in [start]'s handler; it is a
   /// link id, matched exactly and never upper-cased. A live room's link id
   /// serves the invite page, which carries the link id and never the room
-  /// code. Everything else answers the same `404` page. A six-character room
-  /// code is no longer a room link: it is just an unknown id here.
+  /// code. A well-formed link id that is not live (ended, expired, or never
+  /// existed) answers `200` with the ended-game page; anything not of that
+  /// shape answers `404` with the cut-off invite page. A six-character room
+  /// code is no longer a room link: it is just a malformed id here.
   ///
   /// `room.js`, the page's one script, is matched first. The page's language
   /// is resolved once by [resolveVerifyLanguage], from the query and
@@ -1329,19 +1331,20 @@ class WireServer {
             },
           );
         }
-        // Section 31 item 9: the id is a link id, matched exactly. A live one
-        // gets the invite page; anything else -- a finished or reaped room, a
-        // former code, garbage -- gets the same not-found page, never a room.
+        // Section 31 item 9 and item 11 (c): the id is a link id, matched
+        // exactly. A live one gets the invite page; a well-formed id that is
+        // not live gets 200 with the ended-game page; any other shape gets 404
+        // with the cut-off invite page.
         final Room? room = registry.lookupByLink(rawCode);
         if (room == null) {
-          // Section 31 item 11 (c): a link-shaped id that is not live gets what
-          // a well-formed unknown code gets, a 200; any other shape, a 404.
+          final bool wellFormed = isWellFormedLinkId(rawCode);
           return _htmlPage(
             request,
-            status: isWellFormedLinkId(rawCode) ? 200 : 404,
+            status: wellFormed ? 200 : 404,
             cacheControl: 'no-store',
-            build: (String language) =>
-                buildLinkNotFoundHtml(cutInvite: true, language: language),
+            build: (String language) => wellFormed
+                ? buildRoomEndedPageHtml(language: language)
+                : buildLinkNotFoundHtml(cutInvite: true, language: language),
           );
         }
         final String language = resolveVerifyLanguage(

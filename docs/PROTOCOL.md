@@ -2010,8 +2010,13 @@ the flag (X200) are a later stage and nothing here depends on them. Needs
     FINISHED room, reaped or not, is `NO_SUCH_ROOM`; to a PLAYING room it is
     `ROOM_STARTED` as a code join is. The web page for a FINISHED room's id is
     the ended page. (c) The ended page: an id of the link shape
-    (`[0-9a-z]{4,10}-[0-9a-z]{6}`) that is not live serves what a well-formed
-    unknown code serves today; anything not of that shape is 404 as today.
+    (`[0-9a-z]{4,10}-[0-9a-z]{6}`) that is not live (ended, expired, or never
+    created) answers 200 with the ended-game page ("This game is no longer
+    open" / "Ask your friend for a new link.", and in Arabic
+    «هاللعبة ما عادت مفتوحة» / «اطلب من صاحبك رابط جديد.»), keeping the Play
+    Store button and home link and never echoing the id; anything not of that
+    shape answers 404 with the cut-off invite page ("This invite link looks
+    cut off") as before.
     (d) An accepted knocker gets `seat_assigned` and `room` and no
     `knock_failed`; every other close sends it. (e) A knock stays open until it is answered, withdrawn or times out, even
     if the last seat fills meanwhile (accepting it then closes it `full`).
