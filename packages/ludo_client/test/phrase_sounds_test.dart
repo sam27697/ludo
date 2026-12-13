@@ -485,7 +485,8 @@ void main() {
         expect(
           resource,
           isNotNull,
-          reason: 'soundResources has no R.raw entry for FeedbackCue.${cue.name} ("${cue.id}")',
+          reason:
+              'soundResources has no R.raw entry for FeedbackCue.${cue.name} ("${cue.id}")',
         );
         if (resource != null) {
           expect(

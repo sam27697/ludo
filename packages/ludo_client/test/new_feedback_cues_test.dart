@@ -113,38 +113,35 @@ void main() {
 
   group('GameScreen: FeedbackCue.enter', () {
     for (final bool reduced in <bool>[false, true]) {
-      testWidgets(
-        'my token leaving the yard (-1 -> 0) plays enter on landing '
-        '(reduced=$reduced)',
-        (WidgetTester tester) async {
-          phoneSurface(tester);
-          final RollTrayDrive drive = await mountScreen(
-            tester,
-            turn: awaitRollTurn(0),
-            seats: pairSeats(mySeat: 0),
-            disableAnimations: reduced,
+      testWidgets('my token leaving the yard (-1 -> 0) plays enter on landing '
+          '(reduced=$reduced)', (WidgetTester tester) async {
+        phoneSurface(tester);
+        final RollTrayDrive drive = await mountScreen(
+          tester,
+          turn: awaitRollTurn(0),
+          seats: pairSeats(mySeat: 0),
+          disableAnimations: reduced,
+        );
+        final Scn s = Scn('enter reduced=$reduced', tester, drive);
+        try {
+          await s.push('moved', movedFrame(0, 0, -1, 0));
+          expect(
+            s.count(FeedbackCue.enter),
+            0,
+            reason: s.why('enter is held until the token lands on square 0'),
           );
-          final Scn s = Scn('enter reduced=$reduced', tester, drive);
-          try {
-            await s.push('moved', movedFrame(0, 0, -1, 0));
-            expect(
-              s.count(FeedbackCue.enter),
-              0,
-              reason: s.why('enter is held until the token lands on square 0'),
-            );
-            await s.pump(
-              reduced ? kTokenStepDurationReduced : kTokenStepDuration,
-            );
-            expect(
-              s.count(FeedbackCue.enter),
-              1,
-              reason: s.why('enter plays once when my token lands on square 0'),
-            );
-          } finally {
-            await releaseGame(tester, drive);
-          }
-        },
-      );
+          await s.pump(
+            reduced ? kTokenStepDurationReduced : kTokenStepDuration,
+          );
+          expect(
+            s.count(FeedbackCue.enter),
+            1,
+            reason: s.why('enter plays once when my token lands on square 0'),
+          );
+        } finally {
+          await releaseGame(tester, drive);
+        }
+      });
     }
 
     testWidgets("another seat's token leaving its yard never plays enter", (
@@ -208,10 +205,7 @@ void main() {
           );
           final Scn s = Scn('my six reduced=$reduced', tester, drive);
           try {
-            await s.push(
-              'rolled',
-              rolledFrame(0, 6, 1, legal: const <int>[0]),
-            );
+            await s.push('rolled', rolledFrame(0, 6, 1, legal: const <int>[0]));
             expect(
               s.count(FeedbackCue.six),
               1,
