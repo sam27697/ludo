@@ -778,6 +778,16 @@ class RoomController extends ChangeNotifier {
   /// the ticket waits on [autoReconnectDelays].
   bool get queueReconnecting => _queueRetryTimer != null;
 
+  /// The 1-based number of the line's try the pending timer will run, zero
+  /// when no try is pending. The line counts its own tries: the automatic
+  /// resume behind [reconnectTryNumber] needs a held room, and a phone in
+  /// the line holds none. An answer from the line starts the count again.
+  int get queueTryNumber => queueReconnecting ? _queueRetryIndex : 0;
+
+  /// The most tries the line makes after a drop before it fails: one for
+  /// each entry of [autoReconnectDelays]. Zero when no try is pending.
+  int get queueTryTotal => queueReconnecting ? autoReconnectDelays.length : 0;
+
   /// True exactly while a sequence's timer is scheduled and has neither
   /// fired nor been cancelled (C9). False while an attempt is in flight, and
   /// false when there is no sequence at all.
