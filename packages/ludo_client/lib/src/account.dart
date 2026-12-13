@@ -5,6 +5,12 @@
 // the name. It never keeps, logs or shows a token, and it decides nothing:
 // the server says whether a token is good.
 //
+// Section 44.1: the sign-in answer also carries an account key. It is kept in
+// the secure store (account_key_store.dart), sent as a bearer on the record
+// routes (account_record.dart) and on the five room frames of section 44.6
+// while signed in, and forgotten on sign-out, on deletion and when the server
+// answers 401 for it.
+//
 // Home shows the last-game card only to a signed-in player.
 
 import 'dart:async';
@@ -14,6 +20,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'account_key_store.dart';
 import 'home_screen.dart' show kNameMaxUnits;
 import 'server_config.dart' as server_config;
 import 'session_memory.dart';
@@ -28,11 +35,13 @@ abstract class GoogleIdTokenSource {
   Future<void> signOut();
 }
 
-/// One HTTPS call to the game server's origin.
+/// One HTTPS call to the game server's origin. [bearer], when given, is sent
+/// as `authorization: Bearer <bearer>` (section 44.1) and never logged.
 typedef AccountHttp = Future<({int status, String body})> Function(
   String method,
   Uri url, {
   String? jsonBody,
+  String? bearer,
 });
 
 /// How a sign-in or a deletion ended.
@@ -51,6 +60,7 @@ Future<({int status, String body})> defaultAccountHttp(
   String method,
   Uri url, {
   String? jsonBody,
+  String? bearer,
 }) async {
   final HttpClient client = HttpClient()..connectionTimeout = kAccountTimeout;
   try {
@@ -58,6 +68,9 @@ Future<({int status, String body})> defaultAccountHttp(
         .openUrl(method, url)
         .timeout(kAccountTimeout);
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+    if (bearer != null) {
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $bearer');
+    }
     if (jsonBody != null) {
       request.headers.contentType = ContentType.json;
       request.add(utf8.encode(jsonBody));
@@ -79,15 +92,29 @@ class AccountService extends ChangeNotifier {
     required this._origin,
     required this._google,
     required this._http,
-  });
+    AccountKeyStore? keys,
+  }) : _keys = keys ?? const SecureAccountKeyStore();
 
   final Uri _origin;
   final GoogleIdTokenSource _google;
   final AccountHttp _http;
+  final AccountKeyStore _keys;
 
   String? _clientId;
   bool _signedIn = false;
   String _name = '';
+  String? _accountKey;
+
+  /// The server origin the account routes live on.
+  Uri get origin => _origin;
+
+  /// The transport the account routes go over.
+  AccountHttp get http => _http;
+
+  /// The account key of section 44.1 while signed in, else null. A player
+  /// signed in before keys existed, or whose key the server refused, is
+  /// signed in with no key until the next sign-in.
+  String? get accountKey => _signedIn ? _accountKey : null;
 
   /// True when the config answered a non-empty client id.
   bool get available => _clientId != null;
@@ -109,6 +136,7 @@ class AccountService extends ChangeNotifier {
       _signedIn = false;
       _name = '';
     }
+    _accountKey = _signedIn ? await _keys.read() : null;
     notifyListeners();
     String? id;
     ({int status, String body})? answer;
@@ -168,17 +196,27 @@ class AccountService extends ChangeNotifier {
       return AccountOutcome.failed;
     }
     final String name;
+    String? key;
     try {
       final Object? decoded = jsonDecode(answer.body);
       if (decoded is! Map<String, Object?> || decoded['name'] is! String) {
         return AccountOutcome.failed;
       }
       name = (decoded['name']! as String).trim();
+      final Object? rawKey = decoded['account_key'];
+      // A server from before section 44 sends no key: signed in all the same.
+      key = rawKey is String && rawKey.isNotEmpty ? rawKey : null;
     } on FormatException {
       return AccountOutcome.failed;
     }
     _signedIn = true;
     _name = name;
+    _accountKey = key;
+    if (key != null) {
+      await _keys.write(key);
+    } else {
+      await _keys.clear();
+    }
     await _writeRecord();
     if (name.isNotEmpty) {
       await SessionMemory.recordName(clipPlayerName(name));
@@ -227,9 +265,23 @@ class AccountService extends ChangeNotifier {
   Future<void> signOut() async {
     _signedIn = false;
     _name = '';
+    _accountKey = null;
+    await _keys.clear();
     await _writeRecord();
     notifyListeners();
     await _google.signOut();
+  }
+
+  /// The server answered 401 `NO_ACCOUNT` for the key (section 44.1): the
+  /// key is dead. It is forgotten; the device stays signed in by name, and
+  /// the profile asks for a fresh sign-in, which brings a new key.
+  Future<void> forgetAccountKey() async {
+    if (_accountKey == null) {
+      return;
+    }
+    _accountKey = null;
+    notifyListeners();
+    await _keys.clear();
   }
 
   /// A POST with the token as its only field; null when the call threw or
@@ -324,6 +376,10 @@ class _NoGoogle implements GoogleIdTokenSource {
 
 /// Set by tests to stand in for a Google sign-in; null leaves the real answer.
 bool? debugGoogleSignedInOverride;
+
+/// The key the five room frames of section 44.6 carry: the app's account
+/// key while signed in, null otherwise (so a guest's frames are as before).
+String? signedInAccountKey() => accountService.accountKey;
 
 /// True when the player is signed in with Google.
 bool get googleSignedIn =>

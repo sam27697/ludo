@@ -311,6 +311,10 @@ class EndCard extends StatefulWidget {
   /// Opens the room's existing invite flow when the rematch lobby still has a
   /// free seat. Null hides the invite control.
   final VoidCallback? onInviteFriend;
+  /// Section 44.7: the signed-in player's points line and add-friend
+  /// buttons (end_card_account.dart), under the result. Null for a guest,
+  /// whose card is exactly as before.
+  final Widget? accountStrip;
 
   const EndCard({
     super.key,
@@ -353,6 +357,7 @@ class EndCard extends StatefulWidget {
     this.seriesGamesPlayed = 0,
     this.seriesStandings = const <SeriesStanding>[],
     this.onInviteFriend,
+    this.accountStrip,
   });
 
   @override
@@ -839,6 +844,7 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
             ),
           ],
         ),
+        ?widget.accountStrip,
         ..._placesBlock(loc),
         if (statRow != null) ...<Widget>[
           const SizedBox(height: kSpace3),
@@ -911,6 +917,7 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
           key: const Key('end-card-lose-line'),
           textAlign: TextAlign.center,
         ),
+        ?widget.accountStrip,
         ..._placesBlock(loc),
         if (statRow != null) ...<Widget>[
           const SizedBox(height: kSpace3),
@@ -952,6 +959,7 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
             textAlign: TextAlign.center,
           ),
         ],
+        ?widget.accountStrip,
         ..._placesBlock(loc),
         const SizedBox(height: kSpace3),
         _fairness(context, loc),

@@ -1600,7 +1600,7 @@
   "@accountDeleteTitle": {
     "description": "Title of the delete confirmation."
   },
-  "accountDeleteBody": "This removes your name and your sign-in from our server. It cannot be undone. Games you already played stay checkable.",
+  "accountDeleteBody": "This removes your name, your sign-in, your game record and your friend list from our server. It cannot be undone. Games you already played stay checkable.",
   "@accountDeleteBody": {
     "description": "Delete confirmation text: what goes, that it is final, that played games stay checkable."
   },
@@ -1966,6 +1966,297 @@
       "code": {
         "type": "String",
         "example": "ABC234"
+      }
+    }
+  },
+  "profileTitle": "Your record",
+  "@profileTitle": {
+    "description": "Title of the profile screen: the signed-in player's level, points, games and friends."
+  },
+  "profileOpenLabel": "Your record: level, points, games and friends",
+  "@profileOpenLabel": {
+    "description": "Spoken label and tooltip of the round home button that opens the profile screen. Shown only when signed in."
+  },
+  "profileLevel": "Level {level}",
+  "@profileLevel": {
+    "description": "The player's level, in the level ring and beside a friend's name.",
+    "placeholders": {
+      "level": {
+        "type": "int"
+      }
+    }
+  },
+  "profilePoints": "{count, plural, =1{1 point} other{{count} points}}",
+  "@profilePoints": {
+    "description": "The player's total points under the level ring.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "profileToNextLevel": "{count, plural, =1{1 more point to level {level}} other{{count} more points to level {level}}}",
+  "@profileToNextLevel": {
+    "description": "Line under the level ring: points still to earn before the next level starts.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "level": {
+        "type": "int"
+      }
+    }
+  },
+  "profileWinsLabel": "Wins",
+  "@profileWinsLabel": {
+    "description": "Label under the number of games won."
+  },
+  "profileLossesLabel": "Losses",
+  "@profileLossesLabel": {
+    "description": "Label under the number of games lost."
+  },
+  "profileGamesLabel": "Games",
+  "@profileGamesLabel": {
+    "description": "Label under the number of games played."
+  },
+  "profileCountsSpoken": "{wins} won, {losses} lost, {games} played",
+  "@profileCountsSpoken": {
+    "description": "Spoken label of the row of three counters.",
+    "placeholders": {
+      "wins": {
+        "type": "int"
+      },
+      "losses": {
+        "type": "int"
+      },
+      "games": {
+        "type": "int"
+      }
+    }
+  },
+  "profileHistoryTitle": "Your games",
+  "@profileHistoryTitle": {
+    "description": "Heading of the list of recorded games, newest first."
+  },
+  "profileEmptyTitle": "No games yet",
+  "@profileEmptyTitle": {
+    "description": "Shown instead of the games list for a new account."
+  },
+  "profileEmptyBody": "Play a game while signed in and it shows up here. Every roll of it is verifiable.",
+  "@profileEmptyBody": {
+    "description": "Second line of the empty games list."
+  },
+  "profileGameWon": "Won",
+  "@profileGameWon": {
+    "description": "One recorded game: the player won it."
+  },
+  "profileGameLost": "Lost",
+  "@profileGameLost": {
+    "description": "One recorded game: the player did not win it."
+  },
+  "profileGameSeats": "{count, plural, =1{1 player} other{{count} players}}",
+  "@profileGameSeats": {
+    "description": "One recorded game: how many seats the table had.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "profileGamePoints": "+{count}",
+  "@profileGamePoints": {
+    "description": "One recorded game: points it gave, shown in gold beside a star. Not shown for zero.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "profileGamePointsSpoken": "{count, plural, =1{1 point gained} other{{count} points gained}}",
+  "@profileGamePointsSpoken": {
+    "description": "Spoken form of the gold points of one recorded game.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "profileGameWith": "with {names}",
+  "@profileGameWith": {
+    "description": "One recorded game: the other players' names, joined by commas.",
+    "placeholders": {
+      "names": {
+        "type": "String",
+        "example": "Karim, Zozo"
+      }
+    }
+  },
+  "profileCheckGame": "Check this game",
+  "@profileCheckGame": {
+    "description": "Link on one recorded game: opens its verify page, where every roll can be checked."
+  },
+  "profileFriendsTitle": "Friends",
+  "@profileFriendsTitle": {
+    "description": "Heading of the friends part of the profile screen."
+  },
+  "profileFriendCode": "Your friend code",
+  "@profileFriendCode": {
+    "description": "Label above the player's own 8-character friend code."
+  },
+  "profileShareCode": "Share code",
+  "@profileShareCode": {
+    "description": "Button that opens the share sheet with the player's friend code."
+  },
+  "profileShareCodeText": "Add me as a friend on ProveFair Ludo. My friend code is {code}",
+  "@profileShareCodeText": {
+    "description": "The text the share sheet carries when the player shares their friend code.",
+    "placeholders": {
+      "code": {
+        "type": "String",
+        "example": "K7M2Q9XA"
+      }
+    }
+  },
+  "profileAddFriendHint": "Friend's code",
+  "@profileAddFriendHint": {
+    "description": "Hint of the field where a friend's 8-character code is typed."
+  },
+  "profileAddFriend": "Add",
+  "@profileAddFriend": {
+    "description": "Button beside the friend code field: adds that player as a friend."
+  },
+  "profileAddFriendSpoken": "Add friend by code",
+  "@profileAddFriendSpoken": {
+    "description": "Spoken label of the add button beside the friend code field."
+  },
+  "profileFriendsEmpty": "No friends yet. Add one with their code, or from the end of a game you played together.",
+  "@profileFriendsEmpty": {
+    "description": "Shown instead of the friend list when it is empty."
+  },
+  "profileRemoveFriend": "Remove {name}",
+  "@profileRemoveFriend": {
+    "description": "Spoken label and tooltip of the remove button on one friend.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Karim"
+      }
+    }
+  },
+  "profileFriendAdded": "{name} is now your friend",
+  "@profileFriendAdded": {
+    "description": "Line after a friend was added by code.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Karim"
+      }
+    }
+  },
+  "profileFriendRemoved": "{name} is no longer in your friends",
+  "@profileFriendRemoved": {
+    "description": "Line after a friend was removed.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Karim"
+      }
+    }
+  },
+  "profileCodeBad": "Check the code: 8 letters and numbers, and not your own.",
+  "@profileCodeBad": {
+    "description": "Refusal under the friend code field: the code has the wrong shape or is the player's own."
+  },
+  "profileCodeNotFound": "No player has that code.",
+  "@profileCodeNotFound": {
+    "description": "Refusal under the friend code field: no account has it."
+  },
+  "profileFriendsFull": "Your friend list is full.",
+  "@profileFriendsFull": {
+    "description": "Refusal when the friend list already holds 200 friends."
+  },
+  "profileSignInAgainTitle": "Sign in again to see your record",
+  "@profileSignInAgainTitle": {
+    "description": "Profile screen when the server no longer knows this phone's sign-in."
+  },
+  "profileSignInAgainBody": "Your sign-in on this phone has ended. Your games and friends are kept.",
+  "@profileSignInAgainBody": {
+    "description": "Second line of the sign-in-again state."
+  },
+  "profileSignInOff": "Records are switched off on the server right now. Playing works as usual.",
+  "@profileSignInOff": {
+    "description": "Profile screen when the server has accounts switched off."
+  },
+  "profileRateLimited": "Too many tries. Wait a minute and try again.",
+  "@profileRateLimited": {
+    "description": "Refusal when the server asks to slow down."
+  },
+  "profileOffline": "No connection. Check it and try again.",
+  "@profileOffline": {
+    "description": "Refusal when the server could not be reached."
+  },
+  "profileFailed": "That did not work. Try again.",
+  "@profileFailed": {
+    "description": "Refusal for any other failure."
+  },
+  "profileRetry": "Try again",
+  "@profileRetry": {
+    "description": "Button that loads the profile again after a failure."
+  },
+  "profileLoading": "Loading your record",
+  "@profileLoading": {
+    "description": "Spoken label of the profile screen while it loads."
+  },
+  "endPointsGained": "{count, plural, =1{+1 point} other{+{count} points}}",
+  "@endPointsGained": {
+    "description": "End card, signed-in winner: the points this game added to the record, in gold.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "endRecordSaved": "Saved to your record",
+  "@endRecordSaved": {
+    "description": "End card, signed-in player: the game is in their record (a loss, or a game that gives no points)."
+  },
+  "endAddFriend": "Add {name} as a friend",
+  "@endAddFriend": {
+    "description": "End card, signed-in player: adds another signed-in player of this game as a friend.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Karim"
+      }
+    }
+  },
+  "endFriendAdded": "{name} is your friend",
+  "@endFriendAdded": {
+    "description": "End card: the add-friend button after it worked.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Karim"
+      }
+    }
+  },
+  "endFriendGone": "Adding {name} is no longer available",
+  "@endFriendGone": {
+    "description": "End card: the add-friend offer has expired or was already used.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Karim"
+      }
+    }
+  },
+  "endFriendFailed": "Could not add {name}. Tap to try again.",
+  "@endFriendFailed": {
+    "description": "End card: adding the friend failed; the button tries again.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Karim"
       }
     }
   }

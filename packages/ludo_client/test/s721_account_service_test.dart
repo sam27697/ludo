@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ludo_client/src/account.dart';
+import 'package:ludo_client/src/account_key_store.dart';
 import 'package:ludo_client/src/server_config.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -53,6 +54,7 @@ class _FakeServer {
     String method,
     Uri url, {
     String? jsonBody,
+    String? bearer,
   }) async {
     calls.add(_Call(method, url, jsonBody));
     if (hang) {
@@ -78,6 +80,7 @@ AccountService _service(_FakeGoogle google, _FakeServer server) =>
       origin: Uri.parse('https://example.invalid'),
       google: google,
       http: server.call,
+      keys: MemoryAccountKeyStore(),
     );
 
 void main() {

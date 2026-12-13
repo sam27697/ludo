@@ -9,6 +9,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:ludo_client/src/account.dart';
+import 'package:ludo_client/src/account_key_store.dart';
 
 /// The token the fake Google hands out first. Distinctive on purpose: the
 /// tests scan every stored value for it.
@@ -53,11 +54,14 @@ class FakeGoogle implements GoogleIdTokenSource {
 
 /// One recorded call of the fake server.
 class HttpCall {
-  HttpCall(this.method, this.url, this.jsonBody);
+  HttpCall(this.method, this.url, this.jsonBody, [this.bearer]);
 
   final String method;
   final Uri url;
   final String? jsonBody;
+
+  /// The bearer the call carried (section 44.1), null for none.
+  final String? bearer;
 
   Map<String, Object?>? get decoded {
     final String? b = jsonBody;
@@ -120,8 +124,9 @@ class FakeAccountHttp {
     String method,
     Uri url, {
     String? jsonBody,
+    String? bearer,
   }) async {
-    calls.add(HttpCall(method, url, jsonBody));
+    calls.add(HttpCall(method, url, jsonBody, bearer));
     final String path = url.path;
     if (hang.contains(path)) {
       return Completer<({int status, String body})>().future;
@@ -143,18 +148,23 @@ class FakeAccountHttp {
 class C721Parts {
   C721Parts({String? clientId = kC721ClientId})
     : http = FakeAccountHttp(clientId: clientId),
-      google = FakeGoogle() {
+      google = FakeGoogle(),
+      keys = MemoryAccountKeyStore() {
     http.signInAnswers();
     http.deleteAnswers();
     service = AccountService(
       origin: kC721Origin,
       google: google,
       http: http.call,
+      keys: keys,
     );
   }
 
   final FakeAccountHttp http;
   final FakeGoogle google;
+
+  /// Where the service keeps the account key of section 44.1.
+  final MemoryAccountKeyStore keys;
   late final AccountService service;
 }
 
@@ -166,6 +176,7 @@ class ScriptedAccountService extends AccountService {
     required super.origin,
     required super.google,
     required super.http,
+    super.keys,
     this.signInOutcome,
     this.deleteOutcome,
   });

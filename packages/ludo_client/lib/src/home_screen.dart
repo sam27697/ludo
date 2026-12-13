@@ -26,6 +26,7 @@ import 'lobby_screen.dart' show LobbyAction;
 import 'net/connection.dart' show RoomToggles;
 import 'net/room_controller.dart';
 import 'net/snapshot.dart';
+import 'profile_screen.dart';
 import 'queue_sheet.dart';
 import 'join_sheet.dart';
 import 'room_code.dart';
@@ -2132,6 +2133,25 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  /// The round button to the player's record (profile_screen.dart), shown
+  /// only while signed in.
+  Widget _profileIcon(AppLocalizations loc) {
+    return HomeGoldFrame(
+      radius: kHomeRadiusPill,
+      tone: HomeTone.glass,
+      child: IconButton(
+        key: const Key('home-profile'),
+        onPressed: () {
+          FeedbackScope.of(context).play(FeedbackCue.tap);
+          unawaited(openProfileScreen(context, account: _account));
+        },
+        style: homeGoldIconStyle(),
+        tooltip: loc.profileOpenLabel,
+        icon: const Icon(Icons.emoji_events_rounded, size: 24),
+      ),
+    );
+  }
+
   /// The optional sign-in control, a round icon in the top row beside the
   /// sound toggle: shown only when the server offers sign-in and nobody is
   /// signed in. The Google mark is drawn in code; while a sign-in runs it is
@@ -2638,6 +2658,12 @@ class _HomeScreenState extends State<HomeScreen>
                             children: [
                               if (_account.available && !_account.signedIn) ...[
                                 _googleSignInIcon(loc),
+                                const SizedBox(width: kSpace2),
+                              ],
+                              // Section 44.7: the record, in the same place
+                              // the sign-in control holds for a guest.
+                              if (_account.signedIn) ...[
+                                _profileIcon(loc),
                                 const SizedBox(width: kSpace2),
                               ],
                               // C-523 D7: the one sound switch, in the frame the

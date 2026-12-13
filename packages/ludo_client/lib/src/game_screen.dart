@@ -30,6 +30,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/gen/app_localizations.dart';
+import 'account.dart' show accountService;
 import 'board.dart';
 import 'board_effects.dart';
 import 'capture_gloat.dart';
@@ -39,6 +40,7 @@ import 'dead_mark.dart' show deadBadgeRect;
 import 'die_cube.dart';
 import 'die_mark.dart';
 import 'end_card.dart';
+import 'end_card_account.dart';
 import 'fair_check.dart'
     show EndCardFairSource, debugFairSourceOverride, wholeGameFrames;
 import 'feedback.dart';
@@ -9763,6 +9765,30 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         myPlace: myPlace,
         iAmOut: iAmOut,
         fairCheck: _fairSourceOf(finished),
+        // Section 44.7: null for a guest, so a guest's card is unchanged.
+        accountStrip: mySeat == null
+            ? null
+            : endCardAccountStripFor(
+                account: accountService,
+                gameId: finished.gameId,
+                verifyUrl: finished.verifyUrl,
+                offers: <EndCardFriendOffer>[
+                  for (final FriendRef ref in controller.friendRefsFor(
+                    finished.gameId,
+                  ))
+                    if (ref.seat != mySeat)
+                      EndCardFriendOffer(
+                        seat: ref.seat,
+                        name: finishedNames[ref.seat] ?? '',
+                        ref: ref.ref,
+                        color:
+                            LudoColors.seats[ref.seat.clamp(
+                              0,
+                              LudoColors.seats.length - 1,
+                            )],
+                      ),
+                ],
+              ),
       ),
       trailing: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
