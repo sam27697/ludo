@@ -223,7 +223,8 @@ class RematchSeries {
     if (id != null && id.isNotEmpty) {
       return id;
     }
-    return '${snapshot.chainCommit}#${snapshot.chainIndex}';
+    final String chainKey = '${snapshot.chainCommit}#${snapshot.chainIndex}';
+    return chainKey;
   }
 
   /// The group by player name, counted so two players with the same name

@@ -302,7 +302,7 @@ class ResultShareCard extends StatelessWidget {
           const SizedBox(width: kSpace2),
           if (row.place != null) ...<Widget>[
             Text(
-              '${row.place}.',
+              _placeMark(row.place!),
               style: const TextStyle(
                 color: LudoColors.inkMuted,
                 fontWeight: FontWeight.w700,
@@ -386,7 +386,7 @@ class ResultShareCard extends StatelessWidget {
                     ),
                     const SizedBox(width: kSpace1),
                     Text(
-                      '${s.name} ${s.wins}',
+                      _nameAndWins(s.name, s.wins),
                       style: TextStyle(
                         color: LudoColors.ink,
                         fontSize: kTypeNote,
@@ -484,4 +484,16 @@ Future<Uint8List?> captureResultShareCardPng(
   } finally {
     entry.remove();
   }
+}
+
+/// The place number before a row's name on the card, such as `1.`.
+String _placeMark(int place) {
+  final String mark = '$place.';
+  return mark;
+}
+
+/// A player's name and win count on the card's series line.
+String _nameAndWins(String name, int wins) {
+  final String line = '$name $wins';
+  return line;
 }

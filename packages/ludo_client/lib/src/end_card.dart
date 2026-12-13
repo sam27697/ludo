@@ -839,7 +839,6 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
             ),
           ],
         ),
-        ..._seriesBlock(),
         ..._placesBlock(loc),
         if (statRow != null) ...<Widget>[
           const SizedBox(height: kSpace3),
@@ -847,6 +846,9 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
         ],
         const SizedBox(height: kSpace3),
         _fairness(context, loc),
+        // Under the fairness block, so the verify link stays in view on a
+        // small phone while a rematch is open.
+        ..._seriesBlock(loc),
         if (includeAction) ...<Widget>[
           const SizedBox(height: kSpace3),
           _actionArea(context, loc),
@@ -909,7 +911,6 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
           key: const Key('end-card-lose-line'),
           textAlign: TextAlign.center,
         ),
-        ..._seriesBlock(),
         ..._placesBlock(loc),
         if (statRow != null) ...<Widget>[
           const SizedBox(height: kSpace3),
@@ -917,6 +918,9 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
         ],
         const SizedBox(height: kSpace3),
         _fairness(context, loc),
+        // Under the fairness block, so the verify link stays in view on a
+        // small phone while a rematch is open.
+        ..._seriesBlock(loc),
         if (includeAction) ...<Widget>[
           const SizedBox(height: kSpace3),
           _actionArea(context, loc),
@@ -948,10 +952,12 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
             textAlign: TextAlign.center,
           ),
         ],
-        ..._seriesBlock(),
         ..._placesBlock(loc),
         const SizedBox(height: kSpace3),
         _fairness(context, loc),
+        // Under the fairness block, so the verify link stays in view on a
+        // small phone while a rematch is open.
+        ..._seriesBlock(loc),
         if (includeAction) ...<Widget>[
           const SizedBox(height: kSpace3),
           _actionArea(context, loc),
@@ -962,17 +968,24 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
 
   /// Running Sahra rematch series score strip, with the gap above it, or
   /// nothing when no series is active.
-  List<Widget> _seriesBlock() {
-    if (widget.seriesGamesPlayed <= 0 || widget.seriesStandings.isEmpty) {
-      return const <Widget>[];
-    }
+  List<Widget> _seriesBlock(AppLocalizations loc) {
+    final bool showStrip =
+        widget.seriesGamesPlayed > 0 && widget.seriesStandings.isNotEmpty;
     return <Widget>[
-      const SizedBox(height: kSpace3),
-      SeriesScoreStrip(
-        gamesPlayed: widget.seriesGamesPlayed,
-        standings: widget.seriesStandings,
-        seatColors: widget.seatColors,
-      ),
+      if (showStrip) ...<Widget>[
+        const SizedBox(height: kSpace3),
+        SeriesScoreStrip(
+          gamesPlayed: widget.seriesGamesPlayed,
+          standings: widget.seriesStandings,
+          seatColors: widget.seatColors,
+        ),
+      ],
+      // The invite sits here rather than in the dock, so a bigger dock
+      // never pushes the verify link out of view.
+      if (widget.onInviteFriend != null) ...<Widget>[
+        const SizedBox(height: kSpace3),
+        _inviteFriendButton(loc),
+      ],
     ];
   }
 
@@ -1699,10 +1712,6 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
           ),
           const SizedBox(height: kSpace3),
           _rematchButton(loc),
-          if (widget.onInviteFriend != null) ...<Widget>[
-            const SizedBox(height: kSpace2),
-            _inviteFriendButton(loc),
-          ],
           if (includeSecondaryNewTable) ...<Widget>[
             const SizedBox(height: kSpace2),
             _newTableButton(loc, primary: false),
@@ -1745,10 +1754,6 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
           const SizedBox(height: kSpace2),
           _friendJoinedSlot(context, loc),
           _readyChipsRow(loc, rematch),
-          if (widget.onInviteFriend != null) ...<Widget>[
-            const SizedBox(height: kSpace2),
-            _inviteFriendButton(loc),
-          ],
           if (offerStart) ...<Widget>[
             const SizedBox(height: kSpace3),
             if (sitsOut.isNotEmpty) ...<Widget>[
@@ -1789,10 +1794,6 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
               const SizedBox(height: kSpace2),
             ],
             _rematchButton(loc),
-            if (widget.onInviteFriend != null) ...<Widget>[
-              const SizedBox(height: kSpace2),
-              _inviteFriendButton(loc),
-            ],
             if (includeSecondaryNewTable) ...<Widget>[
               const SizedBox(height: kSpace2),
               _newTableButton(loc, primary: false),
@@ -1852,10 +1853,6 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
             const SizedBox(height: kSpace2),
           ],
           _rematchButton(loc),
-          if (widget.onInviteFriend != null) ...<Widget>[
-            const SizedBox(height: kSpace2),
-            _inviteFriendButton(loc),
-          ],
           if (includeSecondaryNewTable) ...<Widget>[
             const SizedBox(height: kSpace2),
             _newTableButton(loc, primary: false),
