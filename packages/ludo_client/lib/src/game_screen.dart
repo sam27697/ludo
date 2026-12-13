@@ -221,6 +221,7 @@ class GameScreen extends StatefulWidget {
   /// mute, the ask sheet and the report rows do not depend on it: they
   /// follow the server's `voice_state` alone.
   final bool voiceClientEnabled;
+
   /// Optional test hook for the rematch-lobby invite button, passed straight
   /// into [shareRoomInvite].
   final Future<void> Function(String text)? shareInviteText;
