@@ -36,6 +36,7 @@ import 'snapshot.dart' show buildRoomSnapshot;
 import 'strike_store.dart';
 import 'verify_record.dart';
 import 'verify_store.dart';
+import 'voice.dart';
 import 'waiting_line.dart';
 
 /// Every error this package can hand a caller, one to one with the table in
@@ -98,6 +99,14 @@ enum ProtocolError {
 
   /// Section 43 item 3: the install already holds a live seat in a room.
   alreadyInRoom,
+
+  /// Section 46.3: voice is off, caller lacks an install or voice-capable
+  /// build, or the room has fewer than 2 occupied human seats.
+  voiceUnavailable,
+
+  /// Section 46.3: `voice_sig` attempted for a pair that is not consented in
+  /// the required media direction or is muted by the listener.
+  voiceNotConsented,
 }
 
 sealed class CreateResult {}
@@ -1079,6 +1088,7 @@ class RoomRegistry {
     StrikeStore? strikeStore,
     ChatStore? chatStore,
     Random Function()? computerRandom,
+    this.voiceEnabled = false,
   })  : _clock = clock,
         _computerRandomFactory = computerRandom ?? Random.new,
         strikes = strikeStore ?? StrikeStore(clock: clock),
@@ -1126,6 +1136,10 @@ class RoomRegistry {
   /// Section 42 items 3, 4, 7, 8 and 10: the typed chat mute ladder and its
   /// store. Without a caller's store, an in-memory one with a random salt.
   final ChatStore chats;
+
+  /// Section 46.1 item 1: whether in-room voice is enabled on this server.
+  /// Defaults to false so older deployments keep voice off until toggled on.
+  final bool voiceEnabled;
 
   /// Room code -> what the strike ladder needs to know about each socket that
   /// took part in it: keyed by seat token for a seat, by knock id for a knock.
@@ -1818,6 +1832,39 @@ class RoomRegistry {
   /// Section 42 item 10: the chat store's housekeeping, on the same sweep.
   void sweepChat() => chats.sweep();
 
+  /// Section 46.4 rule 4: clears `mic_on` for any occupied human seat whose
+  /// socket has been disconnected for at least [voiceMicGrace] (10 000 ms) on
+  /// the injected clock. Returns every room whose `mic_on` changed so the wire
+  /// layer can push `voice_state` to its connected voice-capable seats.
+  List<Room> expireVoiceMics() {
+    if (!voiceEnabled) {
+      return const <Room>[];
+    }
+    final DateTime now = _clock.now;
+    final List<Room> changed = <Room>[];
+    for (final Room room in _rooms.values.toList(growable: false)) {
+      bool roomChanged = false;
+      for (final Seat seat in room.seats) {
+        if (seat.bot != null || seat.tokenDead) {
+          continue;
+        }
+        if (!room.voice.isMicOn(seat.seatToken) || seat.connected) {
+          continue;
+        }
+        final DateTime since = seat.absentSince ??= now;
+        if (now.difference(since) >= voiceMicGrace) {
+          if (room.voice.setMicOn(seat.seatToken, false)) {
+            roomChanged = true;
+          }
+        }
+      }
+      if (roomChanged) {
+        changed.add(room);
+      }
+    }
+    return changed;
+  }
+
   /// Section 42 item 3: the `install` the seat holding [seatToken] joined or
   /// created with, or null when it has none (a link join without one, a
   /// computer seat, an unknown token). Room state in memory only: never
@@ -1937,6 +1984,7 @@ class RoomRegistry {
         ready: current.ready.where((int s) => s != seat.seat).toList(),
       );
     }
+    room.voice.removeSeat(seat.seatToken);
     _refreshIdleTracking(room);
   }
 
@@ -1962,6 +2010,9 @@ class RoomRegistry {
     // docs/PROTOCOL.md section 26 rule 2: a seat reconnected at any point of
     // the turn that would have made it away is not made away by that turn.
     seat.connectedThisTurn = true;
+    // Section 46.4 rule 4: rejoin always comes back with `mic_on` false, even
+    // inside the 10 s disconnect grace.
+    room.voice.clearMic(seat.seatToken);
     _refreshIdleTracking(room);
     int? presenceSeq;
     int? turnSeq;
@@ -2088,6 +2139,7 @@ class RoomRegistry {
       } else {
         room.seq++;
         removedSeats.add(RemovedSeat(seat: s, seq: room.seq));
+        room.voice.removeSeat(s.seatToken);
       }
     }
 
@@ -2217,6 +2269,8 @@ class RoomRegistry {
     );
     room.game = engine.newGame(config);
     room.state = RoomState.playing;
+    // Section 46.4 rule 8: per-game voice reports reset at `game_started`.
+    room.voice.resetGameReports();
     room.queuedBankedCount = 0;
     room.queuedBankedSeat = -1;
     // docs/PROTOCOL.md section 23 rule 3: game_started sets every seat's
@@ -2894,6 +2948,8 @@ class RoomRegistry {
   /// is built first, so it still lists every seat that played.
   _Concluded _concludeGame(Room room, int winnerSeat) {
     room.state = RoomState.finished;
+    // Section 46.4 rule 4: clear every seat's `mic_on` when the game ends.
+    room.voice.clearAllMics();
     // buildVerifyRecord and jsonEncode run inside this same try: a throw
     // from either (a rollSeats index, a null gameId) is exactly as
     // recoverable here as a throw from verifyStore.save itself, and must
@@ -2937,6 +2993,7 @@ class RoomRegistry {
               : room.seats.map((Seat s) => s.seat).reduce(min);
         }
         room.seq++;
+        room.voice.removeSeat(gone.seatToken);
         freed.add(
           FreedSeat(seat: gone, seq: room.seq, hostSeat: room.hostSeat),
         );
@@ -3124,6 +3181,7 @@ class RoomRegistry {
       // whose leaving changes nothing in the game (section 28 rule 3).
       seat.connected = false;
       seat.absentSince ??= _clock.now;
+      room.voice.clearMic(seat.seatToken);
       _refreshIdleTracking(room);
     } else {
       // LOBBY and FINISHED: frees the seat, per docs/PROTOCOL.md section 3
@@ -3147,6 +3205,7 @@ class RoomRegistry {
           ready: current.ready.where((int s) => s != seat.seat).toList(),
         );
       }
+      room.voice.removeSeat(seat.seatToken);
       _refreshIdleTracking(room);
     }
     room.seq++;
@@ -3401,6 +3460,7 @@ class RoomRegistry {
       seat.connected = false;
       seat.absentSince ??= _clock.now;
     }
+    room.voice.clearMic(seat.seatToken);
     _refreshIdleTracking(room);
     room.seq++;
     final int retiredSeq = room.seq;

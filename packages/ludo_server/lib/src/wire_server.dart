@@ -475,6 +475,7 @@ class WireServer {
     }
     if (moved != null) {
       detachFreedSeats(_hub, step.code, moved.freed);
+      pushVoiceStateIfPending(registry, _hub, moved.room);
     }
     final Object? lastSeq = frames.isEmpty ? null : frames.last.data['seq'];
     // ignore: avoid_print
@@ -498,6 +499,7 @@ class WireServer {
     _runKnockExpiry();
     _runAbsentRetirement();
     _runWaitingLine();
+    _runVoiceMicExpiry();
     final List<ExpiredTurn> expired;
     try {
       expired = registry.expireTurns();
@@ -519,6 +521,7 @@ class WireServer {
         final MoveOk? timerMove = one.move;
         if (timerMove != null) {
           detachFreedSeats(_hub, one.code, timerMove.freed);
+          pushVoiceStateIfPending(registry, _hub, timerMove.room);
         }
         final String phase = one.roll != null
             ? 'await_roll'
@@ -602,6 +605,33 @@ class WireServer {
     }
   }
 
+  /// Section 46.4 rule 4: clears `mic_on` for seats disconnected past the
+  /// 10 000 ms grace on the injected clock and pushes `voice_state` to each
+  /// affected room's connected voice-capable human seats.
+  void _runVoiceMicExpiry() {
+    if (!registry.voiceEnabled) {
+      return;
+    }
+    final List<Room> changed;
+    try {
+      changed = registry.expireVoiceMics();
+    } catch (error, stack) {
+      // ignore: avoid_print
+      print('voice-mic-expiry sweep failed error=${logSafeError(error)}\n'
+          '$stack');
+      return;
+    }
+    for (final Room room in changed) {
+      try {
+        pushVoiceState(_hub, room);
+      } catch (error, stack) {
+        // ignore: avoid_print
+        print('voice-mic-expiry publish failed room=${room.code} '
+            'error=${logSafeError(error)}\n$stack');
+      }
+    }
+  }
+
   /// `docs/PROTOCOL.md` section 28 rule 4 "absent", the other half of the
   /// 1 s sweep: retires every playing seat of a 2026-11 game whose socket has
   /// been down for 120 s, and publishes what the engine's events say follows,
@@ -637,6 +667,7 @@ class WireServer {
       );
     }
     detachFreedSeats(_hub, one.room.code, one.freed);
+    pushVoiceStateIfPending(registry, _hub, one.room);
     // ignore: avoid_print
     print('room=${one.room.code} type=- id=- seat=${one.seat.seat} '
         'outcome=seat_retired reason=${one.reason} '
@@ -1610,6 +1641,7 @@ class _ConnectionHub implements RoomHub {
         });
       } else if (type != 'emote' &&
           type != 'say' &&
+          !type.startsWith('voice_') &&
           room.game != null &&
           room.state != RoomState.lobby) {
         // docs/PROTOCOL.md section 25 rule 5 and section 42 item 9: an

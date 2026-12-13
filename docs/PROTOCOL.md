@@ -3066,3 +3066,170 @@ commitment first, seed second, play third.
    before the room's chain was shown, so the game's record is format 1 (VERIFY.md section 1.1).
 6. **Order of release.** A server that predates this section answers `BAD_FIELD` to the new key, so the
    server ships before the app that sends it.
+
+## 46. In-room voice: consent, mute, signalling relay, 2026-12-13 (X250)
+
+Sam's order X250: optional in-room voice over WebRTC P2P mesh (audio only), with the game server
+relaying signalling over the existing WebSocket and enforcing per-listener consent. Media never
+touches the game server. Additive only: an older client ignores unknown pushes and is never asked
+to consent to voice.
+
+### 46.1 Feature flag and minimum client build
+
+1. **Flag.** Server environment variable `VOICE_ENABLED`. Absent, empty, `0` or `false`
+   (case-insensitive after trimming) means voice is off (the default until the client ships). `1`
+   or `true` turns voice on. Any other non-empty value stops the server at start with a line on
+   stderr naming `VOICE_ENABLED`, before the port opens, as section 27 item 3 does.
+2. **Minimum voice build.** `client_build.dart` defines `kVoiceMinBuild`, the lowest Android
+   `versionCode` (section 27) that supports voice. A socket whose `Ludo-Client-Build` header
+   parses below `kVoiceMinBuild` (including `0`, absent or unreadable) is treated as voice-incapable
+   (rule 7 below).
+3. **Eligibility.** Every `voice_*` message type is recognised in `knownMessageTypes` whether the
+   flag is on or off. Voice is refused with `VOICE_UNAVAILABLE` (connection stays open) when:
+   - `VOICE_ENABLED` is off;
+   - the calling seat has no `install` (same check as section 42 item 3);
+   - the calling socket's client build is below `kVoiceMinBuild`;
+   - the room has fewer than 2 occupied human seats (a solo room with computer seats, or a lobby
+     with only one human so far).
+
+### 46.2 Messages and fields
+
+All frames use the section 1 envelope (`v`, `t`, `id`, `d`, optional `re`). Voice frames carry no
+`seq`, are not part of the `room` snapshot, are not recorded in `game_log` (section 17) and do not
+appear in the verify record.
+
+| `t` | Direction | `d` (exact keys, types and bounds) |
+|---|---|---|
+| `voice_talk` | client to server | `{ }` (empty object; any key is `BAD_FIELD`). |
+| `voice_ask` | server push | `{ "from": int }` (`0..3`, speaker seat). No `re`. |
+| `voice_answer` | client to server | `{ "from": int, "accept": bool }`. `from` is `0..3`, not self, an occupied human seat in the room. |
+| `voice_mute` | client to server | `{ "seat": int, "on": bool }`. `seat` is `0..3`, not self, an occupied human seat in the room. |
+| `voice_sig` | client to server | `{ "to": int, "kind": "offer"\|"answer"\|"ice", "payload": string }`. `to` is `0..3`, not self, an occupied human seat. `payload` is 1 to 4096 UTF-8 bytes. |
+| `voice_sig` | server push | `{ "from": int, "to": int, "kind": "offer"\|"answer"\|"ice", "payload": string }`. Sent to `to`'s socket only. No `re`. |
+| `voice_state` | server push | `{ "pairs": [ { "from": int, "to": int, "state": "none"\|"asked"\|"accepted"\|"declined" } ], "mic_on": [ int ], "unavailable": [ int ] }`. |
+| `voice_mic` | client to server | `{ "on": bool }`. Only this key; any other key is `BAD_FIELD`. |
+| `voice_report` | client to server | `{ "seat": int }`. `seat` is `0..3`, not self, an occupied human seat in the room. |
+| `voice_ice` | reserved (order 768) | `{ "urls": [ string ], "username": string, "credential": string, "ttl": int }`. Short-lived TURN REST credentials minted on request; answers `VOICE_UNAVAILABLE` until order 768 lands. |
+
+**`voice_state` layout.**
+- `pairs`: ordered pairs `(from, to)` of distinct occupied human seats whose client builds are at
+  least `kVoiceMinBuild`, sorted by `(from, to)` ascending. Computer seats and seats in
+  `unavailable` never appear in `pairs`.
+- `mic_on`: occupied human seat numbers whose `mic_on` is `true`, sorted ascending.
+- `unavailable`: occupied human seat numbers whose client build is below `kVoiceMinBuild`, sorted
+  ascending. Computer seats never appear in `unavailable`.
+- **Replies (`re`).** An accepted `voice_talk`, `voice_answer`, `voice_mute` or `voice_mic` sends
+  `voice_state` to the requester with `re` set to the request `id`, and pushes `voice_state` with
+  no `re` to every other connected voice-capable human seat in the room. An accepted `voice_report`
+  sends `voice_state` with `re` to the reporter, and pushes `voice_state` with no `re` to every
+  other connected voice-capable human seat when rule 8 closes the speaker's voice. An admitted
+  `voice_sig` pushes `voice_sig` (no `re`) to `to`'s socket and sends no reply to the sender. On
+  `resume`, when voice is enabled and the room has at least 2 human seats, the server pushes one
+  `voice_state` (no `re`) to the resuming voice-capable socket after its `room` snapshot.
+
+### 46.3 Error codes and validation ladder
+
+Two new error codes are added to section 7 (neither closes the connection):
+
+| Code | Meaning |
+|---|---|
+| `VOICE_UNAVAILABLE` | `VOICE_ENABLED` is off, the seat has no `install`, the socket build is below `kVoiceMinBuild`, or the room has fewer than 2 human seats. |
+| `VOICE_NOT_CONSENTED` | `voice_sig` attempted for a pair that is not accepted in the required media direction or is muted by the listener. Dropped; nothing reaches the peer. |
+
+Validation order for every client-to-server `voice_*` message (LOBBY, PLAYING and FINISHED are all
+admitted; section 19.2 does not apply):
+
+1. Envelope checks and blanket per-connection rate limit (section 7).
+2. `VOICE_ENABLED` off gives `VOICE_UNAVAILABLE`.
+3. Socket holds no seat gives `BAD_SEAT_TOKEN`; room gone gives `NO_SUCH_ROOM`; seat token not in
+   room or dead gives `BAD_SEAT_TOKEN`.
+4. Caller has no `install`, caller build is below `kVoiceMinBuild`, or room has fewer than 2
+   occupied human seats gives `VOICE_UNAVAILABLE`.
+5. Payload field names, types, bounds and target seat checks (46.2) give `BAD_FIELD`.
+6. Per-message rate or repeat limits (rule 5) give `RATE_LIMITED`.
+7. Consent and mute checks (rules 1 and 2) give `VOICE_NOT_CONSENTED`.
+
+### 46.4 The nine rules (normative)
+
+Per room, the server holds: a consent map keyed by `(speaker seatToken, listener seatToken)` with
+states `none`, `asked`, `accepted` and `declined`; a boolean `mic_on` per seat token (default
+`false`); and a set `muted_by` per listener seat token holding speaker seat tokens that listener
+has muted. Computer seats are never entered into any of these structures.
+
+1. **Direction-checked relay (`voice_sig`).** `voice_sig` from seat A to seat B is relayed only
+   when consent is `accepted` and unmuted for the media direction of `kind`:
+   - `offer`: requires `(speaker = A, listener = B)` accepted and B has not muted A;
+   - `answer`: requires `(speaker = B, listener = A)` accepted and A has not muted B (the answer
+     rides the accepted pair in the opposite direction);
+   - `ice`: requires `(speaker = A, listener = B)` accepted and unmuted by B, OR
+     `(speaker = B, listener = A)` accepted and unmuted by A.
+   Anything else is dropped with `VOICE_NOT_CONSENTED` to A and nothing sent to B. A declined or
+   muted pair gets no relay at all, so no candidate (and no IP address) ever reaches the speaker.
+2. **A listener can never be made to receive.** No `offer` (and no `ice` on a one-way pair) is ever
+   relayed to a seat that has muted the speaker (`voice_mute` with `on: true`), declined, or never
+   answered (`none` or `asked`). When a listener has already muted speaker S before S sends
+   `voice_talk`, S's `voice_talk` does not send `voice_ask` to that listener.
+3. **Immediate consent changes and mute privacy.**
+   - `voice_mute { "seat": S, "on": true }` adds S to the caller's muted set; `on: false` removes
+     S. Muting takes effect on the very next `voice_sig` and pushes `voice_state` to both sides at
+     once so the speaker's client closes any open stream. The wire `voice_state` never exposes a
+     `"muted"` state: while listener L has muted speaker S, an underlying `accepted` pair `(S, L)`
+     is reported as `"asked"` (waiting) in `voice_state`, so a mute cannot be told apart from
+     waiting. Unmuting restores the underlying state (`accepted` if previously accepted) and pushes
+     `voice_state` to both sides.
+   - `voice_answer { "from": S, "accept": true }` moves `(S, L)` to `accepted` (including from
+     `declined`, when a listener changes their mind later) and pushes `voice_state` to both sides.
+     `accept: false` moves `(S, L)` to `declined` and pushes `voice_state` to both sides.
+4. **Own mic only, cleared on disconnect grace, rejoin and room end.** Only a seat itself changes
+   its own `mic_on`, via `voice_mic { "on": bool }`. The server clears a seat's `mic_on` to `false`
+   and pushes `voice_state` to connected voice-capable seats when:
+   - the seat's socket has been disconnected for **10 000 ms** or more on the server's injected
+     `Clock` (checked on the one-second sweep);
+   - the seat rejoins through `resume` (`mic_on` is always `false` in the `voice_state` sent on
+     rejoin, even within the grace);
+   - the game ends (`game_over`, entering `FINISHED`) or the seat leaves or is removed.
+5. **Sizes and rates.**
+   - One `voice_sig` `payload` is at most **4096 UTF-8 bytes** (and at least 1 byte); outside that
+     range is `BAD_FIELD` (frames over 8192 bytes remain `TOO_LARGE` per section 1).
+   - At most **60** admitted `voice_sig` messages per seat token per **10 000 ms** sliding window
+     on the injected `Clock`. The 61st inside 10 000 ms answers `RATE_LIMITED` (not counted against
+     the window, connection stays open).
+   - `voice_talk` is accepted at most **once per room per seat token**. A second `voice_talk` from
+     the same seat in the same room answers `RATE_LIMITED` and sends no `voice_ask`.
+6. **Zero storage and payload-free logs.** The server stores no SDP, no ICE candidate and no audio,
+   on disk or in logs. A log line for `voice_sig` may carry the room code, message type, sender
+   seat, target seat and verdict, and never carries `payload` in whole or in part (neither on relay
+   nor on any error). Error frames never echo `payload`.
+7. **Old client builds are unavailable.** A human seat whose socket build (section 27) is below
+   `kVoiceMinBuild` is listed in `voice_state.unavailable`, is never sent `voice_ask`, is never
+   placed in `pairs`, and never blocks `voice_talk` or relay with voice-capable seats in the same
+   room.
+8. **Report without recording.** `voice_report { "seat": S }` writes one structured log line to the
+   server log containing the room code, reporter seat, speaker seat and server clock time only
+   (`voice_report room=<CODE> reporter=<seat> speaker=<seat> at_ms=<epoch ms>`), never a display
+   name, install, IP or payload. One report alone changes no pair. A repeated report by the same
+   reporter against the same speaker in the same game does not count as a second listener. When
+   **two different listeners** report the same speaker S in one game, every pair `(S, L)` in the
+   room is set to `declined`, S's `mic_on` is cleared to `false`, and `voice_state` is pushed to
+   the room. No strike is added to `StrikeStore`, no mute is added to `ChatStore`, and there is no
+   ladder across games or rooms: the per-game report set resets at `game_started` of a new game.
+9. **Room end, rematch and new joiners.** Consent pairs and mute sets are keyed by seat token, so
+   they survive `game_over`, `FINISHED`, a rematch LOBBY, any re-seat and the rematch game for the
+   same seats. When a seat leaves and a new person joins that seat (new seat token), every pair
+   involving the new seat starts at `none`. When the room is reaped, all voice state is dropped
+   with it.
+
+### 46.5 Tests this section requires before it is implemented
+
+Wire tests (`packages/ludo_server/test/c765_voice_consent_wire_test.dart`), real `WireServer`,
+real sockets, `FakeClock`, ping barriers, no sleeps: flag off returns `VOICE_UNAVAILABLE` for
+every `voice_*` type; solo room (one human plus computer seats) and seat with no install return
+`VOICE_UNAVAILABLE`; `BAD_FIELD` for every malformed payload across all `voice_*` types (missing
+key, extra key, wrong type, self, unoccupied seat, computer seat, out of range, bad `kind`, empty
+and >4096-byte `payload`); two, three and four human seats; a mixed room with computer seats
+(never asked, never in `pairs`, `mic_on` or `unavailable`); every one of rules 1 through 9,
+including ping-barrier proof that non-consented, declined and muted offers never reach the listener
+socket, zone print capture proving no log line contains `voice_sig` payload text, old client build
+handling under `kVoiceMinBuild`, two-distinct-listener report cutoff versus single and duplicate
+report, and rematch persistence plus fresh `none` state for a new joiner. `voice_ice` is tested
+separately in order 768.

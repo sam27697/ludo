@@ -23,6 +23,7 @@ import 'package:fair_dice/fair_dice.dart' show DiceChain;
 import 'package:ludo_engine/ludo_engine.dart' show GameState;
 
 import 'ruleset.dart';
+import 'voice.dart';
 
 /// The rule toggles a room is created with. Mirrors the wire shape of
 /// `docs/PROTOCOL.md` section 4 exactly, including the toggle the engine
@@ -268,6 +269,10 @@ class Room {
   /// seats them with `via: "bot"` and a `bot` number.
   bool get hasComputerSeat =>
       seats.any((Seat s) => s.via == 'bot' || s.bot != null);
+
+  /// Section 46.1: number of occupied human seats whose tokens are still live.
+  int get occupiedHumanCount =>
+      seats.where((Seat s) => s.bot == null && !s.tokenDead).length;
 
   /// Section 34 item 4: the room's one non-secret random source, from which
   /// the characters and the paces are drawn. Made by the registry from its
@@ -545,6 +550,11 @@ class Room {
   /// seat token, so a reconnect does not reset it. Dropped with the room and
   /// cleared by a rematch. Never on the wire.
   final Map<String, DateTime> askedAt = <String, DateTime>{};
+
+  /// Section 46: per-room in-room voice consent, mute, mic ownership, signal
+  /// rate limits and per-game reports. Dropped automatically when this room is
+  /// reaped.
+  final VoiceRoomState voice = VoiceRoomState();
 
   @override
   String toString() => 'Room(code: $code, state: $state, '

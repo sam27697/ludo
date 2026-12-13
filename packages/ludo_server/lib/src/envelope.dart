@@ -95,6 +95,10 @@ String wireErrorCode(ProtocolError error) {
       return 'CHAT_UNAVAILABLE';
     case ProtocolError.alreadyInRoom:
       return 'ALREADY_IN_ROOM';
+    case ProtocolError.voiceUnavailable:
+      return 'VOICE_UNAVAILABLE';
+    case ProtocolError.voiceNotConsented:
+      return 'VOICE_NOT_CONSENTED';
   }
 }
 
@@ -171,6 +175,14 @@ const Set<String> knownMessageTypes = <String>{
   'ask_start',
   // Section 42: typed chat.
   'say',
+  // Section 46: in-room voice consent, mute, signalling relay and reports.
+  'voice_talk',
+  'voice_answer',
+  'voice_mute',
+  'voice_sig',
+  'voice_mic',
+  'voice_report',
+  'voice_ice',
 };
 
 /// `docs/PROTOCOL.md` section 28 rule 4: `kick` exists only on a server that
@@ -335,6 +347,10 @@ String defaultErrorMessage(ProtocolError error) {
       return 'typed chat needs a device id';
     case ProtocolError.alreadyInRoom:
       return 'this device already holds a seat in a game';
+    case ProtocolError.voiceUnavailable:
+      return 'voice is not available here';
+    case ProtocolError.voiceNotConsented:
+      return 'listener has not consented to voice';
   }
 }
 
