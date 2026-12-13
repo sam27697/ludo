@@ -414,5 +414,14 @@
   "voiceMicBlocked": "المايك مسكّر من إعدادات تلفونك. اسمح فيه من هنيك لتحكي.",
   "voiceMicFailed": "المايك ما فتح، ما حدا سامعك",
   "voiceMicLost": "الاتصال تغيّر، المايك تسكّر",
-  "voiceNobodyYet": "لسا ما حدا قبل، ما حدا سامعك"
+  "voiceNobodyYet": "لسا ما حدا قبل، ما حدا سامعك",
+  "seriesScoreTitle": "{count, plural, =1{السهرة: جولة واحدة} =2{السهرة: جولتين} few{السهرة: {count} جولات} other{السهرة: {count} جولة}}",
+  "seriesScoreEntry": "{name}: {wins, plural, =0{ولا فوز} =1{فوز واحد} =2{فوزين} few{{wins} مرات فوز} other{{wins} مرة فوز}}",
+  "seriesScoreLeaderEntry": "{name}: {wins, plural, =0{ولا فوز} =1{فوز واحد} =2{فوزين} few{{wins} مرات فوز} other{{wins} مرة فوز}}، المتصدر",
+  "endRematchInviteFriend": "اعزم صاحب تاني",
+  "resultCardVerifyLabel": "تحقق من كل رمية:",
+  "lobbyShowQrButton": "رمز QR",
+  "lobbyQrTitle": "امسح الرمز لتفوت",
+  "lobbyQrSubtitle": "وجّه كاميرا تلفون تاني لهون لتفوت عالغرفة.",
+  "lobbyQrSemantics": "رمز QR للدخول على الغرفة {code}"
 }

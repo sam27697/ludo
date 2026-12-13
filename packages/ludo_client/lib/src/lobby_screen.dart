@@ -18,6 +18,7 @@ import 'game_screen.dart' show GameScreenResult, showKickSheet;
 import 'net/connection.dart' show RoomToggles;
 import 'knock_bar.dart';
 import 'lobby_closing_banner.dart';
+import 'lobby_qr_sheet.dart';
 import 'knock_waiting_view.dart';
 import 'net/frame.dart';
 import 'net/room_controller.dart';
@@ -43,6 +44,44 @@ enum LobbyAction { create, join, resume }
 /// place. Room links are served by the game server's own GET /r/<CODE>
 /// route.
 const String kRoomLinkBase = 'https://ludo.provefair.app/r/';
+
+/// Builds the shareable invite URL for [room].
+String roomInviteLink(RoomSnapshot room) {
+  return kRoomLinkBase + (room.linkId.isEmpty ? room.code : room.linkId);
+}
+
+/// Opens the system share sheet for [room]'s invite link and code, falling
+/// back to copying the link to the clipboard if sharing fails. Shared by the
+/// lobby and the rematch end card so there is one invite path.
+Future<void> shareRoomInvite(
+  BuildContext context, {
+  required RoomSnapshot room,
+  required AppLocalizations loc,
+  Future<void> Function(String text)? shareText,
+}) async {
+  final String link = roomInviteLink(room);
+  final String text = loc.lobbyShareText(link, room.code);
+  try {
+    if (shareText != null) {
+      await shareText(text);
+    } else {
+      await SharePlus.instance.share(ShareParams(text: text));
+    }
+  } catch (error, stackTrace) {
+    debugPrint(
+      'room invite share failed, copying the link instead: $error\n$stackTrace',
+    );
+    if (!context.mounted) {
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: link));
+    if (!context.mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(loc.lobbyLinkCopied)));
+  }
+}
 
 /// The codes a `failed` room can carry that are worth retrying
 /// automatically: a transport that would not open, a request that timed
@@ -986,26 +1025,87 @@ class _LobbyScreenState extends State<LobbyScreen> {
   /// throws still leaves the player holding the link, through the same
   /// clipboard fallback `lobby-copy-link-button` uses, and the error is
   /// never swallowed silently.
-  Future<void> _shareInvite(RoomSnapshot room, AppLocalizations loc) async {
-    final String link =
-        kRoomLinkBase + (room.linkId.isEmpty ? room.code : room.linkId);
-    final String text = loc.lobbyShareText(link, room.code);
-    try {
-      final Future<void> Function(String text)? shareText = widget.shareText;
-      if (shareText != null) {
-        await shareText(text);
-      } else {
-        await SharePlus.instance.share(ShareParams(text: text));
-      }
-    } catch (error, stackTrace) {
-      debugPrint(
-        'lobby share failed, copying the link instead: $error\n$stackTrace',
-      );
-      if (!mounted) {
-        return;
-      }
-      await _copyToClipboard(link, loc);
-    }
+  Future<void> _shareInvite(RoomSnapshot room, AppLocalizations loc) {
+    return shareRoomInvite(
+      context,
+      room: room,
+      loc: loc,
+      shareText: widget.shareText,
+    );
+  }
+
+  /// Invite button paired with the Show QR control. Sits in one row when both
+  /// labels fit cleanly on one line at the ambient text scale, and stacks
+  /// otherwise so narrow widths and large text scales never overflow.
+  Widget _inviteAndQrControl(RoomSnapshot room, AppLocalizations loc) {
+    final Widget shareButton = ElevatedButton.icon(
+      key: const Key('lobby-share-button'),
+      style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+      onPressed: () => _shareInvite(room, loc),
+      icon: const Icon(Icons.share),
+      label: Text(loc.lobbyShareButton, textAlign: TextAlign.center),
+    );
+    final Widget qrButton = OutlinedButton.icon(
+      key: const Key('lobby-qr-button'),
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        padding: const EdgeInsetsDirectional.symmetric(
+          horizontal: kSpace3,
+          vertical: kSpace3,
+        ),
+      ),
+      onPressed: () => showLobbyQrSheet(
+        context,
+        link: roomInviteLink(room),
+        code: room.code,
+      ),
+      icon: const Icon(Icons.qr_code_2_rounded, size: 20),
+      label: Text(loc.lobbyShowQrButton, textAlign: TextAlign.center),
+    );
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final double width = constraints.maxWidth;
+        final TextDirection direction = Directionality.of(context);
+        final TextScaler scaler = MediaQuery.textScalerOf(context);
+        final TextStyle? style = Theme.of(context).textTheme.labelLarge;
+        double textWidth(String text) {
+          final TextPainter painter = TextPainter(
+            text: TextSpan(text: text, style: style),
+            textDirection: direction,
+            textScaler: scaler,
+            maxLines: 1,
+          )..layout();
+          final double w = painter.width;
+          painter.dispose();
+          return w;
+        }
+
+        // Button chrome: horizontal padding + icon + gap + small margin.
+        final double needed =
+            textWidth(loc.lobbyShareButton) +
+            80 +
+            kSpace2 +
+            textWidth(loc.lobbyShowQrButton) +
+            64;
+        if (width.isFinite && needed <= width) {
+          return Row(
+            children: <Widget>[
+              Expanded(child: shareButton),
+              const SizedBox(width: kSpace2),
+              qrButton,
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            shareButton,
+            const SizedBox(height: kSpace2),
+            qrButton,
+          ],
+        );
+      },
+    );
   }
 
   Future<void> _copyToClipboard(String text, AppLocalizations loc) async {
@@ -1640,15 +1740,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                       ),
                     ),
                     SizedBox(height: compact ? kSpace1 : kSpace4),
-                    ElevatedButton.icon(
-                      key: const Key('lobby-share-button'),
-                      style: ElevatedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(48),
-                      ),
-                      onPressed: () => _shareInvite(room, loc),
-                      icon: const Icon(Icons.share),
-                      label: Text(loc.lobbyShareButton),
-                    ),
+                    _inviteAndQrControl(room, loc),
                     SizedBox(height: compact ? kSpace1 : kSpace3),
                     Row(
                       children: [
@@ -1670,13 +1762,8 @@ class _LobbyScreenState extends State<LobbyScreen> {
                                 vertical: kSpace3,
                               ),
                             ),
-                            onPressed: () => _copyToClipboard(
-                              kRoomLinkBase +
-                                  (room.linkId.isEmpty
-                                      ? room.code
-                                      : room.linkId),
-                              loc,
-                            ),
+                            onPressed: () =>
+                                _copyToClipboard(roomInviteLink(room), loc),
                             icon: const Icon(Icons.link, size: 18),
                             label: FittedBox(
                               fit: BoxFit.scaleDown,

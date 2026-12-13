@@ -18,6 +18,7 @@
 
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
@@ -35,12 +36,22 @@ import 'net/frame.dart';
 import 'net/snapshot.dart' show RematchState;
 import 'quick_chat.dart';
 import 'refusal_mark.dart';
+import 'rematch_series.dart';
+import 'result_share_card.dart';
 import 'seat_entrance.dart';
 import 'seat_mark.dart';
+import 'series_score_strip.dart';
 import 'theme.dart';
 import 'verify_rolls_button.dart';
 
 export 'fair_check.dart' show EndCardFairSource;
+
+/// Callback invoked by [EndCard] when sharing a finished game's text alongside
+/// its captured result card PNG bytes (or null if PNG capture was unavailable).
+typedef ShareResultCallback = Future<void> Function(
+  String text,
+  Uint8List? pngBytes,
+);
 
 /// C-343 rule 1's floor: a name-carrying title never shrinks past this,
 /// even at system text scale 2.0. Only ever a ceiling on how far a title
@@ -287,6 +298,20 @@ class EndCard extends StatefulWidget {
   /// `SharePlus`; a caller (or a test) passes one to see the text instead.
   final Future<void> Function(String text)? shareText;
 
+  /// Hands the share button's text and captured result card PNG to a test or
+  /// caller in place of `SharePlus`. Ignored when [shareText] is set.
+  final ShareResultCallback? shareResult;
+
+  /// Running Sahra rematch series count for this sitting. Zero hides the strip.
+  final int seriesGamesPlayed;
+
+  /// Per-seat standings for the running rematch series. Empty hides the strip.
+  final List<SeriesStanding> seriesStandings;
+
+  /// Opens the room's existing invite flow when the rematch lobby still has a
+  /// free seat. Null hides the invite control.
+  final VoidCallback? onInviteFriend;
+
   const EndCard({
     super.key,
     required this.mySeat,
@@ -324,6 +349,10 @@ class EndCard extends StatefulWidget {
     this.seatCountries = const <int, String>{},
     this.computerReadySeats = const <int>{},
     this.shareText,
+    this.shareResult,
+    this.seriesGamesPlayed = 0,
+    this.seriesStandings = const <SeriesStanding>[],
+    this.onInviteFriend,
   });
 
   @override
@@ -406,6 +435,9 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
   /// Counts check runs, so the answer of a run that a newer one (a retry, a
   /// new game) has replaced is dropped.
   int _fairRun = 0;
+
+  /// Guards the share button against overlapping captures or share sheets.
+  bool _shareInFlight = false;
 
   @override
   void initState() {
@@ -814,6 +846,9 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
         ],
         const SizedBox(height: kSpace3),
         _fairness(context, loc),
+        // Under the fairness block, so the verify link stays in view on a
+        // small phone while a rematch is open.
+        ..._seriesBlock(loc),
         if (includeAction) ...<Widget>[
           const SizedBox(height: kSpace3),
           _actionArea(context, loc),
@@ -883,6 +918,9 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
         ],
         const SizedBox(height: kSpace3),
         _fairness(context, loc),
+        // Under the fairness block, so the verify link stays in view on a
+        // small phone while a rematch is open.
+        ..._seriesBlock(loc),
         if (includeAction) ...<Widget>[
           const SizedBox(height: kSpace3),
           _actionArea(context, loc),
@@ -917,12 +955,38 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
         ..._placesBlock(loc),
         const SizedBox(height: kSpace3),
         _fairness(context, loc),
+        // Under the fairness block, so the verify link stays in view on a
+        // small phone while a rematch is open.
+        ..._seriesBlock(loc),
         if (includeAction) ...<Widget>[
           const SizedBox(height: kSpace3),
           _actionArea(context, loc),
         ],
       ],
     );
+  }
+
+  /// Running Sahra rematch series score strip, with the gap above it, or
+  /// nothing when no series is active.
+  List<Widget> _seriesBlock(AppLocalizations loc) {
+    final bool showStrip =
+        widget.seriesGamesPlayed > 0 && widget.seriesStandings.isNotEmpty;
+    return <Widget>[
+      if (showStrip) ...<Widget>[
+        const SizedBox(height: kSpace3),
+        SeriesScoreStrip(
+          gamesPlayed: widget.seriesGamesPlayed,
+          standings: widget.seriesStandings,
+          seatColors: widget.seatColors,
+        ),
+      ],
+      // The invite sits here rather than in the dock, so a bigger dock
+      // never pushes the verify link out of view.
+      if (widget.onInviteFriend != null) ...<Widget>[
+        const SizedBox(height: kSpace3),
+        _inviteFriendButton(loc),
+      ],
+    ];
   }
 
   /// The places list (PROTOCOL 28), with the gap above it, or nothing when
@@ -1263,13 +1327,96 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
     return loc.endSharePlayed(url);
   }
 
-  /// Meta action: no haptic, no sound, no feedback cue. A share that throws
-  /// is logged with its stack and leaves the player holding the link.
+  /// Seat rows shown on the captured result card PNG.
+  List<ResultShareSeat> _shareCardSeats() {
+    if (widget.places.isNotEmpty) {
+      return <ResultShareSeat>[
+        for (final EndCardPlace row in widget.places)
+          ResultShareSeat(
+            seat: row.seat,
+            name: row.name,
+            place: row.place,
+            out: row.out,
+            isWinner:
+                !row.out && (row.place == 1 || row.seat == widget.winnerSeat),
+          ),
+      ];
+    }
+    final List<int> seats = widget.occupiedSeats.isNotEmpty
+        ? (List<int>.of(widget.occupiedSeats)..sort())
+        : (widget.seatNames.keys.toList()..sort());
+    if (seats.isNotEmpty) {
+      return <ResultShareSeat>[
+        for (final int seat in seats)
+          ResultShareSeat(
+            seat: seat,
+            name:
+                widget.seatNames[seat] ??
+                (seat == widget.winnerSeat ? (widget.winnerName ?? '') : ''),
+            isWinner: seat == widget.winnerSeat,
+          ),
+      ];
+    }
+    if (widget.winnerSeat != null && widget.winnerName != null) {
+      return <ResultShareSeat>[
+        ResultShareSeat(
+          seat: widget.winnerSeat!,
+          name: widget.winnerName!,
+          isWinner: true,
+        ),
+      ];
+    }
+    return const <ResultShareSeat>[];
+  }
+
+  /// Meta action: no haptic, no sound, no feedback cue. Captures a compact
+  /// result card PNG and shares it alongside the text and verify link. A share
+  /// that throws is logged with its stack and leaves the player holding the
+  /// link.
   Future<void> _share(String text, String url, AppLocalizations loc) async {
+    if (_shareInFlight) {
+      return;
+    }
+    _shareInFlight = true;
     try {
-      final Future<void> Function(String text)? custom = widget.shareText;
-      if (custom != null) {
-        await custom(text);
+      final Future<void> Function(String text)? customText = widget.shareText;
+      if (customText != null) {
+        await customText(text);
+        return;
+      }
+      final ResultShareCard card = ResultShareCard(
+        verifyUrl: url,
+        seats: _shareCardSeats(),
+        winnerSeat: widget.winnerSeat,
+        winnerName: widget.winnerName,
+        seatColors: widget.seatColors,
+        fairVerified: _fairLine == _FairLine.ok,
+        seriesGamesPlayed: widget.seriesGamesPlayed,
+        seriesStandings: widget.seriesStandings,
+      );
+      final Uint8List? pngBytes = await captureResultShareCardPng(
+        context,
+        card,
+      );
+      if (!mounted) {
+        return;
+      }
+      final ShareResultCallback? customResult = widget.shareResult;
+      if (customResult != null) {
+        await customResult(text, pngBytes);
+      } else if (pngBytes != null && pngBytes.isNotEmpty) {
+        await SharePlus.instance.share(
+          ShareParams(
+            text: text,
+            files: <XFile>[
+              XFile.fromData(
+                pngBytes,
+                name: 'provefair-ludo-result.png',
+                mimeType: 'image/png',
+              ),
+            ],
+          ),
+        );
       } else {
         await SharePlus.instance.share(ShareParams(text: text));
       }
@@ -1286,6 +1433,8 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
       }
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(loc.lobbyLinkCopied)));
+    } finally {
+      _shareInFlight = false;
     }
   }
 
@@ -1989,6 +2138,18 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
         decoration: BoxDecoration(color: seatColor, shape: BoxShape.circle),
       ),
       label: Text(loc.endRematch),
+    );
+  }
+
+  /// Rematch-lobby invite control when a seat is open: invokes the lobby's
+  /// existing share invite flow.
+  Widget _inviteFriendButton(AppLocalizations loc) {
+    return OutlinedButton.icon(
+      key: const Key('end-card-invite-button'),
+      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+      onPressed: widget.onInviteFriend,
+      icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
+      label: Text(loc.endRematchInviteFriend, textAlign: TextAlign.center),
     );
   }
 
