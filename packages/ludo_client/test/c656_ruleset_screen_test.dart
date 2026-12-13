@@ -3272,9 +3272,14 @@ void main() {
         'voiceDeclined',
         'voiceOn',
         'voiceOff',
+        // X-A11Y-1 added these three game event cues on purpose; the
+        // ruleset screen itself still adds none.
+        'enter',
+        'six',
+        'timerLow',
       },
       reason:
-          'C-656t S7: the feedback cues are the twenty of today; a new id '
+          'C-656t S7: the feedback cues are the twenty-three of today; a new id '
           'means the screen added a cue the contract does not allow',
     );
   });

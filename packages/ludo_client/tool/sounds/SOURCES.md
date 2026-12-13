@@ -69,7 +69,7 @@ original project work under the repository LICENSE.
 | `die_land` | Casino Audio | `Audio/die-throw-1.ogg` | none beyond the common steps | -6 dB | CC0 1.0 |
 | `gloat` | Ogazuhl sound effects | `ogazuhl_sndfx/goblin_giggle.wav` | none beyond the common steps (a WAV member, decoded the same way; 0.561 s) | -3 dB | CC0 (page statement) |
 | `friend_joined` | Music Jingles | `Audio/Pizzicato jingles/jingles_PIZZI00.ogg` | none beyond the common steps | -3 dB | CC0 1.0 |
-| `capture_seen` | Synthesis | `_synth_capture_seen` | distant muffled table wood-knock (220 to 118 Hz body + damped box resonance + low-passed thump, 0.32 s) | -6 dB | Original (repo LICENSE) |
+| `capture_seen` | Synthesis | `_synth_capture_seen` | distant muffled table wood-knock (220 to 118 Hz body + damped box resonance + low-passed thump, 0.32 s) | 0 dB (played at half volume, C-588 D1) | Original (repo LICENSE) |
 | `enter` | Synthesis | `_synth_enter` | woody spring-pop launch (330 to 640 Hz) into a bright E5 kalimba tone (0.28 s) | -2 dB | Original (repo LICENSE) |
 | `six` | Synthesis | `_synth_six` | two-note rising octave marimba chime (D5 to D6 with subtle vibrato, 0.38 s) | -1 dB | Original (repo LICENSE) |
 | `timer_low` | Synthesis | `_synth_timer_low` | crisp double wooden watch tick (1280 to 920 Hz then 1480 to 1080 Hz, 0.18 s) | -6 dB | Original (repo LICENSE) |

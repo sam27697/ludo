@@ -853,7 +853,9 @@ CLIPS = [
         0.80,
     ),
     # X-A11Y-1: distinct sound file per FeedbackCue (no two cues share a clip).
-    Clip("capture_seen", None, -6.0, 0.50, synth=_synth_capture_seen),
+    # capture_seen is cut at the reference level; MainActivity.kt plays it at
+    # half volume (C-588 D1).
+    Clip("capture_seen", None, 0.0, 0.50, synth=_synth_capture_seen),
     Clip("enter", None, -2.0, 0.40, synth=_synth_enter),
     Clip("six", None, -1.0, 0.50, synth=_synth_six),
     Clip("timer_low", None, -6.0, 0.30, synth=_synth_timer_low),

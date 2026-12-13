@@ -82,7 +82,8 @@ const Map<String, double> _trimDb = <String, double>{
   'gloat': -3,
   // C-599 D2: trim -3 dB.
   'friend_joined': -3,
-  'capture_seen': -6,
+  // Played at half volume by MainActivity.kt (C-588 D1), so no trim here.
+  'capture_seen': 0,
   'enter': -2,
   'six': -1,
   'timer_low': -6,

@@ -144,9 +144,11 @@ class MainActivity : FlutterFragmentActivity() {
         "qc_your_move" to R.raw.qc_your_move,
     )
 
-    // Per-id playback volume overrides; every id not listed plays at 1f.
-    // capture_seen now carries its own -6 dB clip (fb_capture_seen.wav).
-    private val soundVolumes: Map<String, Float> = emptyMap()
+    // A capture between two other seats plays its own clip at half
+    // volume (C-588 D1); every id not listed here plays at 1f.
+    private val soundVolumes: Map<String, Float> = mapOf(
+        "capture_seen" to 0.5f,
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before super.onCreate, so the window is edge-to-edge from the
