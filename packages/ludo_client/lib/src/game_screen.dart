@@ -31,6 +31,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/gen/app_localizations.dart';
 import 'board.dart';
+import 'board_effects.dart';
 import 'capture_gloat.dart';
 import 'chat_bubble.dart'
     show EndCardChatBubble, EndCardChatLine, kChatMinDwell;
@@ -515,6 +516,7 @@ class _GameScreenState extends State<GameScreen> {
   int? _ownRollHoldFace;
   bool _ownRollAgain = false;
   int _ownRollPop = 0;
+  int _ownSixFlare = 0;
   // C-474 D1: why the armed notice has no move. Fixed when the notice arms
   // and untouched while it is up, even when a snapshot lands under it.
   NoMoveReason _noMoveReason = NoMoveReason.plain;
@@ -1100,7 +1102,11 @@ class _GameScreenState extends State<GameScreen> {
           .toList();
     }
     _trackExtraRoll(frame, owesRoll: owesRoll);
-    _armOwnRollHold(frame, owesRoll: owesRoll);
+    _armOwnRollHold(
+      frame,
+      owesRoll: owesRoll,
+      isDead: thirdSix || cues.contains(FeedbackCue.noMove),
+    );
     // C-474 D3.3: the announcement below plays before the notice arms, so
     // the reason is taken first and both read the same one.
     if (frame.type == 'rolled' && cues.contains(FeedbackCue.noMove)) {
@@ -3789,7 +3795,11 @@ class _GameScreenState extends State<GameScreen> {
   /// this frame left (my seat, await_roll, a non-empty queue), which is the
   /// same-seat await_roll `turn` of a roll queue and nothing else. A live
   /// `rolled` of another seat, and my own `moved`, drop the hold instead.
-  void _armOwnRollHold(Frame frame, {required bool owesRoll}) {
+  void _armOwnRollHold(
+    Frame frame, {
+    required bool owesRoll,
+    bool isDead = false,
+  }) {
     if (widget.controller.hasDesynced) {
       return;
     }
@@ -3827,10 +3837,17 @@ class _GameScreenState extends State<GameScreen> {
     }
     _ownRollHoldTimer?.cancel();
     _ownRollHoldTimer = Timer(kOwnRollHold, _dropOwnRollHold);
+    final bool sixFlare = value == 6 && !isDead;
+    if (sixFlare) {
+      triggerEffectHaptic(context, HapticFeedback.lightImpact);
+    }
     setState(() {
       _ownRollHoldFace = value;
       _ownRollAgain = value == 6 && owesRoll;
       _ownRollPop++;
+      if (sixFlare) {
+        _ownSixFlare++;
+      }
     });
   }
 
@@ -7152,6 +7169,7 @@ class _GameScreenState extends State<GameScreen> {
           idleOpacity: fadeIdleDie ? 0.45 : 1,
           rollAgain: ownRollHeld != null && _ownRollAgain,
           popSerial: _ownRollPop,
+          sixFlareSerial: _ownSixFlare,
           onTap: rollEnabled ? _onDieTap : null,
           onInvalidTap: () {
             FeedbackScope.of(context).play(FeedbackCue.invalidTap);
@@ -8538,6 +8556,7 @@ class _GameScreenState extends State<GameScreen> {
                       turn,
                       ringSeatColor,
                       remaining,
+                      isMine: myTurn && !stale,
                     ),
                   ),
             ),
@@ -8559,8 +8578,9 @@ class _GameScreenState extends State<GameScreen> {
     RoomSnapshot room,
     TurnState turn,
     Color seatColor,
-    int remaining,
-  ) {
+    int remaining, {
+    required bool isMine,
+  }) {
     // C-495 decision 3: the ring measures the segment that is running (an
     // away seat's is 10s, not the room's turn length). An old server sends
     // no segment, so the room's turn length stands in for it.
@@ -8642,6 +8662,7 @@ class _GameScreenState extends State<GameScreen> {
                 key: const Key('game-header-countdown-warning'),
                 second: remaining,
                 beats: !timeUp,
+                isMine: isMine,
                 child: face,
               )
             : face,
@@ -9904,16 +9925,22 @@ class _GameScreenState extends State<GameScreen> {
 /// a paint transform, so the ring's size and the header row never change.
 /// Under `disableAnimations`, and while [beats] is false (the time-up
 /// hourglass), the scale is exactly 1.0 at every frame.
+///
+/// Extended for my own turn ([isMine]): paints [TimerUrgencyPulse] around the
+/// ring (static under reduced motion) and fires a selection-click haptic on
+/// each of the last 3 seconds. Never active for other seats' timers.
 class _CountdownWarning extends StatefulWidget {
   const _CountdownWarning({
     super.key,
     required this.second,
     required this.beats,
+    this.isMine = false,
     required this.child,
   });
 
   final int second;
   final bool beats;
+  final bool isMine;
   final Widget child;
 
   @override
@@ -9928,6 +9955,7 @@ class _CountdownWarningState extends State<_CountdownWarning>
   late final AnimationController _pulse;
   bool _reduced = false;
   bool _appeared = false;
+  int? _lastHapticSecond;
 
   @override
   void initState() {
@@ -9941,6 +9969,18 @@ class _CountdownWarningState extends State<_CountdownWarning>
     }
   }
 
+  void _maybeFireUrgencyHaptic() {
+    if (!widget.isMine || !widget.beats) {
+      return;
+    }
+    final int s = widget.second;
+    if (s < 1 || s > 3 || _lastHapticSecond == s) {
+      return;
+    }
+    _lastHapticSecond = s;
+    triggerEffectHaptic(context, HapticFeedback.selectionClick);
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -9950,16 +9990,27 @@ class _CountdownWarningState extends State<_CountdownWarning>
     } else if (!_appeared) {
       _pulse.forward(from: 0);
     }
+    if (!_appeared) {
+      _maybeFireUrgencyHaptic();
+    }
     _appeared = true;
   }
 
   @override
   void didUpdateWidget(_CountdownWarning oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!widget.isMine || !widget.beats || widget.second > oldWidget.second) {
+      _lastHapticSecond = null;
+    }
     if (!widget.beats || _reduced) {
       _rest();
     } else if (widget.second != oldWidget.second) {
       _pulse.forward(from: 0);
+    }
+    if (widget.second != oldWidget.second ||
+        (widget.isMine && !oldWidget.isMine) ||
+        (widget.beats && !oldWidget.beats)) {
+      _maybeFireUrgencyHaptic();
     }
   }
 
@@ -9971,7 +10022,7 @@ class _CountdownWarningState extends State<_CountdownWarning>
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
+    final Widget scaled = AnimatedBuilder(
       animation: _pulse,
       child: widget.child,
       builder: (BuildContext context, Widget? child) {
@@ -9980,6 +10031,23 @@ class _CountdownWarningState extends State<_CountdownWarning>
             : 1.0;
         return Transform.scale(scale: scale, child: child);
       },
+    );
+    if (!widget.isMine || !widget.beats) {
+      return scaled;
+    }
+    return Stack(
+      alignment: Alignment.center,
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        Positioned.fill(
+          child: TimerUrgencyPulse(
+            key: const Key('game-header-timer-urgency'),
+            animation: _pulse,
+            reduced: _reduced,
+          ),
+        ),
+        scaled,
+      ],
     );
   }
 }
