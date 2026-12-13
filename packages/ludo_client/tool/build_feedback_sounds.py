@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
-"""Builds the feedback service's twelve cue clips, and the quick-chat bites,
-from four pinned packs.
+"""Builds the feedback service's cue clips, and the quick-chat bites, from
+pinned CC0 packs and deterministic standard-library synthesis.
 
-C-468 D1-D3: every clip is cut from the Kenney Casino Audio, Impact Sounds
-and Music Jingles archives and, since C-665, the OpenGameArt Ogazuhl sound
-effects (all CC0), downloaded once into a cache outside the repository and
-checked against a pinned size and sha256. Each source is decoded to
-mono 16-bit 44.1 kHz with ffmpeg, stripped of leading silence, cut, faded,
-mixed, loudness-normalised (D3 step 4, as amended in run 112) and written
-to android/app/src/main/res/raw/fb_<id>.wav.
+C-468 D1-D3: the original clips are cut from the Kenney Casino Audio, Impact
+Sounds and Music Jingles archives and, since C-665, the OpenGameArt Ogazuhl
+sound effects (all CC0), downloaded once into a cache outside the repository
+and checked against a pinned size and sha256. Two more OpenGameArt CC0 packs
+(100 CC0 SFX and boing) are pinned the same way, and modern playful table
+clips (darbuka, claps, snaps, kalimba plucks, sweeps, trills, fire sizzle)
+are synthesized deterministically with math and fixed-seed random. Each source
+is decoded or synthesized as mono 16-bit 44.1 kHz, stripped of leading
+silence, cut, faded, mixed, loudness-normalised (D3 step 4, as amended in
+run 112) and written to android/app/src/main/res/raw/fb_<id>.wav or
+qc_<name>.wav.
 
-X251 adds one qc_<name>.wav bite per sound id in lib/src/phrase_sounds.dart,
-cut from the Kenney packs only (QC_CLIPS below), 0.2 to 1.5 s each.
-
-Nothing is random and every step is plain arithmetic on the decoded
+Nothing is random across runs and every step is plain arithmetic on the
 samples, so two runs on one machine write byte-identical files.
 
 Standard library plus the ffmpeg binary on PATH. The cache directory is
@@ -23,10 +24,12 @@ $LUDO_SOUND_CACHE, default ~/.cache/ludo-sounds.
 from __future__ import annotations
 
 import array
+from collections.abc import Callable
 import hashlib
 import io
 import math
 import os
+import random
 import subprocess
 import sys
 import tempfile
@@ -81,6 +84,22 @@ PACKS = {
         "fffc38a60edee2541962a9ead3b2bcb90a3c167c71724b22264d6996d155b3f8",
         "https://opengameart.org/content/ogazuhl-sound-effects",
     ),
+    # OpenGameArt 100 CC0 SFX (rubberduck, CC0 1.0).
+    "oga100": (
+        "100-CC0-SFX_0.zip",
+        "https://opengameart.org/sites/default/files/100-CC0-SFX_0.zip",
+        2921904,
+        "a5c135878c132f1c59cca54e60061c296cd0ac27ad031ca2c41b8cd5cab3c706",
+        "https://opengameart.org/content/100-cc0-sfx",
+    ),
+    # OpenGameArt boing (CC0 1.0, standalone ogg file).
+    "boing": (
+        "boing.ogg",
+        "https://opengameart.org/sites/default/files/boing.ogg",
+        71835,
+        "b8e00cd266e48ab75fd00564bc743a7427fdd927126ca07624b913e4327ea496",
+        "https://opengameart.org/content/boing",
+    ),
 }
 
 # C-468 D3 step 3 and 4.
@@ -109,7 +128,7 @@ TAIL_FADE_MS = 15
 
 
 class Source:
-    """One source file: pack key and path inside the zip."""
+    """One source file: pack key and path inside the zip (empty for a single-file pack)."""
 
     def __init__(self, pack: str, path: str) -> None:
         self.pack = pack
@@ -117,17 +136,18 @@ class Source:
 
 
 class Clip:
-    """One D2 row: a source, an optional cut and closing fade, a trim and
-    a duration ceiling. no_move is the only mixed clip."""
+    """One clip row: a pack source or a synth function, an optional cut and
+    closing fade, a trim and a duration ceiling. no_move is a mixed clip."""
 
     def __init__(
         self,
         cue_id: str,
-        source: Source,
+        source: Source | None,
         trim_db: float,
         max_s: float,
         cut_ms: int | None = None,
         fade_ms: int | None = None,
+        synth: Callable[[], list[float]] | None = None,
     ) -> None:
         self.cue_id = cue_id
         self.source = source
@@ -135,6 +155,647 @@ class Clip:
         self.max_s = max_s
         self.cut_ms = cut_ms
         self.fade_ms = fade_ms
+        self.synth = synth
+
+
+# --- Deterministic standard-library synthesis helpers ------------------------
+
+
+def _buf(ms: float) -> list[float]:
+    return [0.0] * _ms(ms)
+
+
+def _mix_into(
+    dst: list[float], src: list[float], offset_ms: float, amp: float = 1.0
+) -> None:
+    start = _ms(offset_ms)
+    limit_n = min(len(src), len(dst) - start)
+    for i in range(limit_n):
+        dst[start + i] += src[i] * amp
+
+
+def _to_pcm_scale(x: list[float], target_peak: float = 16000.0) -> list[float]:
+    p = peak(x)
+    if p == 0.0:
+        raise BuildError("synth produced silence")
+    scale = target_peak / p
+    return [v * scale for v in x]
+
+
+def _tri(phase: float) -> float:
+    t = (phase / (2.0 * math.pi)) % 1.0
+    return 1.0 - 4.0 * abs(((t + 0.25) % 1.0) - 0.5)
+
+
+def _saw(phase: float) -> float:
+    t = (phase / (2.0 * math.pi)) % 1.0
+    return 2.0 * t - 1.0
+
+
+def _env(i: int, n: int, attack_ms: float, decay_ms: float) -> float:
+    a = max(1, _ms(attack_ms))
+    d = max(1.0, decay_ms * SAMPLE_RATE / 1000.0)
+    if i < a:
+        e = i / a
+    else:
+        e = math.exp(-(i - a) / d)
+    end_taper = min(_ms(5.0), n // 4)
+    if end_taper > 1 and i >= n - end_taper:
+        e *= (n - 1 - i) / (end_taper - 1)
+    return e
+
+
+def _noise(ms: float, seed: int) -> list[float]:
+    rng = random.Random(seed)
+    return [rng.uniform(-1.0, 1.0) for _ in range(_ms(ms))]
+
+
+def _biquad(
+    x: list[float],
+    b0: float,
+    b1: float,
+    b2: float,
+    a1: float,
+    a2: float,
+) -> list[float]:
+    out = [0.0] * len(x)
+    x1 = x2 = y1 = y2 = 0.0
+    for i, v in enumerate(x):
+        y = b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+        out[i] = y
+        x2, x1 = x1, v
+        y2, y1 = y1, y
+    return out
+
+
+def _bandpass(x: list[float], center_hz: float, q: float) -> list[float]:
+    w0 = 2.0 * math.pi * center_hz / SAMPLE_RATE
+    cos_w0 = math.cos(w0)
+    alpha = math.sin(w0) / (2.0 * q)
+    a0 = 1.0 + alpha
+    return _biquad(
+        x,
+        alpha / a0,
+        0.0,
+        -alpha / a0,
+        (-2.0 * cos_w0) / a0,
+        (1.0 - alpha) / a0,
+    )
+
+
+def _lowpass(x: list[float], cutoff_hz: float, q: float = 0.707) -> list[float]:
+    w0 = 2.0 * math.pi * cutoff_hz / SAMPLE_RATE
+    cos_w0 = math.cos(w0)
+    alpha = math.sin(w0) / (2.0 * q)
+    a0 = 1.0 + alpha
+    b0 = (1.0 - cos_w0) / (2.0 * a0)
+    return _biquad(
+        x,
+        b0,
+        (1.0 - cos_w0) / a0,
+        b0,
+        (-2.0 * cos_w0) / a0,
+        (1.0 - alpha) / a0,
+    )
+
+
+def _highpass(x: list[float], cutoff_hz: float, q: float = 0.707) -> list[float]:
+    w0 = 2.0 * math.pi * cutoff_hz / SAMPLE_RATE
+    cos_w0 = math.cos(w0)
+    alpha = math.sin(w0) / (2.0 * q)
+    a0 = 1.0 + alpha
+    b0 = (1.0 + cos_w0) / (2.0 * a0)
+    return _biquad(
+        x,
+        b0,
+        -(1.0 + cos_w0) / a0,
+        b0,
+        (-2.0 * cos_w0) / a0,
+        (1.0 - alpha) / a0,
+    )
+
+
+def _sine_sweep(
+    ms: float,
+    f0: float,
+    f1: float,
+    attack_ms: float,
+    decay_ms: float,
+    *,
+    sweep_ms: float | None = None,
+    tri_mix: float = 0.0,
+    vib_hz: float = 0.0,
+    vib_depth: float = 0.0,
+) -> list[float]:
+    n = _ms(ms)
+    s_n = max(1, _ms(sweep_ms if sweep_ms is not None else ms))
+    out = [0.0] * n
+    phase = 0.0
+    ratio = f1 / f0
+    for i in range(n):
+        u = min(1.0, i / s_n)
+        freq = f0 * (ratio ** u)
+        if vib_hz > 0.0:
+            freq += vib_depth * math.sin(2.0 * math.pi * vib_hz * i / SAMPLE_RATE)
+        phase += 2.0 * math.pi * freq / SAMPLE_RATE
+        val = (1.0 - tri_mix) * math.sin(phase) + tri_mix * _tri(phase)
+        out[i] = val * _env(i, n, attack_ms, decay_ms)
+    return out
+
+
+def _kalimba_pluck(
+    ms: float,
+    freq: float,
+    decay_ms: float,
+    *,
+    seed: int = 1,
+    click: float = 0.16,
+    vib_hz: float = 0.0,
+    vib_depth: float = 0.0,
+) -> list[float]:
+    n = _ms(ms)
+    out = [0.0] * n
+    phase = 0.0
+    a = max(1, _ms(2.5))
+    d1 = max(1.0, decay_ms * SAMPLE_RATE / 1000.0)
+    d2 = d1 * 0.52
+    d3 = d1 * 0.28
+    end_taper = min(_ms(8.0), n // 4)
+    for i in range(n):
+        f = freq
+        if vib_hz > 0.0:
+            f += vib_depth * math.sin(2.0 * math.pi * vib_hz * i / SAMPLE_RATE)
+        phase += 2.0 * math.pi * f / SAMPLE_RATE
+        if i < a:
+            e1 = e2 = e3 = i / a
+        else:
+            dt = i - a
+            e1 = math.exp(-dt / d1)
+            e2 = math.exp(-dt / d2)
+            e3 = math.exp(-dt / d3)
+        val = (
+            math.sin(phase) * e1
+            + 0.30 * math.sin(2.0 * phase) * e2
+            + 0.12 * math.sin(3.0 * phase) * e3
+        )
+        if end_taper > 1 and i >= n - end_taper:
+            val *= (n - 1 - i) / (end_taper - 1)
+        out[i] = val
+    if click > 0.0:
+        n_click = _highpass(_noise(14.0, seed), 2400.0)
+        for i, v in enumerate(n_click):
+            if i < n:
+                out[i] += v * click * math.exp(-i / max(1.0, _ms(4.0)))
+    return out
+
+
+def _darbuka_doum(
+    ms: float = 240.0,
+    f0: float = 148.0,
+    f1: float = 72.0,
+    seed: int = 10,
+) -> list[float]:
+    n = _ms(ms)
+    out = _buf(ms)
+    body = _sine_sweep(ms, f0, f1, 2.0, 95.0, sweep_ms=85.0)
+    harm = _sine_sweep(ms, f0 * 2.0, f1 * 2.0, 2.0, 62.0, sweep_ms=70.0)
+    slap = _lowpass(_noise(28.0, seed), 850.0)
+    for i in range(n):
+        out[i] = body[i] + 0.55 * harm[i]
+    for i, v in enumerate(slap):
+        if i < n:
+            out[i] += v * 0.35 * math.exp(-i / max(1.0, _ms(7.0)))
+    return out
+
+
+def _darbuka_tek(
+    ms: float = 110.0,
+    f0: float = 820.0,
+    f1: float = 490.0,
+    seed: int = 20,
+) -> list[float]:
+    n = _ms(ms)
+    out = _sine_sweep(ms, f0, f1, 1.5, 42.0, sweep_ms=32.0, tri_mix=0.2)
+    ring = _sine_sweep(ms, f0 * 1.52, f1 * 1.48, 1.5, 24.0, sweep_ms=26.0)
+    snap = _bandpass(_noise(24.0, seed), 2300.0, 1.8)
+    for i in range(n):
+        out[i] += 0.35 * ring[i]
+    for i, v in enumerate(snap):
+        if i < n:
+            out[i] += v * 0.55 * math.exp(-i / max(1.0, _ms(6.5)))
+    return out
+
+
+def _hand_clap(seed: int) -> list[float]:
+    out = _buf(125.0)
+    for idx, off in enumerate((0.0, 9.0, 18.0)):
+        raw = _bandpass(_noise(48.0, seed + idx * 17), 1550.0 + idx * 120.0, 1.5)
+        n = len(raw)
+        shaped = [raw[i] * _env(i, n, 1.0, 15.0) for i in range(n)]
+        _mix_into(out, shaped, off, 0.85 if idx < 2 else 1.0)
+    tail = _bandpass(_noise(105.0, seed + 99), 1300.0, 1.1)
+    tn = len(tail)
+    shaped_tail = [tail[i] * _env(i, tn, 8.0, 36.0) for i in range(tn)]
+    _mix_into(out, shaped_tail, 14.0, 0.38)
+    return out
+
+
+def _finger_snap(seed: int) -> list[float]:
+    out = _buf(85.0)
+    burst = _bandpass(_noise(32.0, seed), 2250.0, 2.2)
+    bn = len(burst)
+    shaped = [burst[i] * _env(i, bn, 1.0, 9.0) for i in range(bn)]
+    _mix_into(out, shaped, 4.0, 0.9)
+    pop = _sine_sweep(45.0, 720.0, 410.0, 1.5, 14.0, sweep_ms=24.0)
+    _mix_into(out, pop, 0.0, 0.7)
+    return out
+
+
+# --- Game event cue synthesisers (X-A11Y-1) ----------------------------------
+
+
+def _synth_capture_seen() -> list[float]:
+    """Distant muffled table wood-knock for a capture between two other seats."""
+    out = _buf(320.0)
+    body = _sine_sweep(300.0, 220.0, 118.0, 2.0, 78.0, sweep_ms=55.0)
+    box = _sine_sweep(210.0, 410.0, 290.0, 2.0, 46.0, sweep_ms=40.0, tri_mix=0.2)
+    thump = _lowpass(_noise(34.0, 301), 720.0)
+    tn = len(thump)
+    shaped = [thump[i] * _env(i, tn, 1.5, 10.0) for i in range(tn)]
+    _mix_into(out, body, 0.0, 0.95)
+    _mix_into(out, box, 0.0, 0.40)
+    _mix_into(out, shaped, 0.0, 0.45)
+    return _to_pcm_scale(out)
+
+
+def _synth_enter() -> list[float]:
+    """Upbeat woody spring-pop when my token leaves its yard onto square 0."""
+    out = _buf(280.0)
+    pop = _sine_sweep(120.0, 330.0, 640.0, 3.0, 42.0, sweep_ms=72.0)
+    chime = _kalimba_pluck(210.0, 659.25, 78.0, seed=401, click=0.14)
+    _mix_into(out, pop, 0.0, 0.85)
+    _mix_into(out, chime, 55.0, 0.95)
+    return _to_pcm_scale(out)
+
+
+def _synth_six() -> list[float]:
+    """Sparkling two-note rising octave marimba chime when my die lands on 6."""
+    out = _buf(380.0)
+    low = _kalimba_pluck(210.0, 587.33, 75.0, seed=501, click=0.14)
+    high = _kalimba_pluck(
+        290.0, 1174.66, 105.0, seed=502, click=0.10, vib_hz=6.0, vib_depth=4.0
+    )
+    _mix_into(out, low, 0.0, 0.80)
+    _mix_into(out, high, 82.0, 1.00)
+    return _to_pcm_scale(out)
+
+
+def _synth_timer_low() -> list[float]:
+    """Crisp double wooden watch tick when my turn countdown runs low."""
+    out = _buf(180.0)
+    tick1 = _sine_sweep(68.0, 1280.0, 920.0, 1.5, 22.0, sweep_ms=26.0, tri_mix=0.25)
+    tick2 = _sine_sweep(88.0, 1480.0, 1080.0, 1.5, 28.0, sweep_ms=30.0, tri_mix=0.25)
+    c1 = _bandpass(_noise(12.0, 601), 2800.0, 2.0)
+    c2 = _bandpass(_noise(12.0, 602), 3100.0, 2.0)
+    _mix_into(out, tick1, 0.0, 0.85)
+    _mix_into(out, c1, 0.0, 0.25)
+    _mix_into(out, tick2, 78.0, 1.00)
+    _mix_into(out, c2, 78.0, 0.30)
+    return _to_pcm_scale(out)
+
+
+# --- Quick-chat bite synthesisers (Group C: Levantine table feel) ------------
+
+
+def _synth_qc_hi() -> list[float]:
+    """Warm bubble pop into a bright E5 kalimba greeting pluck."""
+    out = _buf(420.0)
+    pop = _sine_sweep(130.0, 330.0, 523.25, 4.0, 48.0, sweep_ms=85.0)
+    pluck = _kalimba_pluck(300.0, 659.25, 95.0, seed=101, click=0.18)
+    _mix_into(out, pop, 0.0, 0.85)
+    _mix_into(out, pluck, 105.0, 1.0)
+    return _to_pcm_scale(out)
+
+
+def _synth_qc_good_luck() -> list[float]:
+    """Sparkling 4-note ascending C-major pentatonic shimmer."""
+    out = _buf(580.0)
+    notes = (
+        (0.0, 523.25, 0.0, 0.0),
+        (80.0, 659.25, 0.0, 0.0),
+        (160.0, 783.99, 0.0, 0.0),
+        (240.0, 1046.50, 6.0, 4.0),
+    )
+    for idx, (off, freq, vh, vd) in enumerate(notes):
+        tone = _kalimba_pluck(
+            320.0, freq, 88.0, seed=110 + idx, click=0.10, vib_hz=vh, vib_depth=vd
+        )
+        _mix_into(out, tone, off, 0.82 if idx < 3 else 1.0)
+    return _to_pcm_scale(out)
+
+
+def _synth_qc_your_move() -> list[float]:
+    """Playful Levantine darbuka tek-tek-ka table-knock nudge."""
+    out = _buf(480.0)
+    t1 = _darbuka_tek(115.0, 640.0, 420.0, seed=121)
+    t2 = _darbuka_tek(115.0, 680.0, 450.0, seed=122)
+    t3 = _darbuka_tek(175.0, 780.0, 540.0, seed=123)
+    _mix_into(out, t1, 0.0, 0.90)
+    _mix_into(out, t2, 160.0, 1.00)
+    _mix_into(out, t3, 285.0, 0.78)
+    return _to_pcm_scale(out)
+
+
+def _synth_qc_nice() -> list[float]:
+    """Crisp double hand-clap into a warm D5-to-A5 marimba approval pop."""
+    out = _buf(560.0)
+    _mix_into(out, _hand_clap(131), 0.0, 0.90)
+    _mix_into(out, _hand_clap(132), 155.0, 1.00)
+    m1 = _kalimba_pluck(160.0, 587.33, 60.0, seed=133, click=0.08)
+    m2 = _kalimba_pluck(280.0, 880.00, 95.0, seed=134, click=0.08)
+    _mix_into(out, m1, 185.0, 0.65)
+    _mix_into(out, m2, 260.0, 0.85)
+    return _to_pcm_scale(out)
+
+
+def _synth_qc_lucky() -> list[float]:
+    """Cheeky 5-note rising sparkle plus a playful rubbery FM wink-pop."""
+    out = _buf(680.0)
+    sparkle = (523.25, 587.33, 659.25, 783.99, 987.77)
+    for idx, freq in enumerate(sparkle):
+        tone = _kalimba_pluck(120.0, freq, 45.0, seed=140 + idx, click=0.08)
+        _mix_into(out, tone, idx * 54.0, 0.72)
+    n_wink = _ms(310.0)
+    wink = [0.0] * n_wink
+    phase = 0.0
+    mod_phase = 0.0
+    for i in range(n_wink):
+        u = i / max(1, n_wink - 1)
+        base_f = 280.0 + 360.0 * math.sin(math.pi * min(1.0, u * 1.15))
+        mod_phase += 2.0 * math.pi * 18.0 / SAMPLE_RATE
+        phase += 2.0 * math.pi * base_f / SAMPLE_RATE
+        val = math.sin(phase + 1.1 * math.sin(mod_phase))
+        wink[i] = val * _env(i, n_wink, 6.0, 105.0)
+    _mix_into(out, wink, 335.0, 0.95)
+    return _to_pcm_scale(out)
+
+
+def _synth_qc_oops() -> list[float]:
+    """Cute two-note descending bubble-slip bloop with a tiny bounce."""
+    out = _buf(480.0)
+    b1 = _sine_sweep(155.0, 540.0, 390.0, 4.0, 52.0, sweep_ms=115.0)
+    n2 = _ms(290.0)
+    b2 = [0.0] * n2
+    phase = 0.0
+    for i in range(n2):
+        u = i / max(1, n2 - 1)
+        if u < 0.72:
+            f = 380.0 * ((195.0 / 380.0) ** (u / 0.72))
+        else:
+            f = 195.0 * ((238.0 / 195.0) ** ((u - 0.72) / 0.28))
+        phase += 2.0 * math.pi * f / SAMPLE_RATE
+        b2[i] = (0.75 * math.sin(phase) + 0.25 * _tri(phase)) * _env(
+            i, n2, 4.0, 95.0
+        )
+    _mix_into(out, b1, 0.0, 0.85)
+    _mix_into(out, b2, 165.0, 1.00)
+    return _to_pcm_scale(out)
+
+
+def _synth_qc_ha_ha() -> list[float]:
+    """Bouncy 4-beat formant-filtered cartoon chuckle."""
+    out = _buf(680.0)
+    beats = (
+        (0.0, 480.0, 0.90),
+        (155.0, 445.0, 1.00),
+        (310.0, 410.0, 0.95),
+        (470.0, 360.0, 0.85),
+    )
+    for idx, (off, freq, amp) in enumerate(beats):
+        n = _ms(185.0)
+        raw = [0.0] * n
+        phase = 0.0
+        for i in range(n):
+            u = min(1.0, i / max(1, _ms(28.0)))
+            f = freq + 65.0 * (1.0 - u)
+            phase += 2.0 * math.pi * f / SAMPLE_RATE
+            raw[i] = (0.4 * math.sin(phase) + 0.6 * _tri(phase)) * _env(
+                i, n, 7.0, 56.0
+            )
+        f1 = _bandpass(raw, 760.0, 3.5)
+        f2 = _bandpass(raw, 1360.0, 4.0)
+        breath = _bandpass(_noise(55.0, 160 + idx), 2100.0, 1.8)
+        bn = len(breath)
+        pulse = [0.75 * f1[i] + 0.55 * f2[i] + 0.20 * raw[i] for i in range(n)]
+        for i in range(bn):
+            pulse[i] += breath[i] * 0.12 * _env(i, bn, 4.0, 18.0)
+        _mix_into(out, pulse, off, amp)
+    return _to_pcm_scale(out)
+
+
+def _synth_qc_revenge() -> list[float]:
+    """Mock-dramatic Hijaz 3-note bass pluck landing on a darbuka doum."""
+    out = _buf(760.0)
+
+    def _hijaz_pluck(ms: float, freq: float, octave: bool = False) -> list[float]:
+        n = _ms(ms)
+        raw = [0.0] * n
+        p1 = p2 = 0.0
+        for i in range(n):
+            p1 += 2.0 * math.pi * freq / SAMPLE_RATE
+            p2 += 2.0 * math.pi * (freq * 2.0) / SAMPLE_RATE
+            val = _saw(p1) + (0.45 * _saw(p2) if octave else 0.0)
+            raw[i] = val * _env(i, n, 3.0, ms * 0.36)
+        return _lowpass(raw, 980.0, 0.9)
+
+    _mix_into(out, _hijaz_pluck(170.0, 220.00), 0.0, 0.85)
+    _mix_into(out, _hijaz_pluck(175.0, 233.08), 180.0, 0.92)
+    _mix_into(out, _hijaz_pluck(360.0, 164.81, octave=True), 370.0, 0.95)
+    _mix_into(out, _darbuka_doum(280.0, 138.0, 68.0, seed=171), 370.0, 0.85)
+    return _to_pcm_scale(out)
+
+
+def _synth_qc_coming() -> list[float]:
+    """Four rapid ascending scramble footsteps into a zippy Doppler whoosh."""
+    out = _buf(650.0)
+    steps = ((0.0, 260.0), (70.0, 315.0), (135.0, 380.0), (190.0, 450.0))
+    for off, freq in steps:
+        tap = _sine_sweep(65.0, freq * 1.15, freq * 0.78, 2.0, 22.0, sweep_ms=35.0)
+        _mix_into(out, tap, off, 0.75)
+    n_w = _ms(420.0)
+    raw_n = _noise(420.0, 181)
+    whoosh = [0.0] * n_w
+    x1 = x2 = y1 = y2 = 0.0
+    for i, v in enumerate(raw_n):
+        u = i / max(1, n_w - 1)
+        if u < 0.45:
+            fc = 450.0 + (2450.0 - 450.0) * (u / 0.45)
+        else:
+            fc = 2450.0 - (2450.0 - 850.0) * ((u - 0.45) / 0.55)
+        w0 = 2.0 * math.pi * fc / SAMPLE_RATE
+        cos_w0 = math.cos(w0)
+        alpha = math.sin(w0) / (2.0 * 2.2)
+        a0 = 1.0 + alpha
+        b0 = alpha / a0
+        b2 = -b0
+        a1 = (-2.0 * cos_w0) / a0
+        a2 = (1.0 - alpha) / a0
+        y = b0 * v + b2 * x2 - a1 * y1 - a2 * y2
+        x2, x1 = x1, v
+        y2, y1 = y1, y
+        whoosh[i] = y * _env(i, n_w, 55.0, 130.0)
+    slide = _sine_sweep(390.0, 320.0, 960.0, 45.0, 120.0, sweep_ms=340.0)
+    _mix_into(out, whoosh, 210.0, 1.0)
+    _mix_into(out, slide, 215.0, 0.36)
+    return _to_pcm_scale(out)
+
+
+def _synth_qc_back_home() -> list[float]:
+    """Cheeky cartoon downward slide-whistle into a hollow wooden door-bonk."""
+    out = _buf(660.0)
+    whistle = _sine_sweep(410.0, 1240.0, 320.0, 14.0, 185.0, sweep_ms=390.0)
+    breath = _bandpass(_noise(380.0, 191), 2400.0, 2.0)
+    bn = len(breath)
+    b_shaped = [breath[i] * _env(i, bn, 20.0, 140.0) for i in range(bn)]
+    bonk1 = _sine_sweep(110.0, 270.0, 155.0, 2.0, 34.0, sweep_ms=55.0, tri_mix=0.2)
+    bonk2 = _sine_sweep(130.0, 215.0, 138.0, 2.0, 44.0, sweep_ms=65.0, tri_mix=0.2)
+    _mix_into(out, whistle, 0.0, 0.90)
+    _mix_into(out, b_shaped, 0.0, 0.14)
+    _mix_into(out, bonk1, 420.0, 1.00)
+    _mix_into(out, bonk2, 505.0, 0.72)
+    return _to_pcm_scale(out)
+
+
+def _synth_qc_no_way() -> list[float]:
+    """Playful vinyl-record halt scratch-zip into a surprised tritone pop."""
+    out = _buf(640.0)
+    n_s = _ms(215.0)
+    scratch = [0.0] * n_s
+    phase = 0.0
+    mod_p = 0.0
+    for i in range(n_s):
+        u = i / max(1, n_s - 1)
+        if u < 0.45:
+            cf = 420.0 + (1120.0 - 420.0) * (u / 0.45)
+        else:
+            cf = 1120.0 - (1120.0 - 250.0) * ((u - 0.45) / 0.55)
+        mod_idx = 2.0 * (1.0 - 0.75 * u)
+        mod_p += 2.0 * math.pi * 105.0 / SAMPLE_RATE
+        phase += 2.0 * math.pi * cf / SAMPLE_RATE
+        scratch[i] = math.sin(phase + mod_idx * math.sin(mod_p)) * _env(
+            i, n_s, 6.0, 80.0
+        )
+    scratch = _bandpass(scratch, 1350.0, 0.9)
+    stab1 = _kalimba_pluck(360.0, 739.99, 105.0, seed=201, click=0.14)
+    stab2 = _kalimba_pluck(360.0, 1046.50, 105.0, seed=202, click=0.10)
+    _mix_into(out, scratch, 0.0, 0.88)
+    _mix_into(out, stab1, 245.0, 0.85)
+    _mix_into(out, stab2, 252.0, 0.80)
+    return _to_pcm_scale(out)
+
+
+def _synth_qc_good_game() -> list[float]:
+    """Warm 4-string oud/marimba major-9th resolve over a soft palm pat."""
+    out = _buf(820.0)
+    _mix_into(out, _darbuka_doum(180.0, 125.0, 68.0, seed=211), 0.0, 0.48)
+    chord = ((0.0, 293.66), (55.0, 440.00), (110.0, 554.37), (165.0, 659.25))
+    for idx, (off, freq) in enumerate(chord):
+        tone = _kalimba_pluck(620.0, freq, 195.0, seed=212 + idx, click=0.10)
+        _mix_into(out, tone, off, 0.78 if idx < 3 else 0.92)
+    return _to_pcm_scale(out)
+
+
+def _synth_qc_sparrow() -> list[float]:
+    """Cheeky FM sparrow double-chirp with a rapid bird trill tail."""
+    out = _buf(640.0)
+
+    def _chirp(ms: float, f_lo: float, f_hi: float, f_end: float, fm_hz: float) -> list[float]:
+        n = _ms(ms)
+        buf = [0.0] * n
+        phase = mod_p = 0.0
+        for i in range(n):
+            u = i / max(1, n - 1)
+            if u < 0.45:
+                cf = f_lo + (f_hi - f_lo) * (u / 0.45)
+            else:
+                cf = f_hi + (f_end - f_hi) * ((u - 0.45) / 0.55)
+            mod_p += 2.0 * math.pi * fm_hz / SAMPLE_RATE
+            phase += 2.0 * math.pi * cf / SAMPLE_RATE
+            buf[i] = math.sin(phase + 0.85 * math.sin(mod_p)) * _env(
+                i, n, 10.0, ms * 0.36
+            )
+        return buf
+
+    _mix_into(out, _chirp(130.0, 2200.0, 3550.0, 2600.0, 82.0), 0.0, 0.90)
+    _mix_into(out, _chirp(130.0, 2450.0, 3850.0, 2800.0, 92.0), 175.0, 0.95)
+    n_t = _ms(260.0)
+    trill = [0.0] * n_t
+    phase = 0.0
+    for i in range(n_t):
+        u = i / max(1, n_t - 1)
+        t_s = i / SAMPLE_RATE
+        cf = 2400.0 + 1150.0 * u + 190.0 * math.sin(2.0 * math.pi * 36.0 * t_s)
+        amp_mod = 0.72 + 0.28 * math.sin(2.0 * math.pi * 36.0 * t_s)
+        phase += 2.0 * math.pi * cf / SAMPLE_RATE
+        trill[i] = math.sin(phase) * amp_mod * _env(i, n_t, 12.0, 95.0)
+    _mix_into(out, trill, 355.0, 0.92)
+    return _to_pcm_scale(out)
+
+
+def _synth_qc_sakhnoo() -> list[float]:
+    """Fire-ignite bloom and crackle into a Levantine darbuka hype roll."""
+    out = _buf(850.0)
+    # Layer 1: flame bloom + deterministic high-frequency fire sizzle/crackle.
+    bloom = _bandpass(_noise(460.0, 231), 520.0, 1.1)
+    bn = len(bloom)
+    bloom_shaped = [bloom[i] * _env(i, bn, 35.0, 150.0) for i in range(bn)]
+    _mix_into(out, bloom_shaped, 0.0, 0.55)
+
+    crackle_raw = _highpass(_noise(500.0, 232), 3400.0)
+    rng = random.Random(233)
+    cn = len(crackle_raw)
+    crackle = [0.0] * cn
+    spark = 0.0
+    for i in range(cn):
+        if rng.random() < 0.004:
+            spark = 1.0
+        else:
+            spark *= 0.96
+        crackle[i] = crackle_raw[i] * (0.18 + 0.82 * spark) * _env(i, cn, 20.0, 175.0)
+    _mix_into(out, crackle, 15.0, 0.42)
+
+    # Layer 2: darbuka tek-ka-tek-DOUM hype roll + bright rising shimmer.
+    _mix_into(out, _darbuka_tek(100.0, 940.0, 560.0, seed=234), 180.0, 0.88)
+    _mix_into(out, _darbuka_tek(90.0, 1080.0, 660.0, seed=235), 290.0, 0.78)
+    _mix_into(out, _darbuka_tek(105.0, 980.0, 590.0, seed=236), 400.0, 0.95)
+    _mix_into(out, _darbuka_doum(290.0, 155.0, 76.0, seed=237), 530.0, 1.00)
+    shimmer = _sine_sweep(270.0, 440.0, 880.0, 18.0, 110.0, sweep_ms=220.0)
+    _mix_into(out, shimmer, 535.0, 0.34)
+    return _to_pcm_scale(out)
+
+
+def _synth_qc_qalo() -> list[float]:
+    """Two sly tiptoe bass plucks, a finger snap, and a cheeky whistle glide."""
+    out = _buf(740.0)
+    p1 = _kalimba_pluck(140.0, 246.94, 48.0, seed=241, click=0.10)
+    p2 = _kalimba_pluck(140.0, 277.18, 48.0, seed=242, click=0.10)
+    _mix_into(out, p1, 0.0, 0.82)
+    _mix_into(out, p2, 155.0, 0.88)
+    _mix_into(out, _finger_snap(243), 310.0, 0.95)
+    n_w = _ms(395.0)
+    whistle = [0.0] * n_w
+    phase = 0.0
+    for i in range(n_w):
+        u = i / max(1, n_w - 1)
+        if u < 0.60:
+            cf = 620.0 + (940.0 - 620.0) * (u / 0.60)
+        else:
+            cf = 940.0 - (940.0 - 815.0) * ((u - 0.60) / 0.40)
+        cf += 7.0 * math.sin(2.0 * math.pi * 10.0 * i / SAMPLE_RATE)
+        phase += 2.0 * math.pi * cf / SAMPLE_RATE
+        whistle[i] = math.sin(phase) * _env(i, n_w, 22.0, 130.0)
+    _mix_into(out, whistle, 325.0, 0.85)
+    return _to_pcm_scale(out)
 
 
 # C-468 D2, in table order. no_move is built by _build_no_move.
@@ -191,59 +852,46 @@ CLIPS = [
         -3.0,
         0.80,
     ),
+    # X-A11Y-1: distinct sound file per FeedbackCue (no two cues share a clip).
+    # capture_seen is cut at the reference level; MainActivity.kt plays it at
+    # half volume (C-588 D1).
+    Clip("capture_seen", None, 0.0, 0.50, synth=_synth_capture_seen),
+    Clip("enter", None, -2.0, 0.40, synth=_synth_enter),
+    Clip("six", None, -1.0, 0.50, synth=_synth_six),
+    Clip("timer_low", None, -6.0, 0.30, synth=_synth_timer_low),
 ]
 
-# X251: the quick-chat bites. The id is the file stem and the sound id used by
-# lib/src/phrase_sounds.dart. Kenney packs only. Every bite sits 4 dB under
-# the reference level so a line never covers the game's own cues.
+# Quick-chat bites: one dedicated clip per chat id (qc_race_me.wav is the
+# owner's own voice recording and is kept in res/raw untouched). No pizzicato,
+# no bells, and no casino chips anywhere in the qc_ set. Every built bite is
+# at most 1.2 s and sits 4 dB under the reference level so a chat line never
+# drowns the turn cue.
 QC_MIN_S = 0.2
-QC_MAX_S = 1.5
-_JIN = "Audio/Pizzicato jingles/jingles_PIZZI%s.ogg"
+QC_MAX_S = 1.2
 QC_CLIPS = [
-    # Greeting.
-    Clip("qc_hello", Source("jingles", _JIN % "04"), -4.0, 0.80),
-    Clip("qc_hello2", Source("jingles", _JIN % "05"), -4.0, 0.80),
-    # Celebration.
-    Clip("qc_cheer", Source("jingles", _JIN % "10"), -4.0, 1.00),
-    Clip("qc_cheer2", Source("jingles", _JIN % "11"), -4.0, 1.00),
+    Clip("qc_hi", None, -4.0, 0.50, synth=_synth_qc_hi),
+    Clip("qc_good_luck", None, -4.0, 0.70, synth=_synth_qc_good_luck),
+    Clip("qc_your_move", None, -4.0, 0.60, synth=_synth_qc_your_move),
+    Clip("qc_nice", None, -4.0, 0.70, synth=_synth_qc_nice),
+    Clip("qc_lucky", None, -4.0, 0.80, synth=_synth_qc_lucky),
+    Clip("qc_oops", None, -4.0, 0.60, synth=_synth_qc_oops),
+    Clip("qc_ha_ha", None, -4.0, 0.90, synth=_synth_qc_ha_ha),
+    Clip("qc_revenge", None, -4.0, 0.90, synth=_synth_qc_revenge),
+    Clip("qc_coming", None, -4.0, 0.80, synth=_synth_qc_coming),
+    Clip("qc_back_home", None, -4.0, 0.80, synth=_synth_qc_back_home),
+    Clip("qc_no_way", None, -4.0, 0.80, synth=_synth_qc_no_way),
+    Clip("qc_good_game", None, -4.0, 0.95, synth=_synth_qc_good_game),
+    Clip("qc_sparrow", None, -4.0, 0.80, synth=_synth_qc_sparrow),
+    Clip("qc_sakhnoo", None, -4.0, 1.00, synth=_synth_qc_sakhnoo),
+    Clip("qc_qalo", None, -4.0, 0.90, synth=_synth_qc_qalo),
     Clip(
-        "qc_cheer3",
-        Source("jingles", "Audio/Hit jingles/jingles_HIT01.ogg"),
-        -4.0,
-        0.80,
-    ),
-    Clip(
-        "qc_ding",
-        Source("impact", "Audio/impactBell_heavy_002.ogg"),
-        -4.0,
-        0.60,
-        cut_ms=500,
-        fade_ms=80,
-    ),
-    Clip(
-        "qc_ding2",
-        Source("impact", "Audio/impactBell_heavy_003.ogg"),
-        -4.0,
-        0.60,
-        cut_ms=500,
-        fade_ms=80,
-    ),
-    # Teasing.
-    Clip("qc_tease", Source("jingles", _JIN % "06"), -4.0, 0.90),
-    Clip("qc_tease2", Source("jingles", _JIN % "16"), -4.0, 0.70),
-    Clip(
-        "qc_tease3",
-        Source("jingles", "Audio/Hit jingles/jingles_HIT03.ogg"),
+        "qc_whose_are_you",
+        Source("boing", ""),
         -4.0,
         0.90,
+        cut_ms=780,
+        fade_ms=80,
     ),
-    # Sympathy.
-    Clip("qc_aww", Source("jingles", _JIN % "14"), -4.0, 1.10),
-    Clip("qc_aww2", Source("jingles", _JIN % "15"), -4.0, 1.00),
-    # Moves and nudges.
-    Clip("qc_pop", Source("casino", "Audio/chips-handle-1.ogg"), -8.0, 0.70),
-    Clip("qc_pop2", Source("casino", "Audio/chips-handle-6.ogg"), -8.0, 0.60),
-    Clip("qc_whoosh", Source("casino", "Audio/chips-handle-4.ogg"), -8.0, 0.50),
 ]
 
 # C-468 D2 no_move: the throw, 40 ms of silence, then this impact.
@@ -316,10 +964,15 @@ def fetch_pack(key: str) -> str:
     return dest
 
 
-def decode(zip_path: str, member: str) -> list[float]:
-    """The member decoded to mono 16-bit 44.1 kHz samples (D3 step 2)."""
-    with zipfile.ZipFile(zip_path) as z:
-        data = z.read(member)
+def decode(pack_path: str, member: str) -> list[float]:
+    """The zip member or standalone file decoded to mono 16-bit 44.1 kHz
+    samples (D3 step 2)."""
+    if not pack_path.lower().endswith(".zip"):
+        with open(pack_path, "rb") as f:
+            data = f.read()
+    else:
+        with zipfile.ZipFile(pack_path) as z:
+            data = z.read(member)
     proc = subprocess.run(
         [
             "ffmpeg", "-nostdin", "-v", "error", "-i", "pipe:0",
@@ -331,8 +984,9 @@ def decode(zip_path: str, member: str) -> list[float]:
         stderr=subprocess.PIPE,
     )
     if proc.returncode != 0:
+        label = member or os.path.basename(pack_path)
         raise BuildError(
-            f"ffmpeg failed on {member}: {proc.stderr.decode(errors='replace')}"
+            f"ffmpeg failed on {label}: {proc.stderr.decode(errors='replace')}"
         )
     pcm = array.array("h")
     pcm.frombytes(proc.stdout)
@@ -487,6 +1141,7 @@ def wav_bytes(pcm: bytes) -> bytes:
 def _build_no_move(clip: Clip, zips: dict[str, str]) -> list[float]:
     """The throw, 40 ms of silence, then the impact mixed 6 dB under the
     throw's own peak (C-468 D2)."""
+    assert clip.source is not None
     throw = strip_leading_silence(decode(zips[clip.source.pack], clip.source.path))
     impact = strip_leading_silence(
         decode(zips[NO_MOVE_IMPACT.pack], NO_MOVE_IMPACT.path)
@@ -505,7 +1160,16 @@ def build_clip(clip: Clip, zips: dict[str, str]) -> tuple[bytes, dict]:
     if clip.cue_id == "no_move":
         x = _build_no_move(clip, zips)
         named_fade_ends = True
+    elif clip.synth is not None:
+        x = strip_leading_silence(clip.synth())
+        named_fade_ends = False
+        if clip.cut_ms is not None:
+            x = cut(x, clip.cut_ms)
+        if clip.fade_ms is not None:
+            x = fade_out(x, clip.fade_ms)
+            named_fade_ends = True
     else:
+        assert clip.source is not None
         x = strip_leading_silence(decode(zips[clip.source.pack], clip.source.path))
         named_fade_ends = False
         if clip.cut_ms is not None:

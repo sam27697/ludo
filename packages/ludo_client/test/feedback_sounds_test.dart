@@ -19,8 +19,8 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
-/// The twelve ids that get a clip (C-468 D2, C-599 D1). invalid_tap and tap
-/// are deliberately excluded: they have no clip.
+/// The sixteen ids that get a clip (C-468 D2, C-599 D1, X-A11Y-1).
+/// invalid_tap and tap are deliberately excluded: they have no clip.
 const List<String> _soundIds = <String>[
   'your_turn',
   'can_move',
@@ -34,9 +34,13 @@ const List<String> _soundIds = <String>[
   'die_land',
   'gloat',
   'friend_joined',
+  'capture_seen',
+  'enter',
+  'six',
+  'timer_low',
 ];
 
-/// C-468 D2's "max" column, the strict duration ceiling in seconds.
+/// C-468 D2's "max" column plus X-A11Y-1 ceilings, in seconds.
 const Map<String, double> _maxSeconds = <String, double>{
   'your_turn': 0.80,
   'can_move': 0.80,
@@ -52,6 +56,10 @@ const Map<String, double> _maxSeconds = <String, double>{
   // C-599 D2: the source measures 494 ms; the ceiling matches the other
   // short figures (captured_other, home).
   'friend_joined': 0.60,
+  'capture_seen': 0.50,
+  'enter': 0.40,
+  'six': 0.50,
+  'timer_low': 0.30,
 };
 
 /// C-468 D3 step 4's loudness reference R in dBFS (amendment 3). Every clip's
@@ -74,6 +82,11 @@ const Map<String, double> _trimDb = <String, double>{
   'gloat': -3,
   // C-599 D2: trim -3 dB.
   'friend_joined': -3,
+  // Played at half volume by MainActivity.kt (C-588 D1), so no trim here.
+  'capture_seen': 0,
+  'enter': -2,
+  'six': -1,
+  'timer_low': -6,
 };
 
 /// C-468 D2's source file names per cue id, the part after the last slash.
@@ -695,6 +708,49 @@ void main() {
         isTrue,
         reason: '${sources.path} must name $needle for the gloat laugh',
       );
+    }
+  });
+
+  test('the build script pins the two new OpenGameArt packs and SOURCES.md '
+      'records them with licence and 2026-12-13', () {
+    const List<(String, String, String)> added = <(String, String, String)>[
+      (
+        '100-CC0-SFX_0.zip',
+        'a5c135878c132f1c59cca54e60061c296cd0ac27ad031ca2c41b8cd5cab3c706',
+        'https://opengameart.org/content/100-cc0-sfx',
+      ),
+      (
+        'boing.ogg',
+        'b8e00cd266e48ab75fd00564bc743a7427fdd927126ca07624b913e4327ea496',
+        'https://opengameart.org/content/boing',
+      ),
+    ];
+    final build = File(
+      p.join(packageRoot.path, 'tool', 'build_feedback_sounds.py'),
+    );
+    final sources = File(
+      p.join(packageRoot.path, 'tool', 'sounds', 'SOURCES.md'),
+    );
+    final buildText = _readText(build);
+    final sourcesText = _readText(sources);
+    for (final (String fileName, String sha, String page) in added) {
+      expect(
+        buildText.contains(sha),
+        isTrue,
+        reason: '${build.path} must pin $fileName sha256 $sha',
+      );
+      expect(
+        buildText.contains(page),
+        isTrue,
+        reason: '${build.path} must carry Referer page $page for $fileName',
+      );
+      for (final String needle in <String>[fileName, sha, page, '2026-12-13']) {
+        expect(
+          sourcesText.contains(needle),
+          isTrue,
+          reason: '${sources.path} must name $needle for $fileName',
+        );
+      }
     }
   });
 

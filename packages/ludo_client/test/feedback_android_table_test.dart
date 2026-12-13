@@ -33,10 +33,10 @@
 // contract and also asserted to be Dart cue ids, so one side gaining them
 // without the other is caught.
 //
-// C-588 D1: `capture_seen` joins them as a third sound-only id. Its
-// soundResources entry points at the existing fb_captured_other clip (no new
-// sound file) and MainActivity.kt plays it at half volume (0.5f on both
-// channels); every other id keeps volume 1f.
+// C-588 D1: `capture_seen` joins them as a third sound-only id.
+// MainActivity.kt plays it at half volume (0.5f on both channels); every
+// other id keeps volume 1f. It first reused the fb_captured_other clip;
+// X-A11Y-1 gave every cue its own file, so it now has fb_capture_seen.
 //
 // C-599 D1: `friend_joined` is a full three-channel cue, not sound only. Its
 // haptic is one medium tap (timings 0, 40; amplitudes 0, 160), its clip is
@@ -287,8 +287,7 @@ void main() {
     }
   });
 
-  test('capture_seen plays the existing fb_captured_other clip and adds no '
-      'sound file (C-588 D1)', () {
+  test('capture_seen plays its own fb_capture_seen clip (X-A11Y-1)', () {
     final String body = _mapBody(source, 'soundResources');
     final Match? entry = RegExp(r'"capture_seen"\s+to\s+R\.raw\.(\w+)')
         .firstMatch(body);
@@ -301,9 +300,9 @@ void main() {
     );
     expect(
       entry!.group(1),
-      'fb_captured_other',
+      'fb_capture_seen',
       reason:
-          'C-588 D1: capture_seen reuses R.raw.fb_captured_other; got '
+          'X-A11Y-1: capture_seen has its own R.raw.fb_capture_seen; got '
           'R.raw.${entry.group(1)}',
     );
     final Directory raw = Directory(
@@ -318,14 +317,9 @@ void main() {
       ),
     );
     expect(
-      File(p.join(raw.path, 'fb_captured_other.wav')).existsSync(),
+      File(p.join(raw.path, 'fb_capture_seen.wav')).existsSync(),
       isTrue,
-      reason: 'the reused clip fb_captured_other.wav must exist in ${raw.path}',
-    );
-    expect(
-      raw.listSync().map((FileSystemEntity e) => p.basename(e.path)),
-      isNot(contains('fb_capture_seen.wav')),
-      reason: 'C-588 D1: no new sound file; res/raw must not gain a clip',
+      reason: 'the clip fb_capture_seen.wav must exist in ${raw.path}',
     );
   });
 
