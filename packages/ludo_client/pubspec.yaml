@@ -81,6 +81,11 @@ dependencies:
   # BLUETOOTH its audio router merges is removed in AndroidManifest.xml.
   flutter_webrtc: ^1.7.0
 
+  # Lobby "Show QR" sheet (lib/src/lobby_qr_sheet.dart): renders the room
+  # invite URL as a scannable QR code on screen. Pure Flutter painting,
+  # BSD-3-Clause licence, no camera or scanner permission.
+  qr_flutter: 4.1.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

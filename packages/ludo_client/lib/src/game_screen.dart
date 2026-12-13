@@ -46,7 +46,11 @@ import 'game_stats.dart';
 import 'hint_button.dart';
 import 'lobby_closing_banner.dart';
 import 'lobby_screen.dart'
-    show kFriendJoinedLineHold, lobbyErrorMessage, seatLabelsFor;
+    show
+        kFriendJoinedLineHold,
+        lobbyErrorMessage,
+        seatLabelsFor,
+        shareRoomInvite;
 import 'move_hint.dart';
 import 'net/connection.dart';
 import 'net/frame.dart';
@@ -55,6 +59,7 @@ import 'net/snapshot.dart';
 import 'no_move_reason.dart';
 import 'phrase_sounds.dart';
 import 'quick_chat.dart';
+import 'rematch_series.dart';
 import 'room_closed_view.dart';
 import 'refusal_mark.dart';
 import 'roll_tray.dart';
@@ -195,6 +200,8 @@ class GameScreen extends StatefulWidget {
     this.phraseRandom,
     this.voiceClientEnabled = kVoiceClientEnabled,
     this.voiceEngine,
+    this.shareInviteText,
+    this.shareResult,
   });
 
   final RoomController controller;
@@ -214,6 +221,12 @@ class GameScreen extends StatefulWidget {
   /// mute, the ask sheet and the report rows do not depend on it: they
   /// follow the server's `voice_state` alone.
   final bool voiceClientEnabled;
+  /// Optional test hook for the rematch-lobby invite button, passed straight
+  /// into [shareRoomInvite].
+  final Future<void> Function(String text)? shareInviteText;
+
+  /// Optional test hook for the end card's share action (text + result PNG).
+  final ShareResultCallback? shareResult;
 
   /// X250 (order 767): the microphone and peer connections. Null makes the
   /// real one ([WebRtcVoiceEngine]) the first time the mic button is drawn;
@@ -9555,6 +9568,27 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     // and pins it to the bottom of the safe area. The board keeps its own
     // square shape via AspectRatio instead of Expanded, which needs a
     // bounded height a scroll view does not give its children.
+    final bool showSeries =
+        controller.series.gamesPlayed >= 2 ||
+        (controller.series.gamesPlayed >= 1 && rematch != null);
+    final List<SeriesStanding> seriesStandings = showSeries
+        ? controller.series.standingsFor(
+            // C-606 D1: the card reads the finished game's players, even
+            // after someone in the rematch lobby has left or sat down.
+            seats: finished.seats,
+            displayNames: finishedNames,
+            mySeat: mySeat,
+          )
+        : const <SeriesStanding>[];
+    final bool canInviteRematchFriend =
+        !rematchGone &&
+        !isOffline &&
+        !everyoneLeft &&
+        !iAmOut &&
+        room.state == RoomState.lobby &&
+        rematch != null &&
+        room.seats.length < room.players;
+
     return EndCardFrame(
       card: EndCard(
         mySeat: mySeat,
@@ -9582,6 +9616,19 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         isOffline: isOffline,
         onRematch: _rematchInFlight ? null : () => _onRematchTap(),
         onStartReady: controller.isHost ? controller.startGame : null,
+        onInviteFriend: canInviteRematchFriend
+            ? () => unawaited(
+                shareRoomInvite(
+                  context,
+                  room: room,
+                  loc: loc,
+                  shareText: widget.shareInviteText,
+                ),
+              )
+            : null,
+        seriesGamesPlayed: showSeries ? controller.series.gamesPlayed : 0,
+        seriesStandings: seriesStandings,
+        shareResult: widget.shareResult,
         quickReplies: mySeat == null || isOffline || rematchGone || everyoneLeft
             ? const <String>[]
             : winnerSeat == null

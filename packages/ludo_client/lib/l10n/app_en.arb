@@ -1900,5 +1900,73 @@
   "voiceMicLost": "The connection changed, your mic is off",
   "@voiceMicLost": {"description": "Shown when the network changed and voice could not come back; the mic went off."},
   "voiceNobodyYet": "Nobody accepted yet, nobody can hear you",
-  "@voiceNobodyYet": {"description": "Shown while the mic is on and no other player has accepted to hear it."}
+  "@voiceNobodyYet": {"description": "Shown while the mic is on and no other player has accepted to hear it."},
+  "seriesScoreTitle": "{count, plural, =1{Series: 1 game} other{Series: {count} games}}",
+  "@seriesScoreTitle": {
+    "description": "Header of the running rematch series scoreboard strip on the end card and rematch lobby.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "seriesScoreEntry": "{name}: {wins, plural, =1{1 win} other{{wins} wins}}",
+  "@seriesScoreEntry": {
+    "description": "Spoken label for one player's pill in the rematch series scoreboard when that player is not the sole leader.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Sam"
+      },
+      "wins": {
+        "type": "int",
+        "example": "1"
+      }
+    }
+  },
+  "seriesScoreLeaderEntry": "{name}: {wins, plural, =1{1 win} other{{wins} wins}}, leading",
+  "@seriesScoreLeaderEntry": {
+    "description": "Spoken label for the sole leader's pill in the rematch series scoreboard.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Sam"
+      },
+      "wins": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "endRematchInviteFriend": "Invite another friend",
+  "@endRematchInviteFriend": {
+    "description": "Button on the rematch end card when the rematch lobby has a free seat, opening the existing room invite flow."
+  },
+  "resultCardVerifyLabel": "Check every roll:",
+  "@resultCardVerifyLabel": {
+    "description": "Short caption above the verification URL on the shared result card PNG."
+  },
+  "lobbyShowQrButton": "Show QR",
+  "@lobbyShowQrButton": {
+    "description": "Button in the lobby beside Invite friends that opens a sheet showing the room invite link as a QR code."
+  },
+  "lobbyQrTitle": "Scan to join",
+  "@lobbyQrTitle": {
+    "description": "Title of the lobby QR code sheet."
+  },
+  "lobbyQrSubtitle": "Point another phone's camera here to join this room.",
+  "@lobbyQrSubtitle": {
+    "description": "Short instruction under the title of the lobby QR code sheet."
+  },
+  "lobbyQrSemantics": "QR code to join room {code}",
+  "@lobbyQrSemantics": {
+    "description": "Screen reader label for the QR code image on the lobby QR code sheet.",
+    "placeholders": {
+      "code": {
+        "type": "String",
+        "example": "ABC234"
+      }
+    }
+  }
 }

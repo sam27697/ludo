@@ -23,6 +23,7 @@ import 'package:flutter/foundation.dart';
 
 import '../code_ban_notice.dart';
 import '../install_id.dart';
+import '../rematch_series.dart';
 import '../session_memory.dart';
 import '../typed_chat.dart';
 import '../fair_check.dart' show FairSeedPin;
@@ -284,6 +285,7 @@ class RoomController extends ChangeNotifier {
   RoomPhase _phase = RoomPhase.idle;
   RoomSnapshot? _room;
   RoomSnapshot? _lastFinished;
+  final RematchSeries _series = RematchSeries();
   ({int seat, String reason})? _lastRetirement;
 
   /// The last non-null seat and seat token this controller has ever seen,
@@ -679,6 +681,10 @@ class RoomController extends ChangeNotifier {
   /// C-310 rule 1: the snapshot as it stood in FINISHED for the current room,
   /// preserved across a rematch LOBBY until the new game starts.
   RoomSnapshot? get lastFinished => _lastFinished;
+
+  /// In-memory rematch series scoreboard for the current sitting of friends.
+  /// Resets when leaving, opening a different room, or when the group breaks up.
+  RematchSeries get series => _series;
 
   /// The most recent `seat_retired` this controller reduced in the current
   /// game: who, and why (`left`, `absent` or `kicked`). The screen words the
@@ -1086,6 +1092,7 @@ class RoomController extends ChangeNotifier {
     _endQueue();
     _room = snapshot;
     _clearLastFinished();
+    _series.reset();
     _lastRetirement = null;
     _selfRetired = false;
     _phase = RoomPhase.connected;
@@ -1187,6 +1194,7 @@ class RoomController extends ChangeNotifier {
         }
         _room = snapshot;
         _clearLastFinished();
+        _series.reset();
         _lastRetirement = null;
         _selfRetired = false;
         _phase = RoomPhase.connected;
@@ -1323,6 +1331,7 @@ class RoomController extends ChangeNotifier {
       }
       _room = snapshot;
       _clearLastFinished();
+      _series.reset();
       _lastRetirement = null;
       _selfRetired = false;
       _phase = RoomPhase.connected;
@@ -2179,6 +2188,7 @@ class RoomController extends ChangeNotifier {
     _endQueue();
     _cancelAutoReconnect();
     _clearLastFinished();
+    _series.reset();
     _knock = const KnockState();
     final RoomConnection? connection = _connection;
     _connection = null;
@@ -2351,6 +2361,9 @@ class RoomController extends ChangeNotifier {
       if (_lastFinished == null || _lastFinished!.gameId != snapshot.gameId) {
         _lastFinished = snapshot;
       }
+      _series.recordFinished(snapshot);
+    } else if (snapshot.state == RoomState.lobby) {
+      _series.syncLobby(snapshot);
     }
   }
 
@@ -2777,6 +2790,7 @@ class RoomController extends ChangeNotifier {
     }
     _room = decoded;
     _clearLastFinished();
+    _series.reset();
     _lastRetirement = null;
     _selfRetired = false;
     _knock = KnockState(phase: KnockPhase.accepted, knockId: _knock.knockId);
@@ -2838,6 +2852,7 @@ class RoomController extends ChangeNotifier {
     _resyncInFlight = false;
     _knock = const KnockState();
     _dropConnection();
+    _series.reset();
     // Session memory never offers a resume for a seat the host removed.
     unawaited(SessionMemory.clearSeat());
     _phase = RoomPhase.closed;
@@ -2894,6 +2909,7 @@ class RoomController extends ChangeNotifier {
     _blocked = true;
     _cancelAutoReconnect();
     _cachedSeatToken = null;
+    _series.reset();
     unawaited(SessionMemory.clearSeat());
     notifyListeners();
   }
@@ -3247,6 +3263,9 @@ class RoomController extends ChangeNotifier {
       rematch: nextRematch,
       seq: seqValue,
     );
+    if (_room!.state == RoomState.lobby) {
+      _series.syncLobby(_room!);
+    }
     notifyListeners();
   }
 
