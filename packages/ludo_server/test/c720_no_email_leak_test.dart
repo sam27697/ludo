@@ -247,9 +247,17 @@ void main() {
         reason: 'the first sign-in must succeed or the test proves nothing. '
             'Scenario: $scenario. Body: ${first.body}. stdout: '
             '${server.stdoutText} stderr: ${server.stderrText}');
-    expect(jsonDecode(first.body), <String, Object?>{'name': name},
+    final Map<String, Object?> answer =
+        (jsonDecode(first.body) as Map<String, Object?>);
+    expect(answer.keys.toSet(), <String>{'name', 'account_key'},
+        reason: 'the sign-in answer is exactly name and account_key (44.1). '
+            'Scenario: $scenario');
+    expect(answer['name'], name,
         reason: 'the sign-in answer carries the display name. Scenario: '
             '$scenario');
+    expect(answer['account_key'], matches(RegExp(r'^[A-Za-z0-9_-]{43}$')),
+        reason: 'the account key is 43 base64url characters (44.1). '
+            'Scenario: $scenario');
     expect(certRequests, greaterThanOrEqualTo(1),
         reason: 'the server must have fetched keys from the in-test key '
             'host, or the token was never really verified. Scenario: '
@@ -278,6 +286,9 @@ void main() {
     expect(second.status, 200,
         reason:
             'the second sign-in. Scenario: $scenario. Body: ${second.body}');
+    expect(sideFilesOf(accounts), hasLength(sideFilesAfterFirst + 1),
+        reason: 'the second sign-in adds exactly one key file (44.1). '
+            'Scenario: $scenario');
     scan('after the second sign-in');
 
     // Step 3: three bad tokens carrying the same claims.
@@ -294,6 +305,9 @@ void main() {
     }
 
     // Step 4: a form POST that the csrf rule refuses, with a good token.
+    // Every successful sign-in adds a key file (44.1), so the count to keep
+    // is the one just before this POST.
+    final int sideFilesBeforeForm = sideFilesOf(accounts).length;
     final ({int status, String body}) form = await send(
       '/account/delete',
       'application/x-www-form-urlencoded',
@@ -304,7 +318,7 @@ void main() {
             '$scenario. Status ${form.status}, body: ${form.body}');
     expect(accountFilesOf(accounts), hasLength(1),
         reason: 'a refused form POST must not delete. Scenario: $scenario');
-    expect(sideFilesOf(accounts), hasLength(sideFilesAfterFirst),
+    expect(sideFilesOf(accounts), hasLength(sideFilesBeforeForm),
         reason: 'a refused form POST must not remove a key file or a code '
             'file. Scenario: $scenario');
     scan('after the refused form POST');
