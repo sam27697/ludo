@@ -19,7 +19,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart' show Colors, Icons;
 import 'package:flutter/semantics.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart';
 
 import '../l10n/gen/app_localizations.dart';
@@ -1354,48 +1353,52 @@ class _LudoBoardState extends State<LudoBoard> {
       progress: fromProgress,
       tokenIndex: capturedToken,
     );
-    final int? mySeat = widget.mySeat;
+    // The capturer is the mover, or for a C-742 lone capture the token
+    // already drawn on the struck square (mine first, since the screen walks
+    // my own tap). No haptic here: the landing cues capturedOther and
+    // capturedMe (C-268) already give the capturer's and the captured seat's
+    // devices their own felt cue at this moment, and nobody else's.
     int? capturerSeat;
     int? capturerToken;
     if (!move.captureOnly) {
       capturerSeat = move.seat;
       capturerToken = move.token;
-    } else if (mySeat != null) {
-      capturerSeat = mySeat;
-      final List<int>? mine = widget.tokens[mySeat];
-      if (mine != null) {
-        for (var i = 0; i < mine.length; i++) {
-          if (cellFor(seat: mySeat, progress: mine[i], tokenIndex: i) ==
+    } else {
+      final int? mySeat = widget.mySeat;
+      final List<int> candidates = <int>[
+        ?mySeat,
+        for (final int seat in widget.seatsInPlay)
+          if (seat != mySeat && seat != capturedSeat) seat,
+      ];
+      search:
+      for (final int seat in candidates) {
+        final List<int>? tokens = widget.tokens[seat];
+        if (tokens == null) {
+          continue;
+        }
+        for (var i = 0; i < tokens.length; i++) {
+          if (cellFor(seat: seat, progress: tokens[i], tokenIndex: i) ==
               captureCell) {
+            capturerSeat = seat;
             capturerToken = i;
-            break;
+            break search;
           }
         }
-      }
-    }
-    if (mySeat != null) {
-      if (capturerSeat != null && mySeat == capturerSeat) {
-        triggerEffectHaptic(context, HapticFeedback.mediumImpact);
-      } else if (mySeat == capturedSeat) {
-        triggerEffectHaptic(context, HapticFeedback.heavyImpact);
       }
     }
     setState(() {
       // Rule 5: a ring still fading from an earlier capture of this same
       // token is replaced by the flight's own, never stacked beside it.
       _flashLinger.remove(_key(capturedSeat, capturedToken));
-      if (capturerSeat != null) {
-        final int shockToken = capturerToken ?? 0;
-        final String shockKey = _key(capturerSeat, shockToken);
-        _captureShockwaves[shockKey] = _CaptureImpactMark(
+      if (capturerSeat != null && capturerToken != null) {
+        final String capturerKey = _key(capturerSeat, capturerToken);
+        _captureShockwaves[capturerKey] = _CaptureImpactMark(
           seat: capturerSeat,
-          token: shockToken,
+          token: capturerToken,
           cell: captureCell,
           serial: ++_effectSerial,
         );
-        if (capturerToken != null) {
-          _captureRecoils[_key(capturerSeat, capturerToken)] = ++_effectSerial;
-        }
+        _captureRecoils[capturerKey] = ++_effectSerial;
       }
       _flying = _FlyingCapture(
         seat: capturedSeat,
@@ -2992,8 +2995,11 @@ class _LudoBoardState extends State<LudoBoard> {
           child: resting,
         );
       }
+      // Keyed so an effect wrapper below keeps its state when another
+      // token's entry in this layer comes or goes.
       layer.add(
         Positioned(
+          key: Key('board-token-slot-$seat-$tokenIndex'),
           left: drawnLeft,
           top: drawnTop,
           width: drawnSize,
@@ -3185,6 +3191,7 @@ class _LudoBoardState extends State<LudoBoard> {
       final double side = cellSize * 2.4;
       marks.add(
         Positioned(
+          key: Key('board-capture-shockwave-${mark.seat}-${mark.token}-slot'),
           left: center.dx - side / 2,
           top: center.dy - side / 2,
           width: side,
@@ -3212,6 +3219,7 @@ class _LudoBoardState extends State<LudoBoard> {
         final double tickSide = cellSize * _kCountSize * 2.0;
         marks.add(
           Positioned(
+            key: Key('board-home-count-tick-$seat-slot'),
             left: centre.dx - tickSide / 2,
             top: centre.dy - tickSide / 2,
             width: tickSide,
@@ -3240,6 +3248,7 @@ class _LudoBoardState extends State<LudoBoard> {
           final double side = cellSize * 2.2;
           marks.add(
             Positioned(
+              key: Key('board-yard-launch-burst-$seat-$token-slot'),
               left: center.dx - side / 2,
               top: center.dy - side / 2,
               width: side,
@@ -3270,6 +3279,7 @@ class _LudoBoardState extends State<LudoBoard> {
           final double side = cellSize * 3.2;
           marks.add(
             Positioned(
+              key: Key('board-home-burst-$seat-$token-slot'),
               left: at.center.dx - side / 2,
               top: at.center.dy - side / 2,
               width: side,
@@ -3300,6 +3310,7 @@ class _LudoBoardState extends State<LudoBoard> {
           final double side = cellSize * 2.2;
           marks.add(
             Positioned(
+              key: Key('board-home-crown-$seat-$token-slot'),
               left: at.center.dx - side / 2,
               top: at.center.dy - side / 2,
               width: side,
@@ -3328,6 +3339,7 @@ class _LudoBoardState extends State<LudoBoard> {
           );
           marks.add(
             Positioned(
+              key: Key('board-captured-flash-linger-$seat-$token-slot'),
               left: at.center.dx - at.size / 2,
               top: at.center.dy - at.size / 2,
               width: at.size,

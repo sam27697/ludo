@@ -1,4 +1,5 @@
-// In-game visual and haptic effects for board and die moments:
+// In-game visual effects for board and die moments (their haptics, where
+// any, are played through feedback.dart):
 //  * capture impact (shockwave ring, capturer recoil, victim flight arc and
 //    yard landing bump),
 //  * yard gate launch (seat-colour burst and pop-in scale onto the entry cell),
@@ -16,7 +17,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-import 'feedback.dart';
 import 'theme.dart';
 
 /// Duration of the capture shockwave ring on the struck square.
@@ -39,30 +39,6 @@ const Duration kHomeCountTickDuration = Duration(milliseconds: 420);
 
 /// Duration of the star flare behind my own die when it lands on a six.
 const Duration kSixFlareDuration = Duration(milliseconds: 520);
-
-/// Runs [haptic] only when the in-app haptics switch is enabled. Uses
-/// [BuildContext.getInheritedWidgetOfExactType] so it is safe to call from
-/// timer callbacks and update hooks without registering a build dependency.
-void triggerEffectHaptic(
-  BuildContext context,
-  Future<void> Function() haptic,
-) {
-  final FeedbackScope? scope = context
-      .getInheritedWidgetOfExactType<FeedbackScope>();
-  final bool enabled = scope?.notifier?.haptics ?? true;
-  if (!enabled) {
-    return;
-  }
-  unawaited(_runHaptic(haptic));
-}
-
-Future<void> _runHaptic(Future<void> Function() haptic) async {
-  try {
-    await haptic();
-  } catch (_) {
-    // Ignore platform errors on devices or tests without haptics.
-  }
-}
 
 /// Computes the parabolic arc position for a captured token travelling from
 /// [from] to [to] at normalised progress [t] (0..1). Returns [from] at t=0 and
@@ -170,8 +146,10 @@ mixin _TimedEffectMixin<T extends StatefulWidget>
   bool get isEffectReduced => _effectReduced;
 
   void initTimedEffect() {
-    effectController = AnimationController(vsync: this, duration: effectDuration)
-      ..addStatusListener(_onEffectStatus);
+    effectController = AnimationController(
+      vsync: this,
+      duration: effectDuration,
+    )..addStatusListener(_onEffectStatus);
   }
 
   void startTimedEffectOnDependencies() {

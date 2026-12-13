@@ -3839,7 +3839,7 @@ class _GameScreenState extends State<GameScreen> {
     _ownRollHoldTimer = Timer(kOwnRollHold, _dropOwnRollHold);
     final bool sixFlare = value == 6 && !isDead;
     if (sixFlare) {
-      triggerEffectHaptic(context, HapticFeedback.lightImpact);
+      playEffectHaptic(context, EffectHaptic.sixFlare);
     }
     setState(() {
       _ownRollHoldFace = value;
@@ -9978,7 +9978,7 @@ class _CountdownWarningState extends State<_CountdownWarning>
       return;
     }
     _lastHapticSecond = s;
-    triggerEffectHaptic(context, HapticFeedback.selectionClick);
+    playEffectHaptic(context, EffectHaptic.timerTick);
   }
 
   @override
@@ -10032,19 +10032,22 @@ class _CountdownWarningState extends State<_CountdownWarning>
         return Transform.scale(scale: scale, child: child);
       },
     );
-    if (!widget.isMine || !widget.beats) {
-      return scaled;
-    }
+    // One tree shape whether or not the urgency ring shows, so the ring
+    // face below never loses its element when my turn starts or ends.
+    final bool urgent = widget.isMine && widget.beats;
     return Stack(
       alignment: Alignment.center,
+      fit: StackFit.passthrough,
       clipBehavior: Clip.none,
       children: <Widget>[
         Positioned.fill(
-          child: TimerUrgencyPulse(
-            key: const Key('game-header-timer-urgency'),
-            animation: _pulse,
-            reduced: _reduced,
-          ),
+          child: urgent
+              ? TimerUrgencyPulse(
+                  key: const Key('game-header-timer-urgency'),
+                  animation: _pulse,
+                  reduced: _reduced,
+                )
+              : const SizedBox.shrink(),
         ),
         scaled,
       ],

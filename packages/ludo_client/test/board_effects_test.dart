@@ -1,6 +1,8 @@
 // Widget tests for the five in-game effects in board_effects.dart:
 //  * B1 + B2 capture impact (shockwave ring, capturer recoil, victim flight
-//    arc, yard landing bump, role-gated haptics, gloat coexistence),
+//    arc, yard landing bump, gloat coexistence; the felt cue for both seats
+//    stays the existing capturedOther and capturedMe landing cues, so the
+//    board itself plays no haptic),
 //  * B3 yard gate launch (seat-colour burst and pop-in scale),
 //  * B4 home crown snap (crown + glow + home count tick),
 //  * B5 six flare (star flare behind own die + light haptic, own seat only),
@@ -99,9 +101,8 @@ Widget _boardHarness({
           height: _boardSide,
           child: Builder(
             builder: (BuildContext context) => MediaQuery(
-              data: MediaQuery.of(
-                context,
-              ).copyWith(disableAnimations: disableAnimations),
+              data: MediaQuery.of(context)
+                  .copyWith(disableAnimations: disableAnimations),
               child: host,
             ),
           ),
@@ -189,12 +190,7 @@ Future<RollTrayDrive> _mountGameScreen(
     seats: seats,
     turn:
         turn ??
-        turnJson(
-          seat: 0,
-          phase: 'await_roll',
-          k: 0,
-          queue: const <int>[],
-        ),
+        turnJson(seat: 0, phase: 'await_roll', k: 0, queue: const <int>[]),
   );
   await tester.pumpWidget(
     rollTrayHarness(
@@ -215,8 +211,8 @@ Future<RollTrayDrive> _mountGameScreen(
 void main() {
   group('B1 + B2 capture impact', () {
     testWidgets(
-      'full motion: shockwave, recoil, visible flight arc, yard bump and '
-      'medium haptic for capturer',
+      'full motion: shockwave, recoil, visible flight arc and yard bump, '
+      'with no haptic from the board itself',
       (WidgetTester tester) async {
         final List<String> haptics = _captureHaptics(tester);
         final GlobalKey<_BoardHostState> hostKey = GlobalKey<_BoardHostState>();
@@ -246,7 +242,8 @@ void main() {
         await tester.pump(kTokenStepDuration);
         await tester.pump(kTokenStepDuration);
 
-        // Landing moment: shockwave and recoil appear, medium impact fires.
+        // Landing moment: shockwave and recoil appear. The capturer's felt
+        // cue is the screen's capturedOther landing cue, not the board's.
         expect(
           find.byKey(const Key('board-capture-shockwave-0-0')),
           findsOneWidget,
@@ -255,7 +252,7 @@ void main() {
           find.byKey(const Key('board-capture-recoil-0-0')),
           findsOneWidget,
         );
-        expect(haptics, <String>['HapticFeedbackType.mediumImpact']);
+        expect(haptics, isEmpty);
 
         final CaptureShockwavePainter shock0 =
             _painterUnder<CaptureShockwavePainter>(
@@ -285,6 +282,9 @@ void main() {
 
         // Finish flight: victim lands in yard with bump.
         await tester.pump(kCaptureFlightDuration - kCaptureFlightDuration ~/ 2);
+        // The flight's ticker starts on the frame after the landing, so it
+        // completes one short frame later; one more frame builds the bump.
+        await tester.pump(const Duration(milliseconds: 20));
         await tester.pump();
         final Offset endVictim = tester.getCenter(
           find.byKey(const Key('token-1-2')),
@@ -367,6 +367,9 @@ void main() {
         await tester.pump(
           kCaptureFlightDurationReduced - kCaptureFlightDurationReduced ~/ 2,
         );
+        // The flight's ticker starts on the frame after the landing, so it
+        // completes one short frame later; one more frame builds the bump.
+        await tester.pump(const Duration(milliseconds: 20));
         await tester.pump();
         final Offset endVictim = tester.getCenter(
           find.byKey(const Key('token-1-2')),
@@ -403,10 +406,11 @@ void main() {
     );
 
     testWidgets(
-      'haptic roles: heavy impact for captured seat, nothing for spectator '
-      'and nothing when haptics switch is off',
+      'the board plays no haptic for the captured seat, a spectator or a '
+      'muted capturer (the landing cues carry the felt part)',
       (WidgetTester tester) async {
-        // Captured seat (seat 1) gets heavy impact.
+        // Captured seat (seat 1): its felt cue is capturedMe, played by the
+        // screen, so the board itself stays silent.
         final List<String> victimHaptics = _captureHaptics(tester);
         final GlobalKey<_BoardHostState> victimHost =
             GlobalKey<_BoardHostState>();
@@ -432,7 +436,7 @@ void main() {
         await tester.pump();
         await tester.pump(kTokenStepDuration);
         await tester.pump(kTokenStepDuration);
-        expect(victimHaptics, <String>['HapticFeedbackType.heavyImpact']);
+        expect(victimHaptics, isEmpty);
 
         // Spectator (mySeat == null) gets no haptic.
         victimHaptics.clear();
@@ -532,7 +536,10 @@ void main() {
             findsOneWidget,
           );
           expect(find.byKey(const Key('capture-gloat-1')), findsOneWidget);
-          expect(haptics, <String>['HapticFeedbackType.heavyImpact']);
+          // The captured seat feels the capturedMe landing cue once and
+          // no second, raw haptic on top of it.
+          expect(haptics, isEmpty);
+          expect(cueCount(drive.feedback, FeedbackCue.capturedMe), 1);
           expect(cueCount(drive.feedback, FeedbackCue.gloat), 0);
 
           await tester.pump(
@@ -605,7 +612,10 @@ void main() {
           find.byKey(const Key('board-yard-launch-burst-0-0')),
           findsNothing,
         );
-        expect(find.byKey(const Key('board-yard-launch-pop-0-0')), findsNothing);
+        expect(
+          find.byKey(const Key('board-yard-launch-pop-0-0')),
+          findsNothing,
+        );
         expect(
           _renderScaleOf(tester, find.byKey(const Key('token-0-0'))),
           closeTo(1.0, 0.001),
@@ -699,7 +709,10 @@ void main() {
 
         expect(find.byKey(const Key('board-home-burst-0-0')), findsOneWidget);
         expect(find.byKey(const Key('board-home-crown-0-0')), findsOneWidget);
-        expect(find.byKey(const Key('board-home-count-tick-0')), findsOneWidget);
+        expect(
+          find.byKey(const Key('board-home-count-tick-0')),
+          findsOneWidget,
+        );
         expect(find.byKey(const Key('board-finished-count-0')), findsOneWidget);
 
         final HomeCrownSnapPainter crown = _painterUnder<HomeCrownSnapPainter>(
@@ -713,7 +726,9 @@ void main() {
         expect(crown.reduced, isFalse);
         expect(tick.reduced, isFalse);
 
-        await tester.pump(kHomeCountTickDuration + const Duration(milliseconds: 20));
+        await tester.pump(
+          kHomeCountTickDuration + const Duration(milliseconds: 20),
+        );
         expect(find.byKey(const Key('board-home-count-tick-0')), findsNothing);
         expect(find.byKey(const Key('board-home-crown-0-0')), findsOneWidget);
 
@@ -752,7 +767,10 @@ void main() {
         await tester.pump(kTokenStepDurationReduced);
 
         expect(find.byKey(const Key('board-home-crown-0-0')), findsOneWidget);
-        expect(find.byKey(const Key('board-home-count-tick-0')), findsOneWidget);
+        expect(
+          find.byKey(const Key('board-home-count-tick-0')),
+          findsOneWidget,
+        );
 
         final HomeCrownSnapPainter crown = _painterUnder<HomeCrownSnapPainter>(
           tester,
@@ -817,7 +835,9 @@ void main() {
           expect(flare.reduced, isFalse);
 
           // Flare clears after kSixFlareDuration.
-          await tester.pump(kSixFlareDuration + const Duration(milliseconds: 20));
+          await tester.pump(
+            kSixFlareDuration + const Duration(milliseconds: 20),
+          );
           expect(find.byKey(const Key('game-die-six-flare')), findsNothing);
 
           // Own 4 triggers neither flare nor light haptic.
