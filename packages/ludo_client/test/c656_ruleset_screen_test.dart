@@ -3265,9 +3265,16 @@ void main() {
         'gloat',
         'captureSeen',
         'friendJoined',
+        // X250 (order 766): the in-room voice cues, outside the ruleset
+        // screen.
+        'voiceAsk',
+        'voiceAccepted',
+        'voiceDeclined',
+        'voiceOn',
+        'voiceOff',
       },
       reason:
-          'C-656t S7: the feedback cues are the fifteen of today; a new id '
+          'C-656t S7: the feedback cues are the twenty of today; a new id '
           'means the screen added a cue the contract does not allow',
     );
   });

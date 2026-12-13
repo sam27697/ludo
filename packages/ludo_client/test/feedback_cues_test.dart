@@ -568,22 +568,27 @@ void main() {
       FeedbackCue.values.byName('gloat'): 'gloat',
       FeedbackCue.values.byName('captureSeen'): 'capture_seen',
       FeedbackCue.values.byName('friendJoined'): 'friend_joined',
+      FeedbackCue.values.byName('voiceAsk'): 'voice_ask',
+      FeedbackCue.values.byName('voiceAccepted'): 'voice_accepted',
+      FeedbackCue.values.byName('voiceDeclined'): 'voice_declined',
+      FeedbackCue.values.byName('voiceOn'): 'voice_on',
+      FeedbackCue.values.byName('voiceOff'): 'voice_off',
     };
 
-    test('there are exactly fifteen values, matching C-225, C-422 D1, '
-        'C-468 D6, C-588 D1 and C-599 D1', () {
+    test('there are exactly twenty values, matching C-225, C-422 D1, '
+        'C-468 D6, C-588 D1, C-599 D1 and X250', () {
       expect(
         FeedbackCue.values,
-        hasLength(15),
+        hasLength(20),
         reason:
             'C-225 defines ten FeedbackCue values, C-422 D1 appends tap, '
             'C-468 D6 appends dieLand and gloat after it, C-588 D1 appends '
-            'captureSeen after gloat and C-599 D1 appends friendJoined '
-            'after captureSeen; got '
+            'captureSeen after gloat, C-599 D1 appends friendJoined '
+            'after captureSeen and X250 appends the five voice cues; got '
             '${FeedbackCue.values.length}: ${FeedbackCue.values}',
       );
       expect(
-        FeedbackCue.values.skip(11).toList(),
+        FeedbackCue.values.skip(11).take(4).toList(),
         equals(<FeedbackCue>[
           FeedbackCue.values.byName('dieLand'),
           FeedbackCue.values.byName('gloat'),

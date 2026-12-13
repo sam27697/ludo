@@ -391,5 +391,21 @@
   "typedChatReportName": "بلّغ عن {name}",
   "lobbyReconnectAttempt": "المحاولة {n}",
   "reconnectAttemptOf": "المحاولة {n} من {total}",
-  "homeAlreadyInGame": "إنت أصلاً بلعبة"
+  "homeAlreadyInGame": "إنت أصلاً بلعبة",
+  "voiceMuteSeat": "اكتم {name}",
+  "voiceUnmuteSeat": "رجّع صوت {name}",
+  "voiceAskLine": "اللاعب {name} بدو يحكي صوتي، بتقبل تسمع صوته؟",
+  "voiceAllow": "اقبل",
+  "voiceNotNow": "مو هلق",
+  "voiceAllowName": "اسمع {name}",
+  "voiceRowsTitle": "طلبت من اللاعبين يسمعوك…",
+  "voiceMutedLine": "المايك مسكّر، ما حدا سامعك",
+  "voiceRowWaiting": "عم نستنى",
+  "voiceRowAccepted": "قبل",
+  "voiceRowDeclined": "ما قبل",
+  "voiceRowUnavailable": "ما عندو صوت",
+  "voiceRowLabel": "{name}: {state}",
+  "voiceMicButton": "احكي صوتي",
+  "voiceReport": "بلّغ عن صوت {name}",
+  "voiceReported": "انبعت البلاغ"
 }

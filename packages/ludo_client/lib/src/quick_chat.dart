@@ -12,6 +12,7 @@ import 'chat_bubble.dart';
 import 'feedback.dart' show FeedbackService;
 import 'theme.dart';
 import 'typed_chat.dart';
+import 'voice_consent.dart' show VoiceListener, VoiceReportRows;
 
 export 'chat_bubble.dart' show kChatBubbleLife;
 
@@ -134,6 +135,9 @@ Future<void> showQuickChatSheet(
   String? Function(int seat)? seatName,
   int? ownSeat,
   FeedbackService? feedback,
+  List<VoiceListener> voiceReportSeats = const <VoiceListener>[],
+  void Function(int seat)? onVoiceReport,
+  Set<int> voiceReported = const <int>{},
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -151,6 +155,9 @@ Future<void> showQuickChatSheet(
         seatName: seatName ?? (int seat) => null,
         ownSeat: ownSeat,
         feedback: feedback,
+        voiceReportSeats: voiceReportSeats,
+        onVoiceReport: onVoiceReport,
+        voiceReported: voiceReported,
         onAdmitted: () => Navigator.of(sheetContext).pop(),
         onPick: (String id) {
           Navigator.of(sheetContext).pop();
@@ -217,6 +224,9 @@ class _QuickChatSheet extends StatelessWidget {
     required this.ownSeat,
     required this.onAdmitted,
     required this.feedback,
+    this.voiceReportSeats = const <VoiceListener>[],
+    this.onVoiceReport,
+    this.voiceReported = const <int>{},
   });
 
   final ValueNotifier<bool> muted;
@@ -227,6 +237,12 @@ class _QuickChatSheet extends StatelessWidget {
   final VoidCallback onAdmitted;
   final FeedbackService? feedback;
   final void Function(String id) onPick;
+
+  /// X250: one "Report X's voice" button per seat, in the report path under
+  /// the typed rows. Empty (the default) when the room has no voice.
+  final List<VoiceListener> voiceReportSeats;
+  final void Function(int seat)? onVoiceReport;
+  final Set<int> voiceReported;
 
   @override
   Widget build(BuildContext context) {
@@ -343,6 +359,14 @@ class _QuickChatSheet extends StatelessWidget {
                               seatName: seatName,
                               ownSeat: ownSeat,
                             ),
+                            if (voiceReportSeats.isNotEmpty &&
+                                onVoiceReport != null)
+                              VoiceReportRows(
+                                key: const Key('voice-report-rows'),
+                                seats: voiceReportSeats,
+                                onReport: onVoiceReport!,
+                                reported: voiceReported,
+                              ),
                           ],
                         ),
                       ),
