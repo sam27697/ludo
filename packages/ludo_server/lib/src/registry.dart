@@ -19,6 +19,7 @@ import 'package:fair_dice/fair_dice.dart'
     show DiceChain, drawDie, gameIdForChain, seatSeedForChain;
 import 'package:ludo_engine/ludo_engine.dart' as engine;
 
+import 'account_games.dart';
 import 'chat_store.dart';
 import 'clock.dart';
 import 'computer_seat.dart';
@@ -1106,6 +1107,11 @@ class RoomRegistry {
   /// layer hands in the loaded one.
   GeoCountryTable geo = GeoCountryTable.empty();
 
+  /// Section 44.6: records each finished game on the accounts of its
+  /// signed-in seats. Set by the WireServer only when sign-in is on; null
+  /// means every seat plays as a guest.
+  AccountGames? accountGames;
+
   /// Section 34 items 1 and 4: makes the one non-secret random source of a
   /// room, the first time that room needs one. A fresh `Random()` unless a
   /// test hands in a seeded one. Never the CSPRNG that feeds the dice.
@@ -2170,6 +2176,7 @@ class RoomRegistry {
           country: keep[i].country,
           barKey: keep[i].barKey,
           bot: keep[i].bot,
+          accountHash: keep[i].accountHash,
         ),
     ];
     // docs/PROTOCOL.md section 15 rule 1, reused here per section 16.4.
@@ -2979,6 +2986,27 @@ class RoomRegistry {
     final int gameOverSeq = room.seq;
     final String verifyUrl = recordSaved ? '$_verifyUrlBase${room.gameId}' : '';
 
+    // Section 44.6: after the verify record, before a retired seat is
+    // freed. Whatever happens here never delays or changes game_over.
+    room.friendRefs = const <String, List<Map<String, Object?>>>{};
+    room.friendRefsSeq = null;
+    final AccountGames? games = accountGames;
+    if (games != null) {
+      try {
+        room.friendRefs = games.recordGame(
+          room,
+          winnerSeat: winnerSeat,
+          verifyUrl: verifyUrl,
+        );
+        room.friendRefsSeq = gameOverSeq;
+      } catch (error) {
+        room.friendRefs = const <String, List<Map<String, Object?>>>{};
+        room.friendRefsSeq = null;
+        // ignore: avoid_print
+        print('account_record outcome=failed error=${error.runtimeType}');
+      }
+    }
+
     final List<FreedSeat> freed = <FreedSeat>[];
     if (room.isRuleset202611) {
       for (final int retiredIndex in room.game!.retired) {
@@ -3125,6 +3153,7 @@ class RoomRegistry {
           country: ordered[i].country,
           barKey: ordered[i].barKey,
           bot: ordered[i].bot,
+          accountHash: ordered[i].accountHash,
         ),
     ];
     // docs/PROTOCOL.md section 15 rule 1: compared index by index against

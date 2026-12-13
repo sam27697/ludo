@@ -19,6 +19,7 @@ import 'package:shelf/shelf_io.dart' as shelf_io;
 import 'package:shelf_web_socket/shelf_web_socket.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
+import 'account_games.dart';
 import 'account_page.dart';
 import 'account_store.dart';
 import 'client_build.dart';
@@ -258,6 +259,10 @@ class WireServer {
     // Section 39: the registry resolves each seat's and knock's country from
     // the socket IP it is already handed.
     registry.geo = geo ?? GeoCountryTable.empty();
+    // Section 44.6: games are recorded on accounts only when sign-in is on.
+    registry.accountGames = _signInOn
+        ? AccountGames(store: _accountStore!, refs: friendRefs, clock: clock)
+        : null;
   }
 
   /// Section 36: sign-in is on only when all three of these are set and the
