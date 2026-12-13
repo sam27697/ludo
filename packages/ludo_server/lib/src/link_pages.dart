@@ -821,9 +821,8 @@ String buildRoomEndedPageHtml({
   final bool isAr = language == 'ar';
   final String heading =
       isAr ? 'هاللعبة ما عادت مفتوحة' : 'This game is no longer open';
-  final String lead = isAr
-      ? 'اطلب من صاحبك رابط جديد.'
-      : 'Ask your friend for a new link.';
+  final String lead =
+      isAr ? 'اطلب من صاحبك رابط جديد.' : 'Ask your friend for a new link.';
   return _buildPlainActionPage(
     isAr: isAr,
     heading: heading,
