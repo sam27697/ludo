@@ -25,14 +25,17 @@ import 'client_build.dart';
 import 'clock.dart';
 import 'connection.dart';
 import 'envelope.dart' show logSafeError;
+import 'friend_refs.dart';
 import 'geo_country.dart';
 import 'google_token.dart';
 import 'link_id.dart';
 import 'link_pages.dart';
+import 'points.dart';
 import 'privacy_page.dart';
 import 'rate_limit.dart';
 import 'registry.dart';
 import 'room.dart';
+import 'room_code.dart' show roomCodeAlphabet;
 import 'site_pages.dart';
 import 'snapshot.dart';
 import 'usage_preferences.dart';
@@ -113,11 +116,22 @@ const String _authGooglePath = '/auth/google';
 const String _accountDeletePath = '/account/delete';
 const String _accountDeletePathWithSlash = '/account/delete/';
 
+/// Section 44.4: the account routes, authorised by an account key.
+const String _accountProfilePath = '/account/profile';
+const String _accountFriendsPath = '/account/friends';
+const String _accountFriendsAddPath = '/account/friends/add';
+const String _accountFriendsRemovePath = '/account/friends/remove';
+
+/// Section 44.1: `authorization: Bearer <account_key>`. The scheme is matched
+/// without regard to case.
+final RegExp _bearerPattern = RegExp(r'^[Bb][Ee][Aa][Rr][Ee][Rr] +(\S+)$');
+
 /// Section 36.4: request bodies over this many bytes are refused with 413.
 const int _maxAccountBodyBytes = 8192;
 
-/// Section 36.4: more than [_accountRateLimit] requests to the two POST routes
-/// from one IP inside [_accountRateWindow] are refused with 429.
+/// Sections 36.4 and 44.4: more than [_accountRateLimit] requests to the POST
+/// routes of both sections together from one IP inside [_accountRateWindow]
+/// are refused with 429.
 const int _accountRateLimit = 10;
 const Duration _accountRateWindow = Duration(seconds: 60);
 
@@ -206,6 +220,7 @@ class WireServer {
     String? googleClientId,
     GeoCountryTable? geo,
   })  : _privacyContactEmail = privacyContactEmail,
+        friendRefs = FriendRefs(clock: clock),
         _googleVerifier = googleVerifier,
         _accountStore = accountStore,
         _googleClientId = googleClientId,
@@ -251,6 +266,10 @@ class WireServer {
   final GoogleTokenVerifier? _googleVerifier;
   final AccountStore? _accountStore;
   final String? _googleClientId;
+
+  /// Section 44.3.4: the friend refs handed out with `game_over`, and spent
+  /// by `POST /account/friends/add`.
+  final FriendRefs friendRefs;
 
   /// The `PRIVACY_CONTACT_EMAIL` value, shown on the deletion page too.
   final String? _privacyContactEmail;
@@ -374,6 +393,19 @@ class WireServer {
       }
       if (path == _accountDeletePath || path == _accountDeletePathWithSlash) {
         return _handleAccountDelete(request);
+      }
+      if (path == _accountProfilePath) {
+        return _handleAccountRoute(request, 'GET', 'profile', _profile);
+      }
+      if (path == _accountFriendsPath) {
+        return _handleAccountRoute(request, 'GET', 'friends', _friendList);
+      }
+      if (path == _accountFriendsAddPath) {
+        return _handleAccountRoute(request, 'POST', 'friends_add', _friendAdd);
+      }
+      if (path == _accountFriendsRemovePath) {
+        return _handleAccountRoute(
+            request, 'POST', 'friends_remove', _friendRemove);
       }
       final RegExpMatch? roomLinkMatch = _roomLinkPathPattern.firstMatch(path);
       if (roomLinkMatch != null) {
@@ -689,6 +721,7 @@ class WireServer {
     _announceLobbyWarnings();
     rateLimiter.prune();
     _pruneAccountHits();
+    friendRefs.prune();
   }
 
   /// Section 38 item 1: every LOBBY past the 8 minute mark that has not been
@@ -865,8 +898,10 @@ class WireServer {
         _logAccount('auth_google', 'unavailable');
         return _accountError(503, 'SIGN_IN_UNAVAILABLE');
       case TokenOk():
+        final String accountKey;
         try {
           _accountStore!.upsert(check.sub, check.name);
+          accountKey = _accountStore.issueKey(check.sub);
         } on FileSystemException catch (error) {
           _logAccount('auth_google', 'store_failed',
               error: '${error.runtimeType}');
@@ -875,9 +910,17 @@ class WireServer {
           _logAccount('auth_google', 'store_failed',
               error: '${error.runtimeType}');
           return _accountError(500, 'STORE_FAILED');
+        } on StateError catch (error) {
+          _logAccount('auth_google', 'store_failed',
+              error: '${error.runtimeType}');
+          return _accountError(500, 'STORE_FAILED');
         }
         _logAccount('auth_google', 'ok');
-        return _accountJson(200, <String, Object?>{'name': check.name});
+        // Section 44.1: a new key on every successful call.
+        return _accountJson(200, <String, Object?>{
+          'name': check.name,
+          'account_key': accountKey,
+        });
     }
   }
 
@@ -928,6 +971,7 @@ class WireServer {
       case TokenOk():
         try {
           final bool deleted = _accountStore!.delete(check.sub);
+          friendRefs.forget(_accountStore.hashOf(check.sub));
           _logAccount('account_delete', deleted ? 'deleted' : 'none');
           return _accountJson(200, <String, Object?>{'deleted': deleted});
         } on FileSystemException catch (error) {
@@ -977,6 +1021,7 @@ class WireServer {
       case TokenOk():
         try {
           final bool deleted = _accountStore!.delete(check.sub);
+          friendRefs.forget(_accountStore.hashOf(check.sub));
           _logAccount('account_delete', deleted ? 'deleted' : 'none');
           return _accountResultPage(
             request,
@@ -989,6 +1034,260 @@ class WireServer {
         }
     }
   }
+
+  // --- section 44.4: account routes ----------------------------------------
+
+  /// The shared ladder of every 44.4 route: the method (405), for POST the
+  /// shared 429 window, `SIGN_IN_OFF`, then the bearer key (401
+  /// `NO_ACCOUNT`), and only then [handle], which reads the body if it has
+  /// one. A store failure is 500 `STORE_FAILED`, logged by class only.
+  Future<shelf.Response> _handleAccountRoute(
+    shelf.Request request,
+    String method,
+    String route,
+    Future<shelf.Response> Function(shelf.Request request, String account)
+        handle,
+  ) async {
+    if (request.method != method) {
+      return shelf.Response(405, headers: <String, String>{'allow': method});
+    }
+    if (method == 'POST' && !_admitAccountRequest(_clientIp(request))) {
+      _logAccount(route, 'rate_limited');
+      return _accountError(429, 'RATE_LIMITED');
+    }
+    if (!_signInOn) {
+      _logAccount(route, 'sign_in_off');
+      return _accountError(503, 'SIGN_IN_OFF');
+    }
+    final String? account = _accountOf(request);
+    if (account == null) {
+      _logAccount(route, 'no_account');
+      return _accountError(401, 'NO_ACCOUNT');
+    }
+    try {
+      return await handle(request, account);
+    } on FileSystemException catch (error) {
+      _logAccount(route, 'store_failed', error: '${error.runtimeType}');
+      return _accountError(500, 'STORE_FAILED');
+    } on ProcessException catch (error) {
+      _logAccount(route, 'store_failed', error: '${error.runtimeType}');
+      return _accountError(500, 'STORE_FAILED');
+    } on StateError catch (error) {
+      // The account vanished between the key lookup and the read.
+      _logAccount(route, 'no_account', error: '${error.runtimeType}');
+      return _accountError(401, 'NO_ACCOUNT');
+    }
+  }
+
+  /// Section 44.1: the account hash the request's bearer key belongs to, or
+  /// null for a missing, malformed or unknown key.
+  String? _accountOf(shelf.Request request) {
+    final String? header = request.headers['authorization'];
+    if (header == null) {
+      return null;
+    }
+    final RegExpMatch? match = _bearerPattern.firstMatch(header.trim());
+    if (match == null) {
+      return null;
+    }
+    return _accountStore!.accountForKey(match.group(1)!);
+  }
+
+  /// The JSON object of a 44.4 POST body, or the response to send instead
+  /// (413 over the cap, 400 when it is not a JSON object).
+  Future<({Map<String, Object?>? body, shelf.Response? refusal})> _readObject(
+    shelf.Request request,
+  ) async {
+    final List<int>? bytes = await _readCapped(request);
+    if (bytes == null) {
+      return (body: null, refusal: _accountError(413, 'TOO_LARGE'));
+    }
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(utf8.decode(bytes));
+    } on FormatException {
+      return (body: null, refusal: _accountError(400, 'BAD_REQUEST'));
+    }
+    if (decoded is! Map<String, Object?>) {
+      return (body: null, refusal: _accountError(400, 'BAD_REQUEST'));
+    }
+    return (body: decoded, refusal: null);
+  }
+
+  /// `{ "id", "name", "level" }` of [friend] as [viewer] sees it, or null
+  /// when the friend's file is gone.
+  Map<String, Object?>? _friendEntry(String viewer, String friend) {
+    final Map<String, Object?>? doc = _accountStore!.read(friend);
+    if (doc == null) {
+      return null;
+    }
+    return <String, Object?>{
+      'id': _accountStore.friendIdFor(viewer, friend),
+      'name': doc['name'],
+      'level': levelFor(doc['points']! as int),
+    };
+  }
+
+  /// `GET /account/profile`.
+  Future<shelf.Response> _profile(shelf.Request request, String account) async {
+    final Map<String, Object?>? doc = _accountStore!.read(account);
+    if (doc == null) {
+      _logAccount('profile', 'no_account');
+      return _accountError(401, 'NO_ACCOUNT');
+    }
+    final int points = doc['points']! as int;
+    final int level = levelFor(points);
+    _logAccount('profile', 'ok');
+    return _accountJson(200, <String, Object?>{
+      'name': doc['name'],
+      'friend_code': doc['friend_code'],
+      'level': level,
+      'points': points,
+      'next_level_points': nextLevelPoints(level),
+      'wins': doc['wins'],
+      'losses': doc['losses'],
+      'games': doc['games'],
+      'history': doc['history'],
+    });
+  }
+
+  /// `GET /account/friends`.
+  Future<shelf.Response> _friendList(
+    shelf.Request request,
+    String account,
+  ) async {
+    final Map<String, Object?>? doc = _accountStore!.read(account);
+    if (doc == null) {
+      _logAccount('friends', 'no_account');
+      return _accountError(401, 'NO_ACCOUNT');
+    }
+    final List<Object?> entries = <Object?>[];
+    for (final Object? friend in doc['friends']! as List<Object?>) {
+      if (friend is! String) {
+        continue;
+      }
+      final Map<String, Object?>? entry = _friendEntry(account, friend);
+      if (entry != null) {
+        entries.add(entry);
+      }
+    }
+    _logAccount('friends', 'ok');
+    return _accountJson(200, <String, Object?>{'friends': entries});
+  }
+
+  /// `POST /account/friends/add`: `{ "code" }` or `{ "ref" }`.
+  Future<shelf.Response> _friendAdd(
+    shelf.Request request,
+    String account,
+  ) async {
+    const String route = 'friends_add';
+    final read = await _readObject(request);
+    if (read.refusal != null) {
+      _logAccount(route, 'refused_${read.refusal!.statusCode}');
+      return read.refusal!;
+    }
+    final Map<String, Object?> body = read.body!;
+    final bool hasCode = body.containsKey('code');
+    final bool hasRef = body.containsKey('ref');
+    if (body.keys.any((String k) => k != 'code' && k != 'ref') ||
+        (hasCode && body['code'] is! String) ||
+        (hasRef && body['ref'] is! String)) {
+      _logAccount(route, 'refused_400');
+      return _accountError(400, 'BAD_REQUEST');
+    }
+    if (hasCode == hasRef) {
+      _logAccount(route, 'bad_friend');
+      return _accountError(400, 'BAD_FRIEND');
+    }
+    final String? target;
+    String? spentRef;
+    if (hasCode) {
+      final String code = (body['code']! as String).toUpperCase();
+      if (!_isFriendCode(code)) {
+        _logAccount(route, 'bad_friend');
+        return _accountError(400, 'BAD_FRIEND');
+      }
+      target = _accountStore!.accountForCode(code);
+    } else {
+      spentRef = body['ref']! as String;
+      target = friendRefs.targetFor(spentRef, account);
+      if (target != null && _accountStore!.read(target) == null) {
+        friendRefs.spend(spentRef);
+        _logAccount(route, 'no_such_friend');
+        return _accountError(404, 'NO_SUCH_FRIEND');
+      }
+    }
+    if (target == null) {
+      _logAccount(route, 'no_such_friend');
+      return _accountError(404, 'NO_SUCH_FRIEND');
+    }
+    switch (_accountStore!.addFriend(account, target)) {
+      case FriendAdd.self:
+        _logAccount(route, 'bad_friend');
+        return _accountError(400, 'BAD_FRIEND');
+      case FriendAdd.full:
+        _logAccount(route, 'friends_full');
+        return _accountError(409, 'FRIENDS_FULL');
+      case FriendAdd.noSuchAccount:
+        _logAccount(route, 'no_such_friend');
+        return _accountError(404, 'NO_SUCH_FRIEND');
+      case FriendAdd.added:
+      case FriendAdd.already:
+        break;
+    }
+    if (spentRef != null) {
+      friendRefs.spend(spentRef);
+    }
+    final Map<String, Object?>? entry = _friendEntry(account, target);
+    if (entry == null) {
+      _logAccount(route, 'no_such_friend');
+      return _accountError(404, 'NO_SUCH_FRIEND');
+    }
+    _logAccount(route, 'ok');
+    return _accountJson(200, <String, Object?>{'friend': entry});
+  }
+
+  /// `POST /account/friends/remove`: `{ "id" }`.
+  Future<shelf.Response> _friendRemove(
+    shelf.Request request,
+    String account,
+  ) async {
+    const String route = 'friends_remove';
+    final read = await _readObject(request);
+    if (read.refusal != null) {
+      _logAccount(route, 'refused_${read.refusal!.statusCode}');
+      return read.refusal!;
+    }
+    final Map<String, Object?> body = read.body!;
+    if (body.length != 1 || body['id'] is! String) {
+      _logAccount(route, 'refused_400');
+      return _accountError(400, 'BAD_REQUEST');
+    }
+    final String id = body['id']! as String;
+    final Map<String, Object?>? doc = _accountStore!.read(account);
+    if (doc == null) {
+      _logAccount(route, 'no_account');
+      return _accountError(401, 'NO_ACCOUNT');
+    }
+    String? match;
+    for (final Object? friend in doc['friends']! as List<Object?>) {
+      if (friend is String &&
+          _accountStore.friendIdFor(account, friend) == id) {
+        match = friend;
+        break;
+      }
+    }
+    final bool removed =
+        match != null && _accountStore.removeFriend(account, match);
+    _logAccount(route, removed ? 'removed' : 'none');
+    return _accountJson(200, <String, Object?>{'removed': removed});
+  }
+
+  /// Section 44.4: a friend code is 8 characters of the room-code alphabet,
+  /// already upper-cased.
+  bool _isFriendCode(String code) =>
+      code.length == friendCodeLength &&
+      code.split('').every(roomCodeAlphabet.contains);
 
   /// The value of cookie [name] in the request's `cookie` header, or null.
   String? _cookie(shelf.Request request, String name) {

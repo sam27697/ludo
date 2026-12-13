@@ -3006,6 +3006,13 @@ a key, a hash, a code or a name).
 | 400 | `BAD_FRIEND` | adding oneself; both or neither of `code` and `ref`; a code not 8 characters of the alphabet (case-insensitive, upper-cased before lookup) |
 | 409 | `FRIENDS_FULL` | a 201st friend |
 
+Checks run in this order: the method (405 for any other), for a POST the shared 429 window, then
+`SIGN_IN_OFF`, then the key (401), and only then the body (413 over the cap; 400 `BAD_REQUEST` for a
+body that is not a JSON object, has a key the route does not name, or a `code`, `ref` or `id` that is
+not a string). The GET routes are not counted by the 429 window. The bearer scheme is matched without
+regard to case. Adding a friend already in the list answers 200 and changes nothing. A ref is spent
+only by an add that answers 200; removing an id that matches no friend answers `{ "removed": false }`.
+
 ### 44.5 Points and level (the formula)
 
 Points never go down. A loss gives 0 and is still counted. This is P6: the loser's numbers only grow.

@@ -30,6 +30,10 @@ import 'package:test/test.dart';
 
 import 'support/c720_jwt.dart';
 
+/// Section 44.1: the 200 answer of `/auth/google` also carries a new
+/// account key, 43 characters of base64url.
+final Matcher _accountKeyShape = matches(RegExp(r'^[A-Za-z0-9_-]{43}$'));
+
 const String _salt = 'zq7-salt-leak-0123456789-abcdefghijklmnop';
 
 /// The 44.2 key set of an account file.
@@ -247,7 +251,8 @@ void main() {
         reason: 'the first sign-in must succeed or the test proves nothing. '
             'Scenario: $scenario. Body: ${first.body}. stdout: '
             '${server.stdoutText} stderr: ${server.stderrText}');
-    expect(jsonDecode(first.body), <String, Object?>{'name': name},
+    expect(jsonDecode(first.body),
+        <String, Object?>{'name': name, 'account_key': _accountKeyShape},
         reason: 'the sign-in answer carries the display name. Scenario: '
             '$scenario');
     expect(certRequests, greaterThanOrEqualTo(1),
@@ -269,7 +274,6 @@ void main() {
         reason: '44.2: v is 2. Scenario: $scenario. File: $doc');
     final String accountHash = afterFirst.single.uri.pathSegments
         .lastWhere((String s) => s.isNotEmpty);
-    final int sideFilesAfterFirst = sideFilesOf(accounts).length;
     scan('after the first sign-in');
 
     // Step 2: sign in again.
@@ -279,6 +283,9 @@ void main() {
         reason:
             'the second sign-in. Scenario: $scenario. Body: ${second.body}');
     scan('after the second sign-in');
+    // Section 44.1: every sign-in adds a key file, so the count the refused
+    // form POST must leave alone is the one after the second sign-in.
+    final int sideFilesAfterSecond = sideFilesOf(accounts).length;
 
     // Step 3: three bad tokens carrying the same claims.
     for (int i = 0; i < badTokens.length; i++) {
@@ -304,7 +311,7 @@ void main() {
             '$scenario. Status ${form.status}, body: ${form.body}');
     expect(accountFilesOf(accounts), hasLength(1),
         reason: 'a refused form POST must not delete. Scenario: $scenario');
-    expect(sideFilesOf(accounts), hasLength(sideFilesAfterFirst),
+    expect(sideFilesOf(accounts), hasLength(sideFilesAfterSecond),
         reason: 'a refused form POST must not remove a key file or a code '
             'file. Scenario: $scenario');
     scan('after the refused form POST');
