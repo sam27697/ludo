@@ -27,14 +27,13 @@
 // Waits: bounded pump() calls on the fake clock only. No pumpAndSettle once
 // a countdown, a spinner or a banner animation can be live.
 //
-// Ambiguity reported with this file: the queue sheet draws its reconnecting
-// row from queueReconnecting, which is driven by the find_game retry timer,
-// while reconnectTryNumber is driven by the automatic resume sequence, which
-// needs a held room. findGame is refused while a room is held, so on the real
-// controller the two are never true together. The queue group below therefore
-// pins "absent while the number is 0" on the real controller, and pins the
-// wiring ("shown whenever the number is above 0") on a controller subclass
-// that overrides only the two read-only getters.
+// The queue sheet draws its reconnecting row from queueReconnecting, which is
+// driven by the find_game retry timer, while reconnectTryNumber is driven by
+// the automatic resume sequence, which needs a held room. findGame is refused
+// while a room is held, so the two are never true together. Since X256 the
+// line counts its own tries (queueTryNumber of queueTryTotal) and the sheet
+// draws those; the queue group below pins that on the real controller, and
+// test/x256_queue_retry_count_test.dart follows the count through the tries.
 
 import 'dart:async';
 import 'dart:convert';
@@ -1319,23 +1318,6 @@ String _expectedLine(AppLocalizations loc, int n, int total) {
   return 'Attempt $n of $total';
 }
 
-class _TryController extends RoomController {
-  _TryController({
-    required super.serverUrl,
-    required super.connect,
-    required super.autoReconnectDelays,
-  });
-
-  int? forcedNumber;
-  int? forcedTotal;
-
-  @override
-  int get reconnectTryNumber => forcedNumber ?? super.reconnectTryNumber;
-
-  @override
-  int get reconnectTryTotal => forcedTotal ?? super.reconnectTryTotal;
-}
-
 String? _textOf(WidgetTester tester, Finder line) {
   final Widget w = tester.widget(line);
   if (w is Text) {
@@ -1672,13 +1654,12 @@ void _surfaceTests() {
 // --- the queue sheet ---------------------------------------------------------
 
 class _QueueRig {
-  _QueueRig(this.tester, {required this.lang, required this.force});
+  _QueueRig(this.tester, {required this.lang});
 
   final WidgetTester tester;
   final String lang;
-  final bool force;
   final List<FakeTransport> transports = <FakeTransport>[];
-  late final _TryController controller = _TryController(
+  late final RoomController controller = RoomController(
     serverUrl: Uri.parse(_testUrl),
     autoReconnectDelays: const <Duration>[
       Duration(seconds: 1),
@@ -1692,8 +1673,7 @@ class _QueueRig {
   );
 
   String get scenario =>
-      'scenario "queue-try-line": locale $lang, '
-      '${force ? 'getters forced to 1 of 16' : 'real getters'}';
+      'scenario "queue-try-line": locale $lang, delays 1 s and 2 s';
 
   Future<void> run() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -1775,10 +1755,6 @@ class _QueueRig {
       reason: '$scenario: no try line while the line is up',
     );
 
-    if (force) {
-      controller.forcedNumber = 1;
-      controller.forcedTotal = 16;
-    }
     t.endFromFarSide();
     await tester.pump();
     await tester.pump();
@@ -1808,12 +1784,17 @@ class _QueueRig {
 
 void _queueTests() {
   for (final String lang in <String>['en', 'ar']) {
-    testWidgets('c758 queue sheet $lang: the line reads the try whenever '
-        'reconnectTryNumber is above 0', (tester) async {
-      final _QueueRig rig = _QueueRig(tester, lang: lang, force: true);
+    testWidgets('c758 queue sheet $lang: the line reads the line\'s own try '
+        'under the reconnecting row (real controller)', (tester) async {
+      final _QueueRig rig = _QueueRig(tester, lang: lang);
       await rig.run();
       final AppLocalizations loc = AppLocalizations.of(
         tester.element(find.byType(HomeScreen)),
+      );
+      expect(
+        rig.controller.reconnectTryNumber,
+        0,
+        reason: '${rig.scenario}: no automatic sequence runs for the line',
       );
       expect(
         find.byKey(_tryLine),
@@ -1824,7 +1805,7 @@ void _queueTests() {
       );
       expect(
         _textOf(tester, find.byKey(_tryLine)),
-        _expectedLine(loc, 1, 16),
+        _expectedLine(loc, 1, 2),
         reason: '${rig.scenario}: wrong text on the queue sheet line',
       );
       expect(
@@ -1834,25 +1815,6 @@ void _queueTests() {
         ),
         findsOneWidget,
         reason: '${rig.scenario}: the line must sit inside the queue sheet',
-      );
-      await rig.finish();
-    });
-
-    testWidgets('c758 queue sheet $lang: no line while reconnectTryNumber '
-        'is 0 (real controller, the line is not an automatic resume)', (
-      tester,
-    ) async {
-      final _QueueRig rig = _QueueRig(tester, lang: lang, force: false);
-      await rig.run();
-      expect(
-        rig.controller.reconnectTryNumber,
-        0,
-        reason: '${rig.scenario}: no automatic sequence runs for the line',
-      );
-      expect(
-        find.byKey(_tryLine),
-        findsNothing,
-        reason: '${rig.scenario}: the line must be absent when the number is 0',
       );
       await rig.finish();
     });

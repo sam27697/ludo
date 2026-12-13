@@ -283,12 +283,14 @@ class _QueueSheetState extends State<QueueSheet>
               ),
             ],
           ),
-          if (controller.reconnectTryNumber > 0) ...<Widget>[
+          // The line counts its own tries: the find_game retry is not the
+          // automatic resume, which needs a held room.
+          if (controller.queueTryNumber > 0) ...<Widget>[
             const SizedBox(height: kSpace1),
             Text(
               loc.reconnectAttemptOf(
-                controller.reconnectTryNumber,
-                controller.reconnectTryTotal,
+                controller.queueTryNumber,
+                controller.queueTryTotal,
               ),
               key: const ValueKey<String>('reconnect-try-line'),
               textAlign: TextAlign.center,
