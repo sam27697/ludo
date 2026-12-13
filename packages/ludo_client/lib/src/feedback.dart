@@ -74,6 +74,18 @@ enum FeedbackCue {
 
   /// X250: my microphone closed. One tick and the step clip.
   voiceOff,
+
+  /// A token of mine leaves its yard onto square 0. Haptic and sound, each
+  /// behind its own switch. X-A11Y-1.
+  enter,
+
+  /// My die landed on a six (live roll, not a dead roll). Haptic and sound,
+  /// each behind its own switch. X-A11Y-1.
+  six,
+
+  /// My turn timer is running low. Haptic and sound, each behind its own
+  /// switch. X-A11Y-1.
+  timerLow,
 }
 
 /// C-225's wire ids, one per [FeedbackCue], exactly as the Kotlin side and
@@ -101,6 +113,9 @@ const Map<FeedbackCue, String> _cueIds = <FeedbackCue, String>{
   FeedbackCue.voiceDeclined: 'voice_declined',
   FeedbackCue.voiceOn: 'voice_on',
   FeedbackCue.voiceOff: 'voice_off',
+  FeedbackCue.enter: 'enter',
+  FeedbackCue.six: 'six',
+  FeedbackCue.timerLow: 'timer_low',
 };
 
 extension FeedbackCueId on FeedbackCue {

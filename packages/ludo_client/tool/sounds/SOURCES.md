@@ -1,30 +1,38 @@
 # Feedback sound sources
 
-Every clip in `android/app/src/main/res/raw/fb_*.wav` is cut from three
-Kenney packs and one OpenGameArt pack by `tool/build_feedback_sounds.py`
-(C-468 D1-D3, C-665). The packs are downloaded into `$LUDO_SOUND_CACHE` (default `~/.cache/ludo-sounds`),
-never committed, and checked against a pinned sha256:
+Every clip in `android/app/src/main/res/raw/fb_*.wav` is produced by
+`tool/build_feedback_sounds.py` (C-468 D1-D3, C-665, X-A11Y-1), either cut
+from pinned CC0 packs or synthesized deterministically with the Python
+standard library. The packs are downloaded into `$LUDO_SOUND_CACHE` (default
+`~/.cache/ludo-sounds`), never committed, and checked against a pinned sha256:
 
-| Pack | Archive | sha256 |
-|---|---|---|
-| Casino Audio 1.1 | `kenney_casino-audio.zip` | `f36250766ac5bc378c13708ddf12a23a8e54a3251f8d482c7536e51b5dbafa18` |
-| Impact Sounds | `kenney_impact-sounds.zip` | `029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8` |
-| Music Jingles | `kenney_music-jingles.zip` | `b729ba57959bd58793d2c5cafa348aaf2655d354f3da35ec4729e03ec77197b8` |
-| Ogazuhl sound effects (OpenGameArt, by "yd") | `ogazuhl_sndfx_0.zip`, 1136773 bytes | `fffc38a60edee2541962a9ead3b2bcb90a3c167c71724b22264d6996d155b3f8` |
+| Pack | Archive / file | sha256 | Licence | Checked |
+|---|---|---|---|---|
+| Casino Audio 1.1 | `kenney_casino-audio.zip`, 876839 bytes | `f36250766ac5bc378c13708ddf12a23a8e54a3251f8d482c7536e51b5dbafa18` | CC0 1.0 | 2026-10-20 |
+| Impact Sounds | `kenney_impact-sounds.zip`, 800850 bytes | `029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8` | CC0 1.0 | 2026-10-20 |
+| Music Jingles | `kenney_music-jingles.zip`, 1239525 bytes | `b729ba57959bd58793d2c5cafa348aaf2655d354f3da35ec4729e03ec77197b8` | CC0 1.0 | 2026-10-20 |
+| Ogazuhl sound effects (OpenGameArt, by "yd") | `ogazuhl_sndfx_0.zip`, 1136773 bytes | `fffc38a60edee2541962a9ead3b2bcb90a3c167c71724b22264d6996d155b3f8` | CC0 1.0 | 2026-11-17 |
+| 100 CC0 SFX (OpenGameArt, by "rubberduck") | `100-CC0-SFX_0.zip`, 2921904 bytes | `a5c135878c132f1c59cca54e60061c296cd0ac27ad031ca2c41b8cd5cab3c706` | CC0 1.0 | 2026-12-13 |
+| boing (OpenGameArt) | `boing.ogg`, 71835 bytes | `b8e00cd266e48ab75fd00564bc743a7427fdd927126ca07624b913e4327ea496` | CC0 1.0 | 2026-12-13 |
 
 Pack pages, sent as the `Referer` of each download together with a browser
 `User-Agent` (both hosts answer a bare request with a redirect to an HTML
 page, C-665 L2): `https://kenney.nl/assets/casino-audio`,
 `https://kenney.nl/assets/impact-sounds`,
 `https://kenney.nl/assets/music-jingles`,
-`https://opengameart.org/content/ogazuhl-sound-effects`.
+`https://opengameart.org/content/ogazuhl-sound-effects`,
+`https://opengameart.org/content/100-cc0-sfx`,
+`https://opengameart.org/content/boing`.
 
 Licence of every pack: CC0 1.0,
 `https://creativecommons.org/publicdomain/zero/1.0/`. The Kenney packs' own
 `License.txt` files are in `LICENSE-kenney.txt`. The Ogazuhl archive has no
 licence file; its licence is the page's statement, read on 2026-11-17: the
 page lists `License(s): CC0` and the uploader line reads "All CC0 -
-Uploader: yd".
+Uploader: yd". The two OpenGameArt packs added on 2026-12-13 (`100-CC0-SFX_0.zip`
+and `boing.ogg`) list `CC0 1.0` on their OpenGameArt pages, checked on
+2026-12-13. Original synthesized clips in `tool/build_feedback_sounds.py` are
+original project work under the repository LICENSE.
 
 ## Operations common to every clip
 
@@ -61,32 +69,38 @@ Uploader: yd".
 | `die_land` | Casino Audio | `Audio/die-throw-1.ogg` | none beyond the common steps | -6 dB | CC0 1.0 |
 | `gloat` | Ogazuhl sound effects | `ogazuhl_sndfx/goblin_giggle.wav` | none beyond the common steps (a WAV member, decoded the same way; 0.561 s) | -3 dB | CC0 (page statement) |
 | `friend_joined` | Music Jingles | `Audio/Pizzicato jingles/jingles_PIZZI00.ogg` | none beyond the common steps | -3 dB | CC0 1.0 |
+| `capture_seen` | Synthesis | `_synth_capture_seen` | distant muffled table wood-knock (220 to 118 Hz body + damped box resonance + low-passed thump, 0.32 s) | -6 dB | Original (repo LICENSE) |
+| `enter` | Synthesis | `_synth_enter` | woody spring-pop launch (330 to 640 Hz) into a bright E5 kalimba tone (0.28 s) | -2 dB | Original (repo LICENSE) |
+| `six` | Synthesis | `_synth_six` | two-note rising octave marimba chime (D5 to D6 with subtle vibrato, 0.38 s) | -1 dB | Original (repo LICENSE) |
+| `timer_low` | Synthesis | `_synth_timer_low` | crisp double wooden watch tick (1280 to 920 Hz then 1480 to 1080 Hz, 0.18 s) | -6 dB | Original (repo LICENSE) |
 
-## Quick-chat bites (X251)
+## Quick-chat bites (X251, Group C refresh)
 
-Every clip in `android/app/src/main/res/raw/qc_*.wav` is cut by the same
-script from the Kenney packs only, with the common steps above. Each bite is
-trimmed 4 dB under R, the three chip clips 8 dB under R. No clip is cut from a
-video and none carries a voice. `lib/src/phrase_sounds.dart` maps each
-quick-chat line to a pool of these ids.
+Every quick-chat line has its own dedicated clip in
+`android/app/src/main/res/raw/qc_*.wav`, with no clip shared between ids. No
+pizzicato strings, bells, or casino chips are used in the `qc_` set. Every
+built bite is at most 1.2 s, normalized through the common steps above at
+-4 dB under R so chat never covers the game's own cues. `lib/src/phrase_sounds.dart`
+maps each quick-chat id to its dedicated clip.
 
-| Sound id | Pack | File in the zip | Cuts | Licence |
+| Sound id | Source | How it is made | Planned length | Licence |
 |---|---|---|---|---|
-| `qc_hello` | Music Jingles | `Audio/Pizzicato jingles/jingles_PIZZI04.ogg` | none | CC0 1.0 |
-| `qc_hello2` | Music Jingles | `Audio/Pizzicato jingles/jingles_PIZZI05.ogg` | none | CC0 1.0 |
-| `qc_cheer` | Music Jingles | `Audio/Pizzicato jingles/jingles_PIZZI10.ogg` | none | CC0 1.0 |
-| `qc_cheer2` | Music Jingles | `Audio/Pizzicato jingles/jingles_PIZZI11.ogg` | none | CC0 1.0 |
-| `qc_cheer3` | Music Jingles | `Audio/Hit jingles/jingles_HIT01.ogg` | none | CC0 1.0 |
-| `qc_ding` | Impact Sounds | `Audio/impactBell_heavy_002.ogg` | first 500 ms, 80 ms fade-out | CC0 1.0 |
-| `qc_ding2` | Impact Sounds | `Audio/impactBell_heavy_003.ogg` | first 500 ms, 80 ms fade-out | CC0 1.0 |
-| `qc_tease` | Music Jingles | `Audio/Pizzicato jingles/jingles_PIZZI06.ogg` | none | CC0 1.0 |
-| `qc_tease2` | Music Jingles | `Audio/Pizzicato jingles/jingles_PIZZI16.ogg` | none | CC0 1.0 |
-| `qc_tease3` | Music Jingles | `Audio/Hit jingles/jingles_HIT03.ogg` | none | CC0 1.0 |
-| `qc_aww` | Music Jingles | `Audio/Pizzicato jingles/jingles_PIZZI14.ogg` | none | CC0 1.0 |
-| `qc_aww2` | Music Jingles | `Audio/Pizzicato jingles/jingles_PIZZI15.ogg` | none | CC0 1.0 |
-| `qc_pop` | Casino Audio | `Audio/chips-handle-1.ogg` | none | CC0 1.0 |
-| `qc_pop2` | Casino Audio | `Audio/chips-handle-6.ogg` | none | CC0 1.0 |
-| `qc_whoosh` | Casino Audio | `Audio/chips-handle-4.ogg` | none | CC0 1.0 |
+| `qc_hi` | Synthesis | `_synth_qc_hi`: warm bubble pop (330 to 523 Hz) + bright E5 kalimba pluck | 0.42 s | Original (repo LICENSE) |
+| `qc_good_luck` | Synthesis | `_synth_qc_good_luck`: 4-note ascending C-major pentatonic shimmer (C5, E5, G5, C6) | 0.58 s | Original (repo LICENSE) |
+| `qc_your_move` | Synthesis | `_synth_qc_your_move`: playful Levantine darbuka tek-tek-ka triple table knock | 0.48 s | Original (repo LICENSE) |
+| `qc_nice` | Synthesis | `_synth_qc_nice`: double hand-clap (3 micro-staggered bursts each) + D5 to A5 marimba pop | 0.56 s | Original (repo LICENSE) |
+| `qc_lucky` | Synthesis | `_synth_qc_lucky`: 5-note rising sparkle + playful rubbery FM wink-pop | 0.68 s | Original (repo LICENSE) |
+| `qc_oops` | Synthesis | `_synth_qc_oops`: cute two-note descending bubble-slip bloop with a tiny bounce | 0.48 s | Original (repo LICENSE) |
+| `qc_ha_ha` | Synthesis | `_synth_qc_ha_ha`: bouncy 4-beat formant-filtered cartoon chuckle (F1 760 Hz, F2 1360 Hz) | 0.68 s | Original (repo LICENSE) |
+| `qc_revenge` | Synthesis | `_synth_qc_revenge`: mock-dramatic Hijaz 3-note bass pluck (A3, Bb3, E3+E4) + darbuka doum | 0.76 s | Original (repo LICENSE) |
+| `qc_coming` | Synthesis | `_synth_qc_coming`: 4 ascending scramble footsteps into a Doppler swept bandpass whoosh | 0.65 s | Original (repo LICENSE) |
+| `qc_back_home` | Synthesis | `_synth_qc_back_home`: cartoon downward slide-whistle (1240 to 320 Hz) + hollow wooden door double-bonk | 0.66 s | Original (repo LICENSE) |
+| `qc_no_way` | Synthesis | `_synth_qc_no_way`: vinyl-record halt FM scratch-zip + surprised tritone chime-stab (F#5 + C6) | 0.64 s | Original (repo LICENSE) |
+| `qc_good_game` | Synthesis | `_synth_qc_good_game`: warm 4-string oud/marimba major-9th resolve strum over a soft palm doum | 0.82 s | Original (repo LICENSE) |
+| `qc_sparrow` | Synthesis | `_synth_qc_sparrow`: FM sparrow double-chirp + rapid 36 Hz bird trill tail | 0.64 s | Original (repo LICENSE) |
+| `qc_sakhnoo` | Synthesis | `_synth_qc_sakhnoo`: flame-ignite whoosh and deterministic fire crackle/sizzle + darbuka tek-ka-tek-DOUM roll | 0.85 s | Original (repo LICENSE) |
+| `qc_qalo` | Synthesis | `_synth_qc_qalo`: two sly muted tiptoe plucks (B3, C#4) + crisp finger snap + cheeky whistle glide | 0.74 s | Original (repo LICENSE) |
+| `qc_whose_are_you` | OpenGameArt `boing` | `boing.ogg`, cut to first 780 ms with 80 ms fade-out | <= 0.78 s | CC0 1.0 |
 
 `qc_race_me` is the one exception to the paragraph above. It is an original
 voice recording made for Ludo RNG, with its pitch altered. All rights are

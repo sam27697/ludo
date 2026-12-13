@@ -481,7 +481,7 @@ void main() {
   }
 
   testWidgets(
-    'D4.2: my 6 with a legal move on a queue plays canMove and no dieLand',
+    'D4.2: my 6 with a legal move on a queue plays canMove and six, and no dieLand',
     (tester) async {
       final RollTrayDrive drive = await mountScreen(
         tester,
@@ -506,7 +506,8 @@ void main() {
         await s.pump(const Duration(milliseconds: 1000));
         expect(s.drive.feedback.recorded, <FeedbackCue>[
           FeedbackCue.canMove,
-        ], reason: s.why('canMove alone'));
+          FeedbackCue.six,
+        ], reason: s.why('canMove plus the X-A11Y-1 six cue, no dieLand'));
       } finally {
         await releaseGame(tester, drive);
       }

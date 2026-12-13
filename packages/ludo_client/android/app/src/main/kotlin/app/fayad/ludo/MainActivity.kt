@@ -69,6 +69,9 @@ class MainActivity : FlutterFragmentActivity() {
         "voice_declined" to longArrayOf(0, 90),
         "voice_on" to longArrayOf(0, 14),
         "voice_off" to longArrayOf(0, 14),
+        "enter" to longArrayOf(0, 16, 35, 32),
+        "six" to longArrayOf(0, 22, 36, 42),
+        "timer_low" to longArrayOf(0, 14, 24, 14),
     )
 
     // Same ids, 0..255 amplitude per segment of hapticTimings, used only
@@ -91,13 +94,16 @@ class MainActivity : FlutterFragmentActivity() {
         "voice_declined" to intArrayOf(0, 70),
         "voice_on" to intArrayOf(0, 80),
         "voice_off" to intArrayOf(0, 80),
+        "enter" to intArrayOf(0, 110, 0, 200),
+        "six" to intArrayOf(0, 150, 0, 255),
+        "timer_low" to intArrayOf(0, 100, 0, 140),
     )
 
     // Every id except invalid_tap, tap and voice_declined (doctrine section
     // 3's table: none, C-422 D1, X250) has a clip; tool/build_feedback_sounds.py
-    // cuts it from the pinned Kenney packs into res/raw as fb_<id>.wav
-    // (C-468 D3), and aapt2 generates the matching R.raw entry read here. The
-    // X250 voice ids reuse existing clips and add no file.
+    // writes fb_<id>.wav and qc_<id>.wav into res/raw (C-468 D3, X-A11Y-1),
+    // and aapt2 generates the matching R.raw entry read here. The X250 voice
+    // ids reuse existing clips and add no file.
     private val soundResources: Map<String, Int> = mapOf(
         "your_turn" to R.raw.fb_your_turn,
         "can_move" to R.raw.fb_can_move,
@@ -110,35 +116,37 @@ class MainActivity : FlutterFragmentActivity() {
         "game_over" to R.raw.fb_game_over,
         "die_land" to R.raw.fb_die_land,
         "gloat" to R.raw.fb_gloat,
-        "capture_seen" to R.raw.fb_captured_other,
+        "capture_seen" to R.raw.fb_capture_seen,
         "friend_joined" to R.raw.fb_friend_joined,
         "voice_ask" to R.raw.fb_friend_joined,
         "voice_accepted" to R.raw.fb_can_move,
         "voice_on" to R.raw.fb_your_turn,
         "voice_off" to R.raw.fb_step,
-        "qc_aww" to R.raw.qc_aww,
-        "qc_aww2" to R.raw.qc_aww2,
-        "qc_cheer" to R.raw.qc_cheer,
-        "qc_cheer2" to R.raw.qc_cheer2,
-        "qc_cheer3" to R.raw.qc_cheer3,
-        "qc_ding" to R.raw.qc_ding,
-        "qc_ding2" to R.raw.qc_ding2,
-        "qc_hello" to R.raw.qc_hello,
-        "qc_hello2" to R.raw.qc_hello2,
-        "qc_pop" to R.raw.qc_pop,
-        "qc_pop2" to R.raw.qc_pop2,
+        "enter" to R.raw.fb_enter,
+        "six" to R.raw.fb_six,
+        "timer_low" to R.raw.fb_timer_low,
+        "qc_back_home" to R.raw.qc_back_home,
+        "qc_coming" to R.raw.qc_coming,
+        "qc_good_game" to R.raw.qc_good_game,
+        "qc_good_luck" to R.raw.qc_good_luck,
+        "qc_ha_ha" to R.raw.qc_ha_ha,
+        "qc_hi" to R.raw.qc_hi,
+        "qc_lucky" to R.raw.qc_lucky,
+        "qc_nice" to R.raw.qc_nice,
+        "qc_no_way" to R.raw.qc_no_way,
+        "qc_oops" to R.raw.qc_oops,
+        "qc_qalo" to R.raw.qc_qalo,
         "qc_race_me" to R.raw.qc_race_me,
-        "qc_tease" to R.raw.qc_tease,
-        "qc_tease2" to R.raw.qc_tease2,
-        "qc_tease3" to R.raw.qc_tease3,
-        "qc_whoosh" to R.raw.qc_whoosh,
+        "qc_revenge" to R.raw.qc_revenge,
+        "qc_sakhnoo" to R.raw.qc_sakhnoo,
+        "qc_sparrow" to R.raw.qc_sparrow,
+        "qc_whose_are_you" to R.raw.qc_whose_are_you,
+        "qc_your_move" to R.raw.qc_your_move,
     )
 
-    // A capture between two other seats plays the capture clip at half
-    // volume (C-588 D1); every id not listed here plays at 1f.
-    private val soundVolumes: Map<String, Float> = mapOf(
-        "capture_seen" to 0.5f,
-    )
+    // Per-id playback volume overrides; every id not listed plays at 1f.
+    // capture_seen now carries its own -6 dB clip (fb_capture_seen.wav).
+    private val soundVolumes: Map<String, Float> = emptyMap()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before super.onCreate, so the window is edge-to-edge from the

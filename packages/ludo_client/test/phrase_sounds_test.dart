@@ -120,6 +120,22 @@ void main() {
       });
     });
 
+    test('no clip id appears under two chat ids', () {
+      final Map<String, String> owner = <String, String>{};
+      kPhraseSoundPools.forEach((String chatId, List<String> pool) {
+        for (final String soundId in pool) {
+          expect(
+            owner.containsKey(soundId),
+            isFalse,
+            reason:
+                'clip "$soundId" is shared by chat ids "${owner[soundId]}" '
+                'and "$chatId"; every chat id must own its own clip(s)',
+          );
+          owner[soundId] = chatId;
+        }
+      });
+    });
+
     test('every sound id matches ^qc_[a-z0-9_]+\$', () {
       for (final String sound in _allSoundIds()) {
         expect(
@@ -448,6 +464,62 @@ void main() {
           map,
           contains('"$id"'),
           reason: 'soundResources lost the cue id "$id"',
+        );
+      }
+    });
+
+    test('no two FeedbackCue values share a sound file in soundResources', () {
+      final String map = block(kotlin());
+      final Map<String, String> cueToResource = <String, String>{};
+      for (final RegExpMatch m in RegExp(
+        r'"([a-z0-9_]+)"\s+to\s+R\.raw\.(\w+)',
+      ).allMatches(map)) {
+        cueToResource[m.group(1)!] = m.group(2)!;
+      }
+      final Map<String, FeedbackCue> resourceOwner = <String, FeedbackCue>{};
+      for (final FeedbackCue cue in FeedbackCue.values) {
+        if (cue == FeedbackCue.tap || cue == FeedbackCue.invalidTap) {
+          continue;
+        }
+        final String? resource = cueToResource[cue.id];
+        expect(
+          resource,
+          isNotNull,
+          reason: 'soundResources has no R.raw entry for FeedbackCue.${cue.name} ("${cue.id}")',
+        );
+        if (resource != null) {
+          expect(
+            resourceOwner.containsKey(resource),
+            isFalse,
+            reason:
+                'FeedbackCue.${cue.name} and '
+                'FeedbackCue.${resourceOwner[resource]?.name} share sound '
+                'file R.raw.$resource (X-A11Y-1 requires one sound per event)',
+          );
+          resourceOwner[resource] = cue;
+        }
+      }
+    });
+
+    test('no pizzicato, bell, or casino chip file is used in QC_CLIPS', () {
+      final String builder = File(
+        p.join(_packageRoot().path, 'tool', 'build_feedback_sounds.py'),
+      ).readAsStringSync();
+      final int qcStart = builder.indexOf('QC_CLIPS = [');
+      expect(qcStart, isNonNegative, reason: 'QC_CLIPS missing in builder');
+      final int qcEnd = builder.indexOf('\n]', qcStart);
+      expect(qcEnd, greaterThan(qcStart), reason: 'QC_CLIPS not closed');
+      final String qcBlock = builder.substring(qcStart, qcEnd).toLowerCase();
+      for (final String forbidden in <String>[
+        'pizzi',
+        'bell',
+        'chips-',
+        'casino',
+      ]) {
+        expect(
+          qcBlock,
+          isNot(contains(forbidden)),
+          reason: 'QC_CLIPS must not reference "$forbidden": $qcBlock',
         );
       }
     });

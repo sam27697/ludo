@@ -573,18 +573,22 @@ void main() {
       FeedbackCue.values.byName('voiceDeclined'): 'voice_declined',
       FeedbackCue.values.byName('voiceOn'): 'voice_on',
       FeedbackCue.values.byName('voiceOff'): 'voice_off',
+      FeedbackCue.values.byName('enter'): 'enter',
+      FeedbackCue.values.byName('six'): 'six',
+      FeedbackCue.values.byName('timerLow'): 'timer_low',
     };
 
-    test('there are exactly twenty values, matching C-225, C-422 D1, '
-        'C-468 D6, C-588 D1, C-599 D1 and X250', () {
+    test('there are exactly twenty-three values, matching C-225, C-422 D1, '
+        'C-468 D6, C-588 D1, C-599 D1, X250 and X-A11Y-1', () {
       expect(
         FeedbackCue.values,
-        hasLength(20),
+        hasLength(23),
         reason:
             'C-225 defines ten FeedbackCue values, C-422 D1 appends tap, '
             'C-468 D6 appends dieLand and gloat after it, C-588 D1 appends '
             'captureSeen after gloat, C-599 D1 appends friendJoined '
-            'after captureSeen and X250 appends the five voice cues; got '
+            'after captureSeen, X250 appends the five voice cues and '
+            'X-A11Y-1 appends enter, six and timerLow; got '
             '${FeedbackCue.values.length}: ${FeedbackCue.values}',
       );
       expect(
@@ -594,11 +598,14 @@ void main() {
           FeedbackCue.values.byName('gloat'),
           FeedbackCue.values.byName('captureSeen'),
           FeedbackCue.values.byName('friendJoined'),
+          FeedbackCue.values.byName('enter'),
+          FeedbackCue.values.byName('six'),
+          FeedbackCue.values.byName('timerLow'),
         ]),
         reason:
-            'C-468 D6, C-588 D1, C-599 D1: dieLand, gloat, captureSeen and '
-            'friendJoined come in that order after tap; got '
-            '${FeedbackCue.values}',
+            'C-468 D6, C-588 D1, C-599 D1, X-A11Y-1: dieLand, gloat, '
+            'captureSeen, friendJoined, enter, six and timerLow come in that '
+            'order after tap; got ${FeedbackCue.values}',
       );
     });
 
@@ -947,14 +954,37 @@ void main() {
           final List<FeedbackCue> cues = cuesForFrame(frame, mySeat: mySeat);
           expect(
             cues.contains(FeedbackCue.values.byName('dieLand')) ||
-                cues.contains(FeedbackCue.values.byName('gloat')),
+                cues.contains(FeedbackCue.values.byName('gloat')) ||
+                cues.contains(FeedbackCue.enter) ||
+                cues.contains(FeedbackCue.six) ||
+                cues.contains(FeedbackCue.timerLow),
             isFalse,
             reason:
-                'C-468 D6: cuesForFrame is unchanged; ${frame.type} '
-                '${frame.data} for mySeat $mySeat gave $cues',
+                'C-468 D6 / X-A11Y-1: cuesForFrame never emits screen-driven '
+                'cues; ${frame.type} ${frame.data} for mySeat $mySeat gave '
+                '$cues',
           );
         }
       });
     }
+  });
+
+  group('X-A11Y-1 cues: enter, six and timerLow wire ids', () {
+    test('wire ids are enter, six and timer_low', () {
+      expect(FeedbackCue.enter.id, 'enter');
+      expect(FeedbackCue.six.id, 'six');
+      expect(FeedbackCue.timerLow.id, 'timer_low');
+    });
+
+    test('no two FeedbackCue values share a wire id', () {
+      final List<String> ids = FeedbackCue.values
+          .map((FeedbackCue c) => c.id)
+          .toList();
+      expect(
+        ids.toSet().length,
+        ids.length,
+        reason: 'every FeedbackCue must have a unique wire id; got $ids',
+      );
+    });
   });
 }

@@ -430,8 +430,8 @@ void main() {
     );
 
     testWidgets(
-      '(d) my moved frame leaving the yard, -1 to 0: no step after the '
-      'first pump, exactly one step once the single-square travel is done',
+      '(d) my moved frame leaving the yard, -1 to 0: no step or enter after '
+      'the first pump, then one step and one enter once travel is done',
       (tester) async {
         final (_, FakeTransport transport, _FakeFeedbackService fake) =
             await _connectAndMount(tester, seats: seats);
@@ -450,19 +450,18 @@ void main() {
           isEmpty,
           reason:
               'yard exit is still a moved frame of my own seat: C-259 rule '
-              '1 means it plays no step cue the instant it lands either. On '
-              'caf4142, the old _cuesForMoved\'s "1 when from == -1" '
-              'special case fires that one step cue right here instead; '
+              '1 means it plays no step cue the instant it lands, and '
+              'X-A11Y-1 holds enter until the token lands on square 0; '
               'recorded ${fake.recorded}',
         );
 
         await _pumpSquares(tester, 1);
         expect(
           fake.recorded,
-          equals(<FeedbackCue>[FeedbackCue.step]),
+          equals(<FeedbackCue>[FeedbackCue.step, FeedbackCue.enter]),
           reason:
-              'once the single square of a yard exit has arrived, exactly '
-              'one step cue must be recorded; got ${fake.recorded}',
+              'once the single square of a yard exit has arrived, one step '
+              'cue and one enter cue must be recorded; got ${fake.recorded}',
         );
       },
     );

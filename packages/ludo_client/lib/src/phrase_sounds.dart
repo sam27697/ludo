@@ -9,31 +9,32 @@ library;
 import 'dart:math' as math;
 
 /// Quick chat id -> the sound ids it may play. Every id in kQuickChatIds has
-/// a non-empty pool. Sound ids are `qc_<name>` and each has a clip
+/// a non-empty pool, and no clip id is shared between two chat ids. Sound ids
+/// are `qc_<name>` and each has a clip
 /// `android/app/src/main/res/raw/qc_<name>.wav`.
 const Map<String, List<String>> kPhraseSoundPools = <String, List<String>>{
   // Greetings and good wishes.
-  'hi': <String>['qc_hello', 'qc_hello2'],
-  'good_luck': <String>['qc_hello', 'qc_ding'],
+  'hi': <String>['qc_hi'],
+  'good_luck': <String>['qc_good_luck'],
   // A nudge to move.
-  'your_move': <String>['qc_pop', 'qc_pop2'],
-  'coming': <String>['qc_whoosh', 'qc_pop'],
+  'your_move': <String>['qc_your_move'],
+  'coming': <String>['qc_coming'],
   'race_me': <String>['qc_race_me'],
   // Praise.
-  'nice': <String>['qc_ding', 'qc_ding2'],
-  'good_game': <String>['qc_cheer', 'qc_cheer2'],
+  'nice': <String>['qc_nice'],
+  'good_game': <String>['qc_good_game'],
   // Teasing.
-  'lucky': <String>['qc_tease', 'qc_tease2'],
-  'ha_ha': <String>['qc_tease', 'qc_tease2', 'qc_tease3'],
-  'revenge': <String>['qc_tease3', 'qc_whoosh'],
-  'sparrow': <String>['qc_tease', 'qc_tease3'],
-  'sakhnoo': <String>['qc_cheer3', 'qc_tease3'],
-  'qalo': <String>['qc_tease2', 'qc_tease3'],
-  'whose_are_you': <String>['qc_tease', 'qc_tease2'],
+  'lucky': <String>['qc_lucky'],
+  'ha_ha': <String>['qc_ha_ha'],
+  'revenge': <String>['qc_revenge'],
+  'sparrow': <String>['qc_sparrow'],
+  'sakhnoo': <String>['qc_sakhnoo'],
+  'qalo': <String>['qc_qalo'],
+  'whose_are_you': <String>['qc_whose_are_you'],
   // Sympathy and disbelief.
-  'oops': <String>['qc_aww', 'qc_aww2'],
-  'back_home': <String>['qc_aww', 'qc_tease'],
-  'no_way': <String>['qc_aww2', 'qc_tease2'],
+  'oops': <String>['qc_oops'],
+  'back_home': <String>['qc_back_home'],
+  'no_way': <String>['qc_no_way'],
 };
 
 /// Implemented by a FeedbackService that can also play a phrase bite.

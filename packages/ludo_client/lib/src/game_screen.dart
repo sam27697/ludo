@@ -1165,6 +1165,19 @@ class _GameScreenState extends State<GameScreen> {
       _onSnapshotFrame(frame);
     }
 
+    final int? ownSeatForEnter = widget.controller.seat;
+    final bool myTokenEntered =
+        frame.type == 'moved' &&
+        !widget.controller.hasDesynced &&
+        ownSeatForEnter != null &&
+        moverSeat == ownSeatForEnter &&
+        moverToken != null &&
+        from == -1 &&
+        to == 0;
+    if (myTokenEntered) {
+      cues = <FeedbackCue>[...cues, FeedbackCue.enter];
+    }
+
     if (frame.type == 'game_over' && _travelCount > 0) {
       _isEndHeld = true;
       _heldGameOverCues.addAll(cues);
@@ -1214,6 +1227,8 @@ class _GameScreenState extends State<GameScreen> {
     // C-468 D4: my own roll that left neither canMove nor noMove after the
     // queue filter. Those two clips are themselves the landing.
     _maybePlayOwnDieLand(frame, cues);
+    // X-A11Y-1: my own die landing on a six (live roll, not dead/voided).
+    _maybePlayOwnSix(frame, cues, thirdSix: thirdSix);
     // C-468 D5: a live moved with a capture. A snapshot never reaches
     // this, and a resync's ignored frames are skipped inside.
     if (frame.type == 'moved') {
@@ -1308,7 +1323,8 @@ class _GameScreenState extends State<GameScreen> {
       cue == FeedbackCue.capturedOther ||
       cue == FeedbackCue.capturedMe ||
       cue == FeedbackCue.captureSeen ||
-      cue == FeedbackCue.home;
+      cue == FeedbackCue.home ||
+      cue == FeedbackCue.enter;
 
   /// The seat of the first entry of a `moved` frame's `captured` list, the
   /// victim a capture line names (C-588 D3); null when there is none.
@@ -1522,6 +1538,9 @@ class _GameScreenState extends State<GameScreen> {
       case FeedbackCue.voiceDeclined:
       case FeedbackCue.voiceOn:
       case FeedbackCue.voiceOff:
+      case FeedbackCue.enter:
+      case FeedbackCue.six:
+      case FeedbackCue.timerLow:
         return null;
     }
   }
@@ -2467,6 +2486,30 @@ class _GameScreenState extends State<GameScreen> {
       return;
     }
     _playCue(FeedbackScope.of(context), FeedbackCue.dieLand);
+  }
+
+  /// X-A11Y-1: my own die landed on a six on a live roll (neither a dead
+  /// no-move roll nor a voided third six). Plays on my device only.
+  void _maybePlayOwnSix(
+    Frame frame,
+    List<FeedbackCue> cues, {
+    required bool thirdSix,
+  }) {
+    if (frame.type != 'rolled' || widget.controller.hasDesynced || thirdSix) {
+      return;
+    }
+    final int? seat = _intAt(frame.data, 'seat');
+    final int? mySeat = widget.controller.seat;
+    if (seat == null || mySeat == null || seat != mySeat) {
+      return;
+    }
+    if (_intAt(frame.data, 'value') != 6) {
+      return;
+    }
+    if (cues.contains(FeedbackCue.noMove)) {
+      return;
+    }
+    _playCue(FeedbackScope.of(context), FeedbackCue.six);
   }
 
   /// C-468 D4. One sound per throw. A hurried throw still lands once.
@@ -6000,7 +6043,9 @@ class _GameScreenState extends State<GameScreen> {
       // which rebuilds the countdown block and nothing else. The tick that
       // reaches zero flips `_myTimeUp`, so it goes through the screen.
       if (_countdownRemaining.value > 1) {
-        _countdownRemaining.value -= 1;
+        final int next = _countdownRemaining.value - 1;
+        _countdownRemaining.value = next;
+        _maybePlayTimerLow(next);
         return;
       }
       setState(() {
@@ -6012,6 +6057,44 @@ class _GameScreenState extends State<GameScreen> {
         _syncAutoMove();
       });
     });
+  }
+
+  /// X-A11Y-1: plays [FeedbackCue.timerLow] on my own turn as the clock hits
+  /// the 10-second warning mark (on a normal turn) and the final three seconds
+  /// (3, 2, 1; on a short 10-second away clock, only 3, 2, 1). Never plays
+  /// for another seat, a spectator, a disconnected room, or a lost seat.
+  void _maybePlayTimerLow(int remaining) {
+    final RoomController controller = widget.controller;
+    final RoomSnapshot? room = controller.room;
+    final TurnState? turn = room?.turn;
+    final int? mySeat = controller.seat;
+    if (room == null ||
+        turn == null ||
+        mySeat == null ||
+        room.state != RoomState.playing ||
+        _seatLost ||
+        controller.hasDesynced ||
+        controller.phase != RoomPhase.connected ||
+        turn.seat != mySeat ||
+        _countdownSeat != mySeat ||
+        _gateShutFor(turn)) {
+      return;
+    }
+    final int? segmentMs = turn.segmentMs;
+    final int budget = (segmentMs != null && segmentMs > 0)
+        ? (segmentMs + 999) ~/ 1000
+        : room.rules.turnSeconds;
+    final bool shortClock = budget <= 10;
+    final bool shouldPlay = shortClock
+        ? (remaining == 3 || remaining == 2 || remaining == 1)
+        : (remaining == 10 ||
+              remaining == 3 ||
+              remaining == 2 ||
+              remaining == 1);
+    if (!shouldPlay) {
+      return;
+    }
+    _playCue(FeedbackScope.of(context), FeedbackCue.timerLow);
   }
 
   /// C-560. My time up: the playing body is showing, the turn is mine, the
