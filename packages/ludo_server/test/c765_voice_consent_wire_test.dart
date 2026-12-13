@@ -692,12 +692,15 @@ Future<Map<String, Object?>> sendRelayedSig(
       reason: '$because: relayed voice_sig carries no re');
   expect(relayed.containsKey('seq'), isFalse,
       reason: '$because: relayed voice_sig carries no seq');
-  expect(_d(relayed), <String, Object?>{
-    'from': from.seat,
-    'to': to.seat,
-    'kind': kind,
-    'payload': payload,
-  }, reason: '$because: relayed voice_sig payload must match exactly');
+  expect(
+      _d(relayed),
+      <String, Object?>{
+        'from': from.seat,
+        'to': to.seat,
+        'kind': kind,
+        'payload': payload,
+      },
+      reason: '$because: relayed voice_sig payload must match exactly');
   return relayed;
 }
 
@@ -1228,9 +1231,8 @@ void main() {
 
       // Four human seats.
       final (_Seat a4, _Seat b4, _Seat c4, _Seat d4) = await r.room4();
-      final Map<String, Object?> talkState = await voiceTalk(
-          a4, <_Seat>[b4, c4, d4],
-          because: '4-seat talk');
+      final Map<String, Object?> talkState =
+          await voiceTalk(a4, <_Seat>[b4, c4, d4], because: '4-seat talk');
       expect(_pairState(talkState, a4.seat, b4.seat), 'asked');
       expect(_pairState(talkState, a4.seat, c4.seat), 'asked');
       expect(_pairState(talkState, a4.seat, d4.seat), 'asked');
@@ -1490,7 +1492,8 @@ void main() {
       expect(statesAfterGrace, isNotEmpty,
           reason: 'rule 4: server pushes voice_state when mic_on clears after '
               'disconnect grace; got $bAfterGrace');
-      expect(_intListOf(statesAfterGrace.last, 'mic_on'), isNot(contains(a.seat)),
+      expect(
+          _intListOf(statesAfterGrace.last, 'mic_on'), isNot(contains(a.seat)),
           reason: 'rule 4: a mic_on must be cleared after drop past grace');
 
       // A rejoins via resume: mic_on is false in voice_state on rejoin.
@@ -1583,10 +1586,12 @@ void main() {
               'admitted; got $senderFrames',
         );
         final List<Map<String, Object?>> bFrames = await b.c.sync();
-        final int relayedCount =
-            bFrames.where((Map<String, Object?> f) => f['t'] == 'voice_sig').length;
+        final int relayedCount = bFrames
+            .where((Map<String, Object?> f) => f['t'] == 'voice_sig')
+            .length;
         expect(relayedCount, 20,
-            reason: 'rule 5: all 20 signals of batch ${batch + 1} must reach b');
+            reason:
+                'rule 5: all 20 signals of batch ${batch + 1} must reach b');
       }
 
       // Total elapsed is 2.2 s (< 10 s). Advance 1.1 s (now 3.3 s < 10 s) so
@@ -1865,11 +1870,9 @@ void main() {
       await b.c.sync();
 
       await expectSigNotConsented(a, b,
-          kind: 'offer',
-          because: 'rule 8: offer to b blocked after 2 reports');
+          kind: 'offer', because: 'rule 8: offer to b blocked after 2 reports');
       await expectSigNotConsented(a, c,
-          kind: 'offer',
-          because: 'rule 8: offer to c blocked after 2 reports');
+          kind: 'offer', because: 'rule 8: offer to c blocked after 2 reports');
 
       // No cross-room ladder: A with the same install can start clean in a
       // new room once the old room is left.
@@ -1994,8 +1997,7 @@ void main() {
           kind: 'offer',
           because: 'rule 9: new person joining freed seat starts at none');
       await expectSigNotConsented(a, d,
-          kind: 'ice',
-          because: 'rule 9: no ice to new person before consent');
+          kind: 'ice', because: 'rule 9: no ice to new person before consent');
     },
   );
 }
