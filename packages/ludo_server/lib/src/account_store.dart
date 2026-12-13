@@ -173,6 +173,16 @@ class AccountStore {
     return key;
   }
 
+  /// Section 44.4: the viewer's id for a friend, the first 16 hex characters
+  /// of HMAC-SHA256(salt, "friend:" + viewer hash + ":" + friend hash).
+  String friendId(String viewerHash, String friendHash) => _hmac
+      .convert(utf8.encode('friend:$viewerHash:$friendHash'))
+      .toString()
+      .substring(0, 16);
+
+  /// Section 44.3.1: whether [text], upper-cased, is a friend code.
+  bool isFriendCode(String text) => _isCode(text.toUpperCase());
+
   /// The account hash a key belongs to, or null (unknown, malformed or the
   /// file is gone).
   String? accountForKey(String key) {

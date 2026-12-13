@@ -29,6 +29,7 @@ import 'geo_country.dart';
 import 'google_token.dart';
 import 'link_id.dart';
 import 'link_pages.dart';
+import 'points.dart';
 import 'privacy_page.dart';
 import 'rate_limit.dart';
 import 'registry.dart';
@@ -110,6 +111,10 @@ const String _llmsPath = '/llms.txt';
 /// Section 36.4 and 36.5: the sign-in routes and the deletion page.
 const String _authConfigPath = '/auth/config';
 const String _authGooglePath = '/auth/google';
+const String _accountProfilePath = '/account/profile';
+const String _accountFriendsPath = '/account/friends';
+const String _accountFriendsAddPath = '/account/friends/add';
+const String _accountFriendsRemovePath = '/account/friends/remove';
 const String _accountDeletePath = '/account/delete';
 const String _accountDeletePathWithSlash = '/account/delete/';
 
@@ -374,6 +379,18 @@ class WireServer {
       }
       if (path == _accountDeletePath || path == _accountDeletePathWithSlash) {
         return _handleAccountDelete(request);
+      }
+      if (path == _accountProfilePath) {
+        return _handleProfile(request);
+      }
+      if (path == _accountFriendsPath) {
+        return _handleFriendsList(request);
+      }
+      if (path == _accountFriendsAddPath) {
+        return _handleFriendsAdd(request);
+      }
+      if (path == _accountFriendsRemovePath) {
+        return _handleFriendsRemove(request);
       }
       final RegExpMatch? roomLinkMatch = _roomLinkPathPattern.firstMatch(path);
       if (roomLinkMatch != null) {
@@ -865,8 +882,10 @@ class WireServer {
         _logAccount('auth_google', 'unavailable');
         return _accountError(503, 'SIGN_IN_UNAVAILABLE');
       case TokenOk():
+        final String key;
         try {
           _accountStore!.upsert(check.sub, check.name);
+          key = _accountStore.issueKey(check.sub);
         } on FileSystemException catch (error) {
           _logAccount('auth_google', 'store_failed',
               error: '${error.runtimeType}');
@@ -877,8 +896,261 @@ class WireServer {
           return _accountError(500, 'STORE_FAILED');
         }
         _logAccount('auth_google', 'ok');
-        return _accountJson(200, <String, Object?>{'name': check.name});
+        return _accountJson(200, <String, Object?>{
+          'name': check.name,
+          'account_key': key,
+        });
     }
+  }
+
+  // --- section 44.4: profile and friends ----------------------------------
+
+  /// The checks every 44 route shares, in the order of 44.4.1.1 after the
+  /// method: the 429 counter (POST only), sign-in off, the bearer. Returns the
+  /// account hash, or the response to send instead.
+  ({String? hash, shelf.Response? refusal}) _accountGate(
+    shelf.Request request,
+    String route,
+    String method,
+  ) {
+    if (request.method != method) {
+      return (
+        hash: null,
+        refusal: shelf.Response(405, headers: <String, String>{
+          'allow': method,
+        }),
+      );
+    }
+    if (method == 'POST' && !_admitAccountRequest(_clientIp(request))) {
+      _logAccount(route, 'rate_limited');
+      return (hash: null, refusal: _accountError(429, 'RATE_LIMITED'));
+    }
+    if (!_signInOn) {
+      _logAccount(route, 'sign_in_off');
+      return (hash: null, refusal: _accountError(503, 'SIGN_IN_OFF'));
+    }
+    final String header = request.headers['authorization'] ?? '';
+    String? hash;
+    if (header.length > 7 &&
+        header.substring(0, 7).toLowerCase() == 'bearer ') {
+      try {
+        hash = _accountStore!.accountForKey(header.substring(7));
+      } on FileSystemException catch (error) {
+        _logAccount(route, 'store_failed', error: '${error.runtimeType}');
+        return (hash: null, refusal: _accountError(500, 'STORE_FAILED'));
+      }
+    }
+    if (hash == null) {
+      _logAccount(route, 'no_account');
+      return (hash: null, refusal: _accountError(401, 'NO_ACCOUNT'));
+    }
+    return (hash: hash, refusal: null);
+  }
+
+  /// The JSON object body of a 44 POST route, or the response to send.
+  Future<({Map<String, Object?>? body, shelf.Response? refusal})> _objectBody(
+    shelf.Request request,
+    String route,
+  ) async {
+    final List<int>? bytes = await _readCapped(request);
+    if (bytes == null) {
+      _logAccount(route, 'refused_413');
+      return (body: null, refusal: _accountError(413, 'TOO_LARGE'));
+    }
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(utf8.decode(bytes));
+    } on FormatException {
+      _logAccount(route, 'refused_400');
+      return (body: null, refusal: _accountError(400, 'BAD_REQUEST'));
+    }
+    if (decoded is! Map<String, Object?>) {
+      _logAccount(route, 'refused_400');
+      return (body: null, refusal: _accountError(400, 'BAD_REQUEST'));
+    }
+    return (body: decoded, refusal: null);
+  }
+
+  /// A friend as the viewer sees it, or null when the account file is gone.
+  Map<String, Object?>? _friendView(String viewerHash, String friendHash) {
+    final Map<String, Object?>? friend = _accountStore!.read(friendHash);
+    if (friend == null) {
+      return null;
+    }
+    return <String, Object?>{
+      'id': _accountStore.friendId(viewerHash, friendHash),
+      'name': friend['name'],
+      'level': levelFor(friend['points']! as int),
+    };
+  }
+
+  /// Runs a store call, turning an I/O failure into 500 `STORE_FAILED` and a
+  /// vanished account into 401 `NO_ACCOUNT`.
+  shelf.Response _storeCall(String route, shelf.Response Function() body) {
+    try {
+      return body();
+    } on FileSystemException catch (error) {
+      _logAccount(route, 'store_failed', error: '${error.runtimeType}');
+      return _accountError(500, 'STORE_FAILED');
+    } on ProcessException catch (error) {
+      _logAccount(route, 'store_failed', error: '${error.runtimeType}');
+      return _accountError(500, 'STORE_FAILED');
+    } on StateError {
+      _logAccount(route, 'no_account');
+      return _accountError(401, 'NO_ACCOUNT');
+    }
+  }
+
+  /// `GET /account/profile`.
+  shelf.Response _handleProfile(shelf.Request request) {
+    final gate = _accountGate(request, 'profile', 'GET');
+    if (gate.refusal != null) {
+      return gate.refusal!;
+    }
+    return _storeCall('profile', () {
+      final Map<String, Object?>? account = _accountStore!.read(gate.hash!);
+      if (account == null) {
+        _logAccount('profile', 'no_account');
+        return _accountError(401, 'NO_ACCOUNT');
+      }
+      final int points = account['points']! as int;
+      final int level = levelFor(points);
+      _logAccount('profile', 'ok');
+      return _accountJson(200, <String, Object?>{
+        'name': account['name'],
+        'friend_code': account['friend_code'],
+        'level': level,
+        'points': points,
+        'next_level_points': nextLevelPoints(level),
+        'wins': account['wins'],
+        'losses': account['losses'],
+        'games': account['games'],
+        'history': account['history'],
+      });
+    });
+  }
+
+  /// `GET /account/friends`.
+  shelf.Response _handleFriendsList(shelf.Request request) {
+    final gate = _accountGate(request, 'friends', 'GET');
+    if (gate.refusal != null) {
+      return gate.refusal!;
+    }
+    return _storeCall('friends', () {
+      final Map<String, Object?>? account = _accountStore!.read(gate.hash!);
+      if (account == null) {
+        _logAccount('friends', 'no_account');
+        return _accountError(401, 'NO_ACCOUNT');
+      }
+      final List<Map<String, Object?>> friends = <Map<String, Object?>>[];
+      for (final Object? friendHash in account['friends']! as List<Object?>) {
+        if (friendHash is! String) {
+          continue;
+        }
+        final Map<String, Object?>? view = _friendView(gate.hash!, friendHash);
+        if (view != null) {
+          friends.add(view);
+        }
+      }
+      _logAccount('friends', 'ok');
+      return _accountJson(200, <String, Object?>{'friends': friends});
+    });
+  }
+
+  /// `POST /account/friends/add`.
+  Future<shelf.Response> _handleFriendsAdd(shelf.Request request) async {
+    final gate = _accountGate(request, 'friends_add', 'POST');
+    if (gate.refusal != null) {
+      return gate.refusal!;
+    }
+    final parsed = await _objectBody(request, 'friends_add');
+    if (parsed.refusal != null) {
+      return parsed.refusal!;
+    }
+    final Map<String, Object?> body = parsed.body!;
+    final bool known = body.keys.every((String k) => k == 'code' || k == 'ref');
+    final bool typed = body.values.every((Object? v) => v is String);
+    if (!known || !typed) {
+      _logAccount('friends_add', 'refused_400');
+      return _accountError(400, 'BAD_REQUEST');
+    }
+    if (body.length != 1) {
+      _logAccount('friends_add', 'bad_friend');
+      return _accountError(400, 'BAD_FRIEND');
+    }
+    if (body.containsKey('ref')) {
+      // Section 44.4.1.4: no ref is issued before leg B.
+      _logAccount('friends_add', 'no_such_friend');
+      return _accountError(404, 'NO_SUCH_FRIEND');
+    }
+    final String code = body['code']! as String;
+    if (!_accountStore!.isFriendCode(code)) {
+      _logAccount('friends_add', 'bad_friend');
+      return _accountError(400, 'BAD_FRIEND');
+    }
+    return _storeCall('friends_add', () {
+      final String? friendHash = _accountStore.accountForCode(code);
+      if (friendHash == null) {
+        _logAccount('friends_add', 'no_such_friend');
+        return _accountError(404, 'NO_SUCH_FRIEND');
+      }
+      switch (_accountStore.addFriend(gate.hash!, friendHash)) {
+        case FriendAdd.self:
+          _logAccount('friends_add', 'bad_friend');
+          return _accountError(400, 'BAD_FRIEND');
+        case FriendAdd.full:
+          _logAccount('friends_add', 'friends_full');
+          return _accountError(409, 'FRIENDS_FULL');
+        case FriendAdd.noSuchAccount:
+          _logAccount('friends_add', 'no_such_friend');
+          return _accountError(404, 'NO_SUCH_FRIEND');
+        case FriendAdd.added:
+        case FriendAdd.already:
+          final Map<String, Object?>? view =
+              _friendView(gate.hash!, friendHash);
+          if (view == null) {
+            _logAccount('friends_add', 'no_such_friend');
+            return _accountError(404, 'NO_SUCH_FRIEND');
+          }
+          _logAccount('friends_add', 'ok');
+          return _accountJson(200, <String, Object?>{'friend': view});
+      }
+    });
+  }
+
+  /// `POST /account/friends/remove`.
+  Future<shelf.Response> _handleFriendsRemove(shelf.Request request) async {
+    final gate = _accountGate(request, 'friends_remove', 'POST');
+    if (gate.refusal != null) {
+      return gate.refusal!;
+    }
+    final parsed = await _objectBody(request, 'friends_remove');
+    if (parsed.refusal != null) {
+      return parsed.refusal!;
+    }
+    final Map<String, Object?> body = parsed.body!;
+    if (body.length != 1 || body['id'] is! String) {
+      _logAccount('friends_remove', 'refused_400');
+      return _accountError(400, 'BAD_REQUEST');
+    }
+    final String id = body['id']! as String;
+    return _storeCall('friends_remove', () {
+      final Map<String, Object?>? account = _accountStore!.read(gate.hash!);
+      if (account == null) {
+        _logAccount('friends_remove', 'no_account');
+        return _accountError(401, 'NO_ACCOUNT');
+      }
+      bool removed = false;
+      for (final Object? friendHash in account['friends']! as List<Object?>) {
+        if (friendHash is String &&
+            _accountStore.friendId(gate.hash!, friendHash) == id) {
+          removed = _accountStore.removeFriend(gate.hash!, friendHash);
+          break;
+        }
+      }
+      _logAccount('friends_remove', removed ? 'removed' : 'none');
+      return _accountJson(200, <String, Object?>{'removed': removed});
+    });
   }
 
   /// `GET /account/delete` (the page) and `POST /account/delete`: JSON from
