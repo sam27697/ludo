@@ -440,7 +440,8 @@ void main() {
     test('the existing fb_ ids are still mapped', () {
       final String map = block(kotlin());
       for (final String id in FeedbackCue.values.map((c) => c.id)) {
-        if (id == 'tap' || id == 'invalid_tap') {
+        // X250 (order 766): voice_declined is haptic only, like tap.
+        if (id == 'tap' || id == 'invalid_tap' || id == 'voice_declined') {
           continue;
         }
         expect(

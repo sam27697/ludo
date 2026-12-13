@@ -73,6 +73,8 @@ import 'token_face_picker.dart';
 import 'typed_chat.dart';
 import 'turn_order.dart';
 import 'verify_link.dart';
+import 'voice_consent.dart';
+import 'net/voice_state.dart';
 import 'waiting_line.dart';
 
 /// Distinct [Navigator.pop] result from the finished-board next-table
@@ -187,6 +189,7 @@ class GameScreen extends StatefulWidget {
     required this.controller,
     this.fromLobby = false,
     this.phraseRandom,
+    this.voiceClientEnabled = kVoiceClientEnabled,
   });
 
   final RoomController controller;
@@ -200,6 +203,12 @@ class GameScreen extends StatefulWidget {
   /// X251: the source of the pick among a phrase's sound bites; a test seeds
   /// it. Null means an unseeded [math.Random].
   final math.Random? phraseRandom;
+
+  /// X250 (order 766): shows the microphone button and the speaker's rows.
+  /// Ships as [kVoiceClientEnabled]; a test passes true. The per-player
+  /// mute, the ask sheet and the report rows do not depend on it: they
+  /// follow the server's `voice_state` alone.
+  final bool voiceClientEnabled;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -1508,6 +1517,11 @@ class _GameScreenState extends State<GameScreen> {
       case FeedbackCue.dieLand:
       case FeedbackCue.gloat:
       case FeedbackCue.friendJoined:
+      case FeedbackCue.voiceAsk:
+      case FeedbackCue.voiceAccepted:
+      case FeedbackCue.voiceDeclined:
+      case FeedbackCue.voiceOn:
+      case FeedbackCue.voiceOff:
         return null;
     }
   }
@@ -2801,7 +2815,265 @@ class _GameScreenState extends State<GameScreen> {
         _handOverChat();
       }
     }
+    if (_syncVoice()) {
+      setState(() {});
+    }
     _scheduleGloatRebuild();
+  }
+
+  // == Voice consent (X250, order 766) ===================================
+  //
+  // No audio. The per-player mute on each human opponent's seat hides that
+  // player's typed lines through [_typed] and, when the server has sent a
+  // `voice_state` for this room, also sends `voice_mute`. The listener's
+  // ask sheet comes from the server's `voice_ask` and waits while it is my
+  // turn. Without a `voice_state` none of the voice parts is drawn.
+
+  /// The ask on screen now, by speaker seat.
+  int? _voiceAskSeat;
+
+  /// Asks whose cue already played, so a sheet held back by my turn and
+  /// shown again does not chime twice.
+  final Set<int> _voiceAskCued = <int>{};
+
+  /// The last `voice_state` the speaker's cues were weighed against.
+  VoiceState? _voiceSeenState;
+
+  /// Seats reported for their voice from this screen.
+  final Set<int> _voiceReported = <int>{};
+
+  /// True while it is my own turn in a game being played: the ask waits.
+  bool get _voiceMyTurnNow {
+    final RoomSnapshot? room = widget.controller.room;
+    final int? me = widget.controller.seat;
+    return room != null &&
+        me != null &&
+        room.state == RoomState.playing &&
+        room.turn?.seat == me;
+  }
+
+  /// The other human seats of [room], in seat order: never mine, never a
+  /// computer seat.
+  List<int> _voiceHumanOpponents(RoomSnapshot room) {
+    final int? me = widget.controller.seat;
+    return <int>[
+      for (final SeatState s in room.seats)
+        if (s.seat != me && s.bot == null) s.seat,
+    ]..sort();
+  }
+
+  /// Brings [_voiceAskSeat] in line with the controller and plays the
+  /// speaker's cues. Returns true when what is drawn changed.
+  bool _syncVoice() {
+    final RoomController controller = widget.controller;
+    final VoiceState? state = controller.voiceState;
+    final int? me = controller.seat;
+    final VoiceState? seen = _voiceSeenState;
+    _voiceSeenState = state;
+    if (state != null && me != null && seen != null) {
+      final FeedbackService feedback = FeedbackScope.of(context);
+      for (final (int from, int to) in state.pairs.keys) {
+        if (from != me) {
+          continue;
+        }
+        final VoicePairState now = state.pair(me, to);
+        if (now == seen.pair(me, to)) {
+          continue;
+        }
+        if (now == VoicePairState.accepted) {
+          feedback.play(FeedbackCue.voiceAccepted);
+        } else if (now == VoicePairState.declined) {
+          feedback.play(FeedbackCue.voiceDeclined);
+        }
+      }
+    }
+    int? next;
+    if (state != null && me != null && !_voiceMyTurnNow) {
+      for (final int from in controller.pendingVoiceAsks) {
+        if (!_typed.isHidden(from) && _typedSeatName(from) != null) {
+          next = from;
+          break;
+        }
+      }
+    }
+    if (next == _voiceAskSeat) {
+      return false;
+    }
+    _voiceAskSeat = next;
+    if (next != null && _voiceAskCued.add(next)) {
+      FeedbackScope.of(context).play(FeedbackCue.voiceAsk);
+    }
+    return true;
+  }
+
+  void _voiceRefresh() {
+    if (!mounted) {
+      return;
+    }
+    if (_syncVoice()) {
+      setState(() {});
+    }
+  }
+
+  /// The seat's mute button. Hides or shows that player's typed lines, and
+  /// tells the server when this room has voice.
+  void _toggleSeatMute(int seat) {
+    final bool hide = !_typed.isHidden(seat);
+    _typed.setHidden(seat, hide);
+    if (widget.controller.voiceState != null) {
+      unawaited(widget.controller.sendVoiceMute(seat, on: hide));
+    }
+    setState(() {});
+  }
+
+  void _onVoiceAllow(int seat) {
+    unawaited(widget.controller.sendVoiceAnswer(seat, accept: true));
+    _voiceRefresh();
+  }
+
+  void _onVoiceNotNow(int seat) {
+    unawaited(widget.controller.sendVoiceAnswer(seat, accept: false));
+    _voiceRefresh();
+  }
+
+  void _onVoiceAskMute(int seat) {
+    if (!_typed.isHidden(seat)) {
+      _typed.setHidden(seat, true);
+    }
+    unawaited(widget.controller.sendVoiceMute(seat, on: true));
+    _voiceRefresh();
+  }
+
+  void _onVoiceReport(int seat) {
+    if (_voiceReported.add(seat)) {
+      unawaited(widget.controller.sendVoiceReport(seat));
+    }
+  }
+
+  /// The mute control for every human opponent seated in [room], keyed by
+  /// seat. Empty for a spectator.
+  Map<int, Widget> _voiceMuteControls(RoomSnapshot room) {
+    if (widget.controller.seat == null) {
+      return const <int, Widget>{};
+    }
+    final Map<int, String> names = seatLabelsFor(context, room.seats);
+    return <int, Widget>{
+      for (final int seat in _voiceHumanOpponents(room))
+        if (names[seat] != null)
+          seat: VoiceSeatMuteButton(
+            seat: seat,
+            name: names[seat]!,
+            muted: _typed.isHidden(seat),
+            onPressed: () => _toggleSeatMute(seat),
+          ),
+    };
+  }
+
+  /// "Allow X" on the seat of every speaker this phone said no to. Only
+  /// with a `voice_state`.
+  Map<int, Widget> _voiceAllowControls(RoomSnapshot room) {
+    final VoiceState? state = widget.controller.voiceState;
+    final int? me = widget.controller.seat;
+    if (state == null || me == null) {
+      return const <int, Widget>{};
+    }
+    final Map<int, String> names = seatLabelsFor(context, room.seats);
+    return <int, Widget>{
+      for (final int seat in _voiceHumanOpponents(room))
+        if (names[seat] != null &&
+            !_typed.isHidden(seat) &&
+            state.pair(seat, me) == VoicePairState.declined)
+          seat: VoiceSeatAllowButton(
+            seat: seat,
+            name: names[seat]!,
+            onPressed: () => _onVoiceAllow(seat),
+          ),
+    };
+  }
+
+  /// The listener's sheet, laid over the bottom of the screen. Not modal.
+  Widget? _voiceAskLayer() {
+    final int? seat = _voiceAskSeat;
+    final String? name = seat == null ? null : _typedSeatName(seat);
+    if (seat == null || name == null || widget.controller.voiceState == null) {
+      return null;
+    }
+    return Positioned(
+      key: const Key('voice-ask-layer'),
+      left: 0,
+      right: 0,
+      bottom: 0,
+      child: VoiceAskSheet(
+        seat: seat,
+        name: name,
+        onAllow: () => _onVoiceAllow(seat),
+        onNotNow: () => _onVoiceNotNow(seat),
+        onMute: () => _onVoiceAskMute(seat),
+      ),
+    );
+  }
+
+  /// The microphone button: hidden unless [GameScreen.voiceClientEnabled]
+  /// and the room has a `voice_state`.
+  bool get _showsVoiceMic =>
+      widget.voiceClientEnabled &&
+      widget.controller.voiceState != null &&
+      widget.controller.seat != null;
+
+  Widget _voiceMicButton(AppLocalizations loc) {
+    return IconButton(
+      key: const Key('voice-mic-button'),
+      style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+      tooltip: loc.voiceMicButton,
+      onPressed: _openVoiceRows,
+      icon: const Icon(Icons.mic_none_rounded),
+    );
+  }
+
+  /// Sends `voice_talk` once and opens the speaker's rows, which follow
+  /// every later `voice_state`.
+  void _openVoiceRows() {
+    final RoomController controller = widget.controller;
+    if (!controller.voiceTalkSent) {
+      unawaited(controller.sendVoiceTalk());
+    }
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (BuildContext sheetContext) => ListenableBuilder(
+          listenable: controller,
+          builder: (BuildContext context, Widget? _) {
+            final VoiceState? state = controller.voiceState;
+            final RoomSnapshot? room = controller.room;
+            final int? me = controller.seat;
+            if (state == null || room == null || me == null) {
+              return const SizedBox(height: kVoiceTarget);
+            }
+            final Map<int, String> names = seatLabelsFor(context, room.seats);
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  kSpace4,
+                  0,
+                  kSpace4,
+                  kSpace4,
+                ),
+                child: VoiceSpeakerRows(
+                  speaker: me,
+                  state: state,
+                  listeners: <VoiceListener>[
+                    for (final int seat in _voiceHumanOpponents(room))
+                      if (names[seat] != null)
+                        VoiceListener(seat: seat, name: names[seat]!),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
   }
 
   /// The line goes up now, replacing the one up, with its own life and its
@@ -3010,6 +3282,9 @@ class _GameScreenState extends State<GameScreen> {
       seatName: _typedSeatName,
       ownSeat: widget.controller.seat,
       feedback: FeedbackScope.of(context),
+      voiceReportSeats: _voiceReportSeats(),
+      onVoiceReport: _onVoiceReport,
+      voiceReported: _voiceReported,
       onRoute: (Route<void> route) => _chatSheetRoute = route,
     ).whenComplete(() {
       if (_chatSheetRoute?.isActive != true) {
@@ -3080,6 +3355,22 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   /// The name the hide and report rows show for [seat].
+  /// X250: the seats the chat sheet offers a "Report voice" button for:
+  /// every human opponent, and only while the room has a `voice_state`.
+  List<VoiceListener> _voiceReportSeats() {
+    final RoomSnapshot? room = widget.controller.room;
+    if (room == null ||
+        widget.controller.voiceState == null ||
+        widget.controller.seat == null) {
+      return const <VoiceListener>[];
+    }
+    final Map<int, String> names = seatLabelsFor(context, room.seats);
+    return <VoiceListener>[
+      for (final int seat in _voiceHumanOpponents(room))
+        if (names[seat] != null) VoiceListener(seat: seat, name: names[seat]!),
+    ];
+  }
+
   String? _typedSeatName(int seat) {
     final RoomController controller = widget.controller;
     for (final RoomSnapshot? source in <RoomSnapshot?>[
@@ -4499,6 +4790,7 @@ class _GameScreenState extends State<GameScreen> {
     _syncEntrance();
     _syncEndCardAnnouncements();
     _syncKickSheet();
+    _syncVoice();
     setState(() {
       _syncCountdown();
       _releaseMoveGuard();
@@ -6261,6 +6553,11 @@ class _GameScreenState extends State<GameScreen> {
                               end: kSpace2 + 48 + kSpace1,
                               child: _chatButton(loc),
                             ),
+                          if (_showsVoiceMic)
+                            PositionedDirectional(
+                              end: kSpace2 + 2 * (48 + kSpace1),
+                              child: _voiceMicButton(loc),
+                            ),
                           PositionedDirectional(
                             end: kSpace2,
                             // C-523 D7: the one sound switch.
@@ -6300,6 +6597,7 @@ class _GameScreenState extends State<GameScreen> {
                   start: 0,
                   child: SpokenLineRegion(controller: _spokenLine),
                 ),
+                ?_voiceAskLayer(),
                 if (chatLine != null && !controller.updateRequired)
                   _chatLayer(
                     loc,
@@ -7315,6 +7613,8 @@ class _GameScreenState extends State<GameScreen> {
                   for (final SeatState s in room.seats)
                     if (s.country != null) s.seat: s.country!,
                 },
+                seatEdgeControls: _voiceMuteControls(room),
+                seatInnerControls: _voiceAllowControls(room),
                 youLabel: loc.seatYou,
                 turnSeat: lost || gateShut ? null : turn?.seat,
                 mySeat: seat,

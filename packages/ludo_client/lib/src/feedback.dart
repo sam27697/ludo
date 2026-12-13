@@ -56,6 +56,24 @@ enum FeedbackCue {
   /// A friend sitting down in the lobby I am waiting in. Haptic and sound,
   /// each behind its own switch. C-599 D1.
   friendJoined,
+
+  /// X250: another player asks me to hear their voice, played when the ask
+  /// sheet appears. The rematch ask has no sound of its own yet (X165), so
+  /// this reuses the friend-joined clip and tap. Haptic and sound.
+  voiceAsk,
+
+  /// X250: a listener accepted my voice. The can-move double tick and clip.
+  voiceAccepted,
+
+  /// X250: a listener declined my voice. One short buzz, haptic only, so a
+  /// decline is never loud at the table (DESIGN-X250 section 8).
+  voiceDeclined,
+
+  /// X250: my microphone opened. One tick and the your-turn clip.
+  voiceOn,
+
+  /// X250: my microphone closed. One tick and the step clip.
+  voiceOff,
 }
 
 /// C-225's wire ids, one per [FeedbackCue], exactly as the Kotlin side and
@@ -78,6 +96,11 @@ const Map<FeedbackCue, String> _cueIds = <FeedbackCue, String>{
   FeedbackCue.gloat: 'gloat',
   FeedbackCue.captureSeen: 'capture_seen',
   FeedbackCue.friendJoined: 'friend_joined',
+  FeedbackCue.voiceAsk: 'voice_ask',
+  FeedbackCue.voiceAccepted: 'voice_accepted',
+  FeedbackCue.voiceDeclined: 'voice_declined',
+  FeedbackCue.voiceOn: 'voice_on',
+  FeedbackCue.voiceOff: 'voice_off',
 };
 
 extension FeedbackCueId on FeedbackCue {
@@ -384,6 +407,7 @@ class PlatformFeedbackService implements FeedbackService, PhraseSoundPlayer {
     if (settings.sound &&
         cue != FeedbackCue.invalidTap &&
         cue != FeedbackCue.tap &&
+        cue != FeedbackCue.voiceDeclined &&
         _admitStep(cue, isHaptic: false)) {
       unawaited(_invoke('sound', cue));
     }

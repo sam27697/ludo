@@ -245,10 +245,16 @@ void main() {
     }
   });
 
-  test('every FeedbackCue id except invalid_tap and tap is a key of '
-      'soundResources; invalid_tap and tap are not; die_land, gloat and '
+  test('every FeedbackCue id except invalid_tap, tap and voice_declined is '
+      'a key of soundResources; those three are not; die_land, gloat and '
       'capture_seen are', () {
-    const Set<String> hapticOnly = <String>{'invalid_tap', 'tap'};
+    // X250 (order 766): voice_declined is one short buzz on the speaker,
+    // never a sound at the table.
+    const Set<String> hapticOnly = <String>{
+      'invalid_tap',
+      'tap',
+      'voice_declined',
+    };
     for (final String id in dartIds) {
       if (hapticOnly.contains(id)) {
         expect(

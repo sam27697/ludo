@@ -30,6 +30,7 @@ import 'connection.dart';
 import 'frame.dart';
 import 'snapshot.dart';
 import 'transport.dart';
+import 'voice_state.dart';
 
 /// The lifecycle a [RoomController] moves through. There is no path back to
 /// [idle]: once a room has been created or joined, the controller has a
@@ -2458,6 +2459,14 @@ class RoomController extends ChangeNotifier {
       _onKicked(frame);
       return;
     }
+    if (frame.type == 'voice_state') {
+      _onVoiceState(frame);
+      return;
+    }
+    if (frame.type == 'voice_ask') {
+      _onVoiceAsk(frame);
+      return;
+    }
     if (frame.type == 'lobby_closing') {
       _onLobbyClosing(frame);
       return;
@@ -2500,6 +2509,155 @@ class RoomController extends ChangeNotifier {
       _reduce(frame);
     }
   }
+
+  // == Voice consent (docs/PROTOCOL.md section 46, order 766) ============
+  //
+  // No audio here. The server's `voice_state` and `voice_ask` pushes are kept
+  // for the room they arrived in; a room this phone holds no `voice_state`
+  // for has no voice at all (an old server never sends one). Every send is
+  // best-effort and quiet: VOICE_UNAVAILABLE, VOICE_NOT_CONSENTED and any
+  // other refusal or a dropped socket answer false and change nothing.
+
+  VoiceState? _voiceState;
+  String? _voiceRoomCode;
+  final List<int> _voiceAsks = <int>[];
+  String? _voiceTalkRoomCode;
+
+  bool get _voiceForThisRoom {
+    final String? code = _room?.code;
+    return code != null && code == _voiceRoomCode;
+  }
+
+  /// The last `voice_state` the server sent for the room this phone holds
+  /// now, or null when none arrived for it.
+  VoiceState? get voiceState => _voiceForThisRoom ? _voiceState : null;
+
+  /// The seats whose `voice_ask` this phone has not answered yet, in the
+  /// order they arrived. Empty without a [voiceState].
+  List<int> get pendingVoiceAsks => _voiceForThisRoom && _voiceState != null
+      ? List<int>.unmodifiable(_voiceAsks)
+      : const <int>[];
+
+  /// True once this phone sent `voice_talk` in the room it holds now.
+  bool get voiceTalkSent {
+    final String? code = _room?.code;
+    return code != null && code == _voiceTalkRoomCode;
+  }
+
+  void _onVoiceState(Frame frame) {
+    final VoiceState? decoded = VoiceState.tryParse(frame.data);
+    final String? code = _room?.code;
+    if (decoded == null || code == null) {
+      return;
+    }
+    if (_voiceRoomCode != code) {
+      _voiceAsks.clear();
+    }
+    _voiceRoomCode = code;
+    _voiceState = decoded;
+    final int? me = _cachedSeat;
+    if (me != null) {
+      // An ask already answered elsewhere (accepted or declined) is over.
+      _voiceAsks.removeWhere(
+        (int from) =>
+            decoded.pair(from, me) == VoicePairState.accepted ||
+            decoded.pair(from, me) == VoicePairState.declined,
+      );
+    }
+    notifyListeners();
+  }
+
+  void _onVoiceAsk(Frame frame) {
+    final int? from = _asInt(frame.data, 'from');
+    final String? code = _room?.code;
+    if (from == null || from < 0 || from > 3 || code == null) {
+      return;
+    }
+    if (from == _cachedSeat) {
+      return;
+    }
+    if (_voiceRoomCode != code) {
+      _voiceAsks.clear();
+      _voiceRoomCode = code;
+      _voiceState = null;
+    }
+    _voiceAsks.remove(from);
+    _voiceAsks.add(from);
+    notifyListeners();
+  }
+
+  /// Drops the pending ask from [from] without sending anything.
+  void dismissVoiceAsk(int from) {
+    if (_voiceAsks.remove(from)) {
+      notifyListeners();
+    }
+  }
+
+  Future<bool> _voiceRequest(String type, Map<String, Object?> data) async {
+    final RoomConnection? connection = _connection;
+    if (_disposed ||
+        _phase != RoomPhase.connected ||
+        connection == null ||
+        voiceState == null) {
+      return false;
+    }
+    try {
+      await connection.request(type, data);
+      return true;
+    } catch (_) {
+      // VOICE_UNAVAILABLE, VOICE_NOT_CONSENTED, BAD_FIELD, RATE_LIMITED, a
+      // timeout or a closed socket: nothing to show, the next voice_state is
+      // what the screen draws.
+      return false;
+    }
+  }
+
+  /// `voice_talk`: asks every other human to hear this seat. Sent at most
+  /// once per room from here; the server refuses a second one anyway.
+  Future<bool> sendVoiceTalk() async {
+    final String? code = _room?.code;
+    if (code == null || voiceTalkSent) {
+      return false;
+    }
+    final bool sent = await _voiceRequest(
+      'voice_talk',
+      const <String, Object?>{},
+    );
+    if (sent && _room?.code == code) {
+      _voiceTalkRoomCode = code;
+      notifyListeners();
+    }
+    return sent;
+  }
+
+  /// `voice_answer {from, accept}`. The ask from [from] is over either way.
+  Future<bool> sendVoiceAnswer(int from, {required bool accept}) {
+    dismissVoiceAsk(from);
+    return _voiceRequest('voice_answer', <String, Object?>{
+      'from': from,
+      'accept': accept,
+    });
+  }
+
+  /// `voice_mute {seat, on}`.
+  Future<bool> sendVoiceMute(int seat, {required bool on}) {
+    if (on) {
+      dismissVoiceAsk(seat);
+    }
+    return _voiceRequest('voice_mute', <String, Object?>{
+      'seat': seat,
+      'on': on,
+    });
+  }
+
+  /// `voice_mic {on}`. Nothing in order 766 opens a microphone; this is the
+  /// wire only.
+  Future<bool> sendVoiceMic({required bool on}) =>
+      _voiceRequest('voice_mic', <String, Object?>{'on': on});
+
+  /// `voice_report {seat}`.
+  Future<bool> sendVoiceReport(int seat) =>
+      _voiceRequest('voice_report', <String, Object?>{'seat': seat});
 
   /// Section 33 items 3 and 4: the answer to `find_game` and every later
   /// change of place. Ignored once the line is over.

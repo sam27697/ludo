@@ -726,6 +726,9 @@ class BoardChatPop {
   final int serial;
 }
 
+/// X250: the smallest side of a seat control's target (doctrine P9).
+const double _kSeatControlMin = 48;
+
 /// A Ludo board: the static grid plus every token of every seat in
 /// [seatsInPlay], each placed by [cellFor] then [toView].
 ///
@@ -770,6 +773,8 @@ class LudoBoard extends StatefulWidget {
     this.nameTapSeats = const <int>{},
     this.computerSeats = const <int>{},
     this.seatCountries = const <int, String>{},
+    this.seatEdgeControls = const <int, Widget>{},
+    this.seatInnerControls = const <int, Widget>{},
   }) : assert(
          seatsInPlay.length >= 2 && seatsInPlay.length <= 4,
          'seatsInPlay must have 2, 3 or 4 entries',
@@ -964,6 +969,15 @@ class LudoBoard extends StatefulWidget {
   /// server sent one. A seat without an entry, or with a code that is not two
   /// letters, shows no flag and gives up no room.
   final Map<int, String> seatCountries;
+
+  /// X250 (order 766): one control per seat, drawn in the free two by two
+  /// cells of that seat's viewed yard on the board-edge side, on a target
+  /// of at least 48 dp. The per-player mute lives here. Seats outside
+  /// [seatsInPlay] are ignored.
+  final Map<int, Widget> seatEdgeControls;
+
+  /// X250: the same, on the yard's inner side, for "Allow X".
+  final Map<int, Widget> seatInnerControls;
 
   @override
   State<LudoBoard> createState() => _LudoBoardState();
@@ -2282,6 +2296,11 @@ class _LudoBoardState extends State<LudoBoard> {
                         mySeat: widget.mySeat,
                       ),
                     ),
+                  // X250: the seat controls, above the tokens and the
+                  // overlay so a tap reaches them, below the face picker.
+                  // One slot that is always there, so the layers after it
+                  // never shift.
+                  _seatControls(cellSize),
                   // C-462 D5: above every other layer, the thrown die and
                   // the safe cue included. Absent when [facePick] is null.
                   if (widget.facePick != null && widget.mySeat != null)
@@ -2293,6 +2312,46 @@ class _LudoBoardState extends State<LudoBoard> {
         );
       },
     );
+  }
+
+  /// X250: [LudoBoard.seatEdgeControls] and [LudoBoard.seatInnerControls]
+  /// in the free two by two cells beside the yard's die spot (rows 2 and 3
+  /// of the yard, columns 0 and 1 or 4 and 5), centred there on a box of at
+  /// least [_kSeatControlMin].
+  Widget _seatControls(double cellSize) {
+    final List<Widget> children = <Widget>[];
+    final double box = math.max(2 * cellSize, _kSeatControlMin);
+    void place(int seat, Widget child, {required bool edge}) {
+      if (!widget.seatsInPlay.contains(seat)) {
+        return;
+      }
+      final ({double left, double top, double side, BoardCell origin}) yard =
+          _viewedYard(cellSize, seat);
+      final bool yardAtLeft = yard.left < cellSize / 2;
+      final bool left = edge ? yardAtLeft : !yardAtLeft;
+      final double cx = yard.left + (left ? 1 : 5) * cellSize;
+      final double cy = yard.top + 3 * cellSize;
+      children.add(
+        Positioned(
+          key: ValueKey<String>(
+            'seat-control-${edge ? 'edge' : 'inner'}-$seat',
+          ),
+          left: cx - box / 2,
+          top: cy - box / 2,
+          width: box,
+          height: box,
+          child: Center(child: child),
+        ),
+      );
+    }
+
+    widget.seatEdgeControls.forEach(
+      (int seat, Widget child) => place(seat, child, edge: true),
+    );
+    widget.seatInnerControls.forEach(
+      (int seat, Widget child) => place(seat, child, edge: false),
+    );
+    return Positioned.fill(child: Stack(children: children));
   }
 
   /// The viewed 6 by 6 yard of [seat]: its top-left and its side, in pixels.

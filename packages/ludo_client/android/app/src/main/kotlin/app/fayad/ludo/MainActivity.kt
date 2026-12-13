@@ -63,6 +63,12 @@ class MainActivity : FlutterFragmentActivity() {
         "invalid_tap" to longArrayOf(0, 10),
         "tap" to longArrayOf(0, 14),
         "friend_joined" to longArrayOf(0, 40),
+        // X250 voice cues: existing shapes only, no new pattern.
+        "voice_ask" to longArrayOf(0, 40),
+        "voice_accepted" to longArrayOf(0, 20, 60, 20),
+        "voice_declined" to longArrayOf(0, 90),
+        "voice_on" to longArrayOf(0, 14),
+        "voice_off" to longArrayOf(0, 14),
     )
 
     // Same ids, 0..255 amplitude per segment of hapticTimings, used only
@@ -80,12 +86,18 @@ class MainActivity : FlutterFragmentActivity() {
         "invalid_tap" to intArrayOf(0, 50),
         "tap" to intArrayOf(0, 80),
         "friend_joined" to intArrayOf(0, 160),
+        "voice_ask" to intArrayOf(0, 160),
+        "voice_accepted" to intArrayOf(0, 120, 0, 120),
+        "voice_declined" to intArrayOf(0, 70),
+        "voice_on" to intArrayOf(0, 80),
+        "voice_off" to intArrayOf(0, 80),
     )
 
-    // Every id except invalid_tap and tap (doctrine section 3's table:
-    // none, and C-422 D1) has a clip; tool/build_feedback_sounds.py cuts it
-    // from the pinned Kenney packs into res/raw as fb_<id>.wav (C-468 D3),
-    // and aapt2 generates the matching R.raw entry read here.
+    // Every id except invalid_tap, tap and voice_declined (doctrine section
+    // 3's table: none, C-422 D1, X250) has a clip; tool/build_feedback_sounds.py
+    // cuts it from the pinned Kenney packs into res/raw as fb_<id>.wav
+    // (C-468 D3), and aapt2 generates the matching R.raw entry read here. The
+    // X250 voice ids reuse existing clips and add no file.
     private val soundResources: Map<String, Int> = mapOf(
         "your_turn" to R.raw.fb_your_turn,
         "can_move" to R.raw.fb_can_move,
@@ -100,6 +112,10 @@ class MainActivity : FlutterFragmentActivity() {
         "gloat" to R.raw.fb_gloat,
         "capture_seen" to R.raw.fb_captured_other,
         "friend_joined" to R.raw.fb_friend_joined,
+        "voice_ask" to R.raw.fb_friend_joined,
+        "voice_accepted" to R.raw.fb_can_move,
+        "voice_on" to R.raw.fb_your_turn,
+        "voice_off" to R.raw.fb_step,
         "qc_aww" to R.raw.qc_aww,
         "qc_aww2" to R.raw.qc_aww2,
         "qc_cheer" to R.raw.qc_cheer,
