@@ -3021,7 +3021,7 @@ What 44.4 leaves open, fixed here for the routes and their tests.
    `BAD_REQUEST`. `add` takes exactly one of `code` and `ref` (both strings); both or neither is 400
    `BAD_FRIEND`, as is a code that is not 8 characters of the room-code alphabet after upper-casing.
    `remove` takes exactly `id` (string).
-4. **Refs before leg B.** No `friend_ref` is issued until leg B, so in leg A every well-formed `ref`
+4. **Refs before leg B.** No `friend_ref` is issued until leg B, so in leg A every `ref` string
    answers 404 `NO_SUCH_FRIEND`.
 5. **The friend id** uses `LUDO_ACCOUNT_SALT` (the salt of 36.1.3) as the HMAC key, UTF-8 bytes of
    the salt and of the message `friend:<viewer hash>:<friend hash>`, lowercase hex, first 16

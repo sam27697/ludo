@@ -170,6 +170,18 @@ void _expectNothingWritten(Directory dir, String what) {
   expect(_tmpLeftIn(dir), isEmpty, reason: '$what must leave no .tmp-*');
 }
 
+/// 44.1 and 44.4.1.7: the sign-in answer is exactly `{name, account_key}`,
+/// the key being 43 base64url characters.
+Matcher _signInAnswer(String name) => allOf(
+      isA<Map<Object?, Object?>>(),
+      hasLength(2),
+      containsPair('name', name),
+      containsPair(
+        'account_key',
+        matches(RegExp(r'^[A-Za-z0-9_-]{43}$')),
+      ),
+    );
+
 void main() {
   late FakeClock clock;
   late Directory dir;
@@ -270,7 +282,7 @@ void main() {
         () async {
       final (int status, String body, _) = await signIn(_token(clock));
       expect(status, 200);
-      expect(jsonDecode(body), <String, Object?>{'name': 'Ada Lovelace'});
+      expect(jsonDecode(body), _signInAnswer('Ada Lovelace'));
       final List<FileSystemEntity> files = _accountFilesOf(dir);
       expect(files, hasLength(1));
       expect(_tmpLeftIn(dir), isEmpty);
@@ -365,10 +377,10 @@ void main() {
 
     test('name is optional and capped at 40', () async {
       final (_, String none, _) = await signIn(_token(clock, drop: ['name']));
-      expect(jsonDecode(none), <String, Object?>{'name': ''});
+      expect(jsonDecode(none), _signInAnswer(''));
       final (_, String long, _) =
           await signIn(_token(clock, payload: {'name': 'x' * 60}));
-      expect(jsonDecode(long), <String, Object?>{'name': 'x' * 40});
+      expect(jsonDecode(long), _signInAnswer('x' * 40));
     });
 
     test('key set: one refetch per 60 s for an unknown kid, max-age honoured',

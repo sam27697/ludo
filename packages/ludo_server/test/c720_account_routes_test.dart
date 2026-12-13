@@ -282,6 +282,18 @@ class _Fixture {
   }
 }
 
+/// 44.1 and 44.4.1.7: the sign-in answer is exactly `{name, account_key}`,
+/// the key being 43 base64url characters.
+Matcher _signInAnswer(String name) => allOf(
+      isA<Map<Object?, Object?>>(),
+      hasLength(2),
+      containsPair('name', name),
+      containsPair(
+        'account_key',
+        matches(RegExp(r'^[A-Za-z0-9_-]{43}$')),
+      ),
+    );
+
 String _baseName(FileSystemEntity e) =>
     e.uri.pathSegments.lastWhere((String s) => s.isNotEmpty);
 
@@ -679,7 +691,7 @@ void main() {
       expect(res.status, 200, reason: 'good sign-in: ${res.body}');
       expect(res.header('content-type'), _jsonType,
           reason: 'content type of a successful sign-in');
-      expect(res.json, <String, Object?>{'name': 'Ann'},
+      expect(res.json, _signInAnswer('Ann'),
           reason: '36.4: the 200 answer is {"name": ...} and nothing else; '
               'got ${res.body}');
       expect(f.accountFile('sub-a'), isNotNull,
@@ -760,7 +772,7 @@ void main() {
       final _Fixture f = await start();
       await f.signIn(f.token(sub: 'sub-a', name: 'Ann'));
       final _Res res = await f.signIn(f.token(sub: 'sub-a', name: 'Anna'));
-      expect(res.json, <String, Object?>{'name': 'Anna'},
+      expect(res.json, _signInAnswer('Anna'),
           reason: 'the answer carries the new name; got ${res.body}');
       expect(f.accountJson('sub-a')['name'], 'Anna',
           reason: 'the file carries the new name');
@@ -782,7 +794,7 @@ void main() {
       final _Fixture f = await start();
       final _Res res =
           await f.signIn(f.token(sub: 'sub-a', name: '   Ann Lee \t\n'));
-      expect(res.json, <String, Object?>{'name': 'Ann Lee'},
+      expect(res.json, _signInAnswer('Ann Lee'),
           reason: '36.1.1: the name is trimmed; got ${res.body}');
       expect(f.accountJson('sub-a')['name'], 'Ann Lee',
           reason: 'the stored name is trimmed too');
@@ -793,11 +805,11 @@ void main() {
       final _Fixture f = await start();
       final String forty = 'n' * 40;
       final _Res whole = await f.signIn(f.token(sub: 'sub-a', name: forty));
-      expect(whole.json, <String, Object?>{'name': forty},
+      expect(whole.json, _signInAnswer(forty),
           reason: '36.1.1: 40 characters is within the limit; got '
               '${whole.body}');
       final _Res cut = await f.signIn(f.token(sub: 'sub-b', name: 'm' * 60));
-      expect(cut.json, <String, Object?>{'name': 'm' * 40},
+      expect(cut.json, _signInAnswer('m' * 40),
           reason: '36.1.1: at most 40 characters, so 60 become 40; got '
               '${cut.body}');
       expect(f.accountJson('sub-b')['name'], 'm' * 40,
@@ -819,7 +831,7 @@ void main() {
         expect(res.status, 200,
             reason: 'a missing or odd name is not a refusal (36.3); '
                 'sub ${subs[i]}: ${res.body}');
-        expect(res.json, <String, Object?>{'name': ''},
+        expect(res.json, _signInAnswer(''),
             reason: '36.3: display name "" for sub ${subs[i]}; got '
                 '${res.body}');
         expect(f.accountJson(subs[i]!)['name'], '',
