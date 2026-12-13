@@ -78,6 +78,7 @@ Map<String, Object?> _d(Map<String, Object?> frame) =>
   final RoomRegistry registry = RoomRegistry(
     clock: clock,
     secure: Random.secure(),
+    voiceEnabled: voiceEnabled,
   );
   final WireServer server = WireServer(
     registry: registry,

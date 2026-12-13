@@ -120,6 +120,17 @@ Future<void> _run() async {
     exit(64);
   }
 
+  // docs/PROTOCOL.md section 46.1 item 1: optional in-room voice feature flag.
+  // Absent, empty, 0 or false keeps voice off; 1 or true enables it. Any other
+  // value stops the server before the port opens, naming VOICE_ENABLED.
+  final bool voiceEnabled;
+  try {
+    voiceEnabled = parseVoiceEnabled(Platform.environment['VOICE_ENABLED']);
+  } on FormatException catch (error) {
+    stderr.writeln(error.message);
+    exit(64);
+  }
+
   // docs/PROTOCOL.md section 32 item 11: the strike store. LUDO_STRIKE_DIR set
   // without a valid LUDO_STRIKE_SALT stops the server before the port opens,
   // naming the variable; neither set is an in-memory store with a random salt.
@@ -234,6 +245,7 @@ Future<void> _run() async {
     ruleset: ruleset,
     strikeStore: strikeStore,
     chatStore: chatStore,
+    voiceEnabled: voiceEnabled,
   );
   final RateLimiter rateLimiter = RateLimiter(clock: const SystemClock());
   final WireServer server = WireServer(

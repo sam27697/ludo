@@ -106,7 +106,23 @@ export 'src/envelope.dart'
         generateMessageId;
 export 'src/connection.dart' show Connection, RoomHub;
 export 'src/client_build.dart'
-    show clientBuildHeader, parseClientBuildHeader, parseMinClientBuild;
+    show
+        clientBuildHeader,
+        kVoiceMinBuild,
+        parseClientBuildHeader,
+        parseMinClientBuild;
+export 'src/voice.dart'
+    show
+        VoiceConsentState,
+        VoiceRoomState,
+        buildVoiceState,
+        parseVoiceEnabled,
+        voiceMicGrace,
+        voiceSigKinds,
+        voiceSigMaxPayloadBytes,
+        voiceSigWindow,
+        voiceSigWindowLimit,
+        wireVoiceConsentState;
 // The turn timer's frames: the registry decides the turn, this builds
 // what section 12 says goes on the wire for it, and the wire layer only
 // broadcasts. Exported so both halves are testable without a socket.

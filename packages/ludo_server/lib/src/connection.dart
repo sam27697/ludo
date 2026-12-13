@@ -54,6 +54,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 import 'clock.dart';
 import 'chat_filter.dart';
 import 'chat_store.dart' show ChatMute;
+import 'client_build.dart' show kVoiceMinBuild;
 import 'emote.dart';
 import 'envelope.dart';
 import 'rate_limit.dart';
@@ -63,6 +64,7 @@ import 'room_code.dart';
 import 'ruleset.dart';
 import 'snapshot.dart';
 import 'strike_store.dart' show BanInfo;
+import 'voice.dart';
 import 'waiting_line.dart';
 
 /// `docs/PROTOCOL.md` section 7.1: the four close codes, and the only four
@@ -226,6 +228,50 @@ void sendToSeatsExcept(
   }
 }
 
+/// Section 46.2: pushes `voice_state` (no `re`) to every connected
+/// voice-capable human seat in [room], skipping [exceptToken] when given.
+void pushVoiceState(
+  RoomHub hub,
+  Room room, {
+  String? exceptToken,
+  Map<String, Object?>? payload,
+}) {
+  final Map<String, Object?> data = payload ?? buildVoiceState(room);
+  for (final Seat seat in room.seats) {
+    if (seat.bot != null ||
+        seat.tokenDead ||
+        !seat.connected ||
+        seat.seatToken == exceptToken) {
+      continue;
+    }
+    if (!room.voice.isVoiceCapable(seat.seatToken)) {
+      continue;
+    }
+    hub.sendToSeatToken(
+      code: room.code,
+      seatToken: seat.seatToken,
+      type: 'voice_state',
+      data: data,
+    );
+  }
+}
+
+/// Pushes `voice_state` to connected voice-capable human seats when voice is
+/// enabled and a registry lifecycle step cleared a live mic.
+void pushVoiceStateIfPending(
+  RoomRegistry registry,
+  RoomHub hub,
+  Room room,
+) {
+  if (!room.voice.consumePendingStatePush()) {
+    return;
+  }
+  if (!registry.voiceEnabled) {
+    return;
+  }
+  pushVoiceState(hub, room);
+}
+
 /// Publishes what knocks did, in order, section 31 items 3 to 5:
 ///
 /// - opened: `knock` to the host with its `seq`, the same `seq` as a `room`
@@ -332,6 +378,10 @@ void publishKnockEvents(
         if (owner is Connection) {
           owner.roomCode = code;
           owner.seatToken = event.seat.seatToken;
+          event.room.voice.setClientBuild(
+            event.seat.seatToken,
+            owner.clientBuild,
+          );
           hub.attach(code: code, conn: owner);
           owner._send(
             type: 'seat_assigned',
@@ -383,6 +433,7 @@ void serveWaitingLine(RoomRegistry registry, RoomHub hub) {
     if (conn != null) {
       conn.roomCode = code;
       conn.seatToken = event.seat.seatToken;
+      event.room.voice.setClientBuild(event.seat.seatToken, conn.clientBuild);
       hub.attach(code: code, conn: conn);
       conn._send(
         type: 'seat_assigned',
@@ -661,6 +712,20 @@ class Connection {
         _handleFillComputer(envelope);
       case 'ask_start':
         _handleAskStart(envelope);
+      case 'voice_talk':
+        _handleVoiceTalk(envelope);
+      case 'voice_answer':
+        _handleVoiceAnswer(envelope);
+      case 'voice_mute':
+        _handleVoiceMute(envelope);
+      case 'voice_sig':
+        _handleVoiceSig(envelope);
+      case 'voice_mic':
+        _handleVoiceMic(envelope);
+      case 'voice_report':
+        _handleVoiceReport(envelope);
+      case 'voice_ice':
+        _handleVoiceIce(envelope);
       default:
         // Unreachable: parseEnvelope already rejected anything outside
         // knownMessageTypes as BAD_TYPE.
@@ -779,6 +844,7 @@ class Connection {
 
     roomCode = ok.room.code;
     seatToken = ok.seat.seatToken;
+    ok.room.voice.setClientBuild(ok.seat.seatToken, clientBuild);
     hub.attach(code: ok.room.code, conn: this);
 
     _send(
@@ -924,6 +990,7 @@ class Connection {
 
     roomCode = ok.room.code;
     seatToken = ok.seat.seatToken;
+    ok.room.voice.setClientBuild(ok.seat.seatToken, clientBuild);
     hub.attach(code: ok.room.code, conn: this);
 
     _send(type: 'seat_assigned', data: buildSeatAssigned(ok.seat), re: null);
@@ -1056,6 +1123,7 @@ class Connection {
         }
         roomCode = result.room.code;
         seatToken = result.seat.seatToken;
+        result.room.voice.setClientBuild(result.seat.seatToken, clientBuild);
         hub.attach(code: result.room.code, conn: this);
         _send(
           type: 'seat_assigned',
@@ -1188,6 +1256,7 @@ class Connection {
 
     roomCode = ok.room.code;
     seatToken = ok.seat.seatToken;
+    ok.room.voice.setClientBuild(ok.seat.seatToken, clientBuild);
     hub.attach(code: ok.room.code, conn: this);
     _send(type: 'seat_assigned', data: buildSeatAssigned(ok.seat), re: null);
     _send(type: 'room', data: ok.snapshot, re: envelope.id);
@@ -1458,6 +1527,7 @@ class Connection {
 
     roomCode = ok.room.code;
     seatToken = ok.seat.seatToken;
+    ok.room.voice.setClientBuild(ok.seat.seatToken, clientBuild);
     final Connection? displaced = hub.attach(code: ok.room.code, conn: this);
 
     // docs/PROTOCOL.md section 15 rule 2 (section 8 rule 4): every resume
@@ -1523,6 +1593,26 @@ class Connection {
         ),
         exceptConn: this,
       );
+    }
+    // Section 46.2 and 46.4 rule 4: on resume, when voice is enabled and the
+    // room has at least 2 human seats, push `voice_state` (no `re`) to a
+    // voice-capable resuming socket after its `room` snapshot. If the resume
+    // cleared this seat's `mic_on`, push `voice_state` to the other connected
+    // voice-capable human seats too.
+    final bool voiceMicCleared = ok.room.voice.consumePendingStatePush();
+    if (registry.voiceEnabled && ok.room.occupiedHumanCount >= 2) {
+      final Map<String, Object?> voicePayload = buildVoiceState(ok.room);
+      if (clientBuild >= kVoiceMinBuild) {
+        _send(type: 'voice_state', data: voicePayload, re: null);
+      }
+      if (voiceMicCleared) {
+        pushVoiceState(
+          hub,
+          ok.room,
+          exceptToken: ok.seat.seatToken,
+          payload: voicePayload,
+        );
+      }
     }
     _log(
       type: envelope.type,
@@ -1840,6 +1930,7 @@ class Connection {
     );
     emit('turn', turnData);
     publishKnockEvents(hub, ok.knockEvents);
+    pushVoiceStateIfPending(registry, hub, ok.room);
     _log(
       type: logName ??
           (unsolicited ? 'rematch_auto_start_${envelope.type}' : envelope.type),
@@ -2096,6 +2187,7 @@ class Connection {
 
     _send(type: pushType, data: data, re: envelope.id);
     hub.broadcast(code: code, type: pushType, data: data, exceptConn: this);
+    pushVoiceStateIfPending(registry, hub, ok.room);
     _log(
       type: envelope.type,
       id: envelope.id,
@@ -2132,6 +2224,7 @@ class Connection {
       hub.broadcast(code: code, type: frame.type, data: frame.data);
     }
     detachFreedSeats(hub, code, retire.freed);
+    pushVoiceStateIfPending(registry, hub, retire.room);
     _logRetire(envelope.type, envelope.id, retire);
   }
 
@@ -2213,6 +2306,7 @@ class Connection {
       );
     }
     detachFreedSeats(hub, ok.room.code, ok.freed);
+    pushVoiceStateIfPending(registry, hub, ok.room);
     _logRetire(envelope.type, envelope.id, ok);
   }
 
@@ -2252,6 +2346,7 @@ class Connection {
       data: buildPlayerLeft(ok.seat.seat, ok.room.hostSeat, ok.room.seq),
       re: envelope.id,
     );
+    pushVoiceStateIfPending(registry, hub, ok.room);
     _log(
       type: envelope.type,
       id: envelope.id,
@@ -2556,6 +2651,321 @@ class Connection {
       room: liveRoom.code,
       seat: seat.seat,
     );
+  }
+
+  /// Section 46.3 steps 2 to 4: shared eligibility checks for every client
+  /// `voice_*` message. Rejects and returns null on failure.
+  ({Room room, Seat caller})? _validateVoiceCaller(ParsedEnvelope envelope) {
+    if (!registry.voiceEnabled) {
+      _reject(envelope, ProtocolError.voiceUnavailable);
+      return null;
+    }
+    if (!_hasIdentity) {
+      _reject(envelope, ProtocolError.badSeatToken);
+      return null;
+    }
+    final Room? room = registry.lookup(roomCode!);
+    if (room == null) {
+      _reject(envelope, ProtocolError.noSuchRoom, room: roomCode);
+      return null;
+    }
+    final Seat? caller = _ownSeat(room, seatToken!);
+    if (caller == null) {
+      _reject(envelope, ProtocolError.badSeatToken, room: room.code);
+      return null;
+    }
+    if (registry.chatInstallOf(room, caller.seatToken) == null ||
+        clientBuild < kVoiceMinBuild ||
+        room.occupiedHumanCount < 2) {
+      _reject(envelope, ProtocolError.voiceUnavailable, room: room.code);
+      return null;
+    }
+    return (room: room, caller: caller);
+  }
+
+  /// Section 46.2: resolves a target seat index (0..3, not self, occupied
+  /// human seat with a live token), or null when malformed.
+  Seat? _voiceTargetSeat(Room room, Seat caller, Object? rawSeat) {
+    if (rawSeat is! int || rawSeat < 0 || rawSeat > 3) {
+      return null;
+    }
+    if (rawSeat == caller.seat) {
+      return null;
+    }
+    for (final Seat seat in room.seats) {
+      if (seat.seat == rawSeat) {
+        if (seat.bot != null || seat.tokenDead) {
+          return null;
+        }
+        return seat;
+      }
+    }
+    return null;
+  }
+
+  void _replyAndPushVoiceState(ParsedEnvelope envelope, Room room) {
+    final Map<String, Object?> payload = buildVoiceState(room);
+    _send(type: 'voice_state', data: payload, re: envelope.id);
+    pushVoiceState(hub, room, exceptToken: seatToken, payload: payload);
+  }
+
+  /// `voice_talk`, `docs/PROTOCOL.md` section 46.2 and 46.4 rules 2, 5 and 7.
+  void _handleVoiceTalk(ParsedEnvelope envelope) {
+    final ({Room room, Seat caller})? verified = _validateVoiceCaller(envelope);
+    if (verified == null) {
+      return;
+    }
+    final Room room = verified.room;
+    final Seat caller = verified.caller;
+    if (envelope.data.isNotEmpty) {
+      _reject(envelope, ProtocolError.badField, room: room.code);
+      return;
+    }
+    if (room.voice.hasTalked(caller.seatToken)) {
+      _reject(envelope, ProtocolError.rateLimited, room: room.code);
+      return;
+    }
+    final List<String> otherHumans = <String>[
+      for (final Seat s in room.seats)
+        if (s.bot == null && !s.tokenDead && s.seatToken != caller.seatToken)
+          s.seatToken,
+    ];
+    final List<String> askTargets =
+        room.voice.applyTalk(caller.seatToken, otherHumans);
+    final Map<String, Object?> askData = <String, Object?>{
+      'from': caller.seat,
+    };
+    for (final String targetToken in askTargets) {
+      hub.sendToSeatToken(
+        code: room.code,
+        seatToken: targetToken,
+        type: 'voice_ask',
+        data: askData,
+      );
+    }
+    _replyAndPushVoiceState(envelope, room);
+    _log(
+      type: envelope.type,
+      id: envelope.id,
+      outcome: 'ok asked=${askTargets.length}',
+      room: room.code,
+      seat: caller.seat,
+    );
+  }
+
+  /// `voice_answer`, `docs/PROTOCOL.md` section 46.2 and 46.4 rule 3.
+  void _handleVoiceAnswer(ParsedEnvelope envelope) {
+    final ({Room room, Seat caller})? verified = _validateVoiceCaller(envelope);
+    if (verified == null) {
+      return;
+    }
+    final Room room = verified.room;
+    final Seat caller = verified.caller;
+    final Object? rawFrom = envelope.data['from'];
+    final Object? rawAccept = envelope.data['accept'];
+    final Seat? speaker = envelope.data.length == 2 &&
+            envelope.data.containsKey('from') &&
+            envelope.data.containsKey('accept')
+        ? _voiceTargetSeat(room, caller, rawFrom)
+        : null;
+    if (speaker == null || rawAccept is! bool) {
+      _reject(envelope, ProtocolError.badField, room: room.code);
+      return;
+    }
+    room.voice.applyAnswer(
+      speakerToken: speaker.seatToken,
+      listenerToken: caller.seatToken,
+      accept: rawAccept,
+    );
+    _replyAndPushVoiceState(envelope, room);
+    _log(
+      type: envelope.type,
+      id: envelope.id,
+      outcome: 'ok from=${speaker.seat} accept=$rawAccept',
+      room: room.code,
+      seat: caller.seat,
+    );
+  }
+
+  /// `voice_mute`, `docs/PROTOCOL.md` section 46.2 and 46.4 rules 2 and 3.
+  void _handleVoiceMute(ParsedEnvelope envelope) {
+    final ({Room room, Seat caller})? verified = _validateVoiceCaller(envelope);
+    if (verified == null) {
+      return;
+    }
+    final Room room = verified.room;
+    final Seat caller = verified.caller;
+    final Object? rawSeat = envelope.data['seat'];
+    final Object? rawOn = envelope.data['on'];
+    final Seat? speaker = envelope.data.length == 2 &&
+            envelope.data.containsKey('seat') &&
+            envelope.data.containsKey('on')
+        ? _voiceTargetSeat(room, caller, rawSeat)
+        : null;
+    if (speaker == null || rawOn is! bool) {
+      _reject(envelope, ProtocolError.badField, room: room.code);
+      return;
+    }
+    room.voice.setMuted(
+      listenerToken: caller.seatToken,
+      speakerToken: speaker.seatToken,
+      muted: rawOn,
+    );
+    _replyAndPushVoiceState(envelope, room);
+    _log(
+      type: envelope.type,
+      id: envelope.id,
+      outcome: 'ok target=${speaker.seat} on=$rawOn',
+      room: room.code,
+      seat: caller.seat,
+    );
+  }
+
+  /// `voice_mic`, `docs/PROTOCOL.md` section 46.2 and 46.4 rule 4.
+  void _handleVoiceMic(ParsedEnvelope envelope) {
+    final ({Room room, Seat caller})? verified = _validateVoiceCaller(envelope);
+    if (verified == null) {
+      return;
+    }
+    final Room room = verified.room;
+    final Seat caller = verified.caller;
+    final Object? rawOn = envelope.data['on'];
+    if (envelope.data.length != 1 ||
+        !envelope.data.containsKey('on') ||
+        rawOn is! bool) {
+      _reject(envelope, ProtocolError.badField, room: room.code);
+      return;
+    }
+    room.voice.setMicOn(caller.seatToken, rawOn);
+    _replyAndPushVoiceState(envelope, room);
+    _log(
+      type: envelope.type,
+      id: envelope.id,
+      outcome: 'ok on=$rawOn',
+      room: room.code,
+      seat: caller.seat,
+    );
+  }
+
+  /// `voice_sig`, `docs/PROTOCOL.md` section 46.2 and 46.4 rules 1, 2, 5 and 6.
+  void _handleVoiceSig(ParsedEnvelope envelope) {
+    final ({Room room, Seat caller})? verified = _validateVoiceCaller(envelope);
+    if (verified == null) {
+      return;
+    }
+    final Room room = verified.room;
+    final Seat caller = verified.caller;
+    final Object? rawTo = envelope.data['to'];
+    final Object? rawKind = envelope.data['kind'];
+    final Object? rawPayload = envelope.data['payload'];
+    final Seat? target = envelope.data.length == 3 &&
+            envelope.data.containsKey('to') &&
+            envelope.data.containsKey('kind') &&
+            envelope.data.containsKey('payload')
+        ? _voiceTargetSeat(room, caller, rawTo)
+        : null;
+    if (target == null ||
+        rawKind is! String ||
+        !voiceSigKinds.contains(rawKind) ||
+        rawPayload is! String) {
+      _reject(envelope, ProtocolError.badField, room: room.code);
+      return;
+    }
+    final int payloadBytes = utf8.encode(rawPayload).length;
+    if (payloadBytes < 1 || payloadBytes > voiceSigMaxPayloadBytes) {
+      _reject(envelope, ProtocolError.badField, room: room.code);
+      return;
+    }
+    final DateTime now = clock.now;
+    if (room.voice.isSigRateLimited(caller.seatToken, now)) {
+      _reject(envelope, ProtocolError.rateLimited, room: room.code);
+      return;
+    }
+    if (!room.voice.canRelaySig(
+      fromToken: caller.seatToken,
+      toToken: target.seatToken,
+      kind: rawKind,
+    )) {
+      _reject(
+        envelope,
+        ProtocolError.voiceNotConsented,
+        room: room.code,
+        logNote: 'to=${target.seat} kind=$rawKind',
+      );
+      return;
+    }
+    room.voice.recordSigAdmit(caller.seatToken, now);
+    hub.sendToSeatToken(
+      code: room.code,
+      seatToken: target.seatToken,
+      type: 'voice_sig',
+      data: <String, Object?>{
+        'from': caller.seat,
+        'to': target.seat,
+        'kind': rawKind,
+        'payload': rawPayload,
+      },
+    );
+    // Rule 6: log seat numbers, kind and verdict only, never payload.
+    _log(
+      type: envelope.type,
+      id: envelope.id,
+      outcome: 'ok to=${target.seat} kind=$rawKind',
+      room: room.code,
+      seat: caller.seat,
+    );
+  }
+
+  /// `voice_report`, `docs/PROTOCOL.md` section 46.2 and 46.4 rule 8.
+  void _handleVoiceReport(ParsedEnvelope envelope) {
+    final ({Room room, Seat caller})? verified = _validateVoiceCaller(envelope);
+    if (verified == null) {
+      return;
+    }
+    final Room room = verified.room;
+    final Seat caller = verified.caller;
+    final Object? rawSeat = envelope.data['seat'];
+    final Seat? speaker =
+        envelope.data.length == 1 && envelope.data.containsKey('seat')
+            ? _voiceTargetSeat(room, caller, rawSeat)
+            : null;
+    if (speaker == null) {
+      _reject(envelope, ProtocolError.badField, room: room.code);
+      return;
+    }
+    // Section 46.4 rule 8: one structured log line carrying room code,
+    // reporter seat, speaker seat and server clock time only.
+    // ignore: avoid_print
+    print('voice_report room=${room.code} reporter=${caller.seat} '
+        'speaker=${speaker.seat} at_ms=${clock.now.millisecondsSinceEpoch}');
+    final List<String> humanTokens = <String>[
+      for (final Seat s in room.seats)
+        if (s.bot == null && !s.tokenDead) s.seatToken,
+    ];
+    final bool closed = room.voice.recordReport(
+      speakerToken: speaker.seatToken,
+      reporterToken: caller.seatToken,
+      humanTokens: humanTokens,
+    );
+    final Map<String, Object?> payload = buildVoiceState(room);
+    _send(type: 'voice_state', data: payload, re: envelope.id);
+    if (closed) {
+      pushVoiceState(
+        hub,
+        room,
+        exceptToken: caller.seatToken,
+        payload: payload,
+      );
+    }
+  }
+
+  /// `voice_ice`, `docs/PROTOCOL.md` section 46.2: reserved for order 768.
+  void _handleVoiceIce(ParsedEnvelope envelope) {
+    final ({Room room, Seat caller})? verified = _validateVoiceCaller(envelope);
+    if (verified == null) {
+      return;
+    }
+    _reject(envelope, ProtocolError.voiceUnavailable, room: verified.room.code);
   }
 
   void _publishGameLog(
@@ -2942,6 +3352,7 @@ class Connection {
       );
     }
     detachFreedSeats(hub, ok.room.code, ok.freed);
+    pushVoiceStateIfPending(registry, hub, ok.room);
     _log(
       type: envelope.type,
       id: envelope.id,

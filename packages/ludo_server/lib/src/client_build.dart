@@ -9,6 +9,11 @@ library;
 /// to be read that way.
 const String clientBuildHeader = 'ludo-client-build';
 
+/// `docs/PROTOCOL.md` section 46.1: the lowest Android `versionCode` that
+/// supports in-room voice. A socket whose header parses below this value
+/// (including 0 when absent or unreadable) is treated as voice-incapable.
+const int kVoiceMinBuild = 767;
+
 final RegExp _buildPattern = RegExp(r'^[0-9]{1,9}$');
 
 /// Spaces and tabs only, the optional whitespace HTTP allows around a header
