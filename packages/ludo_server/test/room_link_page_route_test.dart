@@ -1867,4 +1867,146 @@ void main() {
       });
     }
   });
+
+  group('X258 ended room link page', () {
+    const Map<String, Map<String, String>> endedCopy =
+        <String, Map<String, String>>{
+      'en': <String, String>{
+        'heading': 'This game is no longer open',
+        'lead': 'Ask your friend for a new link.',
+        'cutHeading': 'This invite link looks cut off',
+        'cutLead': 'Ask your friend to send the link again',
+        'get': 'Get ProveFair Ludo on Google Play',
+        'switchHref': '?lang=ar',
+      },
+      'ar': <String, String>{
+        'heading': 'هاللعبة ما عادت مفتوحة',
+        'lead': 'اطلب من صاحبك رابط جديد.',
+        'cutHeading': 'يبدو أن رابط الدعوة ناقص',
+        'cutLead': 'اطلب من صديقك أن يرسل الرابط مرة ثانية',
+        'get': 'احصل على ProveFair Ludo من Google Play',
+        'switchHref': '?lang=en',
+      },
+    };
+
+    void expectEndedPage(_Res res, String lang, String id, String scenario) {
+      final Map<String, String> copy = endedCopy[lang]!;
+      expect(res.status, 200, reason: '${_repro(scenario)}. ${res.describe()}');
+      expect(
+        res.body,
+        contains(
+          lang == 'ar' ? '<html lang="ar" dir="rtl">' : '<html lang="en">',
+        ),
+        reason: '${_repro(scenario)}. ${res.describe()}',
+      );
+      expect(
+        _titleText(res.body),
+        'ProveFair Ludo - ${copy['heading']}',
+        reason: '${_repro(scenario)}. ${res.describe()}',
+      );
+      final String visible = _visibleText(res.body);
+      expect(visible, contains(copy['heading']!),
+          reason: '${_repro(scenario)}. visible: $visible');
+      expect(visible, contains(copy['lead']!),
+          reason: '${_repro(scenario)}. visible: $visible');
+      expect(visible, isNot(contains(copy['cutHeading']!)),
+          reason: '${_repro(scenario)}. visible: $visible');
+      expect(visible, isNot(contains(copy['cutLead']!)),
+          reason: '${_repro(scenario)}. visible: $visible');
+      expect(res.body, isNot(contains(id)),
+          reason: 'the ended page must never echo the link id. '
+              '${_repro(scenario)}. ${res.describe()}');
+      expect(res.body, isNot(contains('id="open-app"')),
+          reason: 'the ended page must not show the open-in-app button. '
+              '${_repro(scenario)}. ${res.describe()}');
+      final _Tag getTag = _requireTag(res, 'get-app', scenario);
+      expect(getTag.attrs['href'], _playListing,
+          reason: '${_repro(scenario)}. ${res.describe()}');
+      expect(_stripTags(_inner(res.body, getTag)), copy['get']!,
+          reason: '${_repro(scenario)}. ${res.describe()}');
+      final _Tag homeTag = _requireTag(res, 'home', scenario);
+      expect(homeTag.attrs['href'], '/',
+          reason: '${_repro(scenario)}. ${res.describe()}');
+      final _Tag switchTag = _requireTag(res, 'lang-switch', scenario);
+      expect(switchTag.attrs['href'], copy['switchHref']!,
+          reason: '${_repro(scenario)}. ${res.describe()}');
+    }
+
+    for (final String lang in <String>['en', 'ar']) {
+      test('well-formed unknown id answers 200 with ended text ($lang)',
+          () async {
+        final String name = 'X258 well-formed unknown id ($lang)';
+        final _Res res = await _get('/r/$_unknownLink?lang=$lang');
+        expectEndedPage(res, lang, _unknownLink, name);
+      });
+
+      test('reaped room link id answers 200 with ended text ($lang)', () async {
+        final String name = 'X258 reaped room id ($lang)';
+        final _StagedRoom room = await _createWaitingRoom(name);
+        try {
+          await room.close();
+          _server.clock.advance(const Duration(minutes: 11));
+          _server.registry.reap();
+          final _Res res = await _get('/r/${room.linkId}?lang=$lang');
+          expectEndedPage(res, lang, room.linkId, name);
+        } finally {
+          await room.close();
+        }
+      });
+
+      test('finished room link id answers 200 with ended text ($lang)',
+          () async {
+        final String name = 'X258 finished room id ($lang)';
+        final _StagedRoom room = await _createWaitingRoom(name);
+        try {
+          final Room? live = _server.registry.lookup(room.code);
+          expect(live, isNotNull, reason: _repro(name));
+          live!.state = RoomState.finished;
+          final _Res res = await _get('/r/${room.linkId}?lang=$lang');
+          expectEndedPage(res, lang, room.linkId, name);
+        } finally {
+          await room.close();
+        }
+      });
+
+      test('malformed id answers 404 and keeps the cut-off invite text ($lang)',
+          () async {
+        final String name = 'X258 malformed id keeps cut-off text ($lang)';
+        final Map<String, String> copy = endedCopy[lang]!;
+        for (final String bad in <String>[
+          't5k2q9a-x7m',
+          'K7M2QP',
+          'T5K2Q9A-X7M3PD',
+          'abc-123456',
+        ]) {
+          final _Res res = await _get('/r/$bad?lang=$lang');
+          expect(res.status, 404,
+              reason: 'GET /r/$bad?lang=$lang must be 404. ${_repro(name)}. '
+                  '${res.describe()}');
+          final String visible = _visibleText(res.body);
+          expect(visible, contains(copy['cutHeading']!),
+              reason: 'malformed id "$bad" ($lang) must keep cut-off heading. '
+                  '${_repro(name)}. visible: $visible');
+          expect(visible, contains(copy['cutLead']!),
+              reason: 'malformed id "$bad" ($lang) must keep cut-off lead. '
+                  '${_repro(name)}. visible: $visible');
+          expect(visible, isNot(contains(copy['heading']!)),
+              reason: 'malformed id "$bad" ($lang) must not show ended text. '
+                  '${_repro(name)}. visible: $visible');
+          final _Tag getTag = _requireTag(res, 'get-app', name);
+          expect(getTag.attrs['href'], _playListing,
+              reason: '${_repro(name)}. ${res.describe()}');
+        }
+      });
+    }
+
+    test('Accept-Language ar picks the Syrian Arabic ended page', () async {
+      const String name = 'X258 Accept-Language ar ended page';
+      final _Res res = await _get(
+        '/r/$_unknownLink',
+        acceptLanguage: 'ar-SY,ar;q=0.9,en;q=0.5',
+      );
+      expectEndedPage(res, 'ar', _unknownLink, name);
+    });
+  });
 }

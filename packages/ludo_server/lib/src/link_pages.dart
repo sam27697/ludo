@@ -752,10 +752,34 @@ String _cardHomePageHtml({
   );
 }
 
+String _buildPlainActionPage({
+  required bool isAr,
+  required String heading,
+  required String lead,
+  required bool closedTest,
+}) {
+  final String playUrl = _attributeEscaper.convert(playStoreListingUrl);
+  final String getWord = isAr ? _arHomeWords.get : _enHomeWords.get;
+  final String homeWord =
+      isAr ? 'الصفحة الرئيسية لـ ProveFair Ludo' : 'ProveFair Ludo home';
+  final String installOffer = closedTest
+      ? _testerBlockHtml(isAr: isAr, room: false)
+      : '<a id="get-app" class="btn" href="$playUrl">$getWord</a>';
+  return _plainPage(
+    isAr: isAr,
+    title: 'ProveFair Ludo - $heading',
+    heading: heading,
+    lead: lead,
+    closedTest: closedTest,
+    body: '$installOffer\n'
+        '<a id="home" class="switch" href="/">$homeWord</a>',
+  );
+}
+
 /// Builds the page served with a `404` for a path that names nothing. With
 /// [cutInvite] true it is the answer to a `/r/<x>` whose `x` is not a
-/// well-formed room code, the shape a half-copied invite takes, and points
-/// the friend at the next step. Neither the path nor the code is ever put in
+/// well-formed room link id, the shape a half-copied invite takes, and points
+/// the friend at the next step. Neither the path nor the id is ever put in
 /// the page: the only input is [cutInvite], [language] and [closedTest].
 String buildLinkNotFoundHtml({
   required bool cutInvite,
@@ -777,20 +801,32 @@ String buildLinkNotFoundHtml({
     heading = isAr ? 'لا شيء هنا' : 'Nothing here';
     lead = isAr ? 'هذه الصفحة غير موجودة.' : 'This page does not exist.';
   }
-  final String playUrl = _attributeEscaper.convert(playStoreListingUrl);
-  final String getWord = isAr ? _arHomeWords.get : _enHomeWords.get;
-  final String homeWord =
-      isAr ? 'الصفحة الرئيسية لـ ProveFair Ludo' : 'ProveFair Ludo home';
-  final String installOffer = closedTest
-      ? _testerBlockHtml(isAr: isAr, room: false)
-      : '<a id="get-app" class="btn" href="$playUrl">$getWord</a>';
-  return _plainPage(
+  return _buildPlainActionPage(
     isAr: isAr,
-    title: 'ProveFair Ludo - $heading',
     heading: heading,
     lead: lead,
     closedTest: closedTest,
-    body: '$installOffer\n'
-        '<a id="home" class="switch" href="/">$homeWord</a>',
+  );
+}
+
+/// Builds the page served with a `200` for `/r/<id>` when `<id>` has the
+/// well-formed room link id shape but does not name a live room (ended,
+/// expired, or never existed). Uses the same English and Syrian Arabic
+/// wording the app shows for an ended room link, and keeps the Play Store
+/// button and home link. The id itself is never put in the page.
+String buildRoomEndedPageHtml({
+  String language = 'en',
+  bool closedTest = playClosedTest,
+}) {
+  final bool isAr = language == 'ar';
+  final String heading =
+      isAr ? 'هاللعبة ما عادت مفتوحة' : 'This game is no longer open';
+  final String lead =
+      isAr ? 'اطلب من صاحبك رابط جديد.' : 'Ask your friend for a new link.';
+  return _buildPlainActionPage(
+    isAr: isAr,
+    heading: heading,
+    lead: lead,
+    closedTest: closedTest,
   );
 }
