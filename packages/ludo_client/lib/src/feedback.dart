@@ -534,3 +534,43 @@ class FeedbackScope extends InheritedNotifier<FeedbackSettings> {
     return scope?.notifier ?? FeedbackSettings.forTest();
   }
 }
+
+/// The game-effect haptics that have no [FeedbackCue] of their own: the six
+/// flare behind my own die and the last three seconds of my own turn timer.
+/// They live here so this file stays the only one that touches
+/// [HapticFeedback] (C-422 D2).
+enum EffectHaptic {
+  /// A light tap as my own die lands on a live six.
+  sixFlare,
+
+  /// A selection click on each of the last three seconds of my own turn.
+  timerTick,
+}
+
+/// Plays [kind] when a [FeedbackScope] sits above [context] and its haptics
+/// switch is on. A tree with no scope (a bare widget test) stays silent, the
+/// same as [NoopFeedbackService]. Reads the scope without registering a
+/// dependency, so it is safe from update hooks and callbacks. Flutter's
+/// haptics honour the system haptic setting on Android.
+void playEffectHaptic(BuildContext context, EffectHaptic kind) {
+  final FeedbackScope? scope = context
+      .getInheritedWidgetOfExactType<FeedbackScope>();
+  if (scope == null || !(scope.notifier?.haptics ?? false)) {
+    return;
+  }
+  final Future<void> Function() haptic = switch (kind) {
+    EffectHaptic.sixFlare => HapticFeedback.lightImpact,
+    EffectHaptic.timerTick => HapticFeedback.selectionClick,
+  };
+  unawaited(_playEffectHaptic(haptic));
+}
+
+Future<void> _playEffectHaptic(Future<void> Function() haptic) async {
+  try {
+    await haptic();
+  } on PlatformException catch (_) {
+    // A device or engine with no haptics stays quiet.
+  } on MissingPluginException catch (_) {
+    // A device or engine with no haptics stays quiet.
+  }
+}

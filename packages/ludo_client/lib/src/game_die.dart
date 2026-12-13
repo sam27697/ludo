@@ -19,6 +19,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../l10n/gen/app_localizations.dart';
+import 'board_effects.dart';
 import 'dead_mark.dart';
 import 'die_cube.dart';
 import 'refusal_mark.dart';
@@ -44,6 +45,7 @@ class GameDie extends StatefulWidget {
     this.idleOpacity = 1,
     this.rollAgain = false,
     this.popSerial = 0,
+    this.sixFlareSerial = 0,
   });
 
   /// The last known roll, straight from `turn.value`. Null when none is
@@ -106,6 +108,10 @@ class GameDie extends StatefulWidget {
   /// to 1.2 and back). Under reduced motion the pop is not played.
   final int popSerial;
 
+  /// Raised by the caller each time my own die lands on a six. Plays a
+  /// star flare behind the die face (static under reduced motion).
+  final int sixFlareSerial;
+
   /// Fires on a tap while [enabled]. The widget itself still guards this:
   /// a tap while disabled never calls it, even if a caller passes one.
   final VoidCallback? onTap;
@@ -129,6 +135,10 @@ class _GameDieState extends State<GameDie> with TickerProviderStateMixin {
   Timer? _markTimer;
   bool _marked = false;
 
+  // Star flare behind the die face when my own die lands on a six.
+  bool _sixFlareActive = false;
+  int _sixFlareRestart = 0;
+
   @override
   void initState() {
     super.initState();
@@ -150,6 +160,10 @@ class _GameDieState extends State<GameDie> with TickerProviderStateMixin {
       duration: kLandingPopDuration,
       value: 1,
     );
+    if (widget.sixFlareSerial > 0 && widget.face == 6 && !widget.tumbling) {
+      _sixFlareActive = true;
+      _sixFlareRestart = widget.sixFlareSerial;
+    }
   }
 
   @override
@@ -170,6 +184,22 @@ class _GameDieState extends State<GameDie> with TickerProviderStateMixin {
     if (oldWidget.popSerial != widget.popSerial && !_reducedMotion) {
       _pop.forward(from: 0);
     }
+    if (oldWidget.sixFlareSerial != widget.sixFlareSerial &&
+        widget.sixFlareSerial > 0) {
+      _sixFlareActive = true;
+      _sixFlareRestart = widget.sixFlareSerial;
+    } else if (widget.tumbling || widget.face != 6) {
+      _sixFlareActive = false;
+    }
+  }
+
+  void _endSixFlare() {
+    if (!mounted || !_sixFlareActive) {
+      return;
+    }
+    setState(() {
+      _sixFlareActive = false;
+    });
   }
 
   bool get _reducedMotion => MediaQuery.disableAnimationsOf(context);
@@ -341,12 +371,29 @@ class _GameDieState extends State<GameDie> with TickerProviderStateMixin {
       children: <Widget>[die, if (widget.noMove) _noMoveBadge()],
     );
     // C-468 D7: the Opacity is an ancestor of the die's art. C-520 A2: the
-    // refusal mark is a sibling of it, never under it.
+    // refusal mark is a sibling of it, never under it. The six-flare slot
+    // stays at index 0 so the die's element never shifts when the flare comes
+    // and goes.
     final Widget dieFace = Stack(
       alignment: Alignment.topLeft,
       fit: StackFit.passthrough,
       clipBehavior: Clip.none,
       children: <Widget>[
+        Positioned(
+          left: -19,
+          top: -19,
+          width: _kDieSize + 38,
+          height: _kDieSize + 38,
+          child: _sixFlareActive && widget.face == 6 && !widget.tumbling
+              ? SixStarFlare(
+                  key: const Key('game-die-six-flare'),
+                  size: _kDieSize + 38,
+                  seatColor: widget.seatColor,
+                  restart: _sixFlareRestart,
+                  onDone: _endSixFlare,
+                )
+              : const SizedBox.shrink(),
+        ),
         Opacity(opacity: widget.idleOpacity, child: dieArt),
         if (widget.rollAgain) _rollAgainMark(loc),
         if (_marked)

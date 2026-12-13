@@ -22,6 +22,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
 import '../l10n/gen/app_localizations.dart';
+import 'board_effects.dart';
 import 'board_geometry.dart';
 import 'capture_gloat.dart';
 import 'country_flag.dart';
@@ -1073,6 +1074,17 @@ class _LudoBoardState extends State<LudoBoard> {
   final Set<String> _flashLinger = <String>{};
   int _burstSerial = 0;
 
+  // In-game visual effects (board_effects.dart). Pure decoration, cleared on
+  // snap and never blocking travel or taps.
+  int _effectSerial = 0;
+  final Map<String, _CaptureImpactMark> _captureShockwaves =
+      <String, _CaptureImpactMark>{};
+  final Map<String, int> _captureRecoils = <String, int>{};
+  final Map<String, int> _yardBumps = <String, int>{};
+  final Map<String, int> _yardLaunches = <String, int>{};
+  final Map<String, int> _homeCrowns = <String, int>{};
+  final Map<int, int> _homeCountTicks = <int, int>{};
+
   @override
   void dispose() {
     _shakeTimer?.cancel();
@@ -1197,6 +1209,12 @@ class _LudoBoardState extends State<LudoBoard> {
     _flying = null;
     _bursts.clear();
     _flashLinger.clear();
+    _captureShockwaves.clear();
+    _captureRecoils.clear();
+    _yardBumps.clear();
+    _yardLaunches.clear();
+    _homeCrowns.clear();
+    _homeCountTicks.clear();
     widget.onTravelReset?.call();
   }
 
@@ -1299,11 +1317,21 @@ class _LudoBoardState extends State<LudoBoard> {
   /// moves on.
   void _onMoveArrived(_Move move) {
     widget.onMoveLanded?.call(move.seat, move.token);
+    if (!mounted) {
+      return;
+    }
     final int? capturedSeat = move.capturedSeat;
+    if (!move.captureOnly && move.oldProgress == -1 && move.newProgress == 0) {
+      setState(() {
+        _yardLaunches[_key(move.seat, move.token)] = ++_effectSerial;
+      });
+    }
     if (move.newProgress == 57) {
       // Contract C-577 rule 1: a real landing at home, whoever's token it is.
       setState(() {
         _bursts[_key(move.seat, move.token)] = ++_burstSerial;
+        _homeCrowns[_key(move.seat, move.token)] = ++_effectSerial;
+        _homeCountTicks[move.seat] = ++_effectSerial;
       });
     }
     if (capturedSeat != null) {
@@ -1320,10 +1348,58 @@ class _LudoBoardState extends State<LudoBoard> {
     final int fromProgress =
         _override.remove(_key(capturedSeat, capturedToken)) ??
         move.capturedOldProgress!;
+    final BoardCell captureCell = cellFor(
+      seat: capturedSeat,
+      progress: fromProgress,
+      tokenIndex: capturedToken,
+    );
+    // The capturer is the mover, or for a C-742 lone capture the token
+    // already drawn on the struck square (mine first, since the screen walks
+    // my own tap). No haptic here: the landing cues capturedOther and
+    // capturedMe (C-268) already give the capturer's and the captured seat's
+    // devices their own felt cue at this moment, and nobody else's.
+    int? capturerSeat;
+    int? capturerToken;
+    if (!move.captureOnly) {
+      capturerSeat = move.seat;
+      capturerToken = move.token;
+    } else {
+      final int? mySeat = widget.mySeat;
+      final List<int> candidates = <int>[
+        ?mySeat,
+        for (final int seat in widget.seatsInPlay)
+          if (seat != mySeat && seat != capturedSeat) seat,
+      ];
+      search:
+      for (final int seat in candidates) {
+        final List<int>? tokens = widget.tokens[seat];
+        if (tokens == null) {
+          continue;
+        }
+        for (var i = 0; i < tokens.length; i++) {
+          if (cellFor(seat: seat, progress: tokens[i], tokenIndex: i) ==
+              captureCell) {
+            capturerSeat = seat;
+            capturerToken = i;
+            break search;
+          }
+        }
+      }
+    }
     setState(() {
       // Rule 5: a ring still fading from an earlier capture of this same
       // token is replaced by the flight's own, never stacked beside it.
       _flashLinger.remove(_key(capturedSeat, capturedToken));
+      if (capturerSeat != null && capturerToken != null) {
+        final String capturerKey = _key(capturerSeat, capturerToken);
+        _captureShockwaves[capturerKey] = _CaptureImpactMark(
+          seat: capturerSeat,
+          token: capturerToken,
+          cell: captureCell,
+          serial: ++_effectSerial,
+        );
+        _captureRecoils[capturerKey] = ++_effectSerial;
+      }
       _flying = _FlyingCapture(
         seat: capturedSeat,
         token: capturedToken,
@@ -1343,6 +1419,7 @@ class _LudoBoardState extends State<LudoBoard> {
     if (flying != null && flying.seat == seat && flying.token == token) {
       setState(() {
         _flying = null;
+        _yardBumps[_key(seat, token)] = ++_effectSerial;
         if (widget.mySeat == seat) {
           // Contract C-577 rule 2: the red ring outlives the flight.
           _flashLinger.add(_key(seat, token));
@@ -2825,6 +2902,7 @@ class _LudoBoardState extends State<LudoBoard> {
           from: Offset(fromLeft, fromTop),
           to: Offset(drawnLeft, drawnTop),
           size: drawnSize,
+          cellSize: cellSize,
           duration: kCaptureFlightDuration,
           reducedDuration: kCaptureFlightDurationReduced,
           onArrived: () => _handleCaptureArrived(seat, tokenIndex),
@@ -2886,18 +2964,106 @@ class _LudoBoardState extends State<LudoBoard> {
         ),
       );
     } else {
+      final String tokenKey = _key(seat, tokenIndex);
+      Widget resting = token;
+      final int? launchSerial = _yardLaunches[tokenKey];
+      if (launchSerial != null) {
+        resting = YardLaunchPop(
+          key: Key('board-yard-launch-pop-$seat-$tokenIndex'),
+          restart: launchSerial,
+          onDone: () => _endYardLaunch(seat, tokenIndex),
+          child: resting,
+        );
+      }
+      final int? recoilSerial = _captureRecoils[tokenKey];
+      if (recoilSerial != null) {
+        resting = CaptureRecoil(
+          key: Key('board-capture-recoil-$seat-$tokenIndex'),
+          seatColor: LudoColors.seats[seat],
+          restart: recoilSerial,
+          onDone: () => _endCaptureRecoil(seat, tokenIndex),
+          child: resting,
+        );
+      }
+      final int? bumpSerial = _yardBumps[tokenKey];
+      if (bumpSerial != null) {
+        resting = YardLandingBump(
+          key: Key('board-yard-bump-$seat-$tokenIndex'),
+          seatColor: LudoColors.seats[seat],
+          restart: bumpSerial,
+          onDone: () => _endYardBump(seat, tokenIndex),
+          child: resting,
+        );
+      }
+      // Keyed so an effect wrapper below keeps its state when another
+      // token's entry in this layer comes or goes.
       layer.add(
         Positioned(
+          key: Key('board-token-slot-$seat-$tokenIndex'),
           left: drawnLeft,
           top: drawnTop,
           width: drawnSize,
           height: drawnSize,
-          child: token,
+          child: resting,
         ),
       );
     }
 
     return layer;
+  }
+
+  void _endCaptureShockwave(int seat, int token) {
+    if (!mounted) {
+      return;
+    }
+    if (_captureShockwaves.remove(_key(seat, token)) != null) {
+      setState(() {});
+    }
+  }
+
+  void _endCaptureRecoil(int seat, int token) {
+    if (!mounted) {
+      return;
+    }
+    if (_captureRecoils.remove(_key(seat, token)) != null) {
+      setState(() {});
+    }
+  }
+
+  void _endYardBump(int seat, int token) {
+    if (!mounted) {
+      return;
+    }
+    if (_yardBumps.remove(_key(seat, token)) != null) {
+      setState(() {});
+    }
+  }
+
+  void _endYardLaunch(int seat, int token) {
+    if (!mounted) {
+      return;
+    }
+    if (_yardLaunches.remove(_key(seat, token)) != null) {
+      setState(() {});
+    }
+  }
+
+  void _endHomeCrown(int seat, int token) {
+    if (!mounted) {
+      return;
+    }
+    if (_homeCrowns.remove(_key(seat, token)) != null) {
+      setState(() {});
+    }
+  }
+
+  void _endHomeCountTick(int seat) {
+    if (!mounted) {
+      return;
+    }
+    if (_homeCountTicks.remove(seat) != null) {
+      setState(() {});
+    }
   }
 
   void _endFlashLinger(int seat, int token) {
@@ -3015,8 +3181,88 @@ class _LudoBoardState extends State<LudoBoard> {
   /// red ring (rule 2) of a captured token of mine on its drawn yard box.
   Widget _landingMarks(double cellSize) {
     final List<Widget> marks = <Widget>[];
+    final int quarters = viewQuarters(widget.mySeat);
+    for (final _CaptureImpactMark mark in _captureShockwaves.values) {
+      final BoardCell viewed = toView(mark.cell, quarters);
+      final Offset center = Offset(
+        (viewed.col + 0.5) * cellSize,
+        (viewed.row + 0.5) * cellSize,
+      );
+      final double side = cellSize * 2.4;
+      marks.add(
+        Positioned(
+          key: Key('board-capture-shockwave-${mark.seat}-${mark.token}-slot'),
+          left: center.dx - side / 2,
+          top: center.dy - side / 2,
+          width: side,
+          height: side,
+          child: CaptureShockwave(
+            key: Key('board-capture-shockwave-${mark.seat}-${mark.token}'),
+            size: side,
+            seatColor: LudoColors.seats[mark.seat],
+            restart: mark.serial,
+            onDone: () => _endCaptureShockwave(mark.seat, mark.token),
+          ),
+        ),
+      );
+    }
     for (final int seat in widget.seatsInPlay) {
+      final int? countTickSerial = _homeCountTicks[seat];
+      if (countTickSerial != null && _drawnFinishedCount(seat) > 0) {
+        final Offset centre = _centreSpot(
+          seat: seat,
+          quarters: quarters,
+          cellSize: cellSize,
+          u: _kCountU,
+          v: _kCountV,
+        );
+        final double tickSide = cellSize * _kCountSize * 2.0;
+        marks.add(
+          Positioned(
+            key: Key('board-home-count-tick-$seat-slot'),
+            left: centre.dx - tickSide / 2,
+            top: centre.dy - tickSide / 2,
+            width: tickSide,
+            height: tickSide,
+            child: HomeCountTick(
+              key: Key('board-home-count-tick-$seat'),
+              size: tickSide,
+              seatColor: LudoColors.seats[seat],
+              restart: countTickSerial,
+              onDone: () => _endHomeCountTick(seat),
+            ),
+          ),
+        );
+      }
       for (var token = 0; token < 4; token++) {
+        final int? launchSerial = _yardLaunches[_key(seat, token)];
+        if (launchSerial != null) {
+          final BoardCell entryCell = toView(
+            cellFor(seat: seat, progress: 0),
+            quarters,
+          );
+          final Offset center = Offset(
+            (entryCell.col + 0.5) * cellSize,
+            (entryCell.row + 0.5) * cellSize,
+          );
+          final double side = cellSize * 2.2;
+          marks.add(
+            Positioned(
+              key: Key('board-yard-launch-burst-$seat-$token-slot'),
+              left: center.dx - side / 2,
+              top: center.dy - side / 2,
+              width: side,
+              height: side,
+              child: YardLaunchBurst(
+                key: Key('board-yard-launch-burst-$seat-$token'),
+                size: side,
+                seatColor: LudoColors.seats[seat],
+                restart: launchSerial,
+                onDone: () => _endYardLaunch(seat, token),
+              ),
+            ),
+          );
+        }
         final int? restart = _bursts[_key(seat, token)];
         if (restart != null) {
           final _TokenLayout at = _tokenLayout(
@@ -3033,6 +3279,7 @@ class _LudoBoardState extends State<LudoBoard> {
           final double side = cellSize * 3.2;
           marks.add(
             Positioned(
+              key: Key('board-home-burst-$seat-$token-slot'),
               left: at.center.dx - side / 2,
               top: at.center.dy - side / 2,
               width: side,
@@ -3043,6 +3290,37 @@ class _LudoBoardState extends State<LudoBoard> {
                 seatColor: LudoColors.seats[seat],
                 restart: restart,
                 onDone: () => _endBurst(seat, token),
+              ),
+            ),
+          );
+        }
+        final int? crownSerial = _homeCrowns[_key(seat, token)];
+        if (crownSerial != null) {
+          final _TokenLayout at = _tokenLayout(
+            seat: seat,
+            tokenIndex: token,
+            progress: 57,
+            cellSize: cellSize,
+            mySeat: widget.mySeat,
+            tokens: widget.tokens,
+            seatsInPlay: widget.seatsInPlay,
+            progressOf: _drawnProgress,
+            isCrossing: _isCrossing,
+          );
+          final double side = cellSize * 2.2;
+          marks.add(
+            Positioned(
+              key: Key('board-home-crown-$seat-$token-slot'),
+              left: at.center.dx - side / 2,
+              top: at.center.dy - side / 2,
+              width: side,
+              height: side,
+              child: HomeCrownSnap(
+                key: Key('board-home-crown-$seat-$token'),
+                size: side,
+                seatColor: LudoColors.seats[seat],
+                restart: crownSerial,
+                onDone: () => _endHomeCrown(seat, token),
               ),
             ),
           );
@@ -3061,6 +3339,7 @@ class _LudoBoardState extends State<LudoBoard> {
           );
           marks.add(
             Positioned(
+              key: Key('board-captured-flash-linger-$seat-$token-slot'),
               left: at.center.dx - at.size / 2,
               top: at.center.dy - at.size / 2,
               width: at.size,
@@ -3612,21 +3891,32 @@ class _FlyingCapture {
   final int fromProgress;
 }
 
-/// The captured token's straight flight home, contract C-252 rule 4: a
-/// plain linear interpolation from [from] to [to] in pixels over
-/// [duration] ([reducedDuration] under reduced motion), reporting back
-/// through [onArrived] once, the moment it lands -- never for a mid-flight
-/// rebuild, only when the controller itself reaches its end. Its own ticker,
-/// owned and disposed here exactly like [_PulsingRing] and [_TurnGlow]
-/// above, which is also what satisfies rule 8 for it: this widget is only
-/// ever in the tree for the length of one flight, and the framework tears
-/// it down (ticker included) the moment `_LudoBoardState` stops drawing it.
+/// Active capture shockwave positioned on the struck board square.
+class _CaptureImpactMark {
+  const _CaptureImpactMark({
+    required this.seat,
+    required this.token,
+    required this.cell,
+    required this.serial,
+  });
+
+  final int seat;
+  final int token;
+  final BoardCell cell;
+  final int serial;
+}
+
+/// The captured token's flight home, contract C-252 rule 4: follows a visible
+/// parabolic arc from [from] to [to] over [duration] in full motion and a
+/// straight line over [reducedDuration] under reduced motion, reporting back
+/// through [onArrived] once on landing.
 class _CaptureFlight extends StatefulWidget {
   const _CaptureFlight({
     super.key,
     required this.from,
     required this.to,
     required this.size,
+    required this.cellSize,
     required this.duration,
     required this.reducedDuration,
     required this.onArrived,
@@ -3641,6 +3931,7 @@ class _CaptureFlight extends StatefulWidget {
   final Offset from;
   final Offset to;
   final double size;
+  final double cellSize;
   final Duration duration;
   final Duration reducedDuration;
   final VoidCallback onArrived;
@@ -3654,6 +3945,7 @@ class _CaptureFlightState extends State<_CaptureFlight>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   bool _started = false;
+  bool _reduced = false;
 
   @override
   void initState() {
@@ -3665,12 +3957,12 @@ class _CaptureFlightState extends State<_CaptureFlight>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _reduced = MediaQuery.disableAnimationsOf(context);
     if (_started) {
       return;
     }
     _started = true;
-    final bool reduced = MediaQuery.disableAnimationsOf(context);
-    _controller.duration = reduced ? widget.reducedDuration : widget.duration;
+    _controller.duration = _reduced ? widget.reducedDuration : widget.duration;
     _controller.forward();
   }
 
@@ -3692,11 +3984,20 @@ class _CaptureFlightState extends State<_CaptureFlight>
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
-        final Offset at = Offset.lerp(
-          widget.from,
-          widget.to,
+        final Offset at = captureArcOffset(
+          from: widget.from,
+          to: widget.to,
+          t: _controller.value,
+          cellSize: widget.cellSize,
+          reduced: _reduced,
+        );
+        final double arcScale = captureArcScale(
           _controller.value,
-        )!;
+          reduced: _reduced,
+        );
+        final Widget disc = arcScale == 1.0
+            ? widget.child
+            : Transform.scale(scale: arcScale, child: widget.child);
         final Key? flashKey = widget.flashKey;
         return Positioned(
           left: at.dx,
@@ -3704,12 +4005,12 @@ class _CaptureFlightState extends State<_CaptureFlight>
           width: widget.size,
           height: widget.size,
           child: flashKey == null
-              ? widget.child
+              ? disc
               : Stack(
                   fit: StackFit.expand,
                   clipBehavior: Clip.none,
                   children: <Widget>[
-                    widget.child,
+                    disc,
                     CapturedFlashMark.inFlight(
                       key: flashKey,
                       u: _controller.value,
