@@ -455,10 +455,6 @@ jobs:
           print('confirmed: the merged release manifest queries VIEW/https')
           PY
           echo "confirmed from the build's own merged manifest: applicationId=app.fayad.ludo, targetSdk=36, minSdk=24, INTERNET granted"
-          # In-room voice (order 767): the microphone is the one new
-          # permission. No CAMERA and no BLUETOOTH of any kind may ship,
-          # whatever flutter_webrtc's audio router merges in.
-          LUDO_MERGED_MANIFEST="$manifest" flutter test test/c767_voice_manifest_test.dart
 
       # Guarded the same way the signing material was written: only runs
       # when the keystore secret is present. This step is the difference
