@@ -65,6 +65,7 @@ import 'ruleset.dart';
 import 'snapshot.dart';
 import 'strike_store.dart' show BanInfo;
 import 'voice.dart';
+import 'voice_ice.dart' show VoiceIceMinter;
 import 'waiting_line.dart';
 
 /// `docs/PROTOCOL.md` section 7.1: the four close codes, and the only four
@@ -2959,13 +2960,45 @@ class Connection {
     }
   }
 
-  /// `voice_ice`, `docs/PROTOCOL.md` section 46.2: reserved for order 768.
+  /// `voice_ice`, `docs/PROTOCOL.md` sections 46.2 and 46.6: short-lived TURN
+  /// credentials for an eligible seat. The reply and the log line never carry
+  /// the username, the credential or the secret.
   void _handleVoiceIce(ParsedEnvelope envelope) {
     final ({Room room, Seat caller})? verified = _validateVoiceCaller(envelope);
     if (verified == null) {
       return;
     }
-    _reject(envelope, ProtocolError.voiceUnavailable, room: verified.room.code);
+    final Room room = verified.room;
+    final Seat caller = verified.caller;
+    final VoiceIceMinter? minter = registry.voiceIce;
+    if (minter == null) {
+      _reject(envelope, ProtocolError.voiceUnavailable, room: room.code);
+      return;
+    }
+    if (envelope.data.isNotEmpty) {
+      _reject(envelope, ProtocolError.badField, room: room.code);
+      return;
+    }
+    final DateTime now = clock.now;
+    if (room.voice.isIceRateLimited(caller.seatToken, now)) {
+      _reject(envelope, ProtocolError.rateLimited, room: room.code);
+      return;
+    }
+    room.voice.recordIceAdmit(caller.seatToken, now);
+    final String opaqueId =
+        room.voice.iceIdFor(caller.seatToken, minter.newOpaqueId);
+    _send(
+      type: 'voice_ice',
+      data: minter.mint(opaqueId: opaqueId, now: now),
+      re: envelope.id,
+    );
+    _log(
+      type: envelope.type,
+      id: envelope.id,
+      outcome: 'ok',
+      room: room.code,
+      seat: caller.seat,
+    );
   }
 
   void _publishGameLog(

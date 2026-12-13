@@ -3114,7 +3114,8 @@ appear in the verify record.
 | `voice_state` | server push | `{ "pairs": [ { "from": int, "to": int, "state": "none"\|"asked"\|"accepted"\|"declined" } ], "mic_on": [ int ], "unavailable": [ int ] }`. |
 | `voice_mic` | client to server | `{ "on": bool }`. Only this key; any other key is `BAD_FIELD`. |
 | `voice_report` | client to server | `{ "seat": int }`. `seat` is `0..3`, not self, an occupied human seat in the room. |
-| `voice_ice` | reserved (order 768) | `{ "urls": [ string ], "username": string, "credential": string, "ttl": int }`. Short-lived TURN REST credentials minted on request; answers `VOICE_UNAVAILABLE` until order 768 lands. |
+| `voice_ice` | client to server | `{ }` (empty object; any key is `BAD_FIELD`). Asks for relay credentials (46.6). |
+| `voice_ice` | server reply | `{ "urls": [ string ], "username": string, "credential": string, "ttl": int }`, with `re` set to the request `id`, sent to the requester only. Short-lived TURN REST credentials minted per request (46.6). |
 
 **`voice_state` layout.**
 - `pairs`: ordered pairs `(from, to)` of distinct occupied human seats whose client builds are at
@@ -3138,7 +3139,7 @@ Two new error codes are added to section 7 (neither closes the connection):
 
 | Code | Meaning |
 |---|---|
-| `VOICE_UNAVAILABLE` | `VOICE_ENABLED` is off, the seat has no `install`, the socket build is below `kVoiceMinBuild`, or the room has fewer than 2 human seats. |
+| `VOICE_UNAVAILABLE` | `VOICE_ENABLED` is off, the seat has no `install`, the socket build is below `kVoiceMinBuild`, or the room has fewer than 2 human seats. For `voice_ice` only, also when the server holds no usable `VOICE_TURN_SECRET` (46.6 item 1). |
 | `VOICE_NOT_CONSENTED` | `voice_sig` attempted for a pair that is not accepted in the required media direction or is muted by the listener. Dropped; nothing reaches the peer. |
 
 Validation order for every client-to-server `voice_*` message (LOBBY, PLAYING and FINISHED are all
@@ -3149,7 +3150,8 @@ admitted; section 19.2 does not apply):
 3. Socket holds no seat gives `BAD_SEAT_TOKEN`; room gone gives `NO_SUCH_ROOM`; seat token not in
    room or dead gives `BAD_SEAT_TOKEN`.
 4. Caller has no `install`, caller build is below `kVoiceMinBuild`, or room has fewer than 2
-   occupied human seats gives `VOICE_UNAVAILABLE`.
+   occupied human seats gives `VOICE_UNAVAILABLE`. For `voice_ice`, a server without a usable
+   `VOICE_TURN_SECRET` also gives `VOICE_UNAVAILABLE` here.
 5. Payload field names, types, bounds and target seat checks (46.2) give `BAD_FIELD`.
 6. Per-message rate or repeat limits (rule 5) give `RATE_LIMITED`.
 7. Consent and mute checks (rules 1 and 2) give `VOICE_NOT_CONSENTED`.
@@ -3237,4 +3239,54 @@ including ping-barrier proof that non-consented, declined and muted offers never
 socket, zone print capture proving no log line contains `voice_sig` payload text, old client build
 handling under `kVoiceMinBuild`, two-distinct-listener report cutoff versus single and duplicate
 report, and rematch persistence plus fresh `none` state for a new joiner. `voice_ice` is tested
-separately in order 768.
+separately in order 768 (46.6).
+
+### 46.6 Relay credentials (`voice_ice`), 2026-12-13 (order 768)
+
+Media between two phones behind carrier NAT needs a TURN relay. The relay is coturn on the game
+host (`deploy/coturn/`), checking credentials with `use-auth-secret`, the TURN REST scheme. The
+game server and coturn share one secret; the game server mints credentials from it, coturn checks
+them, and neither ever sends the secret over the wire.
+
+1. **Configuration.** Read once at start, only when `VOICE_ENABLED` is on:
+   - `VOICE_TURN_SECRET`: the shared secret, at least **32** characters and no whitespace. The same
+     value is coturn's `static-auth-secret`. Absent, empty, shorter than 32 or holding whitespace
+     does not stop the server: it writes one line to stderr naming `VOICE_TURN_SECRET` (never the
+     value), and every `voice_ice` then answers `VOICE_UNAVAILABLE`. The other `voice_*` messages
+     are unaffected.
+   - `VOICE_TURN_HOST`: the relay's DNS name, default `turn.ludo.provefair.app`. A value that is
+     not a plain DNS name (no scheme, port, path or spaces) is handled like a bad secret, the line
+     naming `VOICE_TURN_HOST`.
+   With `VOICE_ENABLED` off neither variable is read and no line is written.
+2. **Opaque seat id.** The first `voice_ice` from a seat token in a room draws a fresh opaque id:
+   16 random bytes as unpadded base64url (22 characters), from a random source of its own, never the
+   dice CSPRNG. It is kept with the room's voice state for that seat token and dropped when the room
+   is reaped, so later requests from the same seat carry the same id and a new seat token gets a new
+   one. It is not the seat token, not the install and not derived from either.
+3. **Reply.** For an eligible seat (46.3 steps 1 to 4), an empty `d` and a request inside the rate
+   limit, the server replies to the requester only with `voice_ice` and `re`:
+   - `urls`: exactly `["turn:<host>:3478?transport=udp", "turn:<host>:3478?transport=tcp",
+     "stun:<host>:3478"]`;
+   - `username`: `"<expiry>:<opaque id>"`, where `<expiry>` is the server's injected `Clock` now in
+     whole Unix seconds plus `ttl`;
+   - `credential`: standard base64 (with padding) of HMAC-SHA1 over the UTF-8 `username`, keyed by
+     the UTF-8 secret;
+   - `ttl`: **600** (seconds).
+   Every request mints anew; nothing is cached or stored beyond the opaque id and the rate window.
+4. **Logs.** One line per request in the usual form (`room=<CODE> type=voice_ice id=<id>
+   seat=<n> outcome=<ok|code>`). No log line, error frame or start-up line ever carries the secret,
+   a `username`, the opaque id or a `credential`.
+5. **Rate.** At most **6** admitted `voice_ice` per seat token per **60 000 ms** sliding window on
+   the injected `Clock`. The 7th inside the window answers `RATE_LIMITED` (connection stays open)
+   and is not counted against the window.
+6. **Order of checks.** 46.3 steps 1 to 4, then a missing or unusable secret (`VOICE_UNAVAILABLE`),
+   then any key in `d` (`BAD_FIELD`), then the rate (`RATE_LIMITED`).
+
+Tests: `packages/ludo_server/test/c768_voice_ice_test.dart`: real `WireServer`, real sockets,
+`FakeClock`: the credential checked against an HMAC computed in the test and against a fixed vector
+computed outside Dart; expiry equal to now plus `ttl`; the opaque id distinct per seat, stable per
+seat and never the seat token or install; zone print capture proving no log line carries the
+secret, a username, an opaque id or a credential; `VOICE_UNAVAILABLE` with the flag off, the
+secret missing or short, a solo room, a one-human lobby, an old build and no install; `BAD_FIELD`
+for any key; the rate window; and the real `bin/server.dart` writing exactly one line naming
+`VOICE_TURN_SECRET`, never its value, and still starting.
