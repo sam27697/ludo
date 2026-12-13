@@ -15,6 +15,7 @@ import 'support/c468_harness.dart';
 import 'support/c749_harness.dart';
 import 'support/end_card_chat_harness.dart'
     show kChatButtonKey, kSheetKey, chatLineKey;
+import 'support/fake_voice_engine.dart';
 import 'support/roll_tray_harness.dart';
 
 const int _me = 0;
@@ -124,6 +125,7 @@ Future<_V> _open(
         child: GameScreen(
           controller: drive.controller,
           voiceClientEnabled: voiceClient,
+          voiceEngine: FakeVoiceEngine()..granted = true,
         ),
       ),
       locale: locale,
@@ -339,9 +341,12 @@ void main() {
       pairs: const <(int, int, String)>[(0, 1, 'none'), (0, 3, 'none')],
     );
     final int from = v.sent;
+    // Order 767: the mic tap asks and opens the mic; the line under it
+    // opens the rows.
     await v.tap(find.byKey(const Key('voice-mic-button')));
-    expect(v.voiceTypesSince(from), <String>['voice_talk']);
+    expect(v.voiceTypesSince(from), <String>['voice_talk', 'voice_mic']);
     expect(v.dataSince(from, 'voice_talk').single, isEmpty);
+    await v.tap(find.byKey(const Key('voice-mic-line-layer')));
     expect(find.text('You asked the players to hear you…'), findsOneWidget);
     expect(find.byKey(const Key('voice-row-1')), findsOneWidget);
     expect(find.byKey(const Key('voice-row-3')), findsOneWidget);

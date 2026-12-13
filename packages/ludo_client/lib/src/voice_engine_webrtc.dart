@@ -1,0 +1,345 @@
+// In-room voice over flutter_webrtc (order 767): the one file that talks to
+// the plugin. Audio only, mesh: a send-only peer connection per listener
+// this phone speaks to, a receive-only one per speaker it hears. Remote audio
+// plays on its own through the plugin's audio device; the system picks the
+// route (wired headset, else the speaker).
+
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart';
+
+import 'app_build.dart' show appBuildChannel;
+import 'voice_engine.dart';
+import 'voice_sdp.dart';
+
+/// How often the level ring reads the microphone level.
+const Duration _kLevelEvery = Duration(milliseconds: 120);
+
+class WebRtcVoiceEngine implements VoiceEngine {
+  WebRtcVoiceEngine();
+
+  final Map<VoiceLink, RTCPeerConnection> _pcs =
+      <VoiceLink, RTCPeerConnection>{};
+  final StreamController<VoiceEngineEvent> _events =
+      StreamController<VoiceEngineEvent>.broadcast();
+  final ValueNotifier<double> _level = ValueNotifier<double>(0);
+  MediaStream? _mic;
+  Timer? _levelTimer;
+  bool _initialized = false;
+  bool _disposed = false;
+
+  Future<void> _init() async {
+    if (_initialized) {
+      return;
+    }
+    _initialized = true;
+    // The platform's own echo cancellation and noise suppression, which
+    // is also the plugin's default; said here so it cannot drift.
+    await WebRTC.initialize(
+      options: <String, Object?>{'androidUseHardwareAudioProcessing': true},
+    );
+  }
+
+  @override
+  Future<bool> micGranted() async {
+    try {
+      return await appBuildChannel.invokeMethod<bool>('micGranted') ?? false;
+    } on Object {
+      return false;
+    }
+  }
+
+  @override
+  Future<VoiceMicResult> openMic() async {
+    if (_disposed) {
+      return VoiceMicResult.failed;
+    }
+    if (_mic != null) {
+      return VoiceMicResult.opened;
+    }
+    try {
+      await _init();
+      _mic = await navigator.mediaDevices.getUserMedia(<String, Object?>{
+        'audio': <String, Object?>{
+          'echoCancellation': true,
+          'noiseSuppression': true,
+          'autoGainControl': true,
+        },
+        'video': false,
+      });
+    } on Object {
+      if (!await micGranted()) {
+        return await _rationale()
+            ? VoiceMicResult.denied
+            : VoiceMicResult.deniedForever;
+      }
+      return VoiceMicResult.failed;
+    }
+    _levelTimer?.cancel();
+    _levelTimer = Timer.periodic(_kLevelEvery, (_) => _readLevel());
+    return VoiceMicResult.opened;
+  }
+
+  /// Android shows the rationale only between a first refusal and a
+  /// permanent one. Right after a refusal, false means "do not ask again".
+  Future<bool> _rationale() async {
+    try {
+      return await appBuildChannel.invokeMethod<bool>('micRationale') ?? true;
+    } on PlatformException {
+      return true;
+    } on MissingPluginException {
+      return true;
+    }
+  }
+
+  Future<void> _readLevel() async {
+    double best = 0;
+    for (final MapEntry<VoiceLink, RTCPeerConnection> e in _pcs.entries) {
+      if (!e.key.sending) {
+        continue;
+      }
+      try {
+        for (final StatsReport r in await e.value.getStats()) {
+          if (r.type != 'media-source') {
+            continue;
+          }
+          final Object? v = r.values['audioLevel'];
+          if (v is num && v > best) {
+            best = v.toDouble();
+          }
+        }
+      } on Object {
+        // A closing connection: no level this round.
+      }
+    }
+    if (!_disposed) {
+      _level.value = best.clamp(0, 1);
+    }
+  }
+
+  @override
+  Future<void> closeMic() async {
+    _levelTimer?.cancel();
+    _levelTimer = null;
+    for (final VoiceLink link in _pcs.keys.toList()) {
+      if (link.sending) {
+        await close(link);
+      }
+    }
+    final MediaStream? mic = _mic;
+    _mic = null;
+    if (mic != null) {
+      for (final MediaStreamTrack t in mic.getTracks()) {
+        try {
+          await t.stop();
+        } on Object {
+          // Already stopped.
+        }
+      }
+      try {
+        await mic.dispose();
+      } on Object {
+        // Already gone.
+      }
+    }
+    if (!_disposed) {
+      _level.value = 0;
+    }
+  }
+
+  Future<RTCPeerConnection> _newPc(VoiceLink link, VoiceIce ice) async {
+    await _init();
+    final RTCPeerConnection pc = await createPeerConnection(<String, Object?>{
+      'iceServers': ice.iceServers,
+      'sdpSemantics': 'unified-plan',
+      'bundlePolicy': 'max-bundle',
+      'rtcpMuxPolicy': 'require',
+    });
+    pc.onIceCandidate = (RTCIceCandidate c) {
+      final String? cand = c.candidate;
+      if (cand == null || cand.isEmpty || _disposed) {
+        return;
+      }
+      _events.add(VoiceCandidateEvent(link, cand, c.sdpMid, c.sdpMLineIndex));
+    };
+    pc.onConnectionState = (RTCPeerConnectionState s) {
+      if (_disposed || !identical(_pcs[link], pc)) {
+        return;
+      }
+      final VoiceLinkState? mapped = switch (s) {
+        RTCPeerConnectionState.RTCPeerConnectionStateConnecting =>
+          VoiceLinkState.connecting,
+        RTCPeerConnectionState.RTCPeerConnectionStateConnected =>
+          VoiceLinkState.connected,
+        RTCPeerConnectionState.RTCPeerConnectionStateDisconnected =>
+          VoiceLinkState.disconnected,
+        RTCPeerConnectionState.RTCPeerConnectionStateFailed =>
+          VoiceLinkState.failed,
+        RTCPeerConnectionState.RTCPeerConnectionStateClosed =>
+          VoiceLinkState.closed,
+        RTCPeerConnectionState.RTCPeerConnectionStateNew => null,
+      };
+      if (mapped != null) {
+        _events.add(VoiceLinkStateEvent(link, mapped));
+      }
+    };
+    return pc;
+  }
+
+  @override
+  Future<String?> offer(
+    int listener,
+    VoiceIce ice, {
+    bool restart = false,
+  }) async {
+    final MediaStream? mic = _mic;
+    if (_disposed || mic == null) {
+      return null;
+    }
+    final VoiceLink link = VoiceLink(remote: listener, sending: true);
+    try {
+      RTCPeerConnection? pc = restart ? _pcs[link] : null;
+      if (pc == null) {
+        await close(link);
+        pc = await _newPc(link, ice);
+        _pcs[link] = pc;
+        final List<MediaStreamTrack> tracks = mic.getAudioTracks();
+        if (tracks.isEmpty) {
+          await close(link);
+          return null;
+        }
+        await pc.addTransceiver(
+          track: tracks.first,
+          kind: RTCRtpMediaType.RTCRtpMediaTypeAudio,
+          init: RTCRtpTransceiverInit(
+            direction: TransceiverDirection.SendOnly,
+            streams: <MediaStream>[mic],
+            sendEncodings: <RTCRtpEncoding>[
+              RTCRtpEncoding(maxBitrate: kVoiceMaxBitrate),
+            ],
+          ),
+        );
+      }
+      final RTCSessionDescription made = await pc.createOffer(<String, Object?>{
+        'offerToReceiveAudio': false,
+        'offerToReceiveVideo': false,
+        if (restart) 'iceRestart': true,
+      });
+      final String sdp = mungeOpusSdp(made.sdp ?? '');
+      await pc.setLocalDescription(RTCSessionDescription(sdp, 'offer'));
+      return sdp;
+    } on Object {
+      await close(link);
+      return null;
+    }
+  }
+
+  @override
+  Future<bool> answered(int listener, String sdp) async {
+    final RTCPeerConnection? pc =
+        _pcs[VoiceLink(remote: listener, sending: true)];
+    if (pc == null) {
+      return false;
+    }
+    try {
+      await pc.setRemoteDescription(RTCSessionDescription(sdp, 'answer'));
+      return true;
+    } on Object {
+      await close(VoiceLink(remote: listener, sending: true));
+      return false;
+    }
+  }
+
+  @override
+  Future<String?> answer(int speaker, String sdp, VoiceIce ice) async {
+    if (_disposed) {
+      return null;
+    }
+    final VoiceLink link = VoiceLink(remote: speaker, sending: false);
+    try {
+      RTCPeerConnection? pc = _pcs[link];
+      if (pc == null) {
+        pc = await _newPc(link, ice);
+        _pcs[link] = pc;
+      }
+      await pc.setRemoteDescription(RTCSessionDescription(sdp, 'offer'));
+      for (final RTCRtpTransceiver t in await pc.getTransceivers()) {
+        await t.setDirection(TransceiverDirection.RecvOnly);
+      }
+      final RTCSessionDescription made = await pc.createAnswer(
+        <String, Object?>{},
+      );
+      final String out = mungeOpusSdp(made.sdp ?? '');
+      await pc.setLocalDescription(RTCSessionDescription(out, 'answer'));
+      return out;
+    } on Object {
+      await close(link);
+      return null;
+    }
+  }
+
+  @override
+  Future<void> addCandidate(
+    VoiceLink link,
+    String candidate,
+    String? mid,
+    int? index,
+  ) async {
+    final RTCPeerConnection? pc = _pcs[link];
+    if (pc == null) {
+      return;
+    }
+    try {
+      await pc.addCandidate(RTCIceCandidate(candidate, mid, index));
+    } on Object {
+      // A candidate for a description that moved on: dropped.
+    }
+  }
+
+  @override
+  Future<void> close(VoiceLink link) async {
+    final RTCPeerConnection? pc = _pcs.remove(link);
+    if (pc == null) {
+      return;
+    }
+    pc
+      ..onIceCandidate = null
+      ..onConnectionState = null;
+    try {
+      await pc.close();
+      await pc.dispose();
+    } on Object {
+      // Already closed.
+    }
+  }
+
+  @override
+  Future<void> closeAll() async {
+    for (final VoiceLink link in _pcs.keys.toList()) {
+      await close(link);
+    }
+  }
+
+  @override
+  Set<VoiceLink> get links => Set<VoiceLink>.unmodifiable(_pcs.keys);
+
+  @override
+  Stream<VoiceEngineEvent> get events => _events.stream;
+
+  @override
+  ValueListenable<double> get level => _level;
+
+  @override
+  Future<void> dispose() async {
+    if (_disposed) {
+      return;
+    }
+    await closeAll();
+    await closeMic();
+    _disposed = true;
+    await _events.close();
+    _level.dispose();
+  }
+}

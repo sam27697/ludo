@@ -101,3 +101,83 @@ class VoiceState {
     }
   }
 }
+
+/// The three `voice_sig` kinds (PROTOCOL.md 46.2).
+const Set<String> kVoiceSigKinds = <String>{'offer', 'answer', 'ice'};
+
+/// One relayed `voice_sig` push: [from] sent [kind] with [payload] to [to].
+class VoiceSignal {
+  const VoiceSignal({
+    required this.from,
+    required this.to,
+    required this.kind,
+    required this.payload,
+  });
+
+  final int from;
+  final int to;
+  final String kind;
+  final String payload;
+
+  /// Null unless every key is there with the right type and bounds.
+  static VoiceSignal? tryParse(Map<String, Object?> data) {
+    final Object? from = data['from'];
+    final Object? to = data['to'];
+    final Object? kind = data['kind'];
+    final Object? payload = data['payload'];
+    if (!VoiceState._isSeat(from) ||
+        !VoiceState._isSeat(to) ||
+        from == to ||
+        kind is! String ||
+        !kVoiceSigKinds.contains(kind) ||
+        payload is! String ||
+        payload.isEmpty) {
+      return null;
+    }
+    return VoiceSignal(
+      from: from! as int,
+      to: to! as int,
+      kind: kind,
+      payload: payload,
+    );
+  }
+}
+
+/// A `voice_ice` answer: TURN REST credentials good for [ttl] seconds.
+class VoiceIceGrant {
+  const VoiceIceGrant({
+    required this.urls,
+    required this.username,
+    required this.credential,
+    required this.ttl,
+  });
+
+  final List<String> urls;
+  final String username;
+  final String credential;
+  final int ttl;
+
+  /// Null when `urls` is not a non-empty list of strings, or `username`,
+  /// `credential` or a positive `ttl` is missing.
+  static VoiceIceGrant? tryParse(Map<String, Object?> data) {
+    final Object? urls = data['urls'];
+    final Object? username = data['username'];
+    final Object? credential = data['credential'];
+    final Object? ttl = data['ttl'];
+    if (urls is! List ||
+        urls.isEmpty ||
+        urls.any((Object? u) => u is! String || u.isEmpty) ||
+        username is! String ||
+        credential is! String ||
+        ttl is! int ||
+        ttl <= 0) {
+      return null;
+    }
+    return VoiceIceGrant(
+      urls: List<String>.unmodifiable(urls.cast<String>()),
+      username: username,
+      credential: credential,
+      ttl: ttl,
+    );
+  }
+}

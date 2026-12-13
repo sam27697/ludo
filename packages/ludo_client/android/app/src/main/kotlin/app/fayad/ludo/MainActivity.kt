@@ -1,5 +1,6 @@
 package app.fayad.ludo
 
+import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
@@ -193,6 +194,20 @@ class MainActivity : FlutterFragmentActivity() {
                             result.error("build_unavailable", e.message, null)
                         }
                     }
+                    // X250 (order 767): the microphone permission, read
+                    // only. Dart asks for it through getUserMedia on the
+                    // player's mic tap; these two tell it what to say.
+                    "micGranted" -> result.success(
+                        checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+                            PackageManager.PERMISSION_GRANTED
+                    )
+                    // Right after a refusal, false means the system will not
+                    // ask again: the player has to allow it in Settings.
+                    "micRationale" -> result.success(
+                        shouldShowRequestPermissionRationale(
+                            Manifest.permission.RECORD_AUDIO
+                        )
+                    )
                     else -> result.notImplemented()
                 }
             }

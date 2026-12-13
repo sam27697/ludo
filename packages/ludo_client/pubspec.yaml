@@ -76,6 +76,10 @@ dependencies:
   fair_dice:
     path: ../fair_dice
   google_sign_in: ^7.0.0
+  # In-room voice (DESIGN-X250, order 767): WebRTC audio, MIT. Audited
+  # before adding: no telemetry, no manifest permissions of its own; the
+  # BLUETOOTH its audio router merges is removed in AndroidManifest.xml.
+  flutter_webrtc: ^1.7.0
 
 dev_dependencies:
   flutter_test:

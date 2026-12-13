@@ -74,6 +74,10 @@ import 'typed_chat.dart';
 import 'turn_order.dart';
 import 'verify_link.dart';
 import 'voice_consent.dart';
+import 'voice_engine.dart';
+import 'voice_engine_webrtc.dart';
+import 'voice_mic.dart';
+import 'voice_session.dart';
 import 'net/voice_state.dart';
 import 'waiting_line.dart';
 
@@ -190,6 +194,7 @@ class GameScreen extends StatefulWidget {
     this.fromLobby = false,
     this.phraseRandom,
     this.voiceClientEnabled = kVoiceClientEnabled,
+    this.voiceEngine,
   });
 
   final RoomController controller;
@@ -210,11 +215,16 @@ class GameScreen extends StatefulWidget {
   /// follow the server's `voice_state` alone.
   final bool voiceClientEnabled;
 
+  /// X250 (order 767): the microphone and peer connections. Null makes the
+  /// real one ([WebRtcVoiceEngine]) the first time the mic button is drawn;
+  /// a widget test passes a fake. The screen owns and disposes either.
+  final VoiceEngine? voiceEngine;
+
   @override
   State<GameScreen> createState() => _GameScreenState();
 }
 
-class _GameScreenState extends State<GameScreen> {
+class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   late final math.Random _random = widget.phraseRandom ?? math.Random();
 
   /// C-624 D4: the polite live region every spoken line also goes to, beside
@@ -861,6 +871,7 @@ class _GameScreenState extends State<GameScreen> {
     _typed.addListener(_onTypedChanged);
     _forgetChangedOccupants();
     _frameSub = widget.controller.frames.listen(_onFrame);
+    WidgetsBinding.instance.addObserver(this);
     // K9: this screen can mount straight into a turn already mid-queue
     // (a resumed app, a reconnect) with no `turn` or `rolled` frame of
     // its own to have called `_rememberQueue` from. The queue the room
@@ -929,6 +940,10 @@ class _GameScreenState extends State<GameScreen> {
   @override
   void dispose() {
     _screenDisposed = true;
+    WidgetsBinding.instance.removeObserver(this);
+    _voiceSession?.removeListener(_onVoiceSessionChanged);
+    _voiceSession?.dispose();
+    _voiceSession = null;
     _spokenLine.dispose();
     _countdownTimer?.cancel();
     _countdownRemaining.dispose();
@@ -2920,6 +2935,9 @@ class _GameScreenState extends State<GameScreen> {
   void _toggleSeatMute(int seat) {
     final bool hide = !_typed.isHidden(seat);
     _typed.setHidden(seat, hide);
+    if (hide) {
+      _voiceSession?.closeFrom(seat);
+    }
     if (widget.controller.voiceState != null) {
       unawaited(widget.controller.sendVoiceMute(seat, on: hide));
     }
@@ -2940,6 +2958,7 @@ class _GameScreenState extends State<GameScreen> {
     if (!_typed.isHidden(seat)) {
       _typed.setHidden(seat, true);
     }
+    _voiceSession?.closeFrom(seat);
     unawaited(widget.controller.sendVoiceMute(seat, on: true));
     _voiceRefresh();
   }
@@ -3020,23 +3039,127 @@ class _GameScreenState extends State<GameScreen> {
       widget.controller.voiceState != null &&
       widget.controller.seat != null;
 
+  // == Voice audio (X250, order 767) =====================================
+  //
+  // The microphone opens only from the player's tap on the mic button. The
+  // session matches peer connections to the server's consent; this screen
+  // draws the button, the one line beside it, plays the toggle cues and
+  // closes everything when the app goes to the background.
+
+  VoiceSession? _voiceSession;
+
+  /// The session, made the first time the mic button is drawn.
+  VoiceSession _voice() {
+    final VoiceSession? held = _voiceSession;
+    if (held != null) {
+      return held;
+    }
+    final VoiceSession made = VoiceSession(
+      controller: widget.controller,
+      engine: widget.voiceEngine ?? WebRtcVoiceEngine(),
+      isMuted: _typed.isHidden,
+      onCue: (FeedbackCue cue) {
+        if (mounted) {
+          FeedbackScope.of(context).play(cue);
+        }
+      },
+    );
+    made.addListener(_onVoiceSessionChanged);
+    _voiceSession = made;
+    return made;
+  }
+
+  VoiceMicLine? _voiceLineSpoken;
+
+  void _onVoiceSessionChanged() {
+    if (!mounted) {
+      return;
+    }
+    final VoiceMicLine? line = _voiceSession?.line;
+    if (line != _voiceLineSpoken) {
+      _voiceLineSpoken = line;
+      // The permanent muted line is drawn, not announced every time; a
+      // refusal or a lost connection is said once.
+      if (line != null &&
+          line != VoiceMicLine.muted &&
+          line != VoiceMicLine.nobodyYet) {
+        _announce(_voiceLineText(AppLocalizations.of(context), line));
+      }
+    }
+    setState(() {});
+  }
+
+  String _voiceLineText(AppLocalizations loc, VoiceMicLine line) =>
+      switch (line) {
+        VoiceMicLine.muted => loc.voiceMutedLine,
+        VoiceMicLine.beforePrompt => loc.voicePromptLine,
+        VoiceMicLine.denied => loc.voiceMicDenied,
+        VoiceMicLine.deniedForever => loc.voiceMicBlocked,
+        VoiceMicLine.failed => loc.voiceMicFailed,
+        VoiceMicLine.lost => loc.voiceMicLost,
+        VoiceMicLine.nobodyYet => loc.voiceNobodyYet,
+      };
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final VoiceSession? session = _voiceSession;
+    if (session == null) {
+      return;
+    }
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached ||
+        state == AppLifecycleState.hidden) {
+      unawaited(session.pause());
+    } else if (state == AppLifecycleState.resumed) {
+      session.resume();
+    }
+  }
+
   Widget _voiceMicButton(AppLocalizations loc) {
-    return IconButton(
-      key: const Key('voice-mic-button'),
-      style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
-      tooltip: loc.voiceMicButton,
-      onPressed: _openVoiceRows,
-      icon: const Icon(Icons.mic_none_rounded),
+    final VoiceSession session = _voice();
+    return VoiceMicButton(
+      seat: widget.controller.seat ?? 0,
+      on: session.micOn,
+      level: session.level,
+      refusals: session.refusals,
+      onPressed: () => unawaited(session.toggleMic()),
     );
   }
 
-  /// Sends `voice_talk` once and opens the speaker's rows, which follow
-  /// every later `voice_state`.
+  /// The line under the mic button, over the top of the body, taking no
+  /// layout space. A tap opens the speaker's rows (who accepted).
+  Widget? _voiceMicLineLayer() {
+    final VoiceSession? session = _voiceSession;
+    final VoiceMicLine? line = session?.line;
+    if (!_showsVoiceMic || session == null || line == null) {
+      return null;
+    }
+    return PositionedDirectional(
+      key: const Key('voice-mic-line-layer'),
+      top: kFeltEdgeThickness + 48,
+      end: kSpace2,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 280),
+        child: Material(
+          color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.94),
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: _openVoiceRows,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(top: kSpace1),
+              child: VoiceMicLineView(line: line),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Opens the speaker's rows, which follow every later `voice_state`.
+  /// The ask itself (`voice_talk`) goes from the mic tap (order 767).
   void _openVoiceRows() {
     final RoomController controller = widget.controller;
-    if (!controller.voiceTalkSent) {
-      unawaited(controller.sendVoiceTalk());
-    }
     unawaited(
       showModalBottomSheet<void>(
         context: context,
@@ -6597,6 +6720,7 @@ class _GameScreenState extends State<GameScreen> {
                   start: 0,
                   child: SpokenLineRegion(controller: _spokenLine),
                 ),
+                ?_voiceMicLineLayer(),
                 ?_voiceAskLayer(),
                 if (chatLine != null && !controller.updateRequired)
                   _chatLayer(

@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- The app talks to wss://ludo.provefair.app and does nothing
          useful without a socket. Flutter only puts this permission in
          the debug and profile manifests, so every debug and profile
@@ -12,6 +13,23 @@
     <!-- The feedback service (work/ludo/orders/C-225-feedback.md): short
          waveforms only, a normal permission with no Data safety impact. -->
     <uses-permission android:name="android.permission.VIBRATE"/>
+    <!-- In-room voice (DESIGN-X250, order 767): the microphone, asked for
+         only when the player taps the mic button, and the audio mode the
+         call needs. Nothing else. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <!-- flutter_webrtc's audio router (AudioSwitch) declares BLUETOOTH; the
+         plugin can also ask for CAMERA when video is requested, which this
+         app never does. None of these ship. A Bluetooth headset that needs
+         one of them is not routed to; the speaker or a wired headset is.
+         test/c767_voice_manifest_test.dart reads the merged manifest in CI. -->
+    <uses-permission android:name="android.permission.CAMERA" tools:node="remove"/>
+    <uses-permission android:name="android.permission.BLUETOOTH" tools:node="remove"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" tools:node="remove"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" tools:node="remove"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" tools:node="remove"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false" tools:node="remove"/>
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" tools:node="remove"/>
     <application
         android:label="ProveFair Ludo"
         android:name="${applicationName}"

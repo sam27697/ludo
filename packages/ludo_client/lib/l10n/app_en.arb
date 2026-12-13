@@ -1886,5 +1886,19 @@
   "voiceReport": "Report {name}'s voice",
   "@voiceReport": {"description": "Button in the chat sheet that reports a player's voice. Nothing is recorded; only the seat and the time are logged.", "placeholders": {"name": {"type": "String", "example": "Cy"}}},
   "voiceReported": "Reported",
-  "@voiceReported": {"description": "The same button after the report went."}
+  "@voiceReported": {"description": "The same button after the report went."},
+  "voiceMicOff": "Turn your mic off",
+  "@voiceMicOff": {"description": "Label and TalkBack name of the microphone button while the microphone is on."},
+  "voicePromptLine": "Your phone will ask to use the mic now.",
+  "@voicePromptLine": {"description": "Shown just before the system permission prompt for the microphone, on the first tap."},
+  "voiceMicDenied": "No mic allowed, nobody can hear you",
+  "@voiceMicDenied": {"description": "Shown when the player refused the microphone permission. The mic stays off."},
+  "voiceMicBlocked": "The mic is off in your phone's settings. Allow it there to talk.",
+  "@voiceMicBlocked": {"description": "Shown when the system will not ask for the microphone again."},
+  "voiceMicFailed": "The mic did not open, nobody can hear you",
+  "@voiceMicFailed": {"description": "Shown when the microphone could not be opened although it was allowed."},
+  "voiceMicLost": "The connection changed, your mic is off",
+  "@voiceMicLost": {"description": "Shown when the network changed and voice could not come back; the mic went off."},
+  "voiceNobodyYet": "Nobody accepted yet, nobody can hear you",
+  "@voiceNobodyYet": {"description": "Shown while the mic is on and no other player has accepted to hear it."}
 }
