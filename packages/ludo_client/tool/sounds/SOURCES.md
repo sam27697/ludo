@@ -97,18 +97,22 @@ maps each quick-chat id to its dedicated clip.
 | `qc_back_home` | Synthesis | `_synth_qc_back_home`: cartoon downward slide-whistle (1240 to 320 Hz) + hollow wooden door double-bonk | 0.66 s | Original (repo LICENSE) |
 | `qc_no_way` | Synthesis | `_synth_qc_no_way`: vinyl-record halt FM scratch-zip + surprised tritone chime-stab (F#5 + C6) | 0.64 s | Original (repo LICENSE) |
 | `qc_good_game` | Synthesis | `_synth_qc_good_game`: warm 4-string oud/marimba major-9th resolve strum over a soft palm doum | 0.82 s | Original (repo LICENSE) |
-| `qc_sparrow` | Synthesis | `_synth_qc_sparrow`: FM sparrow double-chirp + rapid 36 Hz bird trill tail | 0.64 s | Original (repo LICENSE) |
-| `qc_sakhnoo` | Synthesis | `_synth_qc_sakhnoo`: flame-ignite whoosh and deterministic fire crackle/sizzle + darbuka tek-ka-tek-DOUM roll | 0.85 s | Original (repo LICENSE) |
 | `qc_qalo` | Synthesis | `_synth_qc_qalo`: two sly muted tiptoe plucks (B3, C#4) + crisp finger snap + cheeky whistle glide | 0.74 s | Original (repo LICENSE) |
 | `qc_whose_are_you` | OpenGameArt `boing` | `boing.ogg`, cut to first 780 ms with 80 ms fade-out | <= 0.78 s | CC0 1.0 |
 
-`qc_race_me` is the one exception to the paragraph above. It is an original
-voice recording made for Ludo RNG, with its pitch altered. All rights are
-reserved under the repository LICENSE; it is not CC0. It is not produced by
-`tool/build_feedback_sounds.py`: the file
-`android/app/src/main/res/raw/qc_race_me.wav` is the altered recording (mono,
-16-bit, 44100 Hz PCM, 2.84 s) with its header reduced to the canonical 44
-bytes.
+`qc_race_me`, `qc_sparrow` and `qc_sakhnoo` are the exception to the
+paragraph above. They are original voice recordings made for Ludo RNG by its
+owner, with pitch and formants altered. All rights are reserved under the
+repository LICENSE; they are not CC0. They are not produced by
+`tool/build_feedback_sounds.py`, which leaves them untouched: each file
+`android/app/src/main/res/raw/qc_<name>.wav` is the altered recording (mono,
+16-bit, 44100 Hz PCM) with its header reduced to the canonical 44 bytes.
+
+| Clip | Duration |
+|---|---|
+| `qc_race_me` | 2.91 s |
+| `qc_sparrow` | 2.41 s |
+| `qc_sakhnoo` | 2.60 s |
 
 `invalid_tap` and `tap` have no clip. The 8-bit (`NES`) jingles are not
 used.
