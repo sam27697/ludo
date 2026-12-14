@@ -97,6 +97,24 @@ const String _arPGoogle =
     'تقدر تحذف حسابك متى شئت من داخل اللعبة، أو من '
     '<a href="/account/delete" dir="ltr">ludo.provefair.app/account/delete'
     '</a>، ويُحذف فورًا.';
+const String _arH2Record = 'سجل ألعابك (عند تسجيل الدخول فقط).';
+const String _arPRecord =
+    'إذا كنت مسجّل الدخول، يحتفظ الخادم بسجل لحسابك: آخر 100 لعبة '
+    'انتهت (وقت انتهائها، وعدد مقاعدها، وهل فزت، والنقاط التي '
+    'أعطتك إياها، ورابط التحقق من رمياتها، والأسماء التي استخدمها '
+    'باقي اللاعبين فيها)، ونقاطك ومستواك، ورمز صداقة، وقائمة تصل إلى '
+    '200 لاعب أضفتهم أصدقاء. من يضيفك يرى اسمك ومستواك فقط. لا يحتوي '
+    'السجل على رمز غرفة ولا على عنوان IP. إذا لعبت من دون تسجيل دخول، '
+    'فلا يوجد سجل. حذف حسابك يحذف السجل ورمز الصداقة وقائمة الأصدقاء '
+    'في اللحظة نفسها.';
+const String _arH2Voice = 'التحدث بالصوت (اختياري).';
+const String _arPVoice =
+    'يبقى الصوت مغلقًا حتى تضغط على المايكروفون، ولا يسمعك لاعب آخر '
+    'إلا بعد أن يقبل. يطلب التطبيق إذن المايكروفون من هاتفك أول مرة '
+    'تضغط عليه. يذهب صوتك مباشرة إلى هواتف باقي اللاعبين، أو عبر خادم '
+    'الترحيل الخاص بنا عندما يتعذّر الاتصال المباشر، وهو يمرّره كما '
+    'يصل. لا التطبيق ولا الخادم يسجّل الصوت أو يحفظه. إذا بلّغت عن '
+    'صوت لاعب، نسجّل مقعده والوقت فقط.';
 const String _arH2Ads = 'لا إعلانات، ولا تحليلات، ولا تتبّع.';
 const String _arPAds =
     'لا يحتوي التطبيق على أي شبكة إعلانات، ولا مكتبة تحليلات، '
@@ -201,6 +219,28 @@ const String _enPGoogle =
     'You can delete your account at any time in the app, or at '
     '<a href="/account/delete">ludo.provefair.app/account/delete</a>, and '
     'it is gone immediately.';
+const String _enH2Record = 'Your game record (signed in only).';
+const String _enPRecord =
+    'If you are signed in, the server keeps a record for your '
+    'account: your last 100 finished games (when it ended, how many '
+    'seats it had, whether you won, the points it gave you, the link to '
+    'check its rolls, and the display names the other players used in '
+    'it), your points and level, a friend code, and the list of up to '
+    '200 players you added as friends. A player who adds you sees only '
+    'your name and your level. The record holds no room code and no IP '
+    'address. If you play without signing in, there is no record. '
+    'Deleting your account deletes the record, the friend code and the '
+    'friends list at the same moment.';
+const String _enH2Voice = 'Talking by voice (optional).';
+const String _enPVoice =
+    'Voice stays off until you tap the microphone, and another player '
+    'hears you only after they accept. The app asks your phone for the '
+    'microphone the first time you tap it. Your voice goes straight to '
+    'the other players\' phones or, when a direct connection is not '
+    'possible, through our relay server, which passes it on as it '
+    'arrives. Neither the app nor the server records or stores voice. '
+    'If you report a player\'s voice, we log only their seat and the '
+    'time.';
 const String _enH2Ads = 'No advertising, no analytics, no tracking.';
 const String _enPAds =
     'The app contains no advertising network, no analytics library '
@@ -295,6 +335,10 @@ List<String> _expectedEnglish({String? escapedEmail}) => <String>[
       '<p>$_enPCollect</p>',
       '<h2>$_enH2Google</h2>',
       '<p>$_enPGoogle</p>',
+      '<h2>$_enH2Record</h2>',
+      '<p>$_enPRecord</p>',
+      '<h2>$_enH2Voice</h2>',
+      '<p>$_enPVoice</p>',
       '<h2>$_enH2Ads</h2>',
       '<p>$_enPAds</p>',
       '<h2>$_enH2Typed</h2>',
@@ -329,6 +373,10 @@ List<String> _expectedArabic({String? escapedEmail}) => <String>[
       '<p>$_arPCollect</p>',
       '<h2>$_arH2Google</h2>',
       '<p>$_arPGoogle</p>',
+      '<h2>$_arH2Record</h2>',
+      '<p>$_arPRecord</p>',
+      '<h2>$_arH2Voice</h2>',
+      '<p>$_arPVoice</p>',
       '<h2>$_arH2Ads</h2>',
       '<p>$_arPAds</p>',
       '<h2>$_arH2Typed</h2>',
