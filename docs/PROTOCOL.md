@@ -3013,6 +3013,34 @@ not a string). The GET routes are not counted by the 429 window. The bearer sche
 regard to case. Adding a friend already in the list answers 200 and changes nothing. A ref is spent
 only by an add that answers 200; removing an id that matches no friend answers `{ "removed": false }`.
 
+### 44.4.1 Leg A2 details, 2026-12-13
+
+What 44.4 leaves open, fixed here for the routes and their tests.
+
+1. **Order of checks** on every 44 route: method (405 with `allow: GET` or `allow: POST`), then for
+   POST the shared 429 counter, then `SIGN_IN_OFF`, then the bearer (401 `NO_ACCOUNT`), then for
+   POST the body (413 `TOO_LARGE`, then 400), then the route itself. A GET route is not counted by
+   the 429 counter.
+2. **The bearer** is the header `authorization: Bearer <account_key>`, scheme matched without regard
+   to case, exactly one space, a key of 43 base64url characters. Anything else, an unknown key, or a
+   key whose account file no longer exists is 401 `NO_ACCOUNT`.
+3. **Bodies** follow 36.4: not a JSON object, an unknown key, or a field of the wrong type is 400
+   `BAD_REQUEST`. `add` takes exactly one of `code` and `ref` (both strings); both or neither is 400
+   `BAD_FRIEND`, as is a code that is not 8 characters of the room-code alphabet after upper-casing.
+   `remove` takes exactly `id` (string).
+4. **Refs before leg B.** No `friend_ref` is issued until leg B, so in leg A every `ref` string
+   answers 404 `NO_SUCH_FRIEND`.
+5. **The friend id** uses `LUDO_ACCOUNT_SALT` (the salt of 36.1.3) as the HMAC key, UTF-8 bytes of
+   the salt and of the message `friend:<viewer hash>:<friend hash>`, lowercase hex, first 16
+   characters. `remove` with an id that matches no friend of the viewer answers 200
+   `{ "removed": false }`.
+6. **Adding** a friend already in the list answers 200 with that friend, and the list is unchanged.
+   A friend whose account file is gone is left out of `GET /account/friends`.
+7. **`POST /auth/google`** answers exactly `{ "name", "account_key" }`; the key is issued after the
+   account is written. A failure to write the key file is 500 `STORE_FAILED` and no key is
+   answered.
+8. **Log lines** carry the route name and the outcome only.
+
 ### 44.5 Points and level (the formula)
 
 Points never go down. A loss gives 0 and is still counted. This is P6: the loser's numbers only grow.
