@@ -12,7 +12,10 @@ const String clientBuildHeader = 'ludo-client-build';
 /// `docs/PROTOCOL.md` section 46.1: the lowest Android `versionCode` that
 /// supports in-room voice. A socket whose header parses below this value
 /// (including 0 when absent or unreadable) is treated as voice-incapable.
-const int kVoiceMinBuild = 767;
+/// The version code is the commit count of the release tag (verify.yml), and
+/// the first release with the microphone on is cut at commit 662 or later;
+/// the last build on Play before it, v1.69.0, is 645.
+const int kVoiceMinBuild = 662;
 
 final RegExp _buildPattern = RegExp(r'^[0-9]{1,9}$');
 
