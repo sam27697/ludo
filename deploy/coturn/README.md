@@ -70,16 +70,26 @@ coturn has no include directive, so the repository config and the secret line
 are joined into the one file coturn reads, readable by root and the
 `turnserver` group only:
 
+Without a pin coturn listens and relays on every interface, Tailscale and the
+Docker bridges included. Pin both to the host's public IPv4 address in a
+second host-only file (the address is the host's, so it stays out of the
+repository):
+
 ```
+PUB="$(ip -4 -o addr show scope global dev eth0 | awk '{print $4}' | cut -d/ -f1 | head -1)"
+printf 'listening-ip=%s\nrelay-ip=%s\n' "$PUB" "$PUB" \
+  | sudo sh -c 'umask 027; cat > /etc/coturn/host.conf'
+sudo chgrp turnserver /etc/coturn/host.conf
 sudo sh -c 'umask 027; cat /srv/apps/ludo/repo/deploy/coturn/turnserver.conf \
-  /etc/coturn/ludo-secret.conf > /etc/turnserver.conf'
+  /etc/coturn/host.conf /etc/coturn/ludo-secret.conf > /etc/turnserver.conf'
 sudo chgrp turnserver /etc/turnserver.conf
 sudo ls -l /etc/turnserver.conf
 ```
 
 `ls` must show `-rw-r----- root turnserver`. If `ip -4 addr` shows only a
 private address on the public interface (the host is behind 1:1 NAT), also
-append `external-ip=<public ip>/<private ip>` to `/etc/turnserver.conf`.
+add `external-ip=<public ip>/<private ip>` to `/etc/coturn/host.conf` and
+assemble again.
 
 The host's own public address is deliberately not a denied peer: when both
 phones are relayed, each one's peer is this same relay's public address, and
@@ -101,6 +111,10 @@ sudo ufw status numbered
 
 Nothing else opens. 5349 (TLS) stays closed until a certificate for
 `turn.ludo.provefair.app` exists and the config gains a TLS listener.
+
+A cloud firewall in front of the host (Hetzner Cloud on asam-prod-01) drops
+these ports before ufw sees them: open the same three rules there too, or
+step 7 times out with no packet reaching `eth0`.
 
 ## 6. Start and check
 
