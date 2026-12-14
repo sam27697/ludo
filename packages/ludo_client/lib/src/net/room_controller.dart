@@ -3916,9 +3916,42 @@ class RoomController extends ChangeNotifier {
             retired: retired,
             seq: seqValue,
           );
+    _noteFriendRefs(frame, room.gameId);
     _recordLastFinished(_room!);
     notifyListeners();
   }
+
+  /// Section 44.6 item 5: the `friend_refs` on this socket's own copy of
+  /// `game_over`, kept against the game they came with. A malformed entry is
+  /// skipped; an absent list is none.
+  void _noteFriendRefs(Frame frame, String? gameId) {
+    final Object? raw = frame.data['friend_refs'];
+    final List<FriendRef> refs = <FriendRef>[];
+    if (raw is List<Object?>) {
+      for (final Object? item in raw) {
+        if (item is Map<String, Object?>) {
+          final Object? seat = item['seat'];
+          final Object? ref = item['ref'];
+          if (seat is int && ref is String && ref.isNotEmpty) {
+            refs.add(FriendRef(seat: seat, ref: ref));
+          }
+        }
+      }
+    }
+    _friendRefs = List<FriendRef>.unmodifiable(refs);
+    _friendRefsGameId = gameId;
+  }
+
+  List<FriendRef> _friendRefs = const <FriendRef>[];
+  String? _friendRefsGameId;
+
+  /// The friend refs that came with the end of the game [gameId], in seat
+  /// order; empty for any other game, for a guest, and after a resume (the
+  /// server sends them once).
+  List<FriendRef> friendRefsFor(String? gameId) =>
+      gameId != null && gameId == _friendRefsGameId
+      ? _friendRefs
+      : const <FriendRef>[];
 
   /// `{seat, place}`, docs/PROTOCOL.md section 28 rule 3: a seat brought its
   /// fourth token home and the game goes on. The seat joins [placings]. It
@@ -4316,4 +4349,15 @@ List<int> _appendRecentRollSeat(List<int> current, int seat) {
   final List<int> next = List<int>.from(current)..add(seat);
   const int limit = 3;
   return next.length <= limit ? next : next.sublist(next.length - limit);
+}
+
+/// One `friend_refs` entry of docs/PROTOCOL.md section 44.6 item 5: another
+/// signed-in seat of the finished game, and the one-use ref that adds it as
+/// a friend of this socket's account.
+@immutable
+class FriendRef {
+  const FriendRef({required this.seat, required this.ref});
+
+  final int seat;
+  final String ref;
 }

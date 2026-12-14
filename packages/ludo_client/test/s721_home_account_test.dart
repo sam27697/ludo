@@ -9,6 +9,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ludo_client/l10n/gen/app_localizations.dart';
 import 'package:ludo_client/src/account.dart';
+import 'package:ludo_client/src/account_key_store.dart';
 import 'package:ludo_client/src/app.dart' show appSupportedLocales;
 import 'package:ludo_client/src/home_screen.dart';
 import 'package:ludo_client/src/net/room_controller.dart';
@@ -48,6 +49,7 @@ class _Server {
     String method,
     Uri url, {
     String? jsonBody,
+    String? bearer,
   }) async {
     switch (url.path) {
       case '/auth/config':
@@ -87,6 +89,7 @@ Future<AccountService> _mount(
     origin: Uri.parse('https://example.invalid'),
     google: google,
     http: server.call,
+    keys: MemoryAccountKeyStore(),
   );
   await service.load();
   debugAccountServiceOverride = service;

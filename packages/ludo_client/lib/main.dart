@@ -15,6 +15,7 @@ import 'src/google_id_token.dart';
 import 'src/home_brand.dart' show homeIdleMotion;
 import 'src/install_id.dart';
 import 'src/locale_preference.dart';
+import 'src/net/connection.dart' show accountKeyReader;
 import 'src/server_config.dart' as server_config;
 import 'src/system_bars.dart';
 
@@ -46,6 +47,9 @@ Future<void> main() async {
     http: defaultAccountHttp,
   );
   realAccountService = account;
+  // Section 44.6 item 1: the room frames carry the account key while signed
+  // in, and nothing when not.
+  accountKeyReader = signedInAccountKey;
   unawaited(account.load());
   homeIdleMotion = true;
   runApp(

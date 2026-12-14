@@ -243,6 +243,23 @@ class RoomToggles {
   int get hashCode => captureBonus.hashCode;
 }
 
+/// docs/PROTOCOL.md section 44.6 item 1: the frames that carry
+/// `account_key` while the player is signed in.
+const Set<String> kAccountKeyFrameTypes = <String>{
+  'create_room',
+  'join_room',
+  'resume',
+  'play_computer',
+  'find_game',
+};
+
+/// Reads the account key to put on [kAccountKeyFrameTypes]; null sends the
+/// frame without one, exactly as a guest's. `main()` points it at the app's
+/// account service; tests point it at their own.
+String? Function() accountKeyReader = _noAccountKey;
+
+String? _noAccountKey() => null;
+
 class RoomConnection {
   // The public parameter names `connect` and `requestTimeout` are pinned by
   // the frozen declaration block; they cannot become `_connect` and
@@ -423,7 +440,11 @@ class RoomConnection {
       throw const ConnectionClosedException();
     }
     final String id = newMessageId();
-    final Frame frame = Frame(type: type, id: id, data: data);
+    final Frame frame = Frame(
+      type: type,
+      id: id,
+      data: _withAccountKey(type, data),
+    );
     final String text = frame.encode();
 
     final Completer<Frame> completer = Completer<Frame>();
@@ -438,6 +459,24 @@ class RoomConnection {
     _pending[id] = _PendingRequest(completer: completer, timer: timer);
     _transport!.send(text);
     return completer.future;
+  }
+
+  /// [data] with `account_key` added when [type] is one of
+  /// [kAccountKeyFrameTypes] and [accountKeyReader] gives a key; [data] as
+  /// it is otherwise.
+  static Map<String, Object?> _withAccountKey(
+    String type,
+    Map<String, Object?> data,
+  ) {
+    if (!kAccountKeyFrameTypes.contains(type) ||
+        data.containsKey('account_key')) {
+      return data;
+    }
+    final String? key = accountKeyReader();
+    if (key == null || key.isEmpty) {
+      return data;
+    }
+    return <String, Object?>{...data, 'account_key': key};
   }
 
   /// Sends `create_room`. `d` is always `{name, players}` plus, when given,

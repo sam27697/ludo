@@ -86,6 +86,12 @@ dependencies:
   # BSD-3-Clause licence, no camera or scanner permission.
   qr_flutter: 4.1.0
 
+  # lib/src/account_key_store.dart: the account key of docs/PROTOCOL.md
+  # section 44.1 lives in the Android Keystore backed store, not in
+  # SharedPreferences, so it is never in a plain file or an app backup.
+  # minSdk 24, the same as this app's floor. Collects nothing itself.
+  flutter_secure_storage: ^11.2.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
