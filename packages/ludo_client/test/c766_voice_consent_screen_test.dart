@@ -326,9 +326,9 @@ void main() {
     expect(
       find.byKey(const Key('voice-mic-button')),
       findsNothing,
-      reason: 'kVoiceClientEnabled ships false',
+      reason: 'with the client flag off there is no mic button',
     );
-    expect(kVoiceClientEnabled, isFalse);
+    expect(kVoiceClientEnabled, isTrue);
     await off.done();
 
     final _V v = await _open(tester, players: 4, voiceClient: true);

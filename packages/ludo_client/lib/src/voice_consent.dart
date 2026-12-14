@@ -10,10 +10,12 @@ import '../l10n/gen/app_localizations.dart';
 import 'net/voice_state.dart';
 import 'theme.dart';
 
-/// The microphone button ships hidden until the audio order lands. A test
-/// turns it on through `GameScreen.voiceClientEnabled`, never by editing
-/// this constant.
-const bool kVoiceClientEnabled = false;
+/// The microphone button ships on since the release that turned voice on
+/// (2026-12-14). The server still decides per room: with `VOICE_ENABLED`
+/// off, or a build below `kVoiceMinBuild`, `voice_state` lists the seat as
+/// unavailable and no button shows. A test sets
+/// `GameScreen.voiceClientEnabled` itself, never by editing this constant.
+const bool kVoiceClientEnabled = true;
 
 /// Every voice control is at least this tall and wide (doctrine P9).
 const double kVoiceTarget = 48;

@@ -169,7 +169,7 @@ Finder _line(String id) => find.byKey(Key('voice-mic-line-$id'));
 
 void main() {
   testWidgets('the mic stays behind the client flag', (tester) async {
-    expect(kVoiceClientEnabled, isFalse);
+    expect(kVoiceClientEnabled, isTrue);
     final _V v = await _open(tester, voiceClient: false);
     await v.voiceState();
     expect(_mic, findsNothing);

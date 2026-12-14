@@ -220,7 +220,7 @@ class GameScreen extends StatefulWidget {
   final math.Random? phraseRandom;
 
   /// X250 (order 766): shows the microphone button and the speaker's rows.
-  /// Ships as [kVoiceClientEnabled]; a test passes true. The per-player
+  /// Ships as [kVoiceClientEnabled]; a test passes its own value. The per-player
   /// mute, the ask sheet and the report rows do not depend on it: they
   /// follow the server's `voice_state` alone.
   final bool voiceClientEnabled;
