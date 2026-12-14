@@ -78,6 +78,168 @@ class _FakeService implements FeedbackService, PhraseSoundPlayer {
   void playPhrase(String soundId) => phrases.add(soundId);
 }
 
+// Order 771: the three voice clips and the fingerprint of the owner's final
+// source files (sha256 of the data chunk payload, which is also the bytes of
+// the shipped clip after its canonical 44-byte header).
+typedef _VoiceClip = ({String chat, String clip, int dataBytes, String sha256});
+
+const List<_VoiceClip> _voiceClips = <_VoiceClip>[
+  (
+    chat: 'race_me',
+    clip: 'qc_race_me',
+    dataBytes: 256638,
+    sha256: '529dcc8720095049b5d4e504ec05bfeae39a4795700335563b2350f73bf91ce2',
+  ),
+  (
+    chat: 'sakhnoo',
+    clip: 'qc_sakhnoo',
+    dataBytes: 228960,
+    sha256: '5920e7742b59625c986f2cba705916f852fea836742a7c2d3170e63280e1352f',
+  ),
+  (
+    chat: 'sparrow',
+    clip: 'qc_sparrow',
+    dataBytes: 212580,
+    sha256: '6b2004954de96ffbc6e6909fedb5302d6e4190bd802754769a4370d94129b3a6',
+  ),
+];
+
+// package:crypto is only a transitive dependency of ludo_client (pubspec.lock
+// lists it as "transitive", pubspec.yaml does not), so importing it from a
+// test would trip depend_on_referenced_packages. A small FIPS 180-4 sha256
+// lives here instead and is checked against known vectors in its own test.
+const List<int> _k256 = <int>[
+  0x428a2f98,
+  0x71374491,
+  0xb5c0fbcf,
+  0xe9b5dba5,
+  0x3956c25b,
+  0x59f111f1,
+  0x923f82a4,
+  0xab1c5ed5,
+  0xd807aa98,
+  0x12835b01,
+  0x243185be,
+  0x550c7dc3,
+  0x72be5d74,
+  0x80deb1fe,
+  0x9bdc06a7,
+  0xc19bf174,
+  0xe49b69c1,
+  0xefbe4786,
+  0x0fc19dc6,
+  0x240ca1cc,
+  0x2de92c6f,
+  0x4a7484aa,
+  0x5cb0a9dc,
+  0x76f988da,
+  0x983e5152,
+  0xa831c66d,
+  0xb00327c8,
+  0xbf597fc7,
+  0xc6e00bf3,
+  0xd5a79147,
+  0x06ca6351,
+  0x14292967,
+  0x27b70a85,
+  0x2e1b2138,
+  0x4d2c6dfc,
+  0x53380d13,
+  0x650a7354,
+  0x766a0abb,
+  0x81c2c92e,
+  0x92722c85,
+  0xa2bfe8a1,
+  0xa81a664b,
+  0xc24b8b70,
+  0xc76c51a3,
+  0xd192e819,
+  0xd6990624,
+  0xf40e3585,
+  0x106aa070,
+  0x19a4c116,
+  0x1e376c08,
+  0x2748774c,
+  0x34b0bcb5,
+  0x391c0cb3,
+  0x4ed8aa4a,
+  0x5b9cca4f,
+  0x682e6ff3,
+  0x748f82ee,
+  0x78a5636f,
+  0x84c87814,
+  0x8cc70208,
+  0x90befffa,
+  0xa4506ceb,
+  0xbef9a3f7,
+  0xc67178f2,
+];
+
+String _sha256Hex(Uint8List data) {
+  const int m = 0xffffffff;
+  int rotr(int x, int n) => ((x >> n) | (x << (32 - n))) & m;
+  final List<int> h = <int>[
+    0x6a09e667,
+    0xbb67ae85,
+    0x3c6ef372,
+    0xa54ff53a,
+    0x510e527f,
+    0x9b05688c,
+    0x1f83d9ab,
+    0x5be0cd19,
+  ];
+  final int bitLen = data.length * 8;
+  int padded = data.length + 1;
+  while (padded % 64 != 56) {
+    padded++;
+  }
+  final Uint8List msg = Uint8List(padded + 8)
+    ..setRange(0, data.length, data)
+    ..[data.length] = 0x80;
+  final ByteData md = ByteData.sublistView(msg);
+  md.setUint32(padded, (bitLen >> 32) & m);
+  md.setUint32(padded + 4, bitLen & m);
+  final List<int> w = List<int>.filled(64, 0);
+  for (int off = 0; off < msg.length; off += 64) {
+    for (int i = 0; i < 16; i++) {
+      w[i] = md.getUint32(off + i * 4);
+    }
+    for (int i = 16; i < 64; i++) {
+      final int s0 =
+          rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >> 3);
+      final int s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) & m;
+    }
+    int a = h[0], b = h[1], c = h[2], d = h[3];
+    int e = h[4], f = h[5], g = h[6], hh = h[7];
+    for (int i = 0; i < 64; i++) {
+      final int s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      final int ch = (e & f) ^ ((~e & m) & g);
+      final int t1 = (hh + s1 + ch + _k256[i] + w[i]) & m;
+      final int s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      final int maj = (a & b) ^ (a & c) ^ (b & c);
+      final int t2 = (s0 + maj) & m;
+      hh = g;
+      g = f;
+      f = e;
+      e = (d + t1) & m;
+      d = c;
+      c = b;
+      b = a;
+      a = (t1 + t2) & m;
+    }
+    h[0] = (h[0] + a) & m;
+    h[1] = (h[1] + b) & m;
+    h[2] = (h[2] + c) & m;
+    h[3] = (h[3] + d) & m;
+    h[4] = (h[4] + e) & m;
+    h[5] = (h[5] + f) & m;
+    h[6] = (h[6] + g) & m;
+    h[7] = (h[7] + hh) & m;
+  }
+  return h.map((int x) => x.toRadixString(16).padLeft(8, '0')).join();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -532,236 +694,399 @@ void main() {
     });
   });
 
-  group('race_me voice line (order 761 part A)', () {
-    const String clip = 'qc_race_me';
-
-    File wavFile() => File(
-      p.join(
-        _packageRoot().path,
-        'android',
-        'app',
-        'src',
-        'main',
-        'res',
-        'raw',
-        '$clip.wav',
-      ),
-    );
-
-    // Walks the RIFF chunks; returns null (after a failed expect) when the
-    // clip is missing or is not a RIFF/WAVE file, so the caller stops there.
-    ({int channels, int rate, int bits, int format, Int16List samples})?
-    readWav() {
-      final File f = wavFile();
-      expect(f.existsSync(), isTrue, reason: 'clip missing: ${f.path}');
-      if (!f.existsSync()) {
-        return null;
-      }
-      final Uint8List bytes = f.readAsBytesSync();
-      final bool riff =
-          bytes.length >= 12 &&
-          String.fromCharCodes(bytes.sublist(0, 4)) == 'RIFF' &&
-          String.fromCharCodes(bytes.sublist(8, 12)) == 'WAVE';
-      expect(riff, isTrue, reason: '${f.path} is not a RIFF/WAVE file');
-      if (!riff) {
-        return null;
-      }
-      final ByteData view = ByteData.sublistView(bytes);
-      int? channels, rate, bits, format;
-      Int16List? samples;
-      int pos = 12;
-      while (pos + 8 <= bytes.length) {
-        final String id = String.fromCharCodes(bytes.sublist(pos, pos + 4));
-        final int size = view.getUint32(pos + 4, Endian.little);
-        final int body = pos + 8;
-        if (id == 'fmt ' && body + 16 <= bytes.length) {
-          format = view.getUint16(body, Endian.little);
-          channels = view.getUint16(body + 2, Endian.little);
-          rate = view.getUint32(body + 4, Endian.little);
-          bits = view.getUint16(body + 14, Endian.little);
-        } else if (id == 'data') {
-          final int end = math.min(body + size, bytes.length);
-          final int count = (end - body) ~/ 2;
-          samples = Int16List(count);
-          for (int i = 0; i < count; i++) {
-            samples[i] = view.getInt16(body + i * 2, Endian.little);
-          }
-        }
-        pos = body + size + (size.isOdd ? 1 : 0);
-      }
+  group('sha256 helper (self-check of the pin)', () {
+    test('matches the FIPS 180-4 vectors', () {
       expect(
-        format != null && samples != null,
-        isTrue,
-        reason: '${f.path} lacks a fmt or data chunk',
-      );
-      if (format == null || samples == null) {
-        return null;
-      }
-      return (
-        channels: channels!,
-        rate: rate!,
-        bits: bits!,
-        format: format,
-        samples: samples,
-      );
-    }
-
-    test('race_me pool is exactly [qc_race_me]', () {
-      expect(
-        kPhraseSoundPools['race_me'],
-        <String>[clip],
-        reason:
-            'kPhraseSoundPools["race_me"] must be exactly [$clip]; '
-            'got ${kPhraseSoundPools['race_me']}',
-      );
-    });
-
-    test('no other row uses qc_race_me', () {
-      kPhraseSoundPools.forEach((String id, List<String> pool) {
-        if (id == 'race_me') {
-          return;
-        }
-        expect(
-          pool,
-          isNot(contains(clip)),
-          reason: 'row "$id" lists $clip, which belongs to race_me only: $pool',
-        );
-      });
-    });
-
-    test('the clip is mono s16 44.1 kHz PCM', () {
-      final w = readWav();
-      if (w == null) {
-        return;
-      }
-      expect(w.format, 1, reason: '$clip: format tag ${w.format}, want 1 PCM');
-      expect(w.channels, 1, reason: '$clip: ${w.channels} channels, want 1');
-      expect(w.rate, 44100, reason: '$clip: rate ${w.rate} Hz, want 44100');
-      expect(w.bits, 16, reason: '$clip: ${w.bits} bits, want 16');
-    });
-
-    test('the clip lasts 1.0 to 3.5 seconds', () {
-      final w = readWav();
-      if (w == null) {
-        return;
-      }
-      final double seconds = w.samples.length / 44100;
-      expect(
-        seconds,
-        inInclusiveRange(1.0, 3.5),
-        reason: '$clip lasts $seconds s over ${w.samples.length} samples',
-      );
-    });
-
-    test('the clip is not silent: peak above 0.1 of full scale', () {
-      final w = readWav();
-      if (w == null) {
-        return;
-      }
-      int peak = 0;
-      for (final int s in w.samples) {
-        peak = math.max(peak, s == -32768 ? 32768 : s.abs());
-      }
-      expect(
-        peak / 32768,
-        greaterThan(0.1),
-        reason: '$clip peak is ${peak / 32768} of full scale, want > 0.1',
-      );
-    });
-
-    test('the clip is not clipped flat: under 1% of samples at full scale', () {
-      final w = readWav();
-      if (w == null) {
-        return;
-      }
-      final int full = w.samples
-          .where((int s) => s >= 32767 || s <= -32768)
-          .length;
-      expect(
-        w.samples,
-        isNotEmpty,
-        reason: '$clip has no samples to measure clipping on',
+        _sha256Hex(Uint8List(0)),
+        'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+        reason: 'sha256 of the empty input',
       );
       expect(
-        full / math.max(1, w.samples.length),
-        lessThan(0.01),
-        reason:
-            '$clip has $full of ${w.samples.length} samples at full scale, '
-            'want under 1%',
+        _sha256Hex(Uint8List.fromList('abc'.codeUnits)),
+        'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+        reason: 'sha256 of "abc"',
+      );
+      expect(
+        _sha256Hex(
+          Uint8List.fromList(
+            'abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq'
+                .codeUnits,
+          ),
+        ),
+        '248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1',
+        reason: 'sha256 of the 448-bit vector (two blocks after padding)',
       );
     });
+  });
 
-    test('MainActivity.kt maps "qc_race_me" to R.raw.qc_race_me', () {
-      final String src = File(
+  // Order 761 part A (race_me) and order 771 (sparrow, sakhnoo, race_me v2):
+  // three quick-chat lines are the owner's own disguised voice.
+  for (final _VoiceClip v in _voiceClips) {
+    final String clip = v.clip;
+    final String chat = v.chat;
+
+    group('$chat voice line (orders 761 and 771)', () {
+      File wavFile() => File(
         p.join(
           _packageRoot().path,
           'android',
           'app',
           'src',
           'main',
-          'kotlin',
-          'app',
-          'fayad',
-          'ludo',
-          'MainActivity.kt',
+          'res',
+          'raw',
+          '$clip.wav',
         ),
-      ).readAsStringSync();
-      expect(
-        RegExp('"$clip"\\s+to\\s+R\\.raw\\.$clip\\b').hasMatch(src),
-        isTrue,
-        reason: 'MainActivity.kt has no "$clip" to R.raw.$clip entry',
       );
-    });
 
-    test('SOURCES.md mentions qc_race_me and does not claim CC0 for it', () {
-      final File f = File(
-        p.join(_packageRoot().path, 'tool', 'sounds', 'SOURCES.md'),
-      );
-      expect(f.existsSync(), isTrue, reason: 'missing ${f.path}');
-      if (!f.existsSync()) {
-        return;
-      }
-      final List<String> lines = f.readAsLinesSync();
-      final List<int> hits = <int>[
-        for (int i = 0; i < lines.length; i++)
-          if (lines[i].contains(clip)) i,
-      ];
-      expect(
-        hits,
-        isNotEmpty,
-        reason: 'SOURCES.md does not mention $clip anywhere',
-      );
-      for (final int i in hits) {
-        // A table row is judged alone; prose is judged as its paragraph.
-        final StringBuffer text = StringBuffer(lines[i]);
-        if (!lines[i].trimLeft().startsWith('|')) {
-          for (int j = i - 1; j >= 0 && lines[j].trim().isNotEmpty; j--) {
-            text.write(' ${lines[j]}');
-          }
-          for (
-            int j = i + 1;
-            j < lines.length && lines[j].trim().isNotEmpty;
-            j++
-          ) {
-            text.write(' ${lines[j]}');
-          }
+      // Walks the RIFF chunks; returns null (after a failed expect) when the
+      // clip is missing or is not a RIFF/WAVE file, so the caller stops there.
+      ({int channels, int rate, int bits, int format, Int16List samples})?
+      readWav() {
+        final File f = wavFile();
+        expect(f.existsSync(), isTrue, reason: 'clip missing: ${f.path}');
+        if (!f.existsSync()) {
+          return null;
         }
-        // "NOT CC0" is the required denial; any other CC0 is a claim.
-        final String claim = text.toString().replaceAll(
-          RegExp(
-            r'\b(not|never|no)\b[\s:,-]*(under\s+)?CC0',
-            caseSensitive: false,
-          ),
-          '',
+        final Uint8List bytes = f.readAsBytesSync();
+        final bool riff =
+            bytes.length >= 12 &&
+            String.fromCharCodes(bytes.sublist(0, 4)) == 'RIFF' &&
+            String.fromCharCodes(bytes.sublist(8, 12)) == 'WAVE';
+        expect(riff, isTrue, reason: '${f.path} is not a RIFF/WAVE file');
+        if (!riff) {
+          return null;
+        }
+        final ByteData view = ByteData.sublistView(bytes);
+        int? channels, rate, bits, format;
+        Int16List? samples;
+        int pos = 12;
+        while (pos + 8 <= bytes.length) {
+          final String id = String.fromCharCodes(bytes.sublist(pos, pos + 4));
+          final int size = view.getUint32(pos + 4, Endian.little);
+          final int body = pos + 8;
+          if (id == 'fmt ' && body + 16 <= bytes.length) {
+            format = view.getUint16(body, Endian.little);
+            channels = view.getUint16(body + 2, Endian.little);
+            rate = view.getUint32(body + 4, Endian.little);
+            bits = view.getUint16(body + 14, Endian.little);
+          } else if (id == 'data') {
+            final int end = math.min(body + size, bytes.length);
+            final int count = (end - body) ~/ 2;
+            samples = Int16List(count);
+            for (int i = 0; i < count; i++) {
+              samples[i] = view.getInt16(body + i * 2, Endian.little);
+            }
+          }
+          pos = body + size + (size.isOdd ? 1 : 0);
+        }
+        expect(
+          format != null && samples != null,
+          isTrue,
+          reason: '${f.path} lacks a fmt or data chunk',
+        );
+        if (format == null || samples == null) {
+          return null;
+        }
+        return (
+          channels: channels!,
+          rate: rate!,
+          bits: bits!,
+          format: format,
+          samples: samples,
+        );
+      }
+
+      test('$chat pool is exactly [$clip]', () {
+        expect(
+          kPhraseSoundPools[chat],
+          <String>[clip],
+          reason:
+              'kPhraseSoundPools["$chat"] must be exactly [$clip]; '
+              'got ${kPhraseSoundPools[chat]}',
+        );
+      });
+
+      test('no other row uses $clip', () {
+        kPhraseSoundPools.forEach((String id, List<String> pool) {
+          if (id == chat) {
+            return;
+          }
+          expect(
+            pool,
+            isNot(contains(clip)),
+            reason: 'row "$id" lists $clip, which belongs to $chat only: $pool',
+          );
+        });
+      });
+
+      test('the clip has a canonical 44-byte RIFF/WAVE header', () {
+        final File f = wavFile();
+        expect(f.existsSync(), isTrue, reason: 'clip missing: ${f.path}');
+        if (!f.existsSync()) {
+          return;
+        }
+        final Uint8List b = f.readAsBytesSync();
+        expect(
+          b.length,
+          greaterThan(44),
+          reason: '$clip: ${b.length} bytes, not longer than a bare header',
+        );
+        if (b.length <= 44) {
+          return;
+        }
+        final ByteData d = ByteData.sublistView(b);
+        String tag(int at) => String.fromCharCodes(b.sublist(at, at + 4));
+        expect(tag(0), 'RIFF', reason: '$clip bytes 0-3: want RIFF');
+        expect(
+          d.getUint32(4, Endian.little),
+          b.length - 8,
+          reason: '$clip RIFF size (bytes 4-7): want file length - 8',
         );
         expect(
-          claim.toUpperCase(),
-          isNot(contains('CC0')),
-          reason: 'SOURCES.md line ${i + 1} claims CC0 for $clip: $text',
+          String.fromCharCodes(b.sublist(8, 16)),
+          'WAVEfmt ',
+          reason:
+              '$clip bytes 8-15: want "WAVEfmt " (any LIST/INFO chunk '
+              'before fmt, or between fmt and data, breaks this)',
         );
-      }
+        expect(
+          d.getUint32(16, Endian.little),
+          16,
+          reason: '$clip fmt chunk size (bytes 16-19): want 16',
+        );
+        expect(
+          d.getUint16(20, Endian.little),
+          1,
+          reason: '$clip format tag (bytes 20-21): want 1 PCM',
+        );
+        expect(
+          d.getUint16(22, Endian.little),
+          1,
+          reason: '$clip channels (bytes 22-23): want 1',
+        );
+        expect(
+          d.getUint32(24, Endian.little),
+          44100,
+          reason: '$clip sample rate (bytes 24-27): want 44100',
+        );
+        expect(
+          d.getUint16(34, Endian.little),
+          16,
+          reason: '$clip bits per sample (bytes 34-35): want 16',
+        );
+        expect(tag(36), 'data', reason: '$clip bytes 36-39: want "data"');
+        expect(
+          d.getUint32(40, Endian.little),
+          b.length - 44,
+          reason: '$clip data size (bytes 40-43): want file length - 44',
+        );
+      });
+
+      test('the sample bytes after offset 44 are the owner source, '
+          'byte for byte', () {
+        final File f = wavFile();
+        expect(f.existsSync(), isTrue, reason: 'clip missing: ${f.path}');
+        if (!f.existsSync()) {
+          return;
+        }
+        final Uint8List b = f.readAsBytesSync();
+        expect(
+          b.length >= 44 ? b.length - 44 : -1,
+          v.dataBytes,
+          reason:
+              '$clip: data bytes after offset 44 (file ${b.length} bytes), '
+              'want ${v.dataBytes} (order 771 table)',
+        );
+        if (b.length < 44) {
+          return;
+        }
+        expect(
+          _sha256Hex(Uint8List.sublistView(b, 44)),
+          v.sha256,
+          reason:
+              '$clip: sha256 of bytes after offset 44 differs from the '
+              'owner source pinned in order 771 (resampled, gained, '
+              'truncated, or an old clip)',
+        );
+      });
+
+      test('the clip is mono s16 44.1 kHz PCM', () {
+        final w = readWav();
+        if (w == null) {
+          return;
+        }
+        expect(w.format, 1, reason: '$clip: format tag ${w.format}, want 1');
+        expect(w.channels, 1, reason: '$clip: ${w.channels} channels, want 1');
+        expect(w.rate, 44100, reason: '$clip: rate ${w.rate} Hz, want 44100');
+        expect(w.bits, 16, reason: '$clip: ${w.bits} bits, want 16');
+      });
+
+      test('the clip lasts 1.0 to 3.5 seconds', () {
+        final w = readWav();
+        if (w == null) {
+          return;
+        }
+        final double seconds = w.samples.length / 44100;
+        expect(
+          seconds,
+          inInclusiveRange(1.0, 3.5),
+          reason: '$clip lasts $seconds s over ${w.samples.length} samples',
+        );
+      });
+
+      test('the clip is not silent: peak above 0.1 of full scale', () {
+        final w = readWav();
+        if (w == null) {
+          return;
+        }
+        int peak = 0;
+        for (final int s in w.samples) {
+          peak = math.max(peak, s == -32768 ? 32768 : s.abs());
+        }
+        expect(
+          peak / 32768,
+          greaterThan(0.1),
+          reason: '$clip peak is ${peak / 32768} of full scale, want > 0.1',
+        );
+      });
+
+      test(
+        'the clip is not clipped flat: under 1% of samples at full scale',
+        () {
+          final w = readWav();
+          if (w == null) {
+            return;
+          }
+          final int full = w.samples
+              .where((int s) => s >= 32767 || s <= -32768)
+              .length;
+          expect(
+            w.samples,
+            isNotEmpty,
+            reason: '$clip has no samples to measure clipping on',
+          );
+          expect(
+            full / math.max(1, w.samples.length),
+            lessThan(0.01),
+            reason:
+                '$clip has $full of ${w.samples.length} samples at full scale, '
+                'want under 1%',
+          );
+        },
+      );
+
+      test('MainActivity.kt maps "$clip" to R.raw.$clip', () {
+        final String src = File(
+          p.join(
+            _packageRoot().path,
+            'android',
+            'app',
+            'src',
+            'main',
+            'kotlin',
+            'app',
+            'fayad',
+            'ludo',
+            'MainActivity.kt',
+          ),
+        ).readAsStringSync();
+        expect(
+          RegExp('"$clip"\\s+to\\s+R\\.raw\\.$clip\\b').hasMatch(src),
+          isTrue,
+          reason: 'MainActivity.kt has no "$clip" to R.raw.$clip entry',
+        );
+      });
+
+      test('the build tool has no Clip row or synth function for $clip', () {
+        final File f = File(
+          p.join(_packageRoot().path, 'tool', 'build_feedback_sounds.py'),
+        );
+        expect(f.existsSync(), isTrue, reason: 'missing ${f.path}');
+        if (!f.existsSync()) {
+          return;
+        }
+        final List<String> lines = f.readAsLinesSync();
+        final RegExp row = RegExp('Clip\\(\\s*["\']$clip["\']');
+        final RegExp def = RegExp('def\\s+_synth_$clip\\b');
+        final RegExp use = RegExp('\\b_synth_$clip\\b');
+        for (int i = 0; i < lines.length; i++) {
+          final String line = lines[i];
+          if (line.trimLeft().startsWith('#')) {
+            continue;
+          }
+          expect(
+            row.hasMatch(line) || def.hasMatch(line) || use.hasMatch(line),
+            isFalse,
+            reason:
+                'build_feedback_sounds.py line ${i + 1} still builds $clip '
+                '(order 771: the tool must leave the voice recording '
+                'untouched): $line',
+          );
+        }
+      });
+
+      test('SOURCES.md mentions $clip, no CC0 and no Synthesis claim', () {
+        final File f = File(
+          p.join(_packageRoot().path, 'tool', 'sounds', 'SOURCES.md'),
+        );
+        expect(f.existsSync(), isTrue, reason: 'missing ${f.path}');
+        if (!f.existsSync()) {
+          return;
+        }
+        final List<String> lines = f.readAsLinesSync();
+        final List<int> hits = <int>[
+          for (int i = 0; i < lines.length; i++)
+            if (lines[i].contains(clip)) i,
+        ];
+        expect(
+          hits,
+          isNotEmpty,
+          reason: 'SOURCES.md does not mention $clip anywhere',
+        );
+        for (final int i in hits) {
+          // A table row is judged alone; prose is judged as its paragraph.
+          final StringBuffer text = StringBuffer(lines[i]);
+          if (!lines[i].trimLeft().startsWith('|')) {
+            for (int j = i - 1; j >= 0 && lines[j].trim().isNotEmpty; j--) {
+              text.write(' ${lines[j]}');
+            }
+            for (
+              int j = i + 1;
+              j < lines.length && lines[j].trim().isNotEmpty;
+              j++
+            ) {
+              text.write(' ${lines[j]}');
+            }
+          }
+          // "NOT CC0" and "not Synthesis" are denials; any other use of
+          // either word is a claim.
+          final String claim = text
+              .toString()
+              .replaceAll(
+                RegExp(
+                  r'\b(not|never|no)\b[\s:,-]*(under\s+)?(CC0|Synthesis)',
+                  caseSensitive: false,
+                ),
+                '',
+              )
+              .toUpperCase();
+          expect(
+            claim,
+            isNot(contains('CC0')),
+            reason: 'SOURCES.md line ${i + 1} claims CC0 for $clip: $text',
+          );
+          expect(
+            claim,
+            isNot(contains('SYNTHESIS')),
+            reason:
+                'SOURCES.md line ${i + 1} calls $clip Synthesis, but it is '
+                'a voice recording: $text',
+          );
+        }
+      });
     });
-  });
+  }
 
   group('GameScreen plays one bite when a line is shown', () {
     Future<(RollTrayDrive, _FakeService)> mount(

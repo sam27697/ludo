@@ -705,75 +705,6 @@ def _synth_qc_good_game() -> list[float]:
     return _to_pcm_scale(out)
 
 
-def _synth_qc_sparrow() -> list[float]:
-    """Cheeky FM sparrow double-chirp with a rapid bird trill tail."""
-    out = _buf(640.0)
-
-    def _chirp(ms: float, f_lo: float, f_hi: float, f_end: float, fm_hz: float) -> list[float]:
-        n = _ms(ms)
-        buf = [0.0] * n
-        phase = mod_p = 0.0
-        for i in range(n):
-            u = i / max(1, n - 1)
-            if u < 0.45:
-                cf = f_lo + (f_hi - f_lo) * (u / 0.45)
-            else:
-                cf = f_hi + (f_end - f_hi) * ((u - 0.45) / 0.55)
-            mod_p += 2.0 * math.pi * fm_hz / SAMPLE_RATE
-            phase += 2.0 * math.pi * cf / SAMPLE_RATE
-            buf[i] = math.sin(phase + 0.85 * math.sin(mod_p)) * _env(
-                i, n, 10.0, ms * 0.36
-            )
-        return buf
-
-    _mix_into(out, _chirp(130.0, 2200.0, 3550.0, 2600.0, 82.0), 0.0, 0.90)
-    _mix_into(out, _chirp(130.0, 2450.0, 3850.0, 2800.0, 92.0), 175.0, 0.95)
-    n_t = _ms(260.0)
-    trill = [0.0] * n_t
-    phase = 0.0
-    for i in range(n_t):
-        u = i / max(1, n_t - 1)
-        t_s = i / SAMPLE_RATE
-        cf = 2400.0 + 1150.0 * u + 190.0 * math.sin(2.0 * math.pi * 36.0 * t_s)
-        amp_mod = 0.72 + 0.28 * math.sin(2.0 * math.pi * 36.0 * t_s)
-        phase += 2.0 * math.pi * cf / SAMPLE_RATE
-        trill[i] = math.sin(phase) * amp_mod * _env(i, n_t, 12.0, 95.0)
-    _mix_into(out, trill, 355.0, 0.92)
-    return _to_pcm_scale(out)
-
-
-def _synth_qc_sakhnoo() -> list[float]:
-    """Fire-ignite bloom and crackle into a Levantine darbuka hype roll."""
-    out = _buf(850.0)
-    # Layer 1: flame bloom + deterministic high-frequency fire sizzle/crackle.
-    bloom = _bandpass(_noise(460.0, 231), 520.0, 1.1)
-    bn = len(bloom)
-    bloom_shaped = [bloom[i] * _env(i, bn, 35.0, 150.0) for i in range(bn)]
-    _mix_into(out, bloom_shaped, 0.0, 0.55)
-
-    crackle_raw = _highpass(_noise(500.0, 232), 3400.0)
-    rng = random.Random(233)
-    cn = len(crackle_raw)
-    crackle = [0.0] * cn
-    spark = 0.0
-    for i in range(cn):
-        if rng.random() < 0.004:
-            spark = 1.0
-        else:
-            spark *= 0.96
-        crackle[i] = crackle_raw[i] * (0.18 + 0.82 * spark) * _env(i, cn, 20.0, 175.0)
-    _mix_into(out, crackle, 15.0, 0.42)
-
-    # Layer 2: darbuka tek-ka-tek-DOUM hype roll + bright rising shimmer.
-    _mix_into(out, _darbuka_tek(100.0, 940.0, 560.0, seed=234), 180.0, 0.88)
-    _mix_into(out, _darbuka_tek(90.0, 1080.0, 660.0, seed=235), 290.0, 0.78)
-    _mix_into(out, _darbuka_tek(105.0, 980.0, 590.0, seed=236), 400.0, 0.95)
-    _mix_into(out, _darbuka_doum(290.0, 155.0, 76.0, seed=237), 530.0, 1.00)
-    shimmer = _sine_sweep(270.0, 440.0, 880.0, 18.0, 110.0, sweep_ms=220.0)
-    _mix_into(out, shimmer, 535.0, 0.34)
-    return _to_pcm_scale(out)
-
-
 def _synth_qc_qalo() -> list[float]:
     """Two sly tiptoe bass plucks, a finger snap, and a cheeky whistle glide."""
     out = _buf(740.0)
@@ -861,8 +792,9 @@ CLIPS = [
     Clip("timer_low", None, -6.0, 0.30, synth=_synth_timer_low),
 ]
 
-# Quick-chat bites: one dedicated clip per chat id (qc_race_me.wav is the
-# owner's own voice recording and is kept in res/raw untouched). No pizzicato,
+# Quick-chat bites: one dedicated clip per chat id (qc_race_me.wav,
+# qc_sparrow.wav and qc_sakhnoo.wav are the owner's own voice recordings and
+# are kept in res/raw untouched). No pizzicato,
 # no bells, and no casino chips anywhere in the qc_ set. Every built bite is
 # at most 1.2 s and sits 4 dB under the reference level so a chat line never
 # drowns the turn cue.
@@ -881,8 +813,6 @@ QC_CLIPS = [
     Clip("qc_back_home", None, -4.0, 0.80, synth=_synth_qc_back_home),
     Clip("qc_no_way", None, -4.0, 0.80, synth=_synth_qc_no_way),
     Clip("qc_good_game", None, -4.0, 0.95, synth=_synth_qc_good_game),
-    Clip("qc_sparrow", None, -4.0, 0.80, synth=_synth_qc_sparrow),
-    Clip("qc_sakhnoo", None, -4.0, 1.00, synth=_synth_qc_sakhnoo),
     Clip("qc_qalo", None, -4.0, 0.90, synth=_synth_qc_qalo),
     Clip(
         "qc_whose_are_you",

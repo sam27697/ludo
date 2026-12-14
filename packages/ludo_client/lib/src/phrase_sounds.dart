@@ -1,9 +1,10 @@
 /// X251. One short sound bite per quick-chat line. The table below is the one
 /// place that ties a phrase to its clips: swap a clip by changing a row here
 /// and the file `android/app/src/main/res/raw/qc_<name>.wav` that
-/// `tool/build_feedback_sounds.py` writes for it. The one exception is
-/// `qc_race_me.wav`: it is a voice recording kept in the repository as is,
-/// not built by the tool (see `tool/sounds/SOURCES.md`).
+/// `tool/build_feedback_sounds.py` writes for it. The exceptions are
+/// `qc_race_me.wav`, `qc_sparrow.wav` and `qc_sakhnoo.wav`: they are the
+/// owner's own voice recordings kept in the repository as is, not built by
+/// the tool (see `tool/sounds/SOURCES.md`).
 library;
 
 import 'dart:math' as math;
