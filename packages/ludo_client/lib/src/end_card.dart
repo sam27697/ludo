@@ -311,6 +311,7 @@ class EndCard extends StatefulWidget {
   /// Opens the room's existing invite flow when the rematch lobby still has a
   /// free seat. Null hides the invite control.
   final VoidCallback? onInviteFriend;
+
   /// Section 44.7: the signed-in player's points line and add-friend
   /// buttons (end_card_account.dart), under the result. Null for a guest,
   /// whose card is exactly as before.

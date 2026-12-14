@@ -1126,8 +1126,7 @@ class _GameRow extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          '${entry.won ? loc.profileGameWon : loc.profileGameLost}'
-                          ' · ${loc.profileGameSeats(entry.seats)}',
+                          _resultLine(loc, entry),
                           style: textTheme.titleSmall?.copyWith(
                             color: HomeColors.night,
                             fontWeight: FontWeight.w700,
@@ -1200,4 +1199,12 @@ class _GameRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One history row's first line: won or lost, then the seat count, both
+/// already translated.
+String _resultLine(AppLocalizations loc, GameRecordEntry entry) {
+  final String result = entry.won ? loc.profileGameWon : loc.profileGameLost;
+  final String line = '$result · ${loc.profileGameSeats(entry.seats)}';
+  return line;
 }
