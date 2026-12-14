@@ -3022,7 +3022,8 @@ What 44.4 leaves open, fixed here for the routes and their tests.
    POST the body (413 `TOO_LARGE`, then 400), then the route itself. A GET route is not counted by
    the 429 counter.
 2. **The bearer** is the header `authorization: Bearer <account_key>`, scheme matched without regard
-   to case, exactly one space, a key of 43 base64url characters. Anything else, an unknown key, or a
+   to case, then one or more spaces (RFC 6750 2.1, `"Bearer" 1*SP b64token`; ruled in order 773
+   to follow the server as built), a key of 43 base64url characters. Anything else, an unknown key, or a
    key whose account file no longer exists is 401 `NO_ACCOUNT`.
 3. **Bodies** follow 36.4: not a JSON object, an unknown key, or a field of the wrong type is 400
    `BAD_REQUEST`. `add` takes exactly one of `code` and `ref` (both strings); both or neither is 400
