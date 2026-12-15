@@ -515,7 +515,8 @@ void main() {
       ('wrong scheme Token', (String k) => 'Token $k'),
       ('no scheme', (String k) => k),
       ('scheme alone', (String k) => 'Bearer'),
-      ('two spaces', (String k) => 'Bearer  $k'),
+      ('zero spaces', (String k) => 'Bearer$k'),
+      ('a tab instead of a space', (String k) => 'Bearer\t$k'),
       ('42 characters', (String k) => 'Bearer ${k.substring(0, 42)}'),
       ('44 characters', (String k) => 'Bearer ${k}A'),
       ('plus is not base64url', (String k) => 'Bearer +${k.substring(1)}'),
@@ -591,6 +592,70 @@ void main() {
               'sent "$scheme <key>": ${res.shown}',
         );
       });
+    }
+
+    for (final (String label, String sep) in <(String, String)>[
+      ('two spaces', '  '),
+      ('three spaces', '   '),
+    ]) {
+      test(
+        '$label between scheme and key are accepted on all four routes',
+        () async {
+          final _Fixture f = await start('bearer sep $label');
+          final _Acct a = await f.signUp('s1');
+          final Map<String, String> headers = <String, String>{
+            'authorization': 'Bearer$sep${a.key}',
+          };
+          final String why = '44.4.1.2: one or more spaces between scheme and '
+              'key; sent "Bearer" + $label + key';
+          final _Res profile = await f.get(
+            '/account/profile',
+            headers: headers,
+          );
+          expect(
+            profile.status,
+            200,
+            reason: '$why, GET /account/profile: ${profile.shown}',
+          );
+          final _Res friends = await f.get(
+            '/account/friends',
+            headers: headers,
+          );
+          expect(
+            friends.status,
+            200,
+            reason: '$why, GET /account/friends: ${friends.shown}',
+          );
+          final Map<String, _Res> posts = <String, _Res>{
+            '/account/friends/add': await f.post(
+              '/account/friends/add',
+              <String, Object?>{'code': 'AAAAAAAA'},
+              headers: headers,
+            ),
+            '/account/friends/remove': await f.post(
+              '/account/friends/remove',
+              <String, Object?>{'id': '0123456789abcdef'},
+              headers: headers,
+            ),
+          };
+          posts.forEach((String path, _Res res) {
+            expect(
+              res.status,
+              isNot(401),
+              reason: '$why, POST $path must not be 401: ${res.shown}',
+            );
+            final Object? j = res.json;
+            if (j is Map<String, Object?>) {
+              expect(
+                j['code'],
+                isNot('NO_ACCOUNT'),
+                reason: '$why, POST $path body code must not be '
+                    'NO_ACCOUNT: ${res.shown}',
+              );
+            }
+          });
+        },
+      );
     }
 
     test(
