@@ -3191,7 +3191,11 @@ appear in the verify record.
   other connected voice-capable human seat when rule 8 closes the speaker's voice. An admitted
   `voice_sig` pushes `voice_sig` (no `re`) to `to`'s socket and sends no reply to the sender. On
   `resume`, when voice is enabled and the room has at least 2 human seats, the server pushes one
-  `voice_state` (no `re`) to the resuming voice-capable socket after its `room` snapshot.
+  `voice_state` (no `re`) to the resuming voice-capable socket after its `room` snapshot. At
+  the start of every game, under the same two conditions, it pushes one `voice_state` (no `re`)
+  to every connected voice-capable human seat after the opening `turn`. The app shows its mic
+  button only once it holds a `voice_state`, so without this push a player who never reconnects
+  never sees it.
 
 ### 46.3 Error codes and validation ladder
 
