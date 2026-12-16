@@ -133,11 +133,15 @@ void main() {
       expect(sounds, isNotEmpty);
     });
 
-    test('each value is R.raw.fb_<its own key>', () {
+    // Quick-chat bites keep their qc_ file names (X251); every cue id is
+    // fb_<id>.
+    String clipFor(String key) => key.startsWith('qc_') ? key : 'fb_$key';
+
+    test('each value is R.raw.fb_<its own key> (qc_ bites: R.raw.<key>)', () {
       final List<String> wrong = <String>[
         for (final MapEntry<String, String> e in sounds.entries)
-          if (e.value != 'R.raw.fb_${e.key}')
-            '${e.key} -> ${e.value} (wanted R.raw.fb_${e.key})',
+          if (e.value != 'R.raw.${clipFor(e.key)}')
+            '${e.key} -> ${e.value} (wanted R.raw.${clipFor(e.key)})',
       ];
       expect(
         wrong,
@@ -154,7 +158,8 @@ void main() {
       );
       final List<String> missing = <String>[
         for (final String id in sounds.keys)
-          if (!File(p.join(raw.path, 'fb_$id.wav')).existsSync()) 'fb_$id.wav',
+          if (!File(p.join(raw.path, '${clipFor(id)}.wav')).existsSync())
+            '${clipFor(id)}.wav',
       ];
       expect(
         missing,

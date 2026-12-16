@@ -19,8 +19,10 @@ priority as a gameplay bug of the same impact.
 
 ## Sounds and vibration
 
-Every game event has its own sound and its own vibration, so the game can be
-followed without looking at the screen.
+Each game event is played as a sound, a vibration or both, so the game can be
+followed without looking at the screen. No two events share a sound file or a
+vibration pattern. Two cues still cover more than one event (`your_turn`,
+`no_move`); the table says which, and they are being split.
 
 Sound and vibration are kept as two separate in-app settings, and the speaker
 switch on the home, lobby and game screens turns both off and on together. The
