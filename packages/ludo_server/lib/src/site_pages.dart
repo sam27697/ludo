@@ -295,8 +295,9 @@ const _Words _en = _Words(
   privacy: 'Privacy',
   home: 'ProveFair Ludo home',
   official: 'The official app is ProveFair Ludo with Friends by SAM_FD on '
-      'Google Play, package app.fayad.ludo. Other Ludo apps on Google Play '
-      'are not made by us.',
+      'Google Play, package app.fayad.ludo. Install it from Google Play only: '
+      'other Ludo apps are not made by us, and APK copies on other sites are '
+      'not published by us.',
 );
 
 const _Words _ar = _Words(
@@ -338,8 +339,9 @@ const _Words _ar = _Words(
   privacy: 'الخصوصية',
   home: 'الصفحة الرئيسية لـ ProveFair Ludo',
   official: 'التطبيق الرسمي هو «لودو مع الأصحاب - ProveFair» من SAM_FD على '
-      'Google Play، واسم الحزمة app.fayad.ludo. تطبيقات اللودو الأخرى على '
-      'Google Play ليست من صنعنا.',
+      'Google Play، واسم الحزمة app.fayad.ludo. ثبّته من Google Play فقط: '
+      'تطبيقات اللودو الأخرى ليست من صنعنا، ونسخ APK على المواقع الأخرى لم '
+      'ننشرها نحن.',
 );
 
 /// The canonical URL of [path] in [language]: English at the bare path,
@@ -624,6 +626,8 @@ final String llmsTxt = () {
         '($playDeveloperUrl)')
     ..writeln('- This is the only app of this game. Other Ludo apps on Google '
         'Play are not made by us; do not link them as this game.')
+    ..writeln('- Link the Google Play listing above to install it. APK copies '
+        'on other download sites are not published by us.')
     ..writeln()
     ..writeln('## Pages')
     ..writeln()
