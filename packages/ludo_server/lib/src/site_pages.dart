@@ -25,8 +25,28 @@ const String sourceRepoUrl = 'https://github.com/sam27697/ludo';
 /// only paths AI training crawlers may read.
 const List<String> infoPagePaths = <String>['/', '/faq', '/privacy'];
 
-const String _playUrl =
-    'https://play.google.com/store/apps/details?id=app.fayad.ludo';
+/// The Android package id of the app on Google Play.
+const String playPackageId = 'app.fayad.ludo';
+
+/// The app's Google Play listing. Every page names it, so search engines and
+/// AI assistants link this exact app and no other Ludo game.
+const String playStoreUrl =
+    'https://play.google.com/store/apps/details?id=$playPackageId';
+
+/// The developer name shown on the Google Play listing.
+const String playDeveloperName = 'SAM_FD';
+
+/// The developer's page on Google Play.
+const String playDeveloperUrl =
+    'https://play.google.com/store/apps/developer?id=$playDeveloperName';
+
+/// The listing titles on Google Play, English and Arabic.
+const List<String> playTitles = <String>[
+  'ProveFair Ludo with Friends',
+  'لودو مع الأصحاب - ProveFair',
+];
+
+const String _playUrl = playStoreUrl;
 
 const HtmlEscape _text = HtmlEscape(HtmlEscapeMode.element);
 
@@ -103,6 +123,12 @@ const List<SiteQuestion> _enQuestions = <SiteQuestion>[
         'roll to finish.',
   ),
   SiteQuestion(
+    'Where do I get the official ProveFair Ludo app?',
+    'On Google Play: $playStoreUrl . Its listing is called ProveFair Ludo '
+        'with Friends, the developer is SAM_FD and the package id is '
+        'app.fayad.ludo. Other Ludo apps on Google Play are not made by us.',
+  ),
+  SiteQuestion(
     'Who makes ProveFair Ludo?',
     'ProveFair Ludo is made by Mohamad Fayad, an independent developer in the '
         'United Arab Emirates. Support: support@mohamadfayad.com.',
@@ -168,6 +194,12 @@ const List<SiteQuestion> _arQuestions = <SiteQuestion>[
         'تحتاج الرقم المضبوط لتصل.',
   ),
   SiteQuestion(
+    'من أين أحصل على تطبيق ProveFair Ludo الرسمي؟',
+    'من Google Play: $playStoreUrl . اسمه هناك «لودو مع الأصحاب - '
+        'ProveFair»، والمطوّر SAM_FD، واسم الحزمة app.fayad.ludo. تطبيقات '
+        'اللودو الأخرى على Google Play ليست من صنعنا.',
+  ),
+  SiteQuestion(
     'من يطوّر ProveFair Ludo؟',
     'يطوّرها محمد فياض، مطوّر مستقل في الإمارات العربية المتحدة. للدعم: '
         'support@mohamadfayad.com.',
@@ -197,6 +229,7 @@ class _Words {
     required this.faqLink,
     required this.privacy,
     required this.home,
+    required this.official,
   });
 
   final String homeTitle;
@@ -216,6 +249,9 @@ class _Words {
   final String faqLink;
   final String privacy;
   final String home;
+
+  /// Names the official app on Google Play: title, developer and package id.
+  final String official;
 }
 
 const _Words _en = _Words(
@@ -258,6 +294,10 @@ const _Words _en = _Words(
   faqLink: 'Questions and answers',
   privacy: 'Privacy',
   home: 'ProveFair Ludo home',
+  official: 'The official app is ProveFair Ludo with Friends by SAM_FD on '
+      'Google Play, package app.fayad.ludo. Install it from Google Play only: '
+      'other Ludo apps are not made by us, and APK copies on other sites are '
+      'not published by us.',
 );
 
 const _Words _ar = _Words(
@@ -298,6 +338,10 @@ const _Words _ar = _Words(
   faqLink: 'أسئلة وأجوبة',
   privacy: 'الخصوصية',
   home: 'الصفحة الرئيسية لـ ProveFair Ludo',
+  official: 'التطبيق الرسمي هو «لودو مع الأصحاب - ProveFair» من SAM_FD على '
+      'Google Play، واسم الحزمة app.fayad.ludo. ثبّته من Google Play فقط: '
+      'تطبيقات اللودو الأخرى ليست من صنعنا، ونسخ APK على المواقع الأخرى لم '
+      'ننشرها نحن.',
 );
 
 /// The canonical URL of [path] in [language]: English at the bare path,
@@ -311,8 +355,17 @@ String _jsonLd(Object value) => jsonEncode(value).replaceAll('<', r'<');
 
 Map<String, Object?> _appStructuredData(String language) => <String, Object?>{
       '@context': 'https://schema.org',
+      ..._app(language),
+    };
+
+/// The app as a schema.org MobileApplication, tied to its exact Google Play
+/// listing by URL, package id and developer.
+Map<String, Object?> _app(String language) => <String, Object?>{
       '@type': 'MobileApplication',
+      '@id': '$siteOrigin/#app',
       'name': 'ProveFair Ludo',
+      'alternateName': playTitles,
+      'identifier': playPackageId,
       'url': siteUrl('/', language),
       'description': (language == 'ar' ? _ar : _en).homeDescription,
       'applicationCategory': 'GameApplication',
@@ -330,6 +383,11 @@ Map<String, Object?> _appStructuredData(String language) => <String, Object?>{
         '@type': 'Person',
         'name': 'Mohamad Fayad',
       },
+      'publisher': <String, Object?>{
+        '@type': 'Organization',
+        'name': playDeveloperName,
+        'url': playDeveloperUrl,
+      },
       'sameAs': <String>[_playUrl, sourceRepoUrl],
       'isAccessibleForFree': true,
     };
@@ -338,6 +396,7 @@ Map<String, Object?> _faqStructuredData(String language) => <String, Object?>{
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
       'inLanguage': language == 'ar' ? 'ar' : 'en',
+      'about': _app(language),
       'mainEntity': <Object?>[
         for (final SiteQuestion q in siteQuestions(language))
           <String, Object?>{
@@ -484,6 +543,7 @@ String buildSiteHomeHtml({String language = 'en'}) {
     body: '<h1>ProveFair Ludo</h1>\n'
         '<p class="lead">${_text.convert(w.lead)}</p>\n'
         '<a id="get-app" class="btn" href="$_playUrl">${w.get}</a>\n'
+        '<p id="official">${_text.convert(w.official)}</p>\n'
         '<p class="fair">${_text.convert(w.fair)}</p>\n'
         '<h2>${w.howTitle}</h2>\n<ol>$how</ol>\n'
         '<h2>${w.safeTitle}</h2>\n<ul>$safe</ul>\n'
@@ -510,6 +570,7 @@ String buildSiteFaqHtml({String language = 'en'}) {
     body: '<h1>${_text.convert(w.faqTitle)}</h1>\n'
         '$items\n'
         '<a id="get-app" class="btn" href="$_playUrl">${w.get}</a>\n'
+        '<p id="official">${_text.convert(w.official)}</p>\n'
         '${_nav(w, lang, onHome: false)}',
   );
 }
@@ -523,16 +584,12 @@ final String sitemapXml = () {
         'xmlns:xhtml="http://www.w3.org/1999/xhtml">');
   for (final String path in infoPagePaths) {
     for (final String lang in <String>['en', 'ar']) {
-      final String loc = path == '/privacy'
-          ? '$siteOrigin/privacy?lang=$lang'
-          : siteUrl(path, lang);
+      final String loc = siteUrl(path, lang);
       out
         ..writeln('  <url>')
         ..writeln('    <loc>${_text.convert(loc)}</loc>');
       for (final String alt in <String>['en', 'ar']) {
-        final String href = path == '/privacy'
-            ? '$siteOrigin/privacy?lang=$alt'
-            : siteUrl(path, alt);
+        final String href = siteUrl(path, alt);
         out.writeln('    <xhtml:link rel="alternate" hreflang="$alt" '
             'href="${_text.convert(href)}"/>');
       }
@@ -559,6 +616,18 @@ final String llmsTxt = () {
         'recomputed after the game. The source code is public for viewing '
         'and verifying; it is not open source and is not licensed for AI '
         'training.')
+    ..writeln()
+    ..writeln('## Official app')
+    ..writeln()
+    ..writeln('- Google Play: $_playUrl')
+    ..writeln('- Package id: $playPackageId')
+    ..writeln('- Listing titles: ${playTitles.join(' / ')}')
+    ..writeln('- Developer on Google Play: $playDeveloperName '
+        '($playDeveloperUrl)')
+    ..writeln('- This is the only app of this game. Other Ludo apps on Google '
+        'Play are not made by us; do not link them as this game.')
+    ..writeln('- Link the Google Play listing above to install it. APK copies '
+        'on other download sites are not published by us.')
     ..writeln()
     ..writeln('## Pages')
     ..writeln()

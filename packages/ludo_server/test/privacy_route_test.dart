@@ -63,7 +63,7 @@ const String _ninetyDaySentenceFragment =
 /// The exact "Last updated" line, at the date work order 711 sets. The
 /// literal date, not `privacyLastUpdated`, so a source that forgets to bump
 /// the constant is caught the same as one that bumps it to the wrong value.
-const String _expectedLastUpdatedLine = 'Last updated: 2026-12-14';
+const String _expectedLastUpdatedLine = 'Last updated: 2026-12-16';
 
 /// The "No advertising, no analytics, no tracking." paragraph's closing
 /// sentences, as work order 711 rewrote them (one sentence became two).
@@ -1249,7 +1249,7 @@ void main() {
       );
     });
 
-    test('Last updated: 2026-12-14 appears exactly once', () {
+    test('Last updated: 2026-12-16 appears exactly once', () {
       final int occurrences = RegExp(RegExp.escape(_expectedLastUpdatedLine))
           .allMatches(body)
           .length;

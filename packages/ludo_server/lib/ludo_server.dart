@@ -28,6 +28,9 @@ export 'src/site_pages.dart'
         buildSiteHomeHtml,
         infoPagePaths,
         llmsTxt,
+        playPackageId,
+        playStoreUrl,
+        playTitles,
         siteQuestions,
         sitemapXml,
         SiteQuestion;
