@@ -64,12 +64,12 @@ class MainActivity : FlutterFragmentActivity() {
         "invalid_tap" to longArrayOf(0, 10),
         "tap" to longArrayOf(0, 14),
         "friend_joined" to longArrayOf(0, 40),
-        // X250 voice cues: existing shapes only, no new pattern.
-        "voice_ask" to longArrayOf(0, 40),
-        "voice_accepted" to longArrayOf(0, 20, 60, 20),
-        "voice_declined" to longArrayOf(0, 90),
-        "voice_on" to longArrayOf(0, 14),
-        "voice_off" to longArrayOf(0, 14),
+        // X-A11Y-1 voice cues: each has a pattern no other id has.
+        "voice_ask" to longArrayOf(0, 30, 50, 30, 50, 30),
+        "voice_accepted" to longArrayOf(0, 20, 40, 60),
+        "voice_declined" to longArrayOf(0, 60, 50, 20),
+        "voice_on" to longArrayOf(0, 26),
+        "voice_off" to longArrayOf(0, 12, 30, 12),
         "enter" to longArrayOf(0, 16, 35, 32),
         "six" to longArrayOf(0, 22, 36, 42),
         "timer_low" to longArrayOf(0, 14, 24, 14),
@@ -90,11 +90,11 @@ class MainActivity : FlutterFragmentActivity() {
         "invalid_tap" to intArrayOf(0, 50),
         "tap" to intArrayOf(0, 80),
         "friend_joined" to intArrayOf(0, 160),
-        "voice_ask" to intArrayOf(0, 160),
-        "voice_accepted" to intArrayOf(0, 120, 0, 120),
-        "voice_declined" to intArrayOf(0, 70),
-        "voice_on" to intArrayOf(0, 80),
-        "voice_off" to intArrayOf(0, 80),
+        "voice_ask" to intArrayOf(0, 140, 0, 140, 0, 140),
+        "voice_accepted" to intArrayOf(0, 100, 0, 200),
+        "voice_declined" to intArrayOf(0, 120, 0, 60),
+        "voice_on" to intArrayOf(0, 130),
+        "voice_off" to intArrayOf(0, 60, 0, 40),
         "enter" to intArrayOf(0, 110, 0, 200),
         "six" to intArrayOf(0, 150, 0, 255),
         "timer_low" to intArrayOf(0, 100, 0, 140),
@@ -103,8 +103,8 @@ class MainActivity : FlutterFragmentActivity() {
     // Every id except invalid_tap, tap and voice_declined (doctrine section
     // 3's table: none, C-422 D1, X250) has a clip; tool/build_feedback_sounds.py
     // writes fb_<id>.wav and qc_<id>.wav into res/raw (C-468 D3, X-A11Y-1),
-    // and aapt2 generates the matching R.raw entry read here. The X250 voice
-    // ids reuse existing clips and add no file.
+    // and aapt2 generates the matching R.raw entry read here. Each voice id
+    // except voice_declined has its own clip.
     private val soundResources: Map<String, Int> = mapOf(
         "your_turn" to R.raw.fb_your_turn,
         "can_move" to R.raw.fb_can_move,
@@ -119,10 +119,10 @@ class MainActivity : FlutterFragmentActivity() {
         "gloat" to R.raw.fb_gloat,
         "capture_seen" to R.raw.fb_capture_seen,
         "friend_joined" to R.raw.fb_friend_joined,
-        "voice_ask" to R.raw.fb_friend_joined,
-        "voice_accepted" to R.raw.fb_can_move,
-        "voice_on" to R.raw.fb_your_turn,
-        "voice_off" to R.raw.fb_step,
+        "voice_ask" to R.raw.fb_voice_ask,
+        "voice_accepted" to R.raw.fb_voice_accepted,
+        "voice_on" to R.raw.fb_voice_on,
+        "voice_off" to R.raw.fb_voice_off,
         "enter" to R.raw.fb_enter,
         "six" to R.raw.fb_six,
         "timer_low" to R.raw.fb_timer_low,

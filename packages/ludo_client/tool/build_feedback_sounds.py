@@ -464,6 +464,47 @@ def _synth_timer_low() -> list[float]:
     return _to_pcm_scale(out)
 
 
+def _synth_voice_ask() -> list[float]:
+    """Soft two-knock "may I talk": two low rounded knocks, the second lower."""
+    out = _buf(520.0)
+    k1 = _sine_sweep(210.0, 300.0, 210.0, 7.0, 62.0, sweep_ms=70.0, tri_mix=0.12)
+    k2 = _sine_sweep(260.0, 270.0, 175.0, 7.0, 78.0, sweep_ms=80.0, tri_mix=0.12)
+    pad = _lowpass(_noise(30.0, 701), 520.0)
+    pn = len(pad)
+    soft = [pad[i] * _env(i, pn, 3.0, 9.0) for i in range(pn)]
+    _mix_into(out, k1, 0.0, 0.90)
+    _mix_into(out, soft, 0.0, 0.30)
+    _mix_into(out, k2, 215.0, 1.00)
+    _mix_into(out, soft, 215.0, 0.30)
+    return _to_pcm_scale(out)
+
+
+def _synth_voice_accepted() -> list[float]:
+    """Short rising pair of round tones (A4 then E5), a settled yes."""
+    out = _buf(420.0)
+    low = _sine_sweep(210.0, 440.0, 440.0, 8.0, 85.0, tri_mix=0.15)
+    high = _sine_sweep(300.0, 659.25, 659.25, 8.0, 115.0, tri_mix=0.15)
+    _mix_into(out, low, 0.0, 0.85)
+    _mix_into(out, high, 130.0, 1.00)
+    return _to_pcm_scale(out)
+
+
+def _synth_voice_on() -> list[float]:
+    """Quick rising blip (500 to 1000 Hz): the microphone is open."""
+    out = _buf(190.0)
+    blip = _sine_sweep(190.0, 500.0, 1000.0, 4.0, 55.0, sweep_ms=85.0, tri_mix=0.1)
+    _mix_into(out, blip, 0.0, 1.0)
+    return _to_pcm_scale(out)
+
+
+def _synth_voice_off() -> list[float]:
+    """Quick falling blip (1000 to 500 Hz), the mirror of voice_on."""
+    out = _buf(190.0)
+    blip = _sine_sweep(190.0, 1000.0, 500.0, 4.0, 55.0, sweep_ms=85.0, tri_mix=0.1)
+    _mix_into(out, blip, 0.0, 1.0)
+    return _to_pcm_scale(out)
+
+
 # --- Quick-chat bite synthesisers (Group C: Levantine table feel) ------------
 
 
@@ -790,6 +831,11 @@ CLIPS = [
     Clip("enter", None, -2.0, 0.40, synth=_synth_enter),
     Clip("six", None, -1.0, 0.50, synth=_synth_six),
     Clip("timer_low", None, -6.0, 0.30, synth=_synth_timer_low),
+    # X-A11Y-1 part 1 (order 776): the voice cues stop borrowing other clips.
+    Clip("voice_ask", None, -4.0, 0.80, synth=_synth_voice_ask),
+    Clip("voice_accepted", None, -4.0, 0.60, synth=_synth_voice_accepted),
+    Clip("voice_on", None, -6.0, 0.35, synth=_synth_voice_on),
+    Clip("voice_off", None, -6.0, 0.35, synth=_synth_voice_off),
 ]
 
 # Quick-chat bites: one dedicated clip per chat id (qc_race_me.wav,

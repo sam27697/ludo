@@ -73,6 +73,10 @@ original project work under the repository LICENSE.
 | `enter` | Synthesis | `_synth_enter` | woody spring-pop launch (330 to 640 Hz) into a bright E5 kalimba tone (0.28 s) | -2 dB | Original (repo LICENSE) |
 | `six` | Synthesis | `_synth_six` | two-note rising octave marimba chime (D5 to D6 with subtle vibrato, 0.38 s) | -1 dB | Original (repo LICENSE) |
 | `timer_low` | Synthesis | `_synth_timer_low` | crisp double wooden watch tick (1280 to 920 Hz then 1480 to 1080 Hz, 0.18 s) | -6 dB | Original (repo LICENSE) |
+| `voice_ask` | Synthesis | `_synth_voice_ask` | soft two-knock "may I talk": two low rounded knocks (300 to 210 Hz, then 270 to 175 Hz) with a muffled thump, 0.52 s | -4 dB | Original (repo LICENSE) |
+| `voice_accepted` | Synthesis | `_synth_voice_accepted` | short rising pair of round tones (A4 then E5, 0.42 s) | -4 dB | Original (repo LICENSE) |
+| `voice_on` | Synthesis | `_synth_voice_on` | rising blip (500 to 1000 Hz, 0.19 s) | -6 dB | Original (repo LICENSE) |
+| `voice_off` | Synthesis | `_synth_voice_off` | falling blip (1000 to 500 Hz, 0.19 s), the mirror of `voice_on` | -6 dB | Original (repo LICENSE) |
 
 ## Quick-chat bites (X251, Group C refresh)
 

@@ -17,6 +17,41 @@ priority as a gameplay bug of the same impact.
 - System font size and display size settings.
 - English (left to right) and Arabic, with a mirrored right-to-left layout.
 
+## Sounds and vibration
+
+Every game event has its own sound and its own vibration, so the game can be
+followed without looking at the screen.
+
+Sound and vibration are kept as two separate in-app settings, and the speaker
+switch on the home, lobby and game screens turns both off and on together. The
+system volume and vibration settings of the phone apply as well.
+
+| id | event | sound | vibration |
+|---|---|---|---|
+| `your_turn` | It becomes your turn. Also a friend knocking, and the host being asked to start the game. | Dice being picked up | One soft tick |
+| `can_move` | Your roll has at least one legal move. | Dice thrown, a clear click | Two light taps |
+| `no_move` | Your roll has no legal move, or a typed chat message is blocked or you are muted. | Dice thrown, then a low soft thud | One long firm buzz |
+| `step` | One of your tokens lands on a square while it travels. | Short light wooden tick | One very short tick, at most one every 60 ms |
+| `captured_other` | You capture another player's token. | Heavy wooden knock | Two sharp taps at full strength |
+| `captured_me` | Another player captures your token. | Dull plank thud | One long buzz, then a short one |
+| `home` | One of your tokens reaches home. | Stacked chips | Three taps, rising in strength |
+| `win` | You win the game. | Rising plucked fanfare | Four pulses, rising in strength, the last one long |
+| `game_over` | The game ends and you did not win. | Soft plucked closing phrase | One gentle pulse |
+| `invalid_tap` | You tap something that cannot be used now; it shakes. | none | One very light tick |
+| `tap` | A button or control accepts your tap. | none | One light tick |
+| `die_land` | Another player's die lands, or your own roll lands and owes another throw. | Single die rolling to rest, softer | none |
+| `gloat` | Your token was captured and the capturing player's taunt appears. | Short giggle | none |
+| `capture_seen` | Two other players capture each other's tokens. | Distant muffled wooden knock, played at half volume | none |
+| `friend_joined` | A friend sits down in the room you are waiting in. | Two plucked notes, rising | One medium tick |
+| `voice_ask` | Another player asks you to hear their voice. | Two soft low knocks | Three even short taps |
+| `voice_accepted` | A listener accepted your voice. | Two round tones, the second higher | One short light tap, then one longer firm tap |
+| `voice_declined` | A listener declined your voice. | none | One medium buzz, then one very short light tap |
+| `voice_on` | Your microphone opens. | A quick rising blip | One medium tick |
+| `voice_off` | Your microphone closes. | A quick falling blip | Two very short light taps |
+| `enter` | One of your tokens leaves its yard onto the first square. | Springy wooden pop into a bright tone | Two taps, the second firmer |
+| `six` | Your die lands on a six. | Two rising marimba notes, an octave apart | Two taps, the second the strongest |
+| `timer_low` | Your turn clock reaches 10 seconds, then 3, 2 and 1. | Quick double wooden tick | Two short taps of medium strength |
+
 ## How it is tested
 
 - Widget and integration tests run on every change in CI.
