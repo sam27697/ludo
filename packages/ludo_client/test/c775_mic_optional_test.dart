@@ -176,8 +176,11 @@ void main() {
       tester,
     ) async {
       _removePlatform();
+      // The engine answers an unhandled channel on the real event loop, which
+      // the fake-async zone of testWidgets never reaches.
+      final bool? got = await tester.runAsync(readMicrophonePresent);
       expect(
-        await readMicrophonePresent(),
+        got,
         isTrue,
         reason: 'no handler on the channel must read as true',
       );

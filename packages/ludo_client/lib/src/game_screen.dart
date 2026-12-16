@@ -48,6 +48,7 @@ import 'game_die.dart';
 import 'game_stats.dart';
 import 'hint_button.dart';
 import 'lobby_closing_banner.dart';
+import 'mic_hardware.dart';
 import 'lobby_screen.dart'
     show
         kFriendJoinedLineHold,
@@ -203,6 +204,7 @@ class GameScreen extends StatefulWidget {
     this.phraseRandom,
     this.voiceClientEnabled = kVoiceClientEnabled,
     this.voiceEngine,
+    this.microphonePresent,
     this.shareInviteText,
     this.shareResult,
   });
@@ -236,6 +238,10 @@ class GameScreen extends StatefulWidget {
   /// real one ([WebRtcVoiceEngine]) the first time the mic button is drawn;
   /// a widget test passes a fake. The screen owns and disposes either.
   final VoiceEngine? voiceEngine;
+
+  /// Order 775: whether the device has a microphone. Null reads the platform
+  /// through [readMicrophonePresent]. Asked once, when the screen mounts.
+  final Future<bool> Function()? microphonePresent;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -845,6 +851,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    _readMicPresent();
     _entranceFromLobby = widget.fromLobby;
     _currentGameId = widget.controller.room?.gameId;
     _lastPhase = widget.controller.phase;
@@ -3097,10 +3104,23 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     );
   }
 
+  // Order 775: true until the platform says the device has no microphone.
+  bool _micPresent = true;
+
+  Future<void> _readMicPresent() async {
+    final bool present =
+        await (widget.microphonePresent ?? readMicrophonePresent)();
+    if (!mounted || present == _micPresent) {
+      return;
+    }
+    setState(() => _micPresent = present);
+  }
+
   /// The microphone button: hidden unless [GameScreen.voiceClientEnabled]
   /// and the room has a `voice_state`.
   bool get _showsVoiceMic =>
       widget.voiceClientEnabled &&
+      _micPresent &&
       widget.controller.voiceState != null &&
       widget.controller.seat != null;
 
