@@ -207,7 +207,8 @@ void main() {
             'hreflang="ar"'));
     expect(enBody, isNot(contains('<link')));
 
-    final HttpClientResponse ar = await sendTo('provefair.app', '/privacy?lang=ar');
+    final HttpClientResponse ar =
+        await sendTo('provefair.app', '/privacy?lang=ar');
     await ar.drain<void>();
     expect(ar.headers.value('link'),
         contains('<https://provefair.app/privacy?lang=ar>; rel="canonical"'));
