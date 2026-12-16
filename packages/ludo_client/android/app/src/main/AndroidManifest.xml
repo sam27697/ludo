@@ -18,6 +18,16 @@
          call needs. Nothing else. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <!-- WebRTC's network monitor calls ConnectivityManager
+         .registerNetworkCallback on its network thread the moment a voice
+         peer connection starts gathering candidates. Without this normal
+         permission that call throws SecurityException and libwebrtc aborts
+         the whole app (jvm.cc HandleException), so every player who turned
+         the mic on in 1.70.0 and 1.70.1, and every listener, crashed and
+         dropped out of the room. flutter_webrtc's own manifest declares
+         nothing. No prompt and no Data safety impact.
+         test/c767_voice_manifest_test.dart checks the merged manifest. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <!-- flutter_webrtc's audio router (AudioSwitch) declares BLUETOOTH; the
          plugin can also ask for CAMERA when video is requested, which this
          app never does. None of these ship. A Bluetooth headset that needs

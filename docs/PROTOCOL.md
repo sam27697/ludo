@@ -3166,7 +3166,9 @@ to consent to voice.
 2. **Minimum voice build.** `client_build.dart` defines `kVoiceMinBuild`, the lowest Android
    `versionCode` (section 27) that supports voice. A socket whose `Ludo-Client-Build` header
    parses below `kVoiceMinBuild` (including `0`, absent or unreadable) is treated as voice-incapable
-   (rule 7 below).
+   (rule 7 below). Since 2026-12-16 it is `668`: builds 662 and 664 shipped the
+   microphone without the `ACCESS_NETWORK_STATE` permission WebRTC needs, and crash the moment a
+   voice connection starts, so the server keeps voice away from them.
 3. **Eligibility.** Every `voice_*` message type is recognised in `knownMessageTypes` whether the
    flag is on or off. Voice is refused with `VOICE_UNAVAILABLE` (connection stays open) when:
    - `VOICE_ENABLED` is off;
