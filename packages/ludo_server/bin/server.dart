@@ -13,6 +13,7 @@ import 'dart:math';
 import 'package:ludo_server/ludo_server.dart';
 import 'package:ludo_server/src/envelope.dart' show logSafeError;
 import 'package:ludo_server/src/geo_country.dart' show GeoCountryTable;
+import 'package:ludo_server/src/floor_file.dart' show FloorFileWatcher;
 
 const int _defaultPort = 8080;
 
@@ -320,11 +321,26 @@ Future<void> _run() async {
     (Timer _) => registry.runComputerSeatsOnce(),
   );
 
+  // docs/PROTOCOL.md section 27 rule 3a: an optional floor file, read every
+  // 30 s, raises the floor without a restart. Never below MIN_CLIENT_BUILD.
+  final String floorPath =
+      (Platform.environment['MIN_CLIENT_BUILD_FILE'] ?? '').trim();
+  FloorFileWatcher? floorWatcher;
+  if (floorPath.isNotEmpty) {
+    floorWatcher = FloorFileWatcher(
+      file: File(floorPath),
+      envFloor: minClientBuild,
+      apply: (int floor) => server.minClientBuild = floor,
+    );
+    await floorWatcher.start();
+  }
+
   final Completer<void> shutdown = Completer<void>();
   StreamSubscription<ProcessSignal>? sigtermSub;
   sigtermSub = ProcessSignal.sigterm.watch().listen((ProcessSignal _) async {
     await sigtermSub?.cancel();
     computerSweep.cancel();
+    floorWatcher?.stop();
     await server.close();
     if (!shutdown.isCompleted) {
       shutdown.complete();

@@ -226,7 +226,7 @@ class WireServer {
         _accountStore = accountStore,
         _googleClientId = googleClientId,
         keepaliveInterval = keepaliveInterval ?? defaultKeepaliveInterval,
-        minClientBuild = _checkedMinClientBuild(minClientBuild),
+        _minClientBuild = _checkedMinClientBuild(minClientBuild),
         _random = random ?? Random.secure(),
         _trustedProxies = trustedProxies,
         _hub = _ConnectionHub(registry),
@@ -306,7 +306,12 @@ class WireServer {
 
   /// Section 27 rule 3: the lowest app build this server lets play. `0`
   /// turns the check off. Deliberately not reported by `GET /health`.
-  final int minClientBuild;
+  /// Rule 3a: settable while the server runs, so a floor file can raise it
+  /// without a restart. Applies to sockets accepted from then on.
+  int get minClientBuild => _minClientBuild;
+  set minClientBuild(int value) =>
+      _minClientBuild = _checkedMinClientBuild(value);
+  int _minClientBuild;
 
   /// The build identifier reported by `GET /health`. Not otherwise used;
   /// this server does not act differently for one version than another.
@@ -1388,11 +1393,12 @@ class WireServer {
       random: _random,
       clientBuild: build,
     );
-    if (minClientBuild > 0 && build < minClientBuild) {
+    final int floor = _minClientBuild;
+    if (floor > 0 && build < floor) {
       // Sent before the first inbound frame is read. `_pump` still runs so
       // the close handshake completes; `Connection.handleFrame` drops what
       // the peer sends.
-      unawaited(conn.refuseUpdateRequired(minBuild: minClientBuild));
+      unawaited(conn.refuseUpdateRequired(minBuild: floor));
     }
     unawaited(_pump(channel, conn));
   }

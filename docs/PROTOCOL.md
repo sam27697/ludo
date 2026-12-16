@@ -1591,6 +1591,23 @@ update, so it ships before the closed test's clock starts.
    opens; a misconfigured minimum must fail the deploy's health check, not
    silently refuse every player or none.
 
+3a. **Raising the minimum without a restart (2026-12-16).** When the server's
+   environment carries `MIN_CLIENT_BUILD_FILE`, the path of a file, the server
+   reads that file at start and every 30 seconds. The file holds one number in
+   the shape rule 3 gives (surrounding whitespace and a trailing newline
+   allowed). The minimum in force is the larger of `MIN_CLIENT_BUILD` and the
+   file's number; the file can raise the minimum, never lower it below the
+   environment's. A missing or empty file means the environment's value alone.
+   A file that cannot be read or holds anything else changes nothing: the
+   minimum already in force stays, and one line
+   `floor file unusable, keeping min_build=<N>: <reason>` is logged. Each change
+   of the minimum is logged as `floor min_build=<N>`. A raised minimum applies
+   to sockets accepted from then on and to `GET /app-floor` (section 40) at
+   once; sockets already open are not touched. In the deployed container the
+   file is `/floor/min_client_build`, mounted read-only from the environment's
+   own `floor/` directory beside its `.env`. Write it by replacing it (write a
+   temporary file in the same directory, then rename), never in place.
+
 4. **Refusing.** When the minimum is above `0` and the build is below it,
    the server completes the upgrade, sends exactly one frame,
 
@@ -2747,10 +2764,11 @@ what the socket does.
    restarts it, so the new build asks afresh.
 
 7. **What does not change.** Every frame and close code, section 27's refusal and its update
-   screen, `/health`, and the deploy procedure: the floor is still raised only by editing
-   `MIN_CLIENT_BUILD` in the server's `.env` after the mandatory build is live on the testers'
-   track (X209), never before, or the banner would send players to a store page that has no
-   update for them.
+   screen, and `/health`. The floor is raised after the mandatory build is live on the
+   production track of Google Play, never before, or the banner would send players to a store
+   page that has no update for them. Since 2026-12-16 it is raised by writing the floor file of
+   section 27 rule 3a, with no restart; editing `MIN_CLIENT_BUILD` in `.env` and redeploying
+   still works and sets the lowest the floor can be.
 
 ## 41. Five more quick messages, 2026-12-05 (X248)
 
