@@ -11,6 +11,10 @@ import 'package:flutter_test/flutter_test.dart';
 const String _record = 'android.permission.RECORD_AUDIO';
 const String _modify = 'android.permission.MODIFY_AUDIO_SETTINGS';
 
+/// WebRTC's NetworkMonitor needs it, or the first peer connection aborts the
+/// app on its network thread (1.70.0 and 1.70.1 crashed this way).
+const String _networkState = 'android.permission.ACCESS_NETWORK_STATE';
+
 /// The permissions a manifest grants: every `uses-permission` (and the
 /// sdk-23 form) not marked `tools:node="remove"`.
 List<String> granted(String xml) {
@@ -73,6 +77,13 @@ void expectVoicePermissions(String xml, String where) {
   final List<String> perms = granted(xml);
   expect(perms, contains(_record), reason: '$where: RECORD_AUDIO missing');
   expect(perms, contains(_modify), reason: '$where: MODIFY_AUDIO_SETTINGS');
+  expect(
+    perms,
+    contains(_networkState),
+    reason:
+        '$where: ACCESS_NETWORK_STATE missing; WebRTC aborts the app when a '
+        'voice connection starts without it',
+  );
   expect(
     perms.where((String p) => p.contains('CAMERA')),
     isEmpty,
@@ -143,6 +154,35 @@ void main() {
       'android.permission.RECORD_AUDIO',
       'android.permission.BLUETOOTH',
     ]);
+  });
+
+  test('a manifest without ACCESS_NETWORK_STATE fails the voice check', () {
+    const String withoutNetworkState = '''
+<manifest>
+  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+</manifest>''';
+    const String removedNetworkState = '''
+<manifest xmlns:tools="http://schemas.android.com/tools">
+  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove"/>
+</manifest>''';
+    const String complete = '''
+<manifest>
+  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+</manifest>''';
+    expect(
+      () => expectVoicePermissions(withoutNetworkState, 'inline'),
+      throwsA(anything),
+    );
+    expect(
+      () => expectVoicePermissions(removedNetworkState, 'inline'),
+      throwsA(anything),
+    );
+    expectVoicePermissions(complete, 'inline');
   });
 
   test('order 775: the microphone check rejects required and a missing '

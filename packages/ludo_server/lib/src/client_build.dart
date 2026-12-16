@@ -12,10 +12,12 @@ const String clientBuildHeader = 'ludo-client-build';
 /// `docs/PROTOCOL.md` section 46.1: the lowest Android `versionCode` that
 /// supports in-room voice. A socket whose header parses below this value
 /// (including 0 when absent or unreadable) is treated as voice-incapable.
-/// The version code is the commit count of the release tag (verify.yml), and
-/// the first release with the microphone on is cut at commit 662 or later;
-/// the last build on Play before it, v1.69.0, is 645.
-const int kVoiceMinBuild = 662;
+/// The version code is the commit count of the release tag (verify.yml).
+/// Builds 662 (v1.70.0) and 664 (v1.70.1) turned the microphone on but lack
+/// ACCESS_NETWORK_STATE, so WebRTC aborts the app as soon as a voice
+/// connection starts, on the speaker's phone and on every listener's. The
+/// fix lands at commit 668; older builds get no voice, so no mic button.
+const int kVoiceMinBuild = 668;
 
 final RegExp _buildPattern = RegExp(r'^[0-9]{1,9}$');
 
