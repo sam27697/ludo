@@ -204,6 +204,27 @@ through on its own:
 LUDO_DEPLOY_WAIT_SECONDS=4200 bash repo/deploy/ludo/deploy.sh main
 ```
 
+## Raising the update floor
+
+The floor is the lowest app build the server lets play; below it the home
+screen shows the update note and the socket refuses with `UPDATE_REQUIRED`
+(`docs/PROTOCOL.md` sections 27 and 40). Raise it only once the new build is
+live on the Play production track, or players are sent to a store page with
+no update for them.
+
+No restart is needed. Write the build number into the environment's floor
+file, replacing it atomically; the server picks it up within 30 seconds:
+
+```sh
+cd /srv/apps/ludo/production
+printf '662\n' > floor/.min_client_build.tmp
+mv floor/.min_client_build.tmp floor/min_client_build
+curl -s https://ludo.provefair.app/app-floor   # {"min_build":662} within 30 s
+```
+
+`MIN_CLIENT_BUILD` in `.env` still applies, as the lowest the floor can be:
+the file only raises it. The server logs `floor min_build=<N>` on each change.
+
 ## Rolling back by hand
 
 The script rolls back automatically on a failed health check or a version

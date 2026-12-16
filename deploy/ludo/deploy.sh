@@ -408,6 +408,11 @@ ensure_geo() {
 GEO_FETCHED=0
 ensure_geo || true
 
+# docs/PROTOCOL.md section 27 rule 3a: the floor file's directory, mounted
+# read-only at /floor. Created here so compose never makes it as root; an
+# empty directory means the floor is MIN_CLIENT_BUILD from .env alone.
+mkdir -p "$ENV_ROOT/floor"
+
 log "bringing up $NEW_TAG"
 bring_up "$NEW_TAG" "$SHA" "$GEO_FETCHED"
 
