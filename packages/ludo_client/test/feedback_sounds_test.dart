@@ -19,7 +19,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
-/// The sixteen ids that get a clip (C-468 D2, C-599 D1, X-A11Y-1).
+/// The twenty ids that get a clip (C-468 D2, C-599 D1, X-A11Y-1, order 776).
 /// invalid_tap and tap are deliberately excluded: they have no clip.
 const List<String> _soundIds = <String>[
   'your_turn',
@@ -38,6 +38,10 @@ const List<String> _soundIds = <String>[
   'enter',
   'six',
   'timer_low',
+  'voice_ask',
+  'voice_accepted',
+  'voice_on',
+  'voice_off',
 ];
 
 /// C-468 D2's "max" column plus X-A11Y-1 ceilings, in seconds.
@@ -60,6 +64,11 @@ const Map<String, double> _maxSeconds = <String, double>{
   'enter': 0.40,
   'six': 0.50,
   'timer_low': 0.30,
+  // X-A11Y-1 part 1 (order 776): the four synthesized voice clips.
+  'voice_ask': 0.80,
+  'voice_accepted': 0.60,
+  'voice_on': 0.35,
+  'voice_off': 0.35,
 };
 
 /// C-468 D3 step 4's loudness reference R in dBFS (amendment 3). Every clip's
@@ -87,6 +96,11 @@ const Map<String, double> _trimDb = <String, double>{
   'enter': -2,
   'six': -1,
   'timer_low': -6,
+  // X-A11Y-1 part 1 (order 776).
+  'voice_ask': -4,
+  'voice_accepted': -4,
+  'voice_on': -6,
+  'voice_off': -6,
 };
 
 /// C-468 D2's source file names per cue id, the part after the last slash.
