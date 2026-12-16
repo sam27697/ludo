@@ -111,41 +111,57 @@ void main() {
       expect(FeedbackCue.voiceOff.id, 'voice_off');
     });
 
-    test('every voice id has a haptic pattern copied from an existing cue, '
-        'so no new pattern is introduced', () {
-      final Map<String, String> sameAs = <String, String>{
-        'voice_ask': 'friend_joined',
-        'voice_accepted': 'can_move',
-        'voice_declined': 'game_over',
-        'voice_on': 'tap',
-        'voice_off': 'tap',
+    test('every voice id has its own exact haptic pattern (order 776, '
+        'contract 3)', () {
+      const Map<String, (String, String)> want = <String, (String, String)>{
+        'voice_ask': (
+          'longArrayOf(0, 30, 50, 30, 50, 30)',
+          'intArrayOf(0, 140, 0, 140, 0, 140)',
+        ),
+        'voice_accepted': (
+          'longArrayOf(0, 20, 40, 60)',
+          'intArrayOf(0, 100, 0, 200)',
+        ),
+        'voice_declined': (
+          'longArrayOf(0, 60, 50, 20)',
+          'intArrayOf(0, 120, 0, 60)',
+        ),
+        'voice_on': ('longArrayOf(0, 26)', 'intArrayOf(0, 130)'),
+        'voice_off': ('longArrayOf(0, 12, 30, 12)', 'intArrayOf(0, 60, 0, 40)'),
       };
-      sameAs.forEach((String id, String existing) {
-        expect(_entry(timings, id), isNotNull, reason: '$id timings');
-        expect(_entry(timings, id), _entry(timings, existing), reason: id);
-        expect(_entry(amplitudes, id), isNotNull, reason: '$id amplitudes');
+      want.forEach((String id, (String, String) pair) {
+        expect(
+          _entry(timings, id),
+          pair.$1,
+          reason: 'order 776 contract 3: $id hapticTimings must be ${pair.$1}',
+        );
         expect(
           _entry(amplitudes, id),
-          _entry(amplitudes, existing),
-          reason: id,
+          pair.$2,
+          reason:
+              'order 776 contract 3: $id hapticAmplitudes must be '
+              '${pair.$2}',
         );
       });
     });
 
-    test('the sounds are existing clips; voice_ask reuses the friend-joined '
-        'clip, voice_on and voice_off are two tones, voice_declined is '
-        'silent', () {
-      expect(_entry(sounds, 'voice_ask'), 'R.raw.fb_friend_joined');
-      expect(_entry(sounds, 'voice_accepted'), 'R.raw.fb_can_move');
-      expect(_entry(sounds, 'voice_on'), 'R.raw.fb_your_turn');
-      expect(_entry(sounds, 'voice_off'), 'R.raw.fb_step');
-      expect(_entry(sounds, 'voice_on'), isNot(_entry(sounds, 'voice_off')));
-      expect(_entry(sounds, 'voice_declined'), isNull);
+    test('the voice sounds are four own clips; voice_declined stays silent '
+        'and none of the four has a volume entry (order 776, contract 2)', () {
+      expect(_entry(sounds, 'voice_ask'), 'R.raw.fb_voice_ask');
+      expect(_entry(sounds, 'voice_accepted'), 'R.raw.fb_voice_accepted');
+      expect(_entry(sounds, 'voice_on'), 'R.raw.fb_voice_on');
+      expect(_entry(sounds, 'voice_off'), 'R.raw.fb_voice_off');
+      expect(
+        _entry(sounds, 'voice_declined'),
+        isNull,
+        reason: '766: a decline is never heard at the table',
+      );
       for (final String id in <String>[
         'voice_ask',
         'voice_accepted',
         'voice_on',
         'voice_off',
+        'voice_declined',
       ]) {
         expect(_entry(volumes, id), isNull, reason: '$id plays at default');
       }
