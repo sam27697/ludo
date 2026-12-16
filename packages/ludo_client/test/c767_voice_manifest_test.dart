@@ -37,6 +37,38 @@ List<String> features(String xml) {
   ];
 }
 
+/// Order 775: the `android:required` value of the microphone feature, or null
+/// when the manifest has no such line. A line marked `tools:node="remove"`
+/// does not count: removing the declaration is not declaring it optional.
+String? microphoneFeatureRequired(String xml) {
+  final RegExp tag = RegExp(r'<uses-feature\b[^>]*>', multiLine: true);
+  for (final RegExpMatch m in tag.allMatches(xml)) {
+    final String text = m.group(0)!;
+    if (text.contains('tools:node="remove"')) {
+      continue;
+    }
+    final RegExpMatch? name = RegExp(r'android:name="([^"]+)"')
+        .firstMatch(text);
+    if (name?.group(1) != 'android.hardware.microphone') {
+      continue;
+    }
+    return RegExp(r'android:required="([^"]*)"').firstMatch(text)?.group(1) ??
+        'absent';
+  }
+  return null;
+}
+
+void expectOptionalMicrophone(String xml, String where) {
+  expect(
+    microphoneFeatureRequired(xml),
+    'false',
+    reason:
+        '$where: expected <uses-feature android:name='
+        '"android.hardware.microphone" android:required="false"/>, not '
+        'removed and not required (Play drops devices without a microphone)',
+  );
+}
+
 void expectVoicePermissions(String xml, String where) {
   final List<String> perms = granted(xml);
   expect(perms, contains(_record), reason: '$where: RECORD_AUDIO missing');
@@ -84,6 +116,7 @@ void main() {
     final String xml = File('android/app/src/main/AndroidManifest.xml')
         .readAsStringSync();
     expectVoicePermissions(xml, 'source manifest');
+    expectOptionalMicrophone(xml, 'source manifest');
     for (final String removed in <String>[
       'android.permission.CAMERA',
       'android.permission.BLUETOOTH',
@@ -112,6 +145,47 @@ void main() {
     ]);
   });
 
+  test('order 775: the microphone check rejects required and a missing '
+      'line', () {
+    const String optional = '''
+<manifest xmlns:tools="http://schemas.android.com/tools">
+  <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+</manifest>''';
+    const String reordered = '''
+<manifest>
+  <uses-feature android:required="false" android:name="android.hardware.microphone"/>
+</manifest>''';
+    const String needed = '''
+<manifest>
+  <uses-feature android:name="android.hardware.microphone" android:required="true"/>
+</manifest>''';
+    const String implicit = '''
+<manifest>
+  <uses-feature android:name="android.hardware.microphone"/>
+</manifest>''';
+    const String removed = '''
+<manifest xmlns:tools="http://schemas.android.com/tools">
+  <uses-feature android:name="android.hardware.microphone" android:required="false" tools:node="remove"/>
+</manifest>''';
+    const String other = '''
+<manifest>
+  <uses-feature android:name="android.hardware.camera" android:required="false"/>
+</manifest>''';
+    expect(microphoneFeatureRequired(optional), 'false');
+    expect(microphoneFeatureRequired(reordered), 'false');
+    expect(microphoneFeatureRequired(needed), 'true');
+    expect(microphoneFeatureRequired(implicit), 'absent');
+    expect(microphoneFeatureRequired(removed), isNull);
+    expect(microphoneFeatureRequired(other), isNull);
+    expect(microphoneFeatureRequired('<manifest/>'), isNull);
+    expectOptionalMicrophone(optional, 'inline');
+    expectOptionalMicrophone(reordered, 'inline');
+    for (final String bad in <String>[needed, implicit, removed, other]) {
+      expect(() => expectOptionalMicrophone(bad, 'inline'), throwsA(anything));
+    }
+    expect(() => expectOptionalMicrophone('', 'inline'), throwsA(anything));
+  });
+
   final File? merged = _mergedManifest();
   final bool required =
       (Platform.environment['LUDO_MERGED_MANIFEST'] ?? '').isNotEmpty;
@@ -121,6 +195,7 @@ void main() {
       expect(merged, isNotNull);
       expect(merged!.existsSync(), isTrue, reason: '${merged.path} missing');
       expectVoicePermissions(merged.readAsStringSync(), merged.path);
+      expectOptionalMicrophone(merged.readAsStringSync(), merged.path);
     },
     skip: merged == null && !required
         ? 'no merged manifest here: build the app once (CI sets '

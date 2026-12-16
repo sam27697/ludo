@@ -218,6 +218,13 @@ class MainActivity : FlutterFragmentActivity() {
                             Manifest.permission.RECORD_AUDIO
                         )
                     )
+                    // Order 775: the microphone is optional hardware; Dart
+                    // hides the mic button when the device has none.
+                    "hasMicrophone" -> result.success(
+                        packageManager.hasSystemFeature(
+                            PackageManager.FEATURE_MICROPHONE
+                        )
+                    )
                     else -> result.notImplemented()
                 }
             }

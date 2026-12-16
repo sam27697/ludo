@@ -28,6 +28,12 @@
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" tools:node="remove"/>
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" tools:node="remove"/>
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" tools:node="remove"/>
+    <!-- Order 775: RECORD_AUDIO makes Play assume a microphone is required
+         and drop every device without one. Declared optional here; the app
+         asks the platform at runtime and hides the mic button when there is
+         none. tools:replace keeps this value if a plugin declares it
+         required. -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false" tools:replace="android:required"/>
     <uses-feature android:name="android.hardware.camera" android:required="false" tools:node="remove"/>
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" tools:node="remove"/>
     <application
