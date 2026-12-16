@@ -81,6 +81,9 @@ const String _arIntro =
     'ProveFair Ludo لعبة تلعبها عبر الإنترنت مع أشخاص تدعوهم أنت، أو مع '
     'لاعبين آخرين يبحثون عن لعبة، أو ضد الكومبيوتر. توضّح هذه السياسة '
     'ما يتعامل معه التطبيق وخادمه من بيانات، وما لا يتعامل معه.';
+const String _arCovers =
+    'تشمل هذه السياسة تطبيق «لودو مع الأصحاب - ProveFair» من SAM_FD على '
+    'Google Play، واسم الحزمة <span dir="ltr">app.fayad.ludo</span>.';
 const String _arH2Collect = 'نجمع أقل قدر من المعلومات الشخصية.';
 const String _arPCollect =
     'لا تحتاج إلى حساب، ولا تسجيل دخول، ولا كلمة مرور، ولا ملف '
@@ -202,6 +205,9 @@ const String _enIntro =
     'other players who are looking for a game, or against the computer. '
     'This policy explains what the app and its server handle, and what '
     'they do not.';
+const String _enCovers =
+    'It covers the app ProveFair Ludo with Friends by SAM_FD on Google '
+    'Play, package app.fayad.ludo.';
 const String _enH2Collect = 'We collect almost no personal information.';
 const String _enPCollect =
     'You do not need an account, a sign-in, a password or a profile to '
@@ -331,6 +337,7 @@ List<String> _expectedEnglish({String? escapedEmail}) => <String>[
       '<h1>$_enH1</h1>',
       '<p class="updated">Last updated: $privacyLastUpdated</p>',
       '<p>$_enIntro</p>',
+      '<p>$_enCovers</p>',
       '<h2>$_enH2Collect</h2>',
       '<p>$_enPCollect</p>',
       '<h2>$_enH2Google</h2>',
@@ -369,6 +376,7 @@ List<String> _expectedArabic({String? escapedEmail}) => <String>[
       '<h1>$_arH1</h1>',
       '<p class="updated">$_arUpdated</p>',
       '<p>$_arIntro</p>',
+      '<p>$_arCovers</p>',
       '<h2>$_arH2Collect</h2>',
       '<p>$_arPCollect</p>',
       '<h2>$_arH2Google</h2>',

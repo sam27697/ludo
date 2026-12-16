@@ -142,7 +142,7 @@ void main() {
       'https://provefair.app/?lang=ar',
       'https://provefair.app/faq',
       'https://provefair.app/faq?lang=ar',
-      'https://provefair.app/privacy?lang=en',
+      'https://provefair.app/privacy',
       'https://provefair.app/privacy?lang=ar',
     ]) {
       expect(text, contains('<loc>$loc</loc>'), reason: loc);
@@ -163,5 +163,53 @@ void main() {
   test('the statement parses as the IETF draft vocabulary expects', () {
     expect(contentUsageValue, 'train-ai=n, ai-use=n');
     expect(robotsTxt, contains('canary GUID'));
+  });
+
+  Future<HttpClientResponse> sendTo(String host, String pathAndQuery) async {
+    final Uri uri =
+        Uri.parse('http://127.0.0.1:${harness.server.port}$pathAndQuery');
+    final HttpClientRequest request = await client.getUrl(uri);
+    request.followRedirects = false;
+    request.headers.host = host;
+    request.headers.port = 443;
+    return request.close();
+  }
+
+  test(
+      'www.provefair.app answers 301 to the bare domain, keeping the path '
+      'and query', () async {
+    final HttpClientResponse response =
+        await sendTo('www.provefair.app', '/faq?lang=ar');
+    await response.drain<void>();
+    expect(response.statusCode, 301);
+    expect(response.headers.value('location'),
+        'https://provefair.app/faq?lang=ar');
+  });
+
+  test('ludo.provefair.app is not redirected: app links answer there',
+      () async {
+    final HttpClientResponse response =
+        await sendTo('ludo.provefair.app', '/privacy');
+    await response.drain<void>();
+    expect(response.statusCode, 200);
+  });
+
+  test(
+      '/privacy names its canonical and language alternates in a Link '
+      'header, not in the document', () async {
+    final HttpClientResponse en = await send('GET', '/privacy');
+    final String enBody = await body(en);
+    expect(en.headers.value('link'),
+        contains('<https://provefair.app/privacy>; rel="canonical"'));
+    expect(
+        en.headers.value('link'),
+        contains('<https://provefair.app/privacy?lang=ar>; rel="alternate"; '
+            'hreflang="ar"'));
+    expect(enBody, isNot(contains('<link')));
+
+    final HttpClientResponse ar = await sendTo('provefair.app', '/privacy?lang=ar');
+    await ar.drain<void>();
+    expect(ar.headers.value('link'),
+        contains('<https://provefair.app/privacy?lang=ar>; rel="canonical"'));
   });
 }

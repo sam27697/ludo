@@ -26,7 +26,7 @@ import 'dart:convert';
 
 /// `YYYY-MM-DD`, matching the "Last updated" line in the rendered page.
 /// Bump this string, and only this string, the day the policy text changes.
-const String privacyLastUpdated = '2026-12-14';
+const String privacyLastUpdated = '2026-12-16';
 
 const HtmlEscape _escaper = HtmlEscape();
 
@@ -112,6 +112,10 @@ StringBuffer _englishBody(String? trimmedEmail) {
       'other players who are looking for a game, or against the computer. '
       'This policy explains what the app and its server handle, and what '
       'they do not.</p>',
+    )
+    ..writeln(
+      '<p>It covers the app ProveFair Ludo with Friends by SAM_FD on Google '
+      'Play, package app.fayad.ludo.</p>',
     )
     ..writeln('<h2>We collect almost no personal information.</h2>')
     ..writeln(
@@ -276,6 +280,10 @@ StringBuffer _arabicBody(String? trimmedEmail) {
       'لاعبين آخرين يبحثون عن لعبة، أو ضد الكومبيوتر. '
       'توضّح هذه السياسة ما يتعامل معه التطبيق وخادمه من '
       'بيانات، وما لا يتعامل معه.</p>',
+    )
+    ..writeln(
+      '<p>تشمل هذه السياسة تطبيق «لودو مع الأصحاب - ProveFair» من SAM_FD على '
+      'Google Play، واسم الحزمة <span dir="ltr">app.fayad.ludo</span>.</p>',
     )
     ..writeln(
       '<h2>نجمع أقل قدر من المعلومات الشخصية.</h2>',

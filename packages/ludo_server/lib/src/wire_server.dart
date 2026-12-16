@@ -82,6 +82,10 @@ const String _healthPath = '/health';
 /// [_healthPath] uses; see order 049.
 const String _privacyPath = '/privacy';
 
+/// The `www.` host of [siteOrigin], answered with a permanent redirect to
+/// the bare domain.
+const String _wwwHost = 'www.provefair.app';
+
 /// The trailing-slash form of [_privacyPath]. A separate constant rather
 /// than a computed one so both paths read as literal strings at every call
 /// site.
@@ -355,6 +359,20 @@ class WireServer {
   Future<void> start({required Object address, required int port}) async {
     final shelf.Handler handler = (shelf.Request request) {
       final String path = request.requestedUri.path;
+      // www.provefair.app serves the same pages as the bare domain, so
+      // search engines index both and pick one at random. Send it to the
+      // bare domain with a permanent redirect. ludo.provefair.app is not
+      // redirected: it carries the app links and assetlinks.json, which
+      // must answer without a redirect.
+      if (request.requestedUri.host == _wwwHost) {
+        return shelf.Response.movedPermanently(Uri.parse(siteOrigin)
+            .replace(
+                path: path,
+                query: request.requestedUri.hasQuery
+                    ? request.requestedUri.query
+                    : null)
+            .toString());
+      }
       if (path == _healthPath) {
         return _handleHealth(request);
       }
@@ -1471,24 +1489,40 @@ class WireServer {
       'referrer-policy': 'no-referrer',
       'content-security-policy': _pageContentSecurityPolicy,
     };
+    final String language = resolveVerifyLanguage(
+      query: request.url.queryParameters,
+      acceptLanguageHeader: request.headers['accept-language'],
+    );
+    // The canonical and language alternates go in a Link header, not in the
+    // document: the policy itself references no other host.
+    final Map<String, String> withLink = <String, String>{
+      ...headers,
+      'link': _privacyLinkHeader(language),
+    };
     switch (request.method) {
       case 'GET':
-        final String language = resolveVerifyLanguage(
-          query: request.url.queryParameters,
-          acceptLanguageHeader: request.headers['accept-language'],
-        );
         return shelf.Response.ok(
           language == 'ar' ? _privacyHtmlAr : _privacyHtml,
-          headers: headers,
+          headers: withLink,
         );
       case 'HEAD':
-        return shelf.Response.ok('', headers: headers);
+        return shelf.Response.ok('', headers: withLink);
       default:
         return shelf.Response(405, headers: const <String, String>{
           'allow': 'GET, HEAD',
         });
     }
   }
+
+  /// The `Link` header of `/privacy` in [language]: its canonical URL on
+  /// [siteOrigin] and its English, Arabic and default alternates.
+  static String _privacyLinkHeader(String language) => <String>[
+        '<${siteUrl(_privacyPath, language)}>; rel="canonical"',
+        '<${siteUrl(_privacyPath, 'en')}>; rel="alternate"; hreflang="en"',
+        '<${siteUrl(_privacyPath, 'ar')}>; rel="alternate"; hreflang="ar"',
+        '<${siteUrl(_privacyPath, 'en')}>; rel="alternate"; '
+            'hreflang="x-default"',
+      ].join(', ');
 
   /// `GET` and `HEAD` of a fixed document built at load time: `robots.txt`
   /// and `tdmrep.json`. Cacheable for a day; any other method is a `405`
