@@ -1981,7 +1981,14 @@ class Connection {
     );
     emit('turn', turnData);
     publishKnockEvents(hub, ok.knockEvents);
-    pushVoiceStateIfPending(registry, hub, ok.room);
+    // Section 46.2: the app draws the mic button from `voice_state`, so every
+    // game with two humans or more starts with one, live mic cleared or not.
+    if (registry.voiceEnabled && ok.room.occupiedHumanCount >= 2) {
+      ok.room.voice.consumePendingStatePush();
+      pushVoiceState(hub, ok.room);
+    } else {
+      pushVoiceStateIfPending(registry, hub, ok.room);
+    }
     _log(
       type: logName ??
           (unsolicited ? 'rematch_auto_start_${envelope.type}' : envelope.type),

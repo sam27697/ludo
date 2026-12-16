@@ -1091,6 +1091,59 @@ void main() {
   // Computer seat mixed with humans
   // -------------------------------------------------------------------
 
+  // The phone draws the mic button only once it holds a `voice_state`, so a
+  // game must hand one out at its start, with nobody reconnecting first.
+  _scenario(
+    'game start: every voice-capable human gets voice_state after the '
+    'opening turn',
+    (_Rig r) async {
+      final (_Seat s0, _Seat s1, _Seat s2) = await r.room3(b3: _oldBuild);
+      s0.c.send('start_game', <String, Object?>{});
+      for (final _Seat s in <_Seat>[s0, s1]) {
+        await s.c.untilType('turn');
+        final List<Map<String, Object?>> states = (await s.c.sync())
+            .where((Map<String, Object?> f) => f['t'] == 'voice_state')
+            .toList();
+        expect(states, hasLength(1),
+            reason: 'seat ${s.seat} gets one voice_state at the start');
+        expectVoiceState(states.single, re: null, because: 'game start');
+        expect(_pairState(states.single, s0.seat, s1.seat), 'none');
+        expect(_intListOf(states.single, 'unavailable'), <int>[s2.seat]);
+      }
+      await s2.c.untilType('turn');
+      await expectNoType(s2, 'voice_state',
+          because: 'an old build gets no voice_state');
+    },
+  );
+
+  _scenario(
+    'game start: humans beside computer seats get voice_state too',
+    (_Rig r) async {
+      final _Seat s0 = await r.create(players: 4, openRoom: true);
+      final _Seat s1 = await r.join(s0);
+      r.advance(_s60);
+      s0.c.send('fill_computer', <String, Object?>{});
+      for (final _Seat s in <_Seat>[s0, s1]) {
+        await s.c.untilType('turn');
+        expectVoiceState(await s.c.untilType('voice_state'),
+            re: null, because: 'mixed room start, seat ${s.seat}');
+      }
+    },
+  );
+
+  _scenario(
+    'game start: no voice_state with the flag off',
+    (_Rig r) async {
+      final (_Seat a, _Seat b) = await r.room2();
+      a.c.send('start_game', <String, Object?>{});
+      for (final _Seat s in <_Seat>[a, b]) {
+        await s.c.untilType('turn');
+        await expectNoType(s, 'voice_state', because: 'flag off');
+      }
+    },
+    voiceEnabled: false,
+  );
+
   _scenario(
     'computer seat: never asked and never appears in voice_state rows',
     (_Rig r) async {
