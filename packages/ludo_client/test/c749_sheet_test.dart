@@ -410,6 +410,10 @@ void _collectUrls(Object? value, List<String> out) {
   }
 }
 
+/// order 777: the chat-refused cue, looked up by name so the file compiles
+/// before the enum value exists.
+final FeedbackCue _chatRefusedCue = FeedbackCue.values.byName('chatRefused');
+
 void main() {
   setUpAll(loadAppFonts);
 
@@ -856,93 +860,105 @@ void main() {
   // =================================================================
   // 4. CHAT_BLOCKED warned.
   // =================================================================
-  testWidgets('warned: red banner with an X, field and draft stay, noMove, '
-      'no word echoed, can send again', (tester) async {
-    final EndGame g = await _game(tester, 'warned');
-    try {
-      await _open(g);
-      await _type(g, 'zzqx');
-      final int noMoveBefore = g.s.count(FeedbackCue.noMove);
-      final int tapBefore = g.s.count(FeedbackCue.tap);
-      final int from = await _tapSend(g);
-      await _serverError(
-        g,
-        from,
-        'CHAT_BLOCKED',
-        extra: <String, Object?>{'state': 'warned', 'until': null},
-      );
-      expect(
-        find.byKey(kSheetKey),
-        findsOneWidget,
-        reason: g.why('stays open'),
-      );
-      final String text = _sheetText(tester);
-      expect(
-        text,
-        contains(_warnedEn),
-        reason: g.why('banner, sheet says: $text'),
-      );
-      expect(
-        text,
-        isNot(contains('zzqx')),
-        reason: g.why('the blocked text is never echoed'),
-      );
-      expect(_draft(tester), 'zzqx', reason: g.why('field keeps the draft'));
-      expect(_fieldEnabled(tester), isTrue, reason: g.why('field enabled'));
-      expect(
-        g.s.count(FeedbackCue.noMove) - noMoveBefore,
-        1,
-        reason: g.why('noMove once'),
-      );
-      expect(
-        g.s.count(FeedbackCue.tap) - tapBefore,
-        0,
-        reason: g.why('no tap cue'),
-      );
-      final Finder banner = find.descendant(
-        of: find.byKey(kSheetKey),
-        matching: find.byWidgetPredicate(
-          (Widget w) =>
-              w is RichText &&
-              w.text
-                  .toPlainText()
-                  .replaceAll(String.fromCharCode(0x2019), "'")
-                  .contains('Keep it friendly'),
-        ),
-      );
-      expect(banner, findsOneWidget, reason: g.why('banner text found'));
-      expect(
-        _isRed(_textColor(tester, banner)),
-        isTrue,
-        reason: g.why('banner text is red'),
-      );
-      expect(
-        _xShapesInSheet(),
-        greaterThan(0),
-        reason: g.why('an X shape beside the red text'),
-      );
-      expect(
-        _sendEnabled(tester),
-        isTrue,
-        reason: g.why('a blocked line does not move the cadence'),
-      );
-      final int again = await _tapSend(g);
-      expect(_says(g, again), hasLength(1), reason: g.why('can send again'));
-    } finally {
-      await g.done();
-    }
-  });
+  testWidgets(
+    'warned: red banner with an X, field and draft stay, chatRefused, '
+    'no word echoed, can send again',
+    (tester) async {
+      final EndGame g = await _game(tester, 'warned');
+      try {
+        await _open(g);
+        await _type(g, 'zzqx');
+        final int refusedBefore = g.s.count(_chatRefusedCue);
+        final int noMoveBefore = g.s.count(FeedbackCue.noMove);
+        final int tapBefore = g.s.count(FeedbackCue.tap);
+        final int from = await _tapSend(g);
+        await _serverError(
+          g,
+          from,
+          'CHAT_BLOCKED',
+          extra: <String, Object?>{'state': 'warned', 'until': null},
+        );
+        expect(
+          find.byKey(kSheetKey),
+          findsOneWidget,
+          reason: g.why('stays open'),
+        );
+        final String text = _sheetText(tester);
+        expect(
+          text,
+          contains(_warnedEn),
+          reason: g.why('banner, sheet says: $text'),
+        );
+        expect(
+          text,
+          isNot(contains('zzqx')),
+          reason: g.why('the blocked text is never echoed'),
+        );
+        expect(_draft(tester), 'zzqx', reason: g.why('field keeps the draft'));
+        expect(_fieldEnabled(tester), isTrue, reason: g.why('field enabled'));
+        expect(
+          g.s.count(_chatRefusedCue) - refusedBefore,
+          1,
+          reason: g.why('chatRefused once'),
+        );
+        expect(
+          g.s.count(FeedbackCue.noMove) - noMoveBefore,
+          0,
+          reason: g.why('noMove must not fire for a blocked chat line'),
+        );
+        expect(
+          g.s.count(FeedbackCue.tap) - tapBefore,
+          0,
+          reason: g.why('no tap cue'),
+        );
+        final Finder banner = find.descendant(
+          of: find.byKey(kSheetKey),
+          matching: find.byWidgetPredicate(
+            (Widget w) =>
+                w is RichText &&
+                w.text
+                    .toPlainText()
+                    .replaceAll(String.fromCharCode(0x2019), "'")
+                    .contains('Keep it friendly'),
+          ),
+        );
+        expect(banner, findsOneWidget, reason: g.why('banner text found'));
+        expect(
+          _isRed(_textColor(tester, banner)),
+          isTrue,
+          reason: g.why('banner text is red'),
+        );
+        expect(
+          _xShapesInSheet(),
+          greaterThan(0),
+          reason: g.why('an X shape beside the red text'),
+        );
+        expect(
+          _sendEnabled(tester),
+          isTrue,
+          reason: g.why('a blocked line does not move the cadence'),
+        );
+        final int again = await _tapSend(g);
+        expect(_says(g, again), hasLength(1), reason: g.why('can send again'));
+      } finally {
+        await g.done();
+      }
+    },
+  );
 
   // =================================================================
   // 5. Muted.
   // =================================================================
   for (final String code in <String>['CHAT_BLOCKED', 'CHAT_MUTED']) {
     testWidgets('$code muted: field and send disabled, banner with a '
-        'countdown, noMove once, chips usable, lifts at until', (tester) async {
+        'countdown, chatRefused once, chips usable, lifts at until', (
+      tester,
+    ) async {
       final EndGame g = await _game(tester, 'muted via $code');
       try {
         await _open(g);
         await _type(g, 'zzqx');
+        final int refusedBefore = g.s.count(_chatRefusedCue);
         final int noMoveBefore = g.s.count(FeedbackCue.noMove);
         final int from = await _tapSend(g);
         await _serverError(
@@ -963,9 +979,14 @@ void main() {
         expect(_fieldEnabled(tester), isFalse, reason: g.why('field disabled'));
         expect(_sendEnabled(tester), isFalse, reason: g.why('send disabled'));
         expect(
-          g.s.count(FeedbackCue.noMove) - noMoveBefore,
+          g.s.count(_chatRefusedCue) - refusedBefore,
           1,
-          reason: g.why('noMove on the first show'),
+          reason: g.why('chatRefused on the first show'),
+        );
+        expect(
+          g.s.count(FeedbackCue.noMove) - noMoveBefore,
+          0,
+          reason: g.why('noMove must not fire for a muted chat line'),
         );
         expect(
           _xShapesInSheet(),
