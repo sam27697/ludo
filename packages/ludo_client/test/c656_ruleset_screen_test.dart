@@ -3277,9 +3277,14 @@ void main() {
         'enter',
         'six',
         'timerLow',
+        // Order 777 split the knock, the start ask and the refused chat
+        // line off your_turn and no_move; the ruleset screen adds none.
+        'knock',
+        'startAsked',
+        'chatRefused',
       },
       reason:
-          'C-656t S7: the feedback cues are the twenty-three of today; a new id '
+          'C-656t S7: the feedback cues are the twenty-six of today; a new id '
           'means the screen added a cue the contract does not allow',
     );
   });

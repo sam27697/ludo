@@ -213,6 +213,10 @@ Future<void> _hideViaSheet(EndGame g) async {
   await _close(g);
 }
 
+/// order 777: the chat-refused cue, looked up by name so the file compiles
+/// before the enum value exists.
+final FeedbackCue _chatRefusedCue = FeedbackCue.values.byName('chatRefused');
+
 void main() {
   setUpAll(loadAppFonts);
 
@@ -557,7 +561,7 @@ void main() {
       }
     });
 
-    testWidgets('item 3: muted after the sheet closed ($how) plays noMove '
+    testWidgets('item 3: muted after the sheet closed ($how) plays chatRefused '
         'once and locks the field', (tester) async {
       final (EndGame g, int from) = await sentAndClosed(
         tester,
@@ -565,7 +569,8 @@ void main() {
         byTurn: byTurn,
       );
       try {
-        final int before = g.s.count(FeedbackCue.noMove);
+        final int before = g.s.count(_chatRefusedCue);
+        final int noMoveBefore = g.s.count(FeedbackCue.noMove);
         await _serverError(
           g,
           from,
@@ -576,9 +581,16 @@ void main() {
           },
         );
         expect(
-          g.s.count(FeedbackCue.noMove) - before,
+          g.s.count(_chatRefusedCue) - before,
           1,
-          reason: g.why('the blocked cue (noMove) fires with the sheet gone'),
+          reason: g.why(
+            'the refused cue (chatRefused) fires with the sheet gone',
+          ),
+        );
+        expect(
+          g.s.count(FeedbackCue.noMove) - noMoveBefore,
+          0,
+          reason: g.why('noMove must not fire for a muted chat line'),
         );
         await _open(g);
         expect(
@@ -752,7 +764,7 @@ void main() {
   for (final String code in const <String>['CHAT_BLOCKED', 'CHAT_MUTED']) {
     for (final String untilKind in const <String>['null', 'past']) {
       testWidgets('item 5: $code state muted with until $untilKind shows the '
-          'paused line, plays noMove, leaves the field enabled', (
+          'paused line, plays chatRefused, leaves the field enabled', (
         tester,
       ) async {
         final EndGame g = await _game(tester, 'item5 $code until $untilKind');
@@ -760,7 +772,8 @@ void main() {
           await _open(g);
           await _type(g, 'zzqx');
           final int from = await _tapSend(g);
-          final int before = g.s.count(FeedbackCue.noMove);
+          final int before = g.s.count(_chatRefusedCue);
+          final int noMoveBefore = g.s.count(FeedbackCue.noMove);
           await _serverError(
             g,
             from,
@@ -777,9 +790,14 @@ void main() {
             reason: g.why('the status slot says typing is paused'),
           );
           expect(
-            g.s.count(FeedbackCue.noMove) - before,
+            g.s.count(_chatRefusedCue) - before,
             1,
-            reason: g.why('the cue it plays today (noMove) is kept'),
+            reason: g.why('the refused cue (chatRefused) plays once'),
+          );
+          expect(
+            g.s.count(FeedbackCue.noMove) - noMoveBefore,
+            0,
+            reason: g.why('noMove must not fire for a muted chat line'),
           );
           expect(
             _fieldEnabled(tester),

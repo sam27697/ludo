@@ -412,7 +412,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
       return;
     }
     _seenAskSerial = asked.serial;
-    FeedbackScope.of(context).play(FeedbackCue.yourTurn);
+    FeedbackScope.of(context).play(FeedbackCue.startAsked);
     final String line = AppLocalizations.of(context)
         .lobbyStartAskedNotice(asked.name);
     SemanticsService.sendAnnouncement(

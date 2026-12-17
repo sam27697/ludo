@@ -385,6 +385,10 @@ bool _switchOn(WidgetTester tester) {
 const String _hint = 'Anyone typing the code waits for your tap';
 const String _switchLabel = 'Approve typed codes';
 
+/// order 777: the knock cue, looked up by name so the file compiles before
+/// the enum value exists.
+final FeedbackCue _knockCue = FeedbackCue.values.byName('knock');
+
 void main() {
   // Section 32 item 6: a typed-code join waits for the install id. A launched
   // app has read or made it already, so the fixtures do the same once, and
@@ -881,19 +885,19 @@ void main() {
       );
     });
 
-    testWidgets('an arriving knock plays your_turn and nothing else', (
+    testWidgets('an arriving knock plays knock and nothing else', (
       tester,
     ) async {
       final _Lobby l = await _Lobby.open(tester, 'knock.cue');
       await l.pushKnock('kn-1', 'Ann');
       expect(l.feedback.played, <FeedbackCue>[
-        FeedbackCue.yourTurn,
-      ], reason: 'expected exactly one your_turn on arrival. ${l.why}');
+        _knockCue,
+      ], reason: 'expected exactly one knock on arrival. ${l.why}');
       await l.pushKnock('kn-2', 'Zed');
       expect(l.feedback.played, <FeedbackCue>[
-        FeedbackCue.yourTurn,
-        FeedbackCue.yourTurn,
-      ], reason: 'expected one your_turn per knock. ${l.why}');
+        _knockCue,
+        _knockCue,
+      ], reason: 'expected one knock per knock. ${l.why}');
       await l.pushClosed('kn-1', 'rejected');
       await tester.pump(const Duration(seconds: 1));
       expect(
@@ -917,7 +921,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(l.feedback.played, <FeedbackCue>[
-        FeedbackCue.yourTurn,
+        _knockCue,
       ], reason: 'expected no second cue for a replayed seq. ${l.why}');
       expect(
         find.byWidgetPredicate((Widget w) {

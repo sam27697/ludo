@@ -21,8 +21,7 @@ priority as a gameplay bug of the same impact.
 
 Each game event is played as a sound, a vibration or both, so the game can be
 followed without looking at the screen. No two events share a sound file or a
-vibration pattern. Two cues still cover more than one event (`your_turn`,
-`no_move`); the table says which, and they are being split.
+vibration pattern. Every event has its own sound and vibration.
 
 Sound and vibration are kept as two separate in-app settings, and the speaker
 switch on the home, lobby and game screens turns both off and on together. The
@@ -30,9 +29,9 @@ system volume and vibration settings of the phone apply as well.
 
 | id | event | sound | vibration |
 |---|---|---|---|
-| `your_turn` | It becomes your turn. Also a friend knocking, and the host being asked to start the game. | Dice being picked up | One soft tick |
+| `your_turn` | It becomes your turn. | Dice being picked up | One soft tick |
 | `can_move` | Your roll has at least one legal move. | Dice thrown, a clear click | Two light taps |
-| `no_move` | Your roll has no legal move, or a typed chat message is blocked or you are muted. | Dice thrown, then a low soft thud | One long firm buzz |
+| `no_move` | Your roll has no legal move. | Dice thrown, then a low soft thud | One long firm buzz |
 | `step` | One of your tokens lands on a square while it travels. | Short light wooden tick | One very short tick, at most one every 60 ms |
 | `captured_other` | You capture another player's token. | Heavy wooden knock | Two sharp taps at full strength |
 | `captured_me` | Another player captures your token. | Dull plank thud | One long buzz, then a short one |
@@ -53,6 +52,9 @@ system volume and vibration settings of the phone apply as well.
 | `enter` | One of your tokens leaves its yard onto the first square. | Springy wooden pop into a bright tone | Two taps, the second firmer |
 | `six` | Your die lands on a six. | Two rising marimba notes, an octave apart | Two taps, the second the strongest |
 | `timer_low` | Your turn clock reaches 10 seconds, then 3, 2 and 1. | Quick double wooden tick | Two short taps of medium strength |
+| `knock` | A friend knocks at the door of your room (host only). | Three quick knuckle raps on wood, the third softer | Two firm taps |
+| `start_asked` | A guest asks the host to start the game. | A light rising three-note chime | Two short taps, then a longer one |
+| `chat_refused` | A typed chat message is blocked, or you are muted. | A short muted falling pair of notes | Two even firm taps |
 
 ## How it is tested
 

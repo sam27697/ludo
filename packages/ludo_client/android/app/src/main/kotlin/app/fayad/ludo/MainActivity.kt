@@ -73,6 +73,9 @@ class MainActivity : FlutterFragmentActivity() {
         "enter" to longArrayOf(0, 16, 35, 32),
         "six" to longArrayOf(0, 22, 36, 42),
         "timer_low" to longArrayOf(0, 14, 24, 14),
+        "knock" to longArrayOf(0, 24, 70, 24),
+        "start_asked" to longArrayOf(0, 18, 40, 18, 40, 40),
+        "chat_refused" to longArrayOf(0, 70, 40, 70),
     )
 
     // Same ids, 0..255 amplitude per segment of hapticTimings, used only
@@ -98,6 +101,9 @@ class MainActivity : FlutterFragmentActivity() {
         "enter" to intArrayOf(0, 110, 0, 200),
         "six" to intArrayOf(0, 150, 0, 255),
         "timer_low" to intArrayOf(0, 100, 0, 140),
+        "knock" to intArrayOf(0, 170, 0, 170),
+        "start_asked" to intArrayOf(0, 90, 0, 90, 0, 180),
+        "chat_refused" to intArrayOf(0, 160, 0, 160),
     )
 
     // Every id except invalid_tap, tap and voice_declined (doctrine section
@@ -126,6 +132,9 @@ class MainActivity : FlutterFragmentActivity() {
         "enter" to R.raw.fb_enter,
         "six" to R.raw.fb_six,
         "timer_low" to R.raw.fb_timer_low,
+        "knock" to R.raw.fb_knock,
+        "start_asked" to R.raw.fb_start_asked,
+        "chat_refused" to R.raw.fb_chat_refused,
         "qc_back_home" to R.raw.qc_back_home,
         "qc_coming" to R.raw.qc_coming,
         "qc_good_game" to R.raw.qc_good_game,

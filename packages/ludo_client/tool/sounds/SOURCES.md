@@ -77,6 +77,9 @@ original project work under the repository LICENSE.
 | `voice_accepted` | Synthesis | `_synth_voice_accepted` | short rising pair of round tones (A4 then E5, 0.42 s) | -4 dB | Original (repo LICENSE) |
 | `voice_on` | Synthesis | `_synth_voice_on` | rising blip (500 to 1000 Hz, 0.19 s) | -6 dB | Original (repo LICENSE) |
 | `voice_off` | Synthesis | `_synth_voice_off` | falling blip (1000 to 500 Hz, 0.19 s), the mirror of `voice_on` | -6 dB | Original (repo LICENSE) |
+| `knock` | Synthesis | `_synth_knock` | three quick knuckle raps on a wooden door, the third softer (0.52 s) | -4 dB | Original (repo LICENSE) |
+| `start_asked` | Synthesis | `_synth_start_asked` | light rising three-note chime (C5, E5, G5, 0.52 s) | -4 dB | Original (repo LICENSE) |
+| `chat_refused` | Synthesis | `_synth_chat_refused` | short muted falling pair (G4 then D4, 0.30 s) | -6 dB | Original (repo LICENSE) |
 
 ## Quick-chat bites (X251, Group C refresh)
 

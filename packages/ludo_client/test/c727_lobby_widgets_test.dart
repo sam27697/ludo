@@ -726,7 +726,7 @@ void main() {
     });
 
     group('host notice [$tag]', () {
-      testWidgets('start_asked names the asker and plays your_turn once per '
+      testWidgets('start_asked names the asker and plays start_asked once per '
           'serial and no other cue [$tag]', (WidgetTester tester) async {
         final _Lobby h = await _Lobby.open(
           tester,
@@ -756,8 +756,8 @@ void main() {
         );
         expect(
           h.feedback.played.map((FeedbackCue c) => c.id).toList(),
-          <String>['your_turn'],
-          reason: 'expected exactly one your_turn id. ${h.why}',
+          <String>['start_asked'],
+          reason: 'expected exactly one start_asked id. ${h.why}',
         );
         await h.push('start_asked', <String, Object?>{
           'seat': 1,
@@ -765,7 +765,7 @@ void main() {
         });
         expect(
           h.feedback.played.map((FeedbackCue c) => c.id).toList(),
-          <String>['your_turn', 'your_turn'],
+          <String>['start_asked', 'start_asked'],
           reason: 'the same asker twice must be felt twice. ${h.why}',
         );
         await h.pushRoom(seats: <int>[0, 1, 2]);

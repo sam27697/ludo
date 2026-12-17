@@ -58,21 +58,23 @@ enum FeedbackCue {
   friendJoined,
 
   /// X250: another player asks me to hear their voice, played when the ask
-  /// sheet appears. The rematch ask has no sound of its own yet (X165), so
-  /// this reuses the friend-joined clip and tap. Haptic and sound.
+  /// sheet appears. Two soft low knocks and three even short taps. Haptic and
+  /// sound.
   voiceAsk,
 
-  /// X250: a listener accepted my voice. The can-move double tick and clip.
+  /// X250: a listener accepted my voice. Two round rising tones and a short
+  /// tap then a longer firm tap. Haptic and sound.
   voiceAccepted,
 
   /// X250: a listener declined my voice. One short buzz, haptic only, so a
   /// decline is never loud at the table (DESIGN-X250 section 8).
   voiceDeclined,
 
-  /// X250: my microphone opened. One tick and the your-turn clip.
+  /// X250: my microphone opened. A quick rising blip and one medium tick.
   voiceOn,
 
-  /// X250: my microphone closed. One tick and the step clip.
+  /// X250: my microphone closed. A quick falling blip and two very short
+  /// taps.
   voiceOff,
 
   /// A token of mine leaves its yard onto square 0. Haptic and sound, each
@@ -86,6 +88,20 @@ enum FeedbackCue {
   /// My turn timer is running low. Haptic and sound, each behind its own
   /// switch. X-A11Y-1.
   timerLow,
+
+  /// A guest is waiting at the door of my room (host only). Three knuckle
+  /// raps and two firm taps. Haptic and sound, each behind its own switch.
+  /// X-A11Y-1.
+  knock,
+
+  /// A guest asks the host to start the game. A light rising three-note
+  /// chime and a short run of taps. Haptic and sound, each behind its own
+  /// switch. X-A11Y-1.
+  startAsked,
+
+  /// My typed chat line was blocked, or I am muted. A muted falling pair and
+  /// two even taps. Haptic and sound, each behind its own switch. X-A11Y-1.
+  chatRefused,
 }
 
 /// C-225's wire ids, one per [FeedbackCue], exactly as the Kotlin side and
@@ -116,6 +132,9 @@ const Map<FeedbackCue, String> _cueIds = <FeedbackCue, String>{
   FeedbackCue.enter: 'enter',
   FeedbackCue.six: 'six',
   FeedbackCue.timerLow: 'timer_low',
+  FeedbackCue.knock: 'knock',
+  FeedbackCue.startAsked: 'start_asked',
+  FeedbackCue.chatRefused: 'chat_refused',
 };
 
 extension FeedbackCueId on FeedbackCue {

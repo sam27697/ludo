@@ -182,7 +182,7 @@ class _KnockBarState extends State<KnockBar> {
       return;
     }
     _seen.addAll(fresh.map((Knock knock) => knock.id));
-    FeedbackScope.of(context).play(FeedbackCue.yourTurn);
+    FeedbackScope.of(context).play(FeedbackCue.knock);
   }
 
   @override
