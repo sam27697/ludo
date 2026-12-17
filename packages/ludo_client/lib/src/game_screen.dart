@@ -1585,6 +1585,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       case FeedbackCue.enter:
       case FeedbackCue.six:
       case FeedbackCue.timerLow:
+      case FeedbackCue.knock:
+      case FeedbackCue.startAsked:
+      case FeedbackCue.chatRefused:
         return null;
     }
   }

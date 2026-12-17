@@ -671,10 +671,10 @@ class _TypedChatSectionState extends State<TypedChatSection> {
           setState(() => _warned = true);
         }
         _noteMuteNow(outcome);
-        feedback.play(FeedbackCue.noMove);
+        feedback.play(FeedbackCue.chatRefused);
       case SayKind.muted:
         _noteMuteNow(outcome);
-        feedback.play(FeedbackCue.noMove);
+        feedback.play(FeedbackCue.chatRefused);
       case SayKind.unavailable:
         setState(() => _unavailable = true);
         feedback.play(FeedbackCue.invalidTap);
@@ -693,7 +693,7 @@ class _TypedChatSectionState extends State<TypedChatSection> {
         feedback.play(FeedbackCue.tap);
       case SayKind.blocked:
       case SayKind.muted:
-        feedback.play(FeedbackCue.noMove);
+        feedback.play(FeedbackCue.chatRefused);
       case SayKind.rateLimited:
       case SayKind.unavailable:
       case SayKind.failed:

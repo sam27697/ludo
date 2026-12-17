@@ -505,6 +505,44 @@ def _synth_voice_off() -> list[float]:
     return _to_pcm_scale(out)
 
 
+def _synth_knock() -> list[float]:
+    """Three quick knuckle raps on a wooden door, the third a little softer."""
+    out = _buf(520.0)
+    raps = (
+        (0.0, 190.0, 801, 1.00),
+        (150.0, 180.0, 802, 0.92),
+        (300.0, 170.0, 803, 0.62),
+    )
+    for at, f0, seed, amp in raps:
+        body = _sine_sweep(110.0, f0 * 1.5, f0, 1.5, 24.0, sweep_ms=30.0, tri_mix=0.2)
+        click = _bandpass(_noise(14.0, seed), 1900.0, 1.6)
+        cn = len(click)
+        snap = [click[i] * _env(i, cn, 0.5, 3.0) for i in range(cn)]
+        _mix_into(out, body, at, 0.9 * amp)
+        _mix_into(out, snap, at, 0.45 * amp)
+    return _to_pcm_scale(out)
+
+
+def _synth_start_asked() -> list[float]:
+    """Light rising three-note "ready?" chime (C5, E5, G5)."""
+    out = _buf(520.0)
+    notes = ((0.0, 523.25, 0.80), (120.0, 659.25, 0.90), (240.0, 783.99, 1.00))
+    for at, freq, amp in notes:
+        tone = _sine_sweep(270.0, freq, freq, 4.0, 70.0, tri_mix=0.1)
+        _mix_into(out, tone, at, amp)
+    return _to_pcm_scale(out)
+
+
+def _synth_chat_refused() -> list[float]:
+    """Short muted falling pair (G4 then D4), soft, a quiet "nope"."""
+    out = _buf(300.0)
+    hi = _sine_sweep(150.0, 392.0, 380.0, 6.0, 40.0, tri_mix=0.1)
+    lo = _sine_sweep(180.0, 293.66, 280.0, 6.0, 50.0, tri_mix=0.1)
+    _mix_into(out, _lowpass(hi, 900.0), 0.0, 1.0)
+    _mix_into(out, _lowpass(lo, 900.0), 110.0, 0.90)
+    return _to_pcm_scale(out)
+
+
 # --- Quick-chat bite synthesisers (Group C: Levantine table feel) ------------
 
 
@@ -836,6 +874,11 @@ CLIPS = [
     Clip("voice_accepted", None, -4.0, 0.60, synth=_synth_voice_accepted),
     Clip("voice_on", None, -6.0, 0.35, synth=_synth_voice_on),
     Clip("voice_off", None, -6.0, 0.35, synth=_synth_voice_off),
+    # X-A11Y-1 part 1b (order 777): the lobby and chat cues stop borrowing
+    # your_turn and no_move.
+    Clip("knock", None, -4.0, 0.70, synth=_synth_knock),
+    Clip("start_asked", None, -4.0, 0.60, synth=_synth_start_asked),
+    Clip("chat_refused", None, -6.0, 0.40, synth=_synth_chat_refused),
 ]
 
 # Quick-chat bites: one dedicated clip per chat id (qc_race_me.wav,
