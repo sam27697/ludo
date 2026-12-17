@@ -576,23 +576,27 @@ void main() {
       FeedbackCue.values.byName('enter'): 'enter',
       FeedbackCue.values.byName('six'): 'six',
       FeedbackCue.values.byName('timerLow'): 'timer_low',
+      FeedbackCue.values.byName('knock'): 'knock',
+      FeedbackCue.values.byName('startAsked'): 'start_asked',
+      FeedbackCue.values.byName('chatRefused'): 'chat_refused',
     };
 
-    test('there are exactly twenty-three values, matching C-225, C-422 D1, '
-        'C-468 D6, C-588 D1, C-599 D1, X250 and X-A11Y-1', () {
+    test('there are exactly twenty-six values, matching C-225, C-422 D1, '
+        'C-468 D6, C-588 D1, C-599 D1, X250, X-A11Y-1 and order 777', () {
       expect(
         FeedbackCue.values,
-        hasLength(23),
+        hasLength(26),
         reason:
             'C-225 defines ten FeedbackCue values, C-422 D1 appends tap, '
             'C-468 D6 appends dieLand and gloat after it, C-588 D1 appends '
             'captureSeen after gloat, C-599 D1 appends friendJoined '
             'after captureSeen, X250 appends the five voice cues and '
-            'X-A11Y-1 appends enter, six and timerLow; got '
+            'X-A11Y-1 appends enter, six and timerLow, order 777 appends '
+            'knock, startAsked and chatRefused; got '
             '${FeedbackCue.values.length}: ${FeedbackCue.values}',
       );
       expect(
-        FeedbackCue.values.skip(11).take(12).toList(),
+        FeedbackCue.values.skip(11).take(15).toList(),
         equals(<FeedbackCue>[
           FeedbackCue.values.byName('dieLand'),
           FeedbackCue.values.byName('gloat'),
@@ -606,10 +610,13 @@ void main() {
           FeedbackCue.values.byName('enter'),
           FeedbackCue.values.byName('six'),
           FeedbackCue.values.byName('timerLow'),
+          FeedbackCue.values.byName('knock'),
+          FeedbackCue.values.byName('startAsked'),
+          FeedbackCue.values.byName('chatRefused'),
         ]),
         reason:
             'C-468 D6, C-588 D1, C-599 D1, X250, X-A11Y-1: dieLand, gloat, '
-            'captureSeen, friendJoined, the voice cues, enter, six and timerLow come in that '
+            'captureSeen, friendJoined, the voice cues, enter, six, timerLow, knock, startAsked and chatRefused come in that '
             'order after tap; got ${FeedbackCue.values}',
       );
     });
