@@ -8157,9 +8157,9 @@ Future<void> _shootX241(
       );
       expect(
         cues.played.sublist(playedBefore),
-        <FeedbackCue>[FeedbackCue.yourTurn],
+        <FeedbackCue>[FeedbackCue.startAsked],
         reason:
-            '$scenario: start_asked must play the your_turn cue once and '
+            '$scenario: start_asked must play the start_asked cue once and '
             'nothing else, played ${cues.played.sublist(playedBefore)} '
             'after it (all: ${cues.played})',
       );
