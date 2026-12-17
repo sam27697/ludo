@@ -19,7 +19,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
-/// The twenty-three ids that get a clip (C-468 D2, C-599 D1, X-A11Y-1, order 776).
+/// The twenty-three ids that get a clip (C-468 D2, C-599 D1, X-A11Y-1, orders 776 and 777).
 /// invalid_tap and tap are deliberately excluded: they have no clip.
 const List<String> _soundIds = <String>[
   'your_turn',
