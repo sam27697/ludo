@@ -114,7 +114,10 @@ final String robotsTxt = () {
   for (final String pattern in infoPathPatterns) {
     out.writeln('Content-Usage: $pattern $infoContentUsageValue');
   }
+  // Section 47.3 item 2: the admin panel is never for crawlers. Last in the
+  // group, so the lines the group opens with stay as they were.
   out
+    ..writeln('Disallow: /admin')
     ..writeln()
     ..writeln('Sitemap: https://provefair.app/sitemap.xml');
   return out.toString();

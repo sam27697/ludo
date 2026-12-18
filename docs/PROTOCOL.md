@@ -3374,3 +3374,98 @@ secret, a username, an opaque id or a credential; `VOICE_UNAVAILABLE` with the f
 secret missing or short, a solo room, a one-human lobby, an old build and no install; `BAD_FIELD`
 for any key; the rate window; and the real `bin/server.dart` writing exactly one line naming
 `VOICE_TURN_SECRET`, never its value, and still starting.
+
+## 47. The admin panel, phase A: sign-in, live view, health, two live settings, 2026-12-18 (X266)
+
+Sam's order X266 (2026-12-17). Design: an admin signed in with an allowed Google account sees
+the server's live state and changes two settings without a redeploy. Plain HTTP under `/admin`
+on the game host, server-rendered HTML in the style of section 44's deletion page. Nothing on
+the game socket changes; no client build is involved. Later phases (maintenance mode, the
+announcement, chat / matching / computer seat switches, day and week counts, player tools)
+are their own sections.
+
+### 47.1 Fairness: what no admin route may do
+
+1. No admin route reads or shows an unrevealed seed, a pending roll or a seat token; sets,
+   skips, repeats or replays a roll; moves a token; ends a game; or changes a result. The
+   settings in 47.5 are the only things an admin write may change, and neither touches a
+   running game's dice or moves.
+2. `admin.dart` exports `adminRoutes`, the complete list of `(method, path)` pairs the panel
+   answers. A test asserts the list is exactly the one in 47.3 and that no path contains
+   `seed`, `roll`, `dice`, `move`, `result`, `winner` or `score`.
+
+### 47.2 Who is an admin
+
+1. Environment `LUDO_ADMIN_SUBS`: a comma separated list of account hashes, each the
+   64-hex-character `AccountStore.hashOf(sub)` value of section 44 (HMAC with
+   `LUDO_ACCOUNT_SALT`). Whitespace around entries is ignored; an entry that is not 64
+   lowercase hex characters stops the server at start with one stderr line naming
+   `LUDO_ADMIN_SUBS` (never its value), before the port opens.
+2. Environment `LUDO_ADMIN_DIR`: the directory holding `settings.json` and `audit.jsonl`.
+3. The panel is **on** only when sign-in is on (section 36), `LUDO_ADMIN_SUBS` holds at least
+   one hash and `LUDO_ADMIN_DIR` is set. When it is off, every `/admin` path, the sign-in page
+   included, answers exactly what an unknown path answers (the site's 404 page).
+4. Membership of any group or any field in an account document never makes an admin. Only the
+   environment list does.
+
+### 47.3 Routes
+
+| Method | Path | Session needed | Answer |
+|---|---|---|---|
+| GET | `/admin/login` | no | 200, the sign-in page: Google's button in redirect mode posting to `/admin/login` |
+| POST | `/admin/login` | no | Google's form (`credential`, `g_csrf_token` field equal to the cookie). Allowed hash: 200, the session cookie, and a page that moves on to `/admin` with `<meta http-equiv="refresh" content="0;url=/admin">` plus a plain link (a 303 would not carry a `SameSite=Strict` cookie after Google's cross-site post). Anything else: the 404 page |
+| GET | `/admin` | yes | 200, the live page (47.4) |
+| GET | `/admin/settings` | yes | 200, the settings page (47.5) |
+| POST | `/admin/settings` | yes, fresh | 303 to `/admin/settings` after a change; 400 page on a bad form |
+| GET | `/admin/audit` | yes | 200, the last 200 audit lines, newest first |
+| POST | `/admin/logout` | yes | 303 to `/admin/login`, session dropped, cookie cleared |
+
+1. Without a valid session, every path in the table but `/admin/login`, and every other path
+   starting `/admin/`, answers the 404 page, byte for byte what `/no-such-page` answers, with
+   the same status and content type. A wrong method on a session path with a session is 405.
+2. Every `/admin` response carries `X-Robots-Tag: noindex, nofollow`,
+   `Cache-Control: no-store` and `Referrer-Policy: no-referrer`. `robots.txt` gains
+   `Disallow: /admin` under `User-Agent: *`.
+3. The pages are English only. They take no JavaScript except Google's sign-in script on
+   `/admin/login`.
+
+### 47.4 Sessions and writes
+
+1. A session is 32 random bytes from the server's secure random, base64url without padding,
+   kept in memory only (a restart signs the admin out). Cookie `ludo_admin=<id>; Path=/admin;
+   HttpOnly; Secure; SameSite=Strict; Max-Age=43200`. A session lives 12 hours from sign-in.
+2. Each session carries a write token (16 random bytes, base64url). Every POST except
+   `/admin/login` must carry a form field `t` equal to it, else 403 page, nothing changed.
+3. **Fresh**: a write is accepted only within 10 minutes of the session's Google sign-in. A
+   stale session that posts a write gets 303 to `/admin/login` and nothing changes; reading
+   pages stays allowed for the 12 hours.
+4. Sign-in attempts are logged as one line `admin_login result=<ok|refused|bad_token|unavailable|form_refused>`.
+   A refused attempt with a valid token also logs `hash=<first 12 hex>` so the owner can find
+   their own hash to add to the list. No line carries a sub, a name, an email, a token or a
+   session id.
+
+### 47.5 The live page and the settings
+
+1. **Live** (`GET /admin`): rooms by state (lobby, playing, finished) from the registry,
+   sockets open now, seats held by the computer now, voice sessions in progress now (rooms
+   with voice active), tickets in the matching line, the server `version`, uptime, sign-in on
+   or off, the geo table row count, and the update floor: the environment value, the floor
+   file value, the admin value and the one applied.
+2. **Settings** (`/admin/settings`), persisted to `LUDO_ADMIN_DIR/settings.json`, written
+   whole to a temporary file and renamed. Read once at start.
+   - `voice`: `on` or `off`. At start, a missing key takes `VOICE_ENABLED`. Off means every
+     new `voice_*` request is refused `VOICE_UNAVAILABLE` exactly as with the flag off
+     (section 46.1); turning it on needs the TURN secret already configured, else the form is
+     refused with a line saying why. A running voice session is not torn down by the switch;
+     its next signalling message is refused.
+   - `min_build`: an integer from 0 to 100000. The floor applied is the largest of
+     `MIN_CLIENT_BUILD`, the floor file (section 27 rule 3a) and this value. The page says
+     the admin value cannot lower the floor below the other two.
+3. An unknown form key, a missing `t`, or a value outside its shape is a 400 page and nothing
+   changes. A settings file that cannot be parsed at start is set aside as
+   `settings.json.bad-<epoch>`, one line logged, and the server starts on defaults.
+4. **Audit**: every accepted write appends one JSON line to `LUDO_ADMIN_DIR/audit.jsonl`:
+   `{"at": ISO-8601 UTC, "admin": first 12 hex of the hash, "key": ..., "before": ...,
+   "after": ...}`, one line per changed key, flushed before the 303. Sign-in and sign-out
+   append `{"at", "admin", "event": "login" | "logout"}`. The file is only appended to.
+   If the append fails, the change is rolled back and the page says so (500).

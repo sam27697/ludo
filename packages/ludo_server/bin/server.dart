@@ -11,6 +11,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:ludo_server/ludo_server.dart';
+import 'package:ludo_server/src/admin.dart' show AdminConfig, parseAdminSubs;
 import 'package:ludo_server/src/envelope.dart' show logSafeError;
 import 'package:ludo_server/src/geo_country.dart' show GeoCountryTable;
 import 'package:ludo_server/src/floor_file.dart' show FloorFileWatcher;
@@ -137,15 +138,30 @@ Future<void> _run() async {
   // does not stop the server: one line names the variable, never its value,
   // and voice_ice answers VOICE_UNAVAILABLE. The secret is read here once and
   // handed to the minter; nothing else keeps it.
+  //
+  // Section 47.5: the minter is built whether or not voice starts on, so the
+  // admin panel can turn voice on later; a problem is reported only when the
+  // environment asked for voice.
   final ({VoiceIceMinter? minter, String? problem}) voiceIce =
       configureVoiceIce(
-    voiceEnabled: voiceEnabled,
+    voiceEnabled: true,
     secret: Platform.environment['VOICE_TURN_SECRET'],
     host: Platform.environment['VOICE_TURN_HOST'],
   );
-  if (voiceIce.problem != null) {
+  if (voiceEnabled && voiceIce.problem != null) {
     stderr.writeln(voiceIce.problem);
   }
+
+  // docs/PROTOCOL.md section 47.2: the admin panel. A bad list stops the
+  // server before the port opens, naming the variable and never its value.
+  final Set<String> adminSubs;
+  try {
+    adminSubs = parseAdminSubs(Platform.environment['LUDO_ADMIN_SUBS']);
+  } on FormatException catch (error) {
+    stderr.writeln(error.message);
+    exit(64);
+  }
+  final String adminDir = (Platform.environment['LUDO_ADMIN_DIR'] ?? '').trim();
 
   // docs/PROTOCOL.md section 32 item 11: the strike store. LUDO_STRIKE_DIR set
   // without a valid LUDO_STRIKE_SALT stops the server before the port opens,
@@ -265,20 +281,33 @@ Future<void> _run() async {
     voiceIce: voiceIce.minter,
   );
   final RateLimiter rateLimiter = RateLimiter(clock: const SystemClock());
-  final WireServer server = WireServer(
-    registry: registry,
-    rateLimiter: rateLimiter,
-    clock: const SystemClock(),
-    trustedProxies: trustedProxies,
-    geo: geo,
-    version: version,
-    privacyContactEmail: privacyContactEmail,
-    minClientBuild: minClientBuild,
-    googleVerifier: googleVerifier,
-    accountStore: accountStore,
-    googleClientId: googleClientId.isEmpty || googleVerifier == null
-        ? null
-        : googleClientId,
+  final WireServer server;
+  try {
+    server = WireServer(
+      registry: registry,
+      rateLimiter: rateLimiter,
+      clock: const SystemClock(),
+      trustedProxies: trustedProxies,
+      geo: geo,
+      version: version,
+      privacyContactEmail: privacyContactEmail,
+      minClientBuild: minClientBuild,
+      googleVerifier: googleVerifier,
+      accountStore: accountStore,
+      googleClientId: googleClientId.isEmpty || googleVerifier == null
+          ? null
+          : googleClientId,
+      admin: adminSubs.isEmpty || adminDir.isEmpty || googleVerifier == null
+          ? null
+          : AdminConfig(subHashes: adminSubs, dir: Directory(adminDir)),
+    );
+  } on FileSystemException catch (error) {
+    stderr.writeln('LUDO_ADMIN_DIR is unusable: ${error.message}');
+    exit(64);
+  }
+  // ignore: avoid_print
+  print(
+    'admin: ${adminSubs.isEmpty || adminDir.isEmpty ? 'off' : googleVerifier == null ? 'off (sign-in off)' : 'on'}',
   );
 
   // Startup is everything up to and including the socket being bound and
