@@ -479,6 +479,17 @@ names the variable. The image must create `/data/accounts` owned by
 write there. Deleting the volume forgets every account; changing the salt
 makes the existing ones unfindable.
 
+## Admin panel files
+
+The admin panel (docs/PROTOCOL.md section 47) keeps `settings.json` and the
+append-only `audit.jsonl` at `/data/admin` on the named volume `admin-data`
+(`ludo-staging_admin-data` and `ludo-production_admin-data`), and compose sets
+`LUDO_ADMIN_DIR=/data/admin`. The panel itself stays off until
+`LUDO_ADMIN_SUBS` is set in `.env` and sign-in is on. The image must create
+`/data/admin` owned by `10001:10001` and mode 0700, as it does
+`/data/accounts`, or the server cannot write there. Deleting the volume
+forgets every setting and the whole audit trail.
+
 ## The country table
 
 The server shows a small flag per player, taken from the connecting IP

@@ -71,6 +71,12 @@ services:
       # sign-in is off and the server starts and plays as before; with a
       # client id set and a salt under 32 characters it stops at start.
       LUDO_ACCOUNT_DIR: /data/accounts
+      # docs/PROTOCOL.md section 47: the admin panel's settings.json and
+      # audit.jsonl, always this container path for the same reason as
+      # LUDO_VERIFY_DIR. The panel stays off until LUDO_ADMIN_SUBS is set in
+      # .env (and sign-in is on), so setting the directory here changes
+      # nothing by itself.
+      LUDO_ADMIN_DIR: /data/admin
       # docs/PROTOCOL.md section 39: the country table, always this container
       # path for the same reason as LUDO_VERIFY_DIR. deploy.sh keeps the file
       # fresh in ./geo; a missing file means no table, not a failed start.
@@ -102,6 +108,11 @@ services:
       # for the same reason as strike-data: an account has to outlive a
       # redeploy, or every player would be forgotten with the container.
       - account-data:/data/accounts
+      # The admin panel's settings and its append-only audit trail (section
+      # 47). A named volume for the same reason as account-data: both have to
+      # outlive a redeploy, or every setting and the whole audit trail would
+      # go with the container.
+      - admin-data:/data/admin
       # The country table (section 39 item 7). The directory is mounted, not
       # the file, so compose still starts when deploy.sh could not fetch one.
       # ./geo is relative to the project directory, which deploy.sh pins to
@@ -149,3 +160,4 @@ volumes:
   verify-data:
   strike-data:
   account-data:
+  admin-data:
