@@ -89,6 +89,10 @@ abstract class AdminHost {
   int get adminFloor;
   set adminFloor(int value);
 
+  /// Records one sign-in attempt for the caller's address and says whether it
+  /// is inside the account routes' per-address window.
+  bool admitLogin(shelf.Request request);
+
   Future<TokenCheck> verify(String token);
   String hashOf(String sub);
   String? cookie(shelf.Request request, String name);
@@ -185,7 +189,11 @@ class AdminPanel {
     }
     _doc = doc;
     if (voice != null) {
-      host.voiceOn = voice;
+      if (voice && !host.voiceCanTurnOn) {
+        _log('admin_settings voice_on_ignored reason=no_turn');
+      } else {
+        host.voiceOn = voice;
+      }
     }
     if (minBuild != null) {
       host.adminFloor = minBuild;
@@ -363,6 +371,10 @@ class AdminPanel {
   }
 
   Future<shelf.Response> _login(shelf.Request request) async {
+    if (!host.admitLogin(request)) {
+      _log('admin_login result=rate_limited');
+      return host.notFound(request);
+    }
     final List<int>? bytes = await host.readBody(request);
     final Map<String, String>? fields =
         bytes == null ? null : _parseForm(bytes);

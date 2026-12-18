@@ -2171,6 +2171,10 @@ class _WireAdminHost implements AdminHost {
   set adminFloor(int value) => _server._floorAdmin = value;
 
   @override
+  bool admitLogin(shelf.Request request) =>
+      _server._admitAccountRequest(_server._clientIp(request));
+
+  @override
   Future<TokenCheck> verify(String token) =>
       _server._googleVerifier!.verify(token);
 

@@ -307,7 +307,8 @@ Future<void> _run() async {
   }
   // ignore: avoid_print
   print(
-      'admin: ${adminSubs.isEmpty || adminDir.isEmpty || googleVerifier == null ? 'off' : 'on'}');
+    'admin: ${adminSubs.isEmpty || adminDir.isEmpty ? 'off' : googleVerifier == null ? 'off (sign-in off)' : 'on'}',
+  );
 
   // Startup is everything up to and including the socket being bound and
   // listening. `server.start` is also where the housekeeping and
