@@ -1238,4 +1238,251 @@ void main() {
           'all of it'),
     );
   });
+
+  // ---------------------------------------------------------------------
+  // 17 to 20. Return 1: a failing audit, an unusable voice file, the limit
+  // ---------------------------------------------------------------------
+
+  const String name17 = '17 audit append fails on a write: 500, settings.json '
+      'byte for byte, floor and voice unchanged';
+  test(name17, () async {
+    final AdminRig rig = await start(
+      name17,
+      voiceEnabled: true,
+      turnSecret: 'x266a-turn-secret-0123456789-abcdefghij',
+    );
+    final AdminRoom room = await rig.twoSeatRoom();
+    final AdminSession session = await rig.login();
+    final String t = await rig.writeToken(session);
+    final Res first = await rig.post(
+      '/admin/settings',
+      <String, String>{'t': t, 'min_build': '900'},
+      session: session,
+    );
+    expect(
+      first.status,
+      303,
+      reason: rig.why('the setup write min_build=900 must answer 303; got '
+          '${first.shown}'),
+    );
+    final String? settingsBefore = rig.dirState().settingsText;
+    expect(
+      settingsBefore,
+      isNotNull,
+      reason: rig.why('settings.json must exist after an accepted write'),
+    );
+
+    final File audit = File('${rig.adminDir.path}/audit.jsonl');
+    audit.deleteSync();
+    Directory(audit.path).createSync();
+
+    final Res failed = await rig.post(
+      '/admin/settings',
+      <String, String>{'t': t, 'min_build': '950', 'voice': 'off'},
+      session: session,
+    );
+    expect(
+      failed.status,
+      500,
+      reason: rig.why('a write whose audit line cannot be appended must '
+          'answer 500; got ${failed.shown}'),
+    );
+    expect(
+      rig.dirState().settingsText,
+      settingsBefore,
+      reason: rig.why('a write whose audit line failed must leave '
+          'settings.json byte for byte as it was ($settingsBefore); now '
+          '${rig.dirState().settingsText}'),
+    );
+    expect(
+      await rig.appFloor(),
+      900,
+      reason: rig.why('a write whose audit line failed must not move the '
+          'floor from 900 (GET /app-floor)'),
+    );
+    final String talk = room.host.send('voice_talk', <String, Object?>{});
+    final Map<String, Object?> reply = await room.host.answerTo(talk);
+    expect(
+      reply['t'],
+      'voice_state',
+      reason: rig.why('a write whose audit line failed must not switch voice '
+          'off; voice_talk should be accepted (voice_state); got $reply'),
+    );
+  });
+
+  const String name18 = '18 audit append fails on sign-in: no cookie, and '
+      'any cookie on /admin is the 404 page';
+  test(name18, () async {
+    final AdminRig rig = await start(name18);
+    Directory('${rig.adminDir.path}/audit.jsonl').createSync();
+
+    final Res res = await rig.loginPost(rig.tokenFor(adminSub));
+    expect(
+      rig.sessionIdOf(res),
+      isNull,
+      reason: rig.why('a sign-in whose audit line cannot be appended must '
+          'issue no ludo_admin cookie; got ${res.shown}, set-cookie '
+          '${res.setCookies}'),
+    );
+    expect(
+      res.adminCookies,
+      isEmpty,
+      reason: rig.why('no ludo_admin Set-Cookie of any kind may be sent; got '
+          '${res.adminCookies}'),
+    );
+    for (final String raw in <String>[
+      'ludo_admin=',
+      'ludo_admin=0',
+      'ludo_admin=${'a' * 32}',
+      'ludo_admin=${'A1_-' * 11}',
+    ]) {
+      final Res page = await rig.get('/admin', rawCookie: raw);
+      await _expectUnknownPage(rig, page, 'GET /admin with cookie "$raw"');
+    }
+  });
+
+  const String name19 = '19 settings.json voice on without a usable TURN '
+      'secret: voice stays off, one line printed, file unchanged';
+  test(name19, () async {
+    const String file = '{"voice":"on","min_build":700}';
+    for (final String? secret in <String?>[null, 'short']) {
+      final String label = secret == null ? 'no secret' : 'short secret';
+      final AdminRig rig = await start(
+        '$name19 ($label)',
+        voiceEnabled: false,
+        turnSecret: secret,
+        settingsJson: file,
+      );
+      expect(
+        rig.printed,
+        contains('admin_settings voice_on_ignored reason=no_turn'),
+        reason: rig.why('starting with voice "on" in settings.json and $label '
+            'must print the line "admin_settings voice_on_ignored '
+            'reason=no_turn"; printed ${rig.printed}'),
+      );
+      expect(
+        rig.dirState().settingsText,
+        file,
+        reason: rig.why('the settings file must be left as it is; now '
+            '${rig.dirState().settingsText}'),
+      );
+      expect(
+        await rig.appFloor(),
+        700,
+        reason: rig.why('the rest of the file (min_build 700) must still be '
+            'applied'),
+      );
+      final AdminRoom room = await rig.twoSeatRoom();
+      final String talk = room.host.send('voice_talk', <String, Object?>{});
+      final Map<String, Object?> reply = await room.host.answerTo(talk);
+      expect(
+        reply['t'] == 'error' &&
+            (reply['d']! as Map<String, Object?>)['code'] ==
+                'VOICE_UNAVAILABLE',
+        isTrue,
+        reason: rig.why('with $label the file must not turn voice on; '
+            'voice_talk must be refused VOICE_UNAVAILABLE; got $reply'),
+      );
+    }
+  });
+
+  const String name20 = '20 login rate limit: past the account window the '
+      'answer is the 404 page and rate_limited, a valid post inside it is '
+      'refused too, after the window it signs in';
+  test(name20, () async {
+    final AdminRig rig = await start(name20);
+    // Section 36.4 / 44.4 window of the account routes: 10 POSTs in 60 s per IP.
+    const int limit = 10;
+    for (int i = 0; i < limit; i++) {
+      final Res res = await rig.post(
+        '/admin/login',
+        <String, String>{
+          'credential': 'forged-$i',
+          'g_csrf_token': 'csrf-x266a',
+        },
+        rawCookie: 'g_csrf_token=csrf-x266a',
+        space: false,
+      );
+      await _expectUnknownPage(rig, res, 'forged post $i inside the window');
+    }
+    int limited() => rig.printed
+        .where((String l) => l.contains('admin_login result=rate_limited'))
+        .length;
+    expect(
+      limited(),
+      0,
+      reason: rig.why('the first $limit posts are inside the window and must '
+          'not log rate_limited; printed ${rig.printed}'),
+    );
+
+    final Res over = await rig.post(
+      '/admin/login',
+      <String, String>{
+        'credential': 'forged-over',
+        'g_csrf_token': 'csrf-x266a',
+      },
+      rawCookie: 'g_csrf_token=csrf-x266a',
+      space: false,
+    );
+    await _expectUnknownPage(rig, over, 'forged post past the window');
+    expect(
+      over.status,
+      404,
+      reason: rig.why('a refused post must answer 404, never 429; got '
+          '${over.shown}'),
+    );
+    expect(
+      limited(),
+      1,
+      reason: rig.why('one refusal must log admin_login result=rate_limited '
+          'once; printed ${rig.printed}'),
+    );
+
+    final Res valid = await rig.post(
+      '/admin/login',
+      <String, String>{
+        'credential': rig.tokenFor(adminSub),
+        'g_csrf_token': 'csrf-x266a',
+      },
+      rawCookie: 'g_csrf_token=csrf-x266a',
+      space: false,
+    );
+    await _expectUnknownPage(
+        rig, valid, 'a valid admin post inside the refused window');
+    expect(
+      valid.adminCookies,
+      isEmpty,
+      reason: rig.why('a valid post inside the refused window must issue no '
+          'cookie; got ${valid.setCookies}'),
+    );
+    expect(
+      limited(),
+      2,
+      reason: rig.why('the second refusal must log its own rate_limited '
+          'line; printed ${rig.printed}'),
+    );
+
+    rig.clock.advance(const Duration(seconds: 61));
+    final Res after = await rig.post(
+      '/admin/login',
+      <String, String>{
+        'credential': rig.tokenFor(adminSub),
+        'g_csrf_token': 'csrf-x266a',
+      },
+      rawCookie: 'g_csrf_token=csrf-x266a',
+      space: false,
+    );
+    expect(
+      after.status,
+      200,
+      reason: rig.why('61 s after the window opened a valid admin post must '
+          'sign in (200); got ${after.shown}'),
+    );
+    expect(
+      rig.sessionIdOf(after),
+      isNotNull,
+      reason: rig.why('the post after the window must carry a ludo_admin '
+          'cookie; got ${after.setCookies}'),
+    );
+  });
 }
