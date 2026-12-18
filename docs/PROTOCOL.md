@@ -3413,7 +3413,7 @@ are their own sections.
 | Method | Path | Session needed | Answer |
 |---|---|---|---|
 | GET | `/admin/login` | no | 200, the sign-in page: Google's button in redirect mode posting to `/admin/login` |
-| POST | `/admin/login` | no | Google's form (`credential`, `g_csrf_token` field equal to the cookie). Allowed hash: 303 to `/admin` with the session cookie. Anything else: the 404 page |
+| POST | `/admin/login` | no | Google's form (`credential`, `g_csrf_token` field equal to the cookie). Allowed hash: 200, the session cookie, and a page that moves on to `/admin` with `<meta http-equiv="refresh" content="0;url=/admin">` plus a plain link (a 303 would not carry a `SameSite=Strict` cookie after Google's cross-site post). Anything else: the 404 page |
 | GET | `/admin` | yes | 200, the live page (47.4) |
 | GET | `/admin/settings` | yes | 200, the settings page (47.5) |
 | POST | `/admin/settings` | yes, fresh | 303 to `/admin/settings` after a change; 400 page on a bad form |
