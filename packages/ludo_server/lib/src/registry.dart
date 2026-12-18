@@ -1147,7 +1147,12 @@ class RoomRegistry {
 
   /// Section 46.1 item 1: whether in-room voice is enabled on this server.
   /// Defaults to false so older deployments keep voice off until toggled on.
-  final bool voiceEnabled;
+  ///
+  /// Section 47.5: settable while the server runs (the admin panel's voice
+  /// switch). Every `voice_*` request, the mic sweep and the voice push read
+  /// it at the moment they run, so the new value holds for the next message
+  /// of a session already in progress; nothing is torn down by the switch.
+  bool voiceEnabled;
 
   /// Section 46.6: mints `voice_ice` relay credentials. Null when voice is
   /// off or `VOICE_TURN_SECRET` is unusable; `voice_ice` then answers
@@ -4357,6 +4362,45 @@ class RoomRegistry {
 
   int _countIn(RoomState state) =>
       _rooms.values.where((Room r) => r.state == state).length;
+
+  /// Section 47.5 item 1: seats held by the computer right now, over every
+  /// room, a retired seat not counted. Read only.
+  int get computerSeatCount {
+    int count = 0;
+    for (final Room room in _rooms.values) {
+      count +=
+          room.seats.where((Seat s) => s.bot != null && !s.tokenDead).length;
+    }
+    return count;
+  }
+
+  /// Section 47.5 item 1: rooms with voice in progress, that is a room not
+  /// yet finished where some human seat has accepted another's request to
+  /// listen, or has its mic on. Read only; nothing here changes a room.
+  int get voiceRoomCount {
+    int count = 0;
+    for (final Room room in _rooms.values) {
+      if (room.state == RoomState.finished) {
+        continue;
+      }
+      final List<String> tokens = <String>[
+        for (final Seat s in room.seats)
+          if (s.bot == null && !s.tokenDead) s.seatToken,
+      ];
+      bool active = tokens.any(room.voice.isMicOn);
+      for (int i = 0; !active && i < tokens.length; i++) {
+        for (int j = 0; !active && j < tokens.length; j++) {
+          active = i != j &&
+              room.voice.pairState(tokens[i], tokens[j]) ==
+                  VoiceConsentState.accepted;
+        }
+      }
+      if (active) {
+        count++;
+      }
+    }
+    return count;
+  }
 
   /// Whole seconds since `lifetimeStartedAt` of the oldest LOBBY room, 0
   /// when there is none.

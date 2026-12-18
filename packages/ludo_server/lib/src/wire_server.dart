@@ -22,6 +22,8 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 import 'account_games.dart';
 import 'account_page.dart';
 import 'account_store.dart';
+import 'admin.dart';
+import 'admin_pages.dart' show AdminLive;
 import 'client_build.dart';
 import 'clock.dart';
 import 'connection.dart';
@@ -224,13 +226,14 @@ class WireServer {
     AccountStore? accountStore,
     String? googleClientId,
     GeoCountryTable? geo,
+    AdminConfig? admin,
   })  : _privacyContactEmail = privacyContactEmail,
         friendRefs = FriendRefs(clock: clock),
         _googleVerifier = googleVerifier,
         _accountStore = accountStore,
         _googleClientId = googleClientId,
         keepaliveInterval = keepaliveInterval ?? defaultKeepaliveInterval,
-        _minClientBuild = _checkedMinClientBuild(minClientBuild),
+        _floorEnv = _checkedMinClientBuild(minClientBuild),
         _random = random ?? Random.secure(),
         _trustedProxies = trustedProxies,
         _hub = _ConnectionHub(registry),
@@ -267,7 +270,20 @@ class WireServer {
     registry.accountGames = _signInOn
         ? AccountGames(store: _accountStore!, refs: friendRefs, clock: clock)
         : null;
+    // Section 47.2 item 3: the panel is on only with sign-in on and a
+    // config. The settings file is read here, once, and applied to the
+    // registry and the floor before the port opens.
+    if (admin != null && _signInOn) {
+      _admin = AdminPanel(config: admin, host: _WireAdminHost(this))
+        ..loadSettings();
+    }
   }
+
+  /// Section 47: the admin panel, null when it is off.
+  AdminPanel? _admin;
+
+  /// Sockets accepted and not yet closed (section 47.5 item 1).
+  int _socketsOpen = 0;
 
   /// Section 36: sign-in is on only when all three of these are set and the
   /// client id is not empty; otherwise every sign-in route answers
@@ -312,10 +328,19 @@ class WireServer {
   /// turns the check off. Deliberately not reported by `GET /health`.
   /// Rule 3a: settable while the server runs, so a floor file can raise it
   /// without a restart. Applies to sockets accepted from then on.
-  int get minClientBuild => _minClientBuild;
-  set minClientBuild(int value) =>
-      _minClientBuild = _checkedMinClientBuild(value);
-  int _minClientBuild;
+  ///
+  /// Section 47.5 item 2: the floor applied is the largest of three values,
+  /// computed in [_appliedFloor] and nowhere else: the environment value
+  /// given to the constructor, the value the floor file watcher sets here
+  /// (which is itself never below the environment value), and the admin
+  /// value from `settings.json`.
+  int get minClientBuild => _appliedFloor;
+  set minClientBuild(int value) => _floorFile = _checkedMinClientBuild(value);
+
+  int get _appliedFloor => max(_floorEnv, max(_floorFile ?? 0, _floorAdmin));
+  final int _floorEnv;
+  int? _floorFile;
+  int _floorAdmin = 0;
 
   /// The build identifier reported by `GET /health`. Not otherwise used;
   /// this server does not act differently for one version than another.
@@ -375,6 +400,10 @@ class WireServer {
       }
       if (path == _healthPath) {
         return _handleHealth(request);
+      }
+      if (isAdminPath(path)) {
+        final AdminPanel? panel = _admin;
+        return panel == null ? _notFoundPage(request) : panel.handle(request);
       }
       if (path == _privacyPath || path == _privacyPathWithSlash) {
         return _withInfoHeaders(_handlePrivacy(request));
@@ -1411,13 +1440,14 @@ class WireServer {
       random: _random,
       clientBuild: build,
     );
-    final int floor = _minClientBuild;
+    final int floor = _appliedFloor;
     if (floor > 0 && build < floor) {
       // Sent before the first inbound frame is read. `_pump` still runs so
       // the close handshake completes; `Connection.handleFrame` drops what
       // the peer sends.
       unawaited(conn.refuseUpdateRequired(minBuild: floor));
     }
+    _socketsOpen++;
     unawaited(_pump(channel, conn));
   }
 
@@ -1438,6 +1468,7 @@ class WireServer {
       // close does; the seat survives regardless, per docs/PROTOCOL.md
       // section 8.
     } finally {
+      _socketsOpen--;
       conn.handleDisconnect();
     }
   }
@@ -1636,6 +1667,13 @@ class WireServer {
     if (!isGet && !isHead) {
       return shelf.Response(404, body: '');
     }
+    return _notFoundPage(request);
+  }
+
+  /// The site's 404 page: what any unknown path answers, and what the admin
+  /// panel answers wherever it must not admit to existing (section 47.3
+  /// item 1). One function, so the two cannot drift apart.
+  shelf.Response _notFoundPage(shelf.Request request) {
     return _htmlPage(
       request,
       status: 404,
@@ -2078,5 +2116,95 @@ class _ConnectionHub implements RoomHub {
     if (sockets.isEmpty) {
       _byRoom.remove(code);
     }
+  }
+}
+
+/// What the admin panel (section 47) may see and change of a [WireServer]:
+/// counts, the voice switch and the admin floor. No room, seat, seed or roll
+/// is reachable from here.
+class _WireAdminHost implements AdminHost {
+  _WireAdminHost(this._server);
+
+  final WireServer _server;
+
+  @override
+  Clock get clock => _server.clock;
+
+  @override
+  Random get random => _server._random;
+
+  @override
+  AdminLive live() {
+    final WireServer s = _server;
+    return AdminLive(
+      roomsLobby: s.registry.lobbyRoomCount,
+      roomsPlaying: s.registry.playingRoomCount,
+      roomsFinished: s.registry.finishedRoomCount,
+      socketsOpen: s._socketsOpen,
+      computerSeats: s.registry.computerSeatCount,
+      voiceRooms: s.registry.voiceRoomCount,
+      matchingLine: s.registry.line.tickets.length,
+      floorApplied: s._appliedFloor,
+      floorEnv: s._floorEnv,
+      floorFile: s._floorFile,
+      floorAdmin: s._floorAdmin,
+      version: s.version,
+      uptimeSeconds: s._uptimeSeconds,
+      signInOn: s._signInOn,
+      geoRows: s.registry.geo.rows,
+    );
+  }
+
+  @override
+  bool get voiceOn => _server.registry.voiceEnabled;
+
+  @override
+  set voiceOn(bool value) => _server.registry.voiceEnabled = value;
+
+  @override
+  bool get voiceCanTurnOn => _server.registry.voiceIce != null;
+
+  @override
+  int get adminFloor => _server._floorAdmin;
+
+  @override
+  set adminFloor(int value) => _server._floorAdmin = value;
+
+  @override
+  Future<TokenCheck> verify(String token) =>
+      _server._googleVerifier!.verify(token);
+
+  @override
+  String hashOf(String sub) => _server._accountStore!.hashOf(sub);
+
+  @override
+  String? cookie(shelf.Request request, String name) =>
+      _server._cookie(request, name);
+
+  @override
+  Future<List<int>?> readBody(shelf.Request request) =>
+      _server._readCapped(request);
+
+  @override
+  shelf.Response notFound(shelf.Request request) =>
+      _server._notFoundPage(request);
+
+  @override
+  ({String? clientId, String? loginUri}) loginButton(shelf.Request request) {
+    final Uri requested = request.requestedUri;
+    final String authority = requested.hasPort
+        ? '${requested.host}:${requested.port}'
+        : requested.host;
+    final bool hostOk = WireServer._hostShape.hasMatch(authority);
+    final bool loopback =
+        requested.host == '127.0.0.1' || requested.host == 'localhost';
+    if (!hostOk) {
+      return (clientId: null, loginUri: null);
+    }
+    return (
+      clientId: _server._googleClientId,
+      loginUri: '${loopback ? requested.scheme : 'https'}://$authority'
+          '/admin/login',
+    );
   }
 }
