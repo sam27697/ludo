@@ -59,8 +59,10 @@ class HomeScreen extends StatefulWidget {
     this.clock,
     this.appFloorFetcher = defaultAppFloorFetcher,
     this.appNoticeFetcher = defaultAppNoticeFetcher,
+    this.appFloorInfoFetcher,
     this.appBuildReader = defaultAppBuildReader,
     this.updateLauncher,
+    this.softUpdateDismissals = const PrefsSoftUpdateDismissals(),
   });
 
   /// Flips the app between its two supported locales.
@@ -94,6 +96,15 @@ class HomeScreen extends StatefulWidget {
   /// Section 48.3: asks the server for its notice (maintenance, switches, the
   /// announcement). Defaults to the real request; a test substitutes a fake.
   final AppNoticeFetcher appNoticeFetcher;
+
+  /// Section 40 rule 9: the floor and the newest live build in one answer.
+  /// When null, the screen uses [defaultAppFloorInfoFetcher] if
+  /// [appFloorFetcher] is the default, and otherwise reads [appFloorFetcher]
+  /// with the latest taken to be the floor (no soft notice).
+  final AppFloorInfoFetcher? appFloorInfoFetcher;
+
+  /// Section 40 rule 9: where a closed soft notice is remembered.
+  final SoftUpdateDismissals softUpdateDismissals;
 
   /// Section 40 rule 4: this app's own build, compared with the floor.
   final AppBuildReader appBuildReader;
@@ -255,6 +266,13 @@ class _HomeScreenState extends State<HomeScreen>
   // Section 40 rule 3: the floor the server last gave. Null until one answer
   // was read, and a later request that gives none leaves it as it is.
   int? _floor;
+  // Section 40 rule 9: the newest live build the server last gave, and the
+  // latest the player closed the soft notice for. The notice waits until
+  // the dismissal was read, so a closed notice never flashes back.
+  int? _latest;
+  int? _softDismissed;
+  bool _softDismissedLoaded = false;
+  bool _softDismissedLoading = false;
   // Section 40 rule 2: at most one request for the floor in flight.
   bool _floorInFlight = false;
   // Section 48.3: at most one request for the notice in flight.
@@ -1065,18 +1083,89 @@ class _HomeScreenState extends State<HomeScreen>
       return;
     }
     _floorInFlight = true;
-    int? answer;
+    AppFloorInfo? answer;
     try {
-      answer = await widget.appFloorFetcher();
+      answer = await _fetchFloorInfo();
     } catch (error, stackTrace) {
       _reportLinkError(error, stackTrace, 'reading the update floor');
     } finally {
       _floorInFlight = false;
     }
-    if (_screenDisposed || !mounted || answer == null || answer == _floor) {
+    if (_screenDisposed || !mounted || answer == null) {
       return;
     }
-    setState(() => _floor = answer);
+    final AppFloorInfo info = answer;
+    if (info.floor != _floor || info.latest != _latest) {
+      setState(() {
+        _floor = info.floor;
+        _latest = info.latest;
+      });
+    }
+    await _loadSoftDismissedIfNeeded();
+  }
+
+  Future<AppFloorInfo?> _fetchFloorInfo() async {
+    final AppFloorInfoFetcher? info = widget.appFloorInfoFetcher;
+    if (info != null) {
+      return info();
+    }
+    if (identical(widget.appFloorFetcher, defaultAppFloorFetcher)) {
+      return defaultAppFloorInfoFetcher();
+    }
+    final int? floor = await widget.appFloorFetcher();
+    return floor == null ? null : AppFloorInfo(floor: floor);
+  }
+
+  AppFloorInfo? get _floorInfo =>
+      _floor == null ? null : AppFloorInfo(floor: _floor!, latest: _latest);
+
+  /// Reads the stored dismissal once, and only when a notice could show, so
+  /// a screen with nothing newer never touches the device's storage.
+  Future<void> _loadSoftDismissedIfNeeded() async {
+    if (_softDismissedLoaded || _softDismissedLoading) {
+      return;
+    }
+    if (!isSoftUpdateDue(
+      build: widget.appBuildReader(),
+      info: _floorInfo,
+      dismissedLatest: null,
+    )) {
+      return;
+    }
+    _softDismissedLoading = true;
+    int? dismissed;
+    try {
+      dismissed = await widget.softUpdateDismissals.read();
+    } catch (_) {
+      dismissed = null;
+    } finally {
+      _softDismissedLoading = false;
+    }
+    if (_screenDisposed || !mounted) {
+      return;
+    }
+    setState(() {
+      _softDismissed = dismissed;
+      _softDismissedLoaded = true;
+    });
+  }
+
+  /// Section 40 rule 9: the soft notice is on screen.
+  bool get _softUpdateDue =>
+      _softDismissedLoaded &&
+      isSoftUpdateDue(
+        build: widget.appBuildReader(),
+        info: _floorInfo,
+        dismissedLatest: _softDismissed,
+      );
+
+  void _dismissSoftUpdate() {
+    final int? latest = _latest;
+    if (latest == null) {
+      return;
+    }
+    setState(() => _softDismissed = latest);
+    unawaited(widget.softUpdateDismissals.write(latest));
   }
 
   /// Order 782: whether the server is in maintenance and this app can still
@@ -2552,6 +2641,20 @@ class _HomeScreenState extends State<HomeScreen>
               ),
             ),
           )
+        : _softUpdateDue
+        ? Padding(
+            padding: EdgeInsets.only(bottom: compact ? kSpace3 : kSpace4),
+            child: _HomeUpdateBanner(
+              key: const Key('home-soft-update-banner'),
+              title: loc.homeSoftUpdateBannerTitle,
+              body: loc.homeSoftUpdateBannerBody,
+              buttonLabel: loc.updateRequiredStoreButton,
+              buttonKey: const Key('home-soft-update-banner-button'),
+              onUpdate: _openUpdateStore,
+              dismissLabel: loc.homeSoftUpdateBannerDismiss,
+              onDismiss: _dismissSoftUpdate,
+            ),
+          )
         : const SizedBox(width: double.infinity);
     if (MediaQuery.disableAnimationsOf(context)) {
       return content;
@@ -2572,6 +2675,9 @@ class _HomeScreenState extends State<HomeScreen>
         currentAppNotice.value.announcement;
     final bool shown =
         announcement != null &&
+        // Order 783: the soft update notice outranks the announcement, so
+        // the two never stack and push Create and Join down.
+        !(_softUpdateDue && !_maintenanceOn) &&
         _announcementMemoryLoaded &&
         _dismissedAnnouncement != '${announcement.en}\n${announcement.ar}';
     final Widget content = shown
@@ -3403,12 +3509,21 @@ class _HomeUpdateBanner extends StatefulWidget {
     required this.body,
     required this.buttonLabel,
     required this.onUpdate,
+    this.buttonKey = const Key('home-update-banner-button'),
+    this.dismissLabel,
+    this.onDismiss,
   });
 
   final String title;
   final String body;
   final String buttonLabel;
   final VoidCallback onUpdate;
+  final Key buttonKey;
+
+  /// Section 40 rule 9: the soft notice can be closed; the required one
+  /// (rule 5) cannot, and passes neither.
+  final String? dismissLabel;
+  final VoidCallback? onDismiss;
 
   @override
   State<_HomeUpdateBanner> createState() => _HomeUpdateBannerState();
@@ -3503,13 +3618,26 @@ class _HomeUpdateBannerState extends State<_HomeUpdateBanner> {
                     ),
                   ),
                 ),
+                if (widget.onDismiss != null)
+                  IconButton(
+                    key: const Key('home-soft-update-banner-close'),
+                    tooltip: widget.dismissLabel,
+                    onPressed: widget.onDismiss,
+                    color: LudoColors.ink,
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    padding: EdgeInsets.zero,
+                    icon: const Icon(Icons.close_rounded, size: 22),
+                  ),
               ],
             ),
             const SizedBox(height: kSpace3),
             MediaQuery.withClampedTextScaling(
               maxScaleFactor: _kBannerLabelMaxScale,
               child: ElevatedButton(
-                key: const Key('home-update-banner-button'),
+                key: widget.buttonKey,
                 style: ElevatedButton.styleFrom(
                   minimumSize: const Size.fromHeight(48),
                 ),
