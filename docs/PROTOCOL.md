@@ -1607,6 +1607,8 @@ update, so it ships before the closed test's clock starts.
    file is `/floor/min_client_build`, mounted read-only from the environment's
    own `floor/` directory beside its `.env`. Write it by replacing it (write a
    temporary file in the same directory, then rename), never in place.
+   The same directory carries `latest_client_build` (section 40 rule 8), the
+   newest live build, which feeds only the home screen's soft notice.
 
 4. **Refusing.** When the minimum is above `0` and the build is below it,
    the server completes the upgrade, sends exactly one frame,
@@ -2720,10 +2722,12 @@ what the socket does.
 1. **The route.** `GET /app-floor` (and `HEAD /app-floor`) answers `200` with
    `content-type: application/json`, `cache-control: no-store` and the body
 
-       {"min_build":<N>}
+       {"min_build":<N>,"latest_build":<L>}
 
-   exactly one key, where `<N>` is the `MIN_CLIENT_BUILD` the server is running with
-   (section 27 rule 3), `0` when the check is off. `HEAD` carries the same status and headers
+   where `<N>` is the `MIN_CLIENT_BUILD` the server is running with
+   (section 27 rule 3), `0` when the check is off, and `<L>` (since 2026-12-18) is the newest
+   build live on the store as rule 8 gives it, never below `<N>`. A client reads the keys it
+   knows and ignores the rest, so a build that knows only `min_build` behaves as before. `HEAD` carries the same status and headers
    and no body. Any other method is `405` with `allow: GET, HEAD`. The path is exact (no
    trailing-slash form, no query handling: a query string is ignored). Like `/health`, it is
    matched before the WebSocket upgrade path, so a request carrying upgrade headers still gets
@@ -2769,6 +2773,28 @@ what the socket does.
    page that has no update for them. Since 2026-12-16 it is raised by writing the floor file of
    section 27 rule 3a, with no restart; editing `MIN_CLIENT_BUILD` in `.env` and redeploying
    still works and sets the lowest the floor can be.
+
+8. **The newest live build, 2026-12-18.** Sam, on the decision card of 2026-12-18: the home
+   screen should also say when a newer version exists, not only when one is required. When the
+   server's environment carries `LATEST_CLIENT_BUILD_FILE`, the path of a file, the server reads
+   it at start and every 30 seconds by the same rules as the floor file of section 27 rule 3a
+   (one number, missing or empty means none, an unusable file keeps the value already in force
+   and logs `latest_build file unusable, keeping latest_build=<N>: <reason>` once, each change
+   logged as `latest_build=<N>`). `latest_build` on the route is the larger of that number and
+   the floor. In the deployed container the file is `/floor/latest_client_build`, in the same
+   `floor/` directory as the floor file. The release lane writes it when a build is live on the
+   production track of Google Play and the public store page serves it, and never lowers it.
+   It changes no socket and refuses nobody.
+
+9. **The soft notice.** The app reads `latest_build` when it is an integer `>= 0`; when it is
+   absent or anything else, the latest is taken to be the floor. When the app is not below the
+   floor (rule 4), its own build is known, and that build is lower than the latest, the home
+   screen shows a soft banner (key `home-soft-update-banner`) in the place and look of rule 5's
+   banner, with the same store action (key `home-soft-update-banner-button`) and a close button
+   (key `home-soft-update-banner-close`). Creating, joining and rejoining stay enabled. Closing
+   it stores the latest build it was shown for, on the device, and it is not shown again until
+   a higher `latest_build` is announced. Below the floor, rule 5's banner alone is shown. The
+   soft banner is a live region and is announced once when it appears.
 
 ## 41. Five more quick messages, 2026-12-05 (X248)
 

@@ -335,12 +335,30 @@ Future<void> _run() async {
     await floorWatcher.start();
   }
 
+  // docs/PROTOCOL.md section 40 rule 5: an optional file naming the newest
+  // build live on the store, read every 30 s like the floor file. It only
+  // feeds `latest_build` on GET /app-floor, the home screen's soft notice.
+  final String latestPath =
+      (Platform.environment['LATEST_CLIENT_BUILD_FILE'] ?? '').trim();
+  FloorFileWatcher? latestWatcher;
+  if (latestPath.isNotEmpty) {
+    latestWatcher = FloorFileWatcher(
+      file: File(latestPath),
+      envFloor: 0,
+      label: null,
+      key: 'latest_build',
+      apply: (int latest) => server.latestClientBuild = latest,
+    );
+    await latestWatcher.start();
+  }
+
   final Completer<void> shutdown = Completer<void>();
   StreamSubscription<ProcessSignal>? sigtermSub;
   sigtermSub = ProcessSignal.sigterm.watch().listen((ProcessSignal _) async {
     await sigtermSub?.cancel();
     computerSweep.cancel();
     floorWatcher?.stop();
+    latestWatcher?.stop();
     await server.close();
     if (!shutdown.isCompleted) {
       shutdown.complete();

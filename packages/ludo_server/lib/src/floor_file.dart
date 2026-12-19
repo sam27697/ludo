@@ -32,6 +32,8 @@ class FloorFileWatcher {
     required this.envFloor,
     required this.apply,
     this.interval = kFloorFilePollInterval,
+    this.label = 'floor',
+    this.key = 'min_build',
     void Function(String line)? log,
   }) : _log = log ?? _printLine;
 
@@ -45,6 +47,13 @@ class FloorFileWatcher {
   final void Function(int floor) apply;
 
   final Duration interval;
+
+  /// What the log lines call the file and the value. The update floor logs
+  /// `floor min_build=N`; the newest live build (section 40 rule 5) passes
+  /// a null [label] and the key `latest_build`, and logs `latest_build=N`.
+  final String? label;
+  final String key;
+
   final void Function(String line) _log;
 
   Timer? _timer;
@@ -73,8 +82,8 @@ class FloorFileWatcher {
     } on Object catch (error) {
       if (!_reportedBad) {
         _reportedBad = true;
-        _log('floor file unusable, keeping min_build=${_applied ?? envFloor}: '
-            '$error');
+        _log('${label ?? key} file unusable, keeping '
+            '$key=${_applied ?? envFloor}: $error');
       }
       _applied ??= envFloor;
       return;
@@ -86,7 +95,7 @@ class FloorFileWatcher {
     }
     _applied = floor;
     apply(floor);
-    _log('floor min_build=$floor');
+    _log(label == null ? '$key=$floor' : '$label $key=$floor');
   }
 
   /// Null when the file is missing or empty; throws on anything else that

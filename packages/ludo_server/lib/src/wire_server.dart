@@ -317,6 +317,16 @@ class WireServer {
       _minClientBuild = _checkedMinClientBuild(value);
   int _minClientBuild;
 
+  /// Section 40 rule 5: the newest app build live on the store, as the
+  /// release lane last wrote it. `0` when nothing has been announced.
+  /// `GET /app-floor` reports the larger of this and [minClientBuild] as
+  /// `latest_build`, so it is never below the floor. Settable while the
+  /// server runs; it changes no socket, only the home screen's notice.
+  int get latestClientBuild => _latestClientBuild;
+  set latestClientBuild(int value) =>
+      _latestClientBuild = _checkedMinClientBuild(value);
+  int _latestClientBuild = 0;
+
   /// The build identifier reported by `GET /health`. Not otherwise used;
   /// this server does not act differently for one version than another.
   final String version;
@@ -1578,7 +1588,8 @@ class WireServer {
 
   /// `GET /app-floor` and `HEAD /app-floor` (section 40 rule 1): the
   /// `minClientBuild` this server runs with, `0` when the check is off, so
-  /// the home screen can tell an old build before it opens a socket. `HEAD`
+  /// the home screen can tell an old build before it opens a socket, and
+  /// (rule 5) `latest_build`, the newest live build, never below it. `HEAD`
   /// has the headers of `GET` and no body; any other method is a `405`
   /// naming `GET` and `HEAD`. `/health` still does not report the minimum.
   shelf.Response _handleAppFloor(shelf.Request request) {
@@ -1588,7 +1599,10 @@ class WireServer {
         return shelf.Response.ok(
           request.method == 'HEAD'
               ? ''
-              : jsonEncode(<String, Object?>{'min_build': minClientBuild}),
+              : jsonEncode(<String, Object?>{
+                  'min_build': minClientBuild,
+                  'latest_build': max(minClientBuild, latestClientBuild),
+                }),
           headers: const <String, String>{
             'content-type': 'application/json',
             'cache-control': 'no-store',

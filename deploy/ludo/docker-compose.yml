@@ -79,6 +79,10 @@ services:
       # every 30 s, so the release lane can raise the floor without a
       # restart. Never lowers it below MIN_CLIENT_BUILD from .env.
       MIN_CLIENT_BUILD_FILE: /floor/min_client_build
+      # docs/PROTOCOL.md section 40 rule 5: the newest build live on the
+      # store, written by the release lane into the same ./floor directory.
+      # Feeds only `latest_build` on GET /app-floor (the soft notice).
+      LATEST_CLIENT_BUILD_FILE: /floor/latest_client_build
 
     # One record per finished game (docs/VERIFY.md), kept 90 days and purged
     # by the server itself, nothing else. A named volume rather than a bind
