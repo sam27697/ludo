@@ -820,12 +820,19 @@ class Connection {
     if (data.containsKey('open') && data['open'] is! bool) {
       return false;
     }
-    if (data['name'] is! String || data['players'] is! int) {
+    final Object? rawName = data['name'];
+    final Object? rawPlayers = data['players'];
+    if (rawName is! String ||
+        registry.validDisplayName(rawName) == null ||
+        rawPlayers is! int ||
+        (rawPlayers != 2 && rawPlayers != 3 && rawPlayers != 4)) {
       return false;
     }
-    return data.containsKey('rules')
-        ? _parseRules(data['rules']) != null
-        : true;
+    if (!data.containsKey('rules')) {
+      return true;
+    }
+    final RulesConfig? rules = _parseRules(data['rules']);
+    return rules != null && registry.validTurnSeconds(rules.turnSeconds);
   }
 
   void _handleCreateRoom(ParsedEnvelope envelope) {
@@ -1082,18 +1089,22 @@ class Connection {
     return true;
   }
 
-  /// `find_game`, section 33 item 3. The ladder: the per-IP `join_room`
-  /// limit (`RATE_LIMITED`), a seat already held (`ALREADY_SEATED`), then,
-  /// after this socket's open knock is withdrawn and any ticket it holds is
-  /// dropped, the payload: `name` as section 4, `install` required with
-  /// section 31 item 2's shape, `ticket` an optional string, nothing else
-  /// (`BAD_FIELD`). No ban and no typed-code window apply.
-  ///
-  /// A matchable room that does not bar the device seats the caller at once,
-  /// `via: "public"` (`seat_assigned`, then `room` with `re`, `player_joined`
-  /// to the room). Otherwise the caller holds a ticket: the one it named, in
-  /// its old place, when that is still held for the same `install`, else a
-  /// new one at the tail; it is answered by `queued` with `re`.
+  /// Section 48.1 item 5: whether a well formed `find_game` names a ticket the
+  /// line still holds for its `install`, a real re-attach. Looks only: the
+  /// line is not changed and nothing is counted. An unknown, expired or
+  /// mismatched ticket is a fresh `find_game`.
+  bool _namesHeldTicket(Map<String, Object?> data) {
+    final Object? rawTicket = data['ticket'];
+    if (rawTicket is! String) {
+      return false;
+    }
+    expireWaitingLine(registry);
+    final Object? install = data['install'];
+    return registry.line.tickets.any(
+      (Ticket t) => t.id == rawTicket && t.install == install,
+    );
+  }
+
   /// Section 48.1 item 2: the shape of a `find_game` payload, the checks the
   /// handler makes before it touches the line. Pure.
   bool _findGameShapeOk(Map<String, Object?> data) {
@@ -1117,11 +1128,22 @@ class Connection {
     return !data.containsKey('ticket') || data['ticket'] is String;
   }
 
+  /// `find_game`, section 33 item 3. The ladder: the per-IP `join_room`
+  /// limit (`RATE_LIMITED`), a seat already held (`ALREADY_SEATED`), then,
+  /// after this socket's open knock is withdrawn and any ticket it holds is
+  /// dropped, the payload: `name` as section 4, `install` required with
+  /// section 31 item 2's shape, `ticket` an optional string, nothing else
+  /// (`BAD_FIELD`). No ban and no typed-code window apply.
+  ///
+  /// A matchable room that does not bar the device seats the caller at once,
+  /// `via: "public"` (`seat_assigned`, then `room` with `re`, `player_joined`
+  /// to the room). Otherwise the caller holds a ticket: the one it named, in
+  /// its old place, when that is still held for the same `install`, else a
+  /// new one at the tail; it is answered by `queued` with `re`.
   void _handleFindGame(ParsedEnvelope envelope) {
     // Section 48.1 items 2, 4 and 5: a find_game without a ticket, once its
     // payload is well formed, meets the switches before anything is counted.
-    if (!envelope.data.containsKey('ticket') &&
-        _findGameShapeOk(envelope.data)) {
+    if (_findGameShapeOk(envelope.data) && !_namesHeldTicket(envelope.data)) {
       if (registry.maintenance) {
         _reject(envelope, ProtocolError.maintenance, room: '-');
         return;
@@ -1243,13 +1265,6 @@ class Connection {
     );
   }
 
-  /// `play_computer`, section 34 item 2. The ladder: a seat already held
-  /// (`ALREADY_SEATED`), the per-IP creation limit (`RATE_LIMITED`, as
-  /// `create_room`), then the payload: `name` as section 4, `players` 2 or 4,
-  /// `install` as section 31 item 2, `client_seed` as `set_seed`, nothing
-  /// else (`BAD_FIELD`). A ticket or an open knock this socket holds is
-  /// dropped first. The caller gets `seat_assigned`, `room` (with `re`),
-  /// every `seat_seed`, then `game_started` and the first `turn`.
   /// Section 48.1 item 3: the shape of a `play_computer` payload, the checks
   /// the handler makes before it asks the registry. Pure.
   bool _playComputerShapeOk(Map<String, Object?> data) {
@@ -1269,16 +1284,39 @@ class Connection {
         (rawInstall is! String || !_installPattern.hasMatch(rawInstall))) {
       return false;
     }
-    if (data['name'] is! String || data['players'] is! int) {
+    final Object? rawName = data['name'];
+    final Object? rawPlayers = data['players'];
+    if (rawName is! String ||
+        registry.validDisplayName(rawName) == null ||
+        rawPlayers is! int ||
+        (rawPlayers != 2 && rawPlayers != 4)) {
       return false;
     }
-    if (data.containsKey('client_seed') && data['client_seed'] is! String) {
+    if (data.containsKey('client_seed') &&
+        !registry.validClientSeedText(data['client_seed'])) {
       return false;
     }
-    // Section 45: true asks for the room first and the start on the seed.
-    return !data.containsKey('await_seed') || data['await_seed'] is bool;
+    // Section 45: true asks for the room first and the start on the seed,
+    // so a seed alongside it is a malformed pair.
+    if (data.containsKey('await_seed')) {
+      final Object? rawAwait = data['await_seed'];
+      if (rawAwait is! bool) {
+        return false;
+      }
+      if (rawAwait && data.containsKey('client_seed')) {
+        return false;
+      }
+    }
+    return true;
   }
 
+  /// `play_computer`, section 34 item 2. The ladder: a seat already held
+  /// (`ALREADY_SEATED`), the per-IP creation limit (`RATE_LIMITED`, as
+  /// `create_room`), then the payload: `name` as section 4, `players` 2 or 4,
+  /// `install` as section 31 item 2, `client_seed` as `set_seed`, nothing
+  /// else (`BAD_FIELD`). A ticket or an open knock this socket holds is
+  /// dropped first. The caller gets `seat_assigned`, `room` (with `re`),
+  /// every `seat_seed`, then `game_started` and the first `turn`.
   void _handlePlayComputer(ParsedEnvelope envelope) {
     if (_playComputerShapeOk(envelope.data)) {
       if (registry.maintenance) {

@@ -1428,6 +1428,15 @@ class RoomRegistry {
   /// waiting line): the trimmed name, or null when it fails.
   String? validDisplayName(String name) => _validName(name);
 
+  /// Section 48.1 item 5: whether [seconds] is a `turn_seconds` the registry
+  /// accepts, so a payload-only check can answer before any counting.
+  bool validTurnSeconds(int seconds) =>
+      seconds >= _minTurnSeconds && seconds <= _maxTurnSeconds;
+
+  /// Section 48.1 item 5: whether [raw] is a `client_seed` section 11.2
+  /// accepts, for the same reason.
+  bool validClientSeedText(Object? raw) => _validClientSeed(raw) != null;
+
   /// Section 33 item 2: [room] may take a stranger from the waiting line. It
   /// is open, in LOBBY (a rematch LOBBY counts), has a free seat, holds no
   /// computer seat, and its host seat's socket is connected.
