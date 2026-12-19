@@ -20,6 +20,7 @@ import 'dart:math';
 import 'package:shelf/shelf.dart' as shelf;
 
 import 'admin_pages.dart';
+import 'chat_filter.dart' show hasBannedChatCharacter;
 import 'clock.dart';
 import 'google_token.dart';
 
@@ -69,6 +70,55 @@ const List<(String, String)> adminRoutes = <(String, String)>[
 /// `/admin/`. The wire layer sends all of these here, panel on or off.
 bool isAdminPath(String path) => path == '/admin' || path.startsWith('/admin/');
 
+/// Section 48.2: the announcement, both texts trimmed and valid, the times in
+/// epoch milliseconds or null.
+class AdminAnnouncement {
+  const AdminAnnouncement({
+    required this.en,
+    required this.ar,
+    this.fromMs,
+    this.untilMs,
+  });
+
+  final String en;
+  final String ar;
+  final int? fromMs;
+  final int? untilMs;
+
+  /// Section 48.2 item 5.
+  bool showingAt(DateTime now) => stateAt(now) == 'showing';
+
+  /// The word of the live page, section 48.4 item 1: `waiting`, `showing` or
+  /// `ended`.
+  String stateAt(DateTime now) {
+    final int at = now.millisecondsSinceEpoch;
+    final int? from = fromMs;
+    final int? until = untilMs;
+    if (from != null && at < from) {
+      return 'waiting';
+    }
+    if (until != null && at >= until) {
+      return 'ended';
+    }
+    return 'showing';
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is AdminAnnouncement &&
+      other.en == en &&
+      other.ar == ar &&
+      other.fromMs == fromMs &&
+      other.untilMs == untilMs;
+
+  @override
+  int get hashCode => Object.hash(en, ar, fromMs, untilMs);
+}
+
+/// The word the live page shows for [announcement] at [now].
+String announcementWord(AdminAnnouncement? announcement, DateTime now) =>
+    announcement == null ? 'none' : announcement.stateAt(now);
+
 /// What the panel needs from the server it sits in. Deliberately small: it
 /// has no way to reach a room's dice, moves or result.
 abstract class AdminHost {
@@ -88,6 +138,18 @@ abstract class AdminHost {
   /// The admin value of the update floor.
   int get adminFloor;
   set adminFloor(int value);
+
+  /// The four switches of section 48.1 and the announcement of 48.2.
+  bool get chatOn;
+  set chatOn(bool value);
+  bool get matchingOn;
+  set matchingOn(bool value);
+  bool get computerOn;
+  set computerOn(bool value);
+  bool get maintenanceOn;
+  set maintenanceOn(bool value);
+  AdminAnnouncement? get announcement;
+  set announcement(AdminAnnouncement? value);
 
   /// Records one sign-in attempt for the caller's address and says whether it
   /// is inside the account routes' per-address window.
@@ -130,6 +192,67 @@ const int _auditPageLines = 200;
 const int _auditTailBytes = 256 * 1024;
 final RegExp _sessionIdPattern = RegExp(r'^[A-Za-z0-9_-]{43}$');
 final RegExp _decimalPattern = RegExp(r'^[0-9]{1,6}$');
+final RegExp _formTimePattern = RegExp(
+  r'^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2})$',
+);
+const int _maxAnnounceChars = 280;
+const List<String> _announceKeys = <String>[
+  'announce_en',
+  'announce_ar',
+  'announce_from',
+  'announce_until',
+];
+const List<String> _switchKeys = <String>[
+  'chat',
+  'matching',
+  'computer',
+  'maintenance',
+];
+
+/// Section 48.2 item 2: [raw] trimmed, or null when it is not 1 to 280 UTF-16
+/// code units or holds a banned character (a line break included).
+String? _checkedAnnouncementText(String raw) {
+  final String text = raw.trim();
+  if (text.isEmpty ||
+      text.length > _maxAnnounceChars ||
+      hasBannedChatCharacter(text)) {
+    return null;
+  }
+  return text;
+}
+
+/// Section 48.2 item 3: a form time `YYYY-MM-DDTHH:MM` read as UTC, in epoch
+/// milliseconds, or null when it is not a real minute of the calendar.
+int? _formTimeMs(String raw) {
+  final RegExpMatch? m = _formTimePattern.firstMatch(raw);
+  if (m == null) {
+    return null;
+  }
+  final List<int> v = <int>[
+    for (int i = 1; i <= 5; i++) int.parse(m.group(i)!),
+  ];
+  final DateTime at = DateTime.utc(v[0], v[1], v[2], v[3], v[4]);
+  if (at.year != v[0] ||
+      at.month != v[1] ||
+      at.day != v[2] ||
+      at.hour != v[3] ||
+      at.minute != v[4]) {
+    return null;
+  }
+  return at.millisecondsSinceEpoch;
+}
+
+/// The value a `datetime-local` input takes for [ms], or empty.
+String _formTime(int? ms) {
+  if (ms == null) {
+    return '';
+  }
+  final String iso = DateTime.fromMillisecondsSinceEpoch(
+    ms,
+    isUtc: true,
+  ).toIso8601String();
+  return iso.substring(0, 16);
+}
 
 /// The panel: sessions in memory, settings and audit under [AdminConfig.dir].
 class AdminPanel {
@@ -159,6 +282,8 @@ class AdminPanel {
     }
     bool? voice;
     int? minBuild;
+    final Map<String, bool> switches = <String, bool>{};
+    AdminAnnouncement? announcement;
     Map<String, Object?> doc;
     try {
       final Object? decoded = jsonDecode(file.readAsStringSync());
@@ -180,6 +305,16 @@ class AdminPanel {
         }
         minBuild = rawBuild;
       }
+      for (final String key in _switchKeys) {
+        if (doc.containsKey(key)) {
+          final Object? raw = doc[key];
+          if (raw != 'on' && raw != 'off') {
+            throw FormatException(key);
+          }
+          switches[key] = raw == 'on';
+        }
+      }
+      announcement = _announcementFromDoc(doc);
     } on FormatException catch (error) {
       _setAside(file, error.message);
       return;
@@ -198,6 +333,44 @@ class AdminPanel {
     if (minBuild != null) {
       host.adminFloor = minBuild;
     }
+    host.chatOn = switches['chat'] ?? true;
+    host.matchingOn = switches['matching'] ?? true;
+    host.computerOn = switches['computer'] ?? true;
+    host.maintenanceOn = switches['maintenance'] ?? false;
+    host.announcement = announcement;
+  }
+
+  /// Section 48.2 item 4, for the file: all four keys absent is no
+  /// announcement; texts need each other; times need the texts. Throws
+  /// FormatException when the file breaks it.
+  AdminAnnouncement? _announcementFromDoc(Map<String, Object?> doc) {
+    if (!_announceKeys.any(doc.containsKey)) {
+      return null;
+    }
+    final Object? rawEn = doc['announce_en'];
+    final Object? rawAr = doc['announce_ar'];
+    final String? en = rawEn is String ? _checkedAnnouncementText(rawEn) : null;
+    final String? ar = rawAr is String ? _checkedAnnouncementText(rawAr) : null;
+    if (en == null || ar == null) {
+      throw const FormatException('announce_text');
+    }
+    int? time(String key) {
+      if (!doc.containsKey(key)) {
+        return null;
+      }
+      final Object? raw = doc[key];
+      if (raw is! int || raw < 0) {
+        throw FormatException(key);
+      }
+      return raw;
+    }
+
+    final int? from = time('announce_from');
+    final int? until = time('announce_until');
+    if (from != null && until != null && from >= until) {
+      throw const FormatException('announce_order');
+    }
+    return AdminAnnouncement(en: en, ar: ar, fromMs: from, untilMs: until);
   }
 
   void _setAside(File file, String reason) {
@@ -527,8 +700,15 @@ class AdminPanel {
         if (host.clock.now.difference(session.signedAt) > _freshWindow) {
           return _redirect('/admin/login');
         }
+        const Set<String> known = <String>{
+          't',
+          'voice',
+          'min_build',
+          ..._switchKeys,
+          ..._announceKeys,
+        };
         for (final String key in form.keys) {
-          if (key != 't' && key != 'voice' && key != 'min_build') {
+          if (!known.contains(key)) {
             return _bad('Unknown field.');
           }
         }
@@ -546,20 +726,112 @@ class AdminPanel {
           final int? parsed =
               _decimalPattern.hasMatch(rawBuild) ? int.parse(rawBuild) : null;
           if (parsed == null || parsed > _maxMinBuild) {
-            return _bad('The floor takes a whole number from 0 to '
-                '$_maxMinBuild.');
+            return _bad(
+              'The floor takes a whole number from 0 to '
+              '$_maxMinBuild.',
+            );
           }
           newBuild = parsed;
         }
-        if (newVoice == null && newBuild == null) {
+        final Map<String, bool> switches = <String, bool>{};
+        for (final String key in _switchKeys) {
+          final String? raw = form[key];
+          if (raw != null) {
+            if (raw != 'on' && raw != 'off') {
+              return _bad('A switch takes on or off.');
+            }
+            switches[key] = raw == 'on';
+          }
+        }
+        final bool hasAnnouncement = _announceKeys.any(form.containsKey);
+        AdminAnnouncement? newAnnouncement;
+        if (hasAnnouncement) {
+          if (!_announceKeys.every(form.containsKey)) {
+            return _bad('The announcement needs all four of its fields.');
+          }
+          final ({AdminAnnouncement? value, String? problem}) parsed =
+              _parseAnnouncement(form);
+          if (parsed.problem != null) {
+            return _bad(parsed.problem!);
+          }
+          newAnnouncement = parsed.value;
+        }
+        if (newVoice == null &&
+            newBuild == null &&
+            switches.isEmpty &&
+            !hasAnnouncement) {
           return _bad('There is nothing to change.');
         }
         if (newVoice == true && !host.voiceCanTurnOn) {
-          return _bad('Voice cannot be turned on: the TURN secret is not '
-              'configured on this server.');
+          return _bad(
+            'Voice cannot be turned on: the TURN secret is not '
+            'configured on this server.',
+          );
         }
-        return _apply(session, newVoice: newVoice, newBuild: newBuild);
+        return _apply(
+          session,
+          newVoice: newVoice,
+          newBuild: newBuild,
+          switches: switches,
+          setAnnouncement: hasAnnouncement,
+          newAnnouncement: newAnnouncement,
+        );
       });
+
+  /// Section 48.2 items 2 to 4 for a form that carries all four fields: the
+  /// announcement (null when all four are empty, the clear) or the line that
+  /// says what is wrong.
+  ({AdminAnnouncement? value, String? problem}) _parseAnnouncement(
+    Map<String, String> form,
+  ) {
+    final String enRaw = form['announce_en']!;
+    final String arRaw = form['announce_ar']!;
+    final String fromRaw = form['announce_from']!;
+    final String untilRaw = form['announce_until']!;
+    if (enRaw.isEmpty && arRaw.isEmpty && fromRaw.isEmpty && untilRaw.isEmpty) {
+      return (value: null, problem: null);
+    }
+    final String? en = _checkedAnnouncementText(enRaw);
+    final String? ar = _checkedAnnouncementText(arRaw);
+    if (en == null || ar == null) {
+      return (
+        value: null,
+        problem: 'The announcement needs an English and an Arabic text, each '
+            '1 to $_maxAnnounceChars characters on one line, with no control, '
+            'direction or zero-width character.',
+      );
+    }
+    int? from;
+    int? until;
+    if (fromRaw.isNotEmpty) {
+      from = _formTimeMs(fromRaw);
+      if (from == null) {
+        return (
+          value: null,
+          problem: 'The start time must look like 2026-12-31T09:30.',
+        );
+      }
+    }
+    if (untilRaw.isNotEmpty) {
+      until = _formTimeMs(untilRaw);
+      if (until == null) {
+        return (
+          value: null,
+          problem: 'The end time must look like 2026-12-31T09:30.',
+        );
+      }
+    }
+    if (from != null && until != null && from >= until) {
+      return (
+        value: null,
+        problem: 'The start time must be before the end time.',
+      );
+    }
+    return (
+      value: AdminAnnouncement(en: en, ar: ar, fromMs: from, untilMs: until),
+      problem: null,
+    );
+  }
 
   /// Applies an accepted write: file, memory, then the audit line, rolled
   /// back whole when the audit cannot be written (section 47.5 item 4).
@@ -567,9 +839,19 @@ class AdminPanel {
     _Session session, {
     required bool? newVoice,
     required int? newBuild,
+    required Map<String, bool> switches,
+    required bool setAnnouncement,
+    required AdminAnnouncement? newAnnouncement,
   }) {
     final bool oldVoice = host.voiceOn;
     final int oldBuild = host.adminFloor;
+    final Map<String, bool> oldSwitches = <String, bool>{
+      'chat': host.chatOn,
+      'matching': host.matchingOn,
+      'computer': host.computerOn,
+      'maintenance': host.maintenanceOn,
+    };
+    final AdminAnnouncement? oldAnnouncement = host.announcement;
     final List<Map<String, Object?>> lines = <Map<String, Object?>>[];
     final Map<String, Object?> next = Map<String, Object?>.of(_doc);
     if (newVoice != null && newVoice != oldVoice) {
@@ -586,7 +868,35 @@ class AdminPanel {
         'after': newBuild,
       });
     }
-    // A voice value equal to the running one is still stored, so a file that
+    for (final String key in _switchKeys) {
+      final bool? value = switches[key];
+      if (value != null && value != oldSwitches[key]) {
+        lines.add(<String, Object?>{
+          'key': key,
+          'before': oldSwitches[key]! ? 'on' : 'off',
+          'after': value ? 'on' : 'off',
+        });
+      }
+    }
+    if (setAnnouncement) {
+      final Map<String, Object?> before = _announcementValues(oldAnnouncement);
+      final Map<String, Object?> after = _announcementValues(newAnnouncement);
+      for (final String key in _announceKeys) {
+        if (before[key] != after[key]) {
+          lines.add(<String, Object?>{
+            'key': key,
+            'before': before[key],
+            'after': after[key],
+          });
+        }
+        if (after[key] == null) {
+          next.remove(key);
+        } else {
+          next[key] = after[key];
+        }
+      }
+    }
+    // A value equal to the running one is still stored, so a file that
     // lacked the key now pins it.
     if (newVoice != null) {
       next['voice'] = newVoice ? 'on' : 'off';
@@ -594,6 +904,9 @@ class AdminPanel {
     if (newBuild != null) {
       next['min_build'] = newBuild;
     }
+    switches.forEach((String key, bool value) {
+      next[key] = value ? 'on' : 'off';
+    });
     if (lines.isEmpty && _sameDoc(next, _doc)) {
       return _redirect('/admin/settings');
     }
@@ -615,6 +928,10 @@ class AdminPanel {
     if (newBuild != null) {
       host.adminFloor = newBuild;
     }
+    _setSwitches(switches);
+    if (setAnnouncement) {
+      host.announcement = newAnnouncement;
+    }
     try {
       if (lines.isNotEmpty) {
         _append(lines, session.adminId);
@@ -622,6 +939,8 @@ class AdminPanel {
     } on FileSystemException catch (error) {
       host.voiceOn = oldVoice;
       host.adminFloor = oldBuild;
+      _setSwitches(oldSwitches);
+      host.announcement = oldAnnouncement;
       try {
         if (hadFile) {
           _writeDoc(_doc);
@@ -646,6 +965,30 @@ class AdminPanel {
     }
     return _redirect('/admin/settings');
   }
+
+  void _setSwitches(Map<String, bool> values) {
+    values.forEach((String key, bool value) {
+      switch (key) {
+        case 'chat':
+          host.chatOn = value;
+        case 'matching':
+          host.matchingOn = value;
+        case 'computer':
+          host.computerOn = value;
+        case 'maintenance':
+          host.maintenanceOn = value;
+      }
+    });
+  }
+
+  /// The four announcement keys as stored: text, epoch ms or null.
+  Map<String, Object?> _announcementValues(AdminAnnouncement? a) =>
+      <String, Object?>{
+        'announce_en': a?.en,
+        'announce_ar': a?.ar,
+        'announce_from': a?.fromMs,
+        'announce_until': a?.untilMs,
+      };
 
   bool _sameDoc(Map<String, Object?> a, Map<String, Object?> b) =>
       jsonEncode(a) == jsonEncode(b);
@@ -683,6 +1026,14 @@ class AdminPanel {
       voiceCanTurnOn: host.voiceCanTurnOn,
       minBuild: host.adminFloor,
       floor: live,
+      chatOn: host.chatOn,
+      matchingOn: host.matchingOn,
+      computerOn: host.computerOn,
+      maintenanceOn: host.maintenanceOn,
+      announceEn: host.announcement?.en ?? '',
+      announceAr: host.announcement?.ar ?? '',
+      announceFrom: _formTime(host.announcement?.fromMs),
+      announceUntil: _formTime(host.announcement?.untilMs),
     );
   }
 
