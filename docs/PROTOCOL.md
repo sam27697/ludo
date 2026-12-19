@@ -3469,3 +3469,113 @@ are their own sections.
    "after": ...}`, one line per changed key, flushed before the 303. Sign-in and sign-out
    append `{"at", "admin", "event": "login" | "logout"}`. The file is only appended to.
    If the append fails, the change is rolled back and the page says so (500).
+
+## 48. The admin panel, phase A part 2: maintenance, the announcement, three switches, 2026-12-19 (X266)
+
+Sam's order X266 (2026-12-17), continued from section 47. Five more live settings on
+`/admin/settings`, and one public route that tells the app about them before it opens a socket.
+Section 47 stands; everything in 47.1 (fairness), 47.3 (routes), 47.4 (sessions, the write token,
+the fresh window) and 47.5 items 2 to 4 (file, bad form, audit) applies to these settings too.
+`adminRoutes` is unchanged: no new path under `/admin`.
+
+### 48.1 The settings
+
+Each is a key of `settings.json` and a field of the settings form. A key missing from the file
+takes the default. A value of the wrong shape in the file sets the file aside as 47.5 item 3 says.
+
+| Key | Values | Default |
+|---|---|---|
+| `chat` | `on`, `off` | `on` |
+| `matching` | `on`, `off` | `on` |
+| `computer` | `on`, `off` | `on` |
+| `maintenance` | `on`, `off` | `off` |
+| `announce_en`, `announce_ar`, `announce_from`, `announce_until` | the announcement, 48.2 | none |
+
+1. **`chat` off.** Every `say` (section 42) is answered `CHAT_UNAVAILABLE` (the existing code)
+   right after the payload step of section 42 rule 1 and before the install check. Nothing is
+   counted, filtered, stored or relayed, and the mute ladder does not move. Quick messages
+   (`emote`, section 25) are not touched.
+2. **`matching` off.** A `find_game` (section 33) that does not carry `ticket` is answered
+   `MATCHING_UNAVAILABLE` (new error, connection stays open) right after its payload checks and
+   before every other check (`ALREADY_SEATED`, the rate limit). Nothing is counted. A
+   `find_game` carrying `ticket` (a re-attach) is not touched. Tickets already in the line stay
+   and are seated by section 33 item 4 as before, the two-strangers room included.
+3. **`computer` off.** `play_computer` and `fill_computer` (section 34) are answered
+   `COMPUTER_UNAVAILABLE` (new error, connection stays open) right after their payload checks and
+   before every other check. Nothing is counted. Rooms that already hold computer seats play on.
+4. **`maintenance` on.** These are answered `MAINTENANCE` (new error, connection stays open) right
+   after their payload checks and before every other check, the switches of items 2 and 3
+   included: `create_room`, `play_computer`, `fill_computer`, `start_game`, `rematch`, and a
+   `find_game` without `ticket`. Nothing is counted. The two-strangers room of section 33 item 4
+   is not created while it is on; tickets in the line are still seated into rooms that already
+   exist. Everything else is unchanged: a game in progress plays to its end, `join_room` and
+   link joins into a lobby that exists still work, `resume` always works. Maintenance never
+   closes a room and never touches a running game.
+5. **Precedence.** For one message, `MAINTENANCE` is checked before `MATCHING_UNAVAILABLE` and
+   `COMPUTER_UNAVAILABLE`.
+6. The switches act on the next message after the write. A switch changes nothing already
+   running: a ticket, a room, a game, a voice session (as 47.5 item 2).
+
+New rows for the error table of section 6:
+
+| Code | Meaning |
+|---|---|
+| `MAINTENANCE` | the server is draining for maintenance; no new game may begin. Section 48. |
+| `MATCHING_UNAVAILABLE` | matching strangers is switched off. Section 48. |
+| `COMPUTER_UNAVAILABLE` | computer seats are switched off. Section 48. |
+
+An app built before this section shows its generic error for the three new codes. The app that
+knows them (a later client order) learns the switches in advance from 48.3 and words each one.
+
+### 48.2 The announcement
+
+1. **Fields.** `announce_en` and `announce_ar`: the text in each language. `announce_from` and
+   `announce_until`: when it shows.
+2. **Text.** Trimmed of surrounding whitespace, then 1 to 280 characters (UTF-16 code units),
+   with the character bans of section 42 rule 1 (no control character, no bidi override or
+   isolate, no zero-width character). A line break is a control character and is refused.
+3. **Times.** In the form: empty, or `YYYY-MM-DDTHH:MM` read as UTC (the value an HTML
+   `datetime-local` input sends). In `settings.json`: an integer of epoch milliseconds, or the key
+   absent. When both are set, `announce_from` must be before `announce_until`.
+4. **All or nothing.** A form that carries any of the four fields must carry all four, else 400
+   and nothing changes. All four empty clears the announcement (the four keys leave
+   `settings.json`). Otherwise both texts must be valid (an announcement in one language only is
+   refused: Arabic is a first-class language here), and the times as item 3. In the file, a text
+   without its partner, or times without texts, sets the file aside.
+5. **Showing.** The announcement is showing when it is set and `announce_from` (if set) is at or
+   before the server clock and `announce_until` (if set) is after it.
+6. **Audit.** One line per changed key, as 47.5 item 4, the four keys each on their own line.
+   `before`/`after` carry the stored value (text, epoch ms, or null).
+
+### 48.3 The notice route
+
+`GET /app-notice` (and `HEAD /app-notice`) answers `200` with
+`content-type: application/json`, `cache-control: no-store` and a JSON object with exactly these
+five keys:
+
+    {"maintenance":false,"chat":true,"matching":true,"computer":true,"announcement":null}
+
+`maintenance`, `chat`, `matching`, `computer` are booleans: `true` when the setting is `on`.
+`announcement` is `null` unless it is showing (48.2 item 5); then it is an object with exactly
+`en` (string), `ar` (string) and `until` (epoch ms integer, or null when there is no end).
+`HEAD` carries the same status and headers and no body. Any other method is `405` with
+`allow: GET, HEAD`. The path is exact, a query string is ignored, and it is matched before the
+WebSocket upgrade path, as `/app-floor` is (section 40 rule 1). The route answers whether the
+panel is on or off; with the panel off every value is its default. Nothing in it is private.
+
+### 48.4 The panel pages
+
+1. The live page's `<dl>` gains five rows, after the eleven of section 47, in this order and
+   markup: `<dt>Chat</dt><dd>on|off</dd>`, `<dt>Matching</dt><dd>on|off</dd>`,
+   `<dt>Computer play</dt><dd>on|off</dd>`, `<dt>Maintenance</dt><dd>on|off</dd>`,
+   `<dt>Announcement</dt><dd>none|waiting|showing|ended</dd>` (`waiting`: set, its
+   `announce_from` is still ahead; `ended`: set, its `announce_until` has passed).
+2. The settings page has a control for each new key, prefilled with the current value: a choice
+   of on and off for the four switches, two text inputs and two `datetime-local` inputs for the
+   announcement (times shown in UTC, the page says so). It says, next to maintenance, what it
+   does in one line: no new game begins, games in progress finish.
+
+### 48.5 What does not change
+
+Every existing frame, field, close code and route. `/app-floor` keeps its single key. `/health`
+gains nothing. No setting here can see or change a seed, a roll, a move or a result.
