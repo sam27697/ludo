@@ -5,6 +5,8 @@
 // The server knows only the ids. The words in each language belong to the
 // client, so nothing here stores or forwards anything a player typed.
 
+import 'chat_filter.dart' show hasBannedChatCharacter;
+
 /// The seventeen ids of section 25 rule 1 and section 41, in the sheet's order. Ids are
 /// permanent: one is never renamed or reused for a different line.
 const Set<String> emoteIds = <String>{
@@ -75,17 +77,8 @@ String? checkedSayText(Object? raw) {
   if (raw is! String) {
     return null;
   }
-  for (final int r in raw.runes) {
-    if (r <= 0x1F ||
-        (r >= 0x7F && r <= 0x9F) ||
-        (r >= 0x202A && r <= 0x202E) ||
-        (r >= 0x2066 && r <= 0x2069) ||
-        (r >= 0x200B && r <= 0x200D) ||
-        r == 0x2060 ||
-        r == 0xFEFF ||
-        (r >= 0xD800 && r <= 0xDFFF)) {
-      return null;
-    }
+  if (hasBannedChatCharacter(raw)) {
+    return null;
   }
   final String collapsed = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
   final int count = collapsed.runes.length;

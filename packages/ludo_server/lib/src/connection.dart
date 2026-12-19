@@ -793,7 +793,53 @@ class Connection {
     return true;
   }
 
+  /// Section 48.1 item 4: the shape of a `create_room` payload, the checks
+  /// the handler makes before it asks the registry. Pure, so the maintenance
+  /// gate can run it ahead of every counting step.
+  bool _createRoomShapeOk(Map<String, Object?> data) {
+    const Set<String> allowedKeys = <String>{
+      'name',
+      'players',
+      'rules',
+      'install',
+      'open',
+      'account_key',
+    };
+    if (!data.keys.every(allowedKeys.contains)) {
+      return false;
+    }
+    // Section 32 item 6: `install` is optional on `create_room`, with
+    // section 31 item 2's shape.
+    final Object? rawInstall = data['install'];
+    if (data.containsKey('install') &&
+        (rawInstall is! String || !_installPattern.hasMatch(rawInstall))) {
+      return false;
+    }
+    // Section 33 item 1: `open` is optional, absent means false, and
+    // anything but a bool is a malformed field.
+    if (data.containsKey('open') && data['open'] is! bool) {
+      return false;
+    }
+    final Object? rawName = data['name'];
+    final Object? rawPlayers = data['players'];
+    if (rawName is! String ||
+        registry.validDisplayName(rawName) == null ||
+        rawPlayers is! int ||
+        (rawPlayers != 2 && rawPlayers != 3 && rawPlayers != 4)) {
+      return false;
+    }
+    if (!data.containsKey('rules')) {
+      return true;
+    }
+    final RulesConfig? rules = _parseRules(data['rules']);
+    return rules != null && registry.validTurnSeconds(rules.turnSeconds);
+  }
+
   void _handleCreateRoom(ParsedEnvelope envelope) {
+    if (registry.maintenance && _createRoomShapeOk(envelope.data)) {
+      _reject(envelope, ProtocolError.maintenance);
+      return;
+    }
     // Section 33 item 4: a queued socket that creates a room leaves the line.
     _dropOwnTicket();
     if (!rateLimiter.recordCreateRoom(ip)) {
@@ -805,54 +851,15 @@ class Connection {
     }
     _withdrawOwnKnock();
 
-    const Set<String> allowedKeys = <String>{
-      'name',
-      'players',
-      'rules',
-      'install',
-      'open',
-      'account_key',
-    };
-    if (!envelope.data.keys.every(allowedKeys.contains)) {
+    if (!_createRoomShapeOk(envelope.data)) {
       _reject(envelope, ProtocolError.badField);
       return;
     }
-
-    // Section 32 item 6: `install` is optional on `create_room`, with
-    // section 31 item 2's shape.
     final Object? rawCreateInstall = envelope.data['install'];
-    if (envelope.data.containsKey('install') &&
-        (rawCreateInstall is! String ||
-            !_installPattern.hasMatch(rawCreateInstall))) {
-      _reject(envelope, ProtocolError.badField);
-      return;
-    }
-
-    // Section 33 item 1: `open` is optional, absent means false, and
-    // anything but a bool is a malformed field.
     final Object? rawOpen = envelope.data['open'];
-    if (envelope.data.containsKey('open') && rawOpen is! bool) {
-      _reject(envelope, ProtocolError.badField);
-      return;
-    }
-
-    final Object? rawName = envelope.data['name'];
-    if (rawName is! String) {
-      _reject(envelope, ProtocolError.badField);
-      return;
-    }
-
-    final Object? rawPlayers = envelope.data['players'];
-    if (rawPlayers is! int) {
-      _reject(envelope, ProtocolError.badField);
-      return;
-    }
-
+    final String rawName = envelope.data['name']! as String;
+    final int rawPlayers = envelope.data['players']! as int;
     final RulesConfig? rules = _parseRules(envelope.data['rules']);
-    if (rules == null && envelope.data.containsKey('rules')) {
-      _reject(envelope, ProtocolError.badField);
-      return;
-    }
 
     final CreateResult result = registry.createRoom(
       name: rawName,
@@ -1082,6 +1089,45 @@ class Connection {
     return true;
   }
 
+  /// Section 48.1 item 5: whether a well formed `find_game` names a ticket the
+  /// line still holds for its `install`, a real re-attach. Looks only: the
+  /// line is not changed and nothing is counted. An unknown, expired or
+  /// mismatched ticket is a fresh `find_game`.
+  bool _namesHeldTicket(Map<String, Object?> data) {
+    final Object? rawTicket = data['ticket'];
+    if (rawTicket is! String) {
+      return false;
+    }
+    expireWaitingLine(registry);
+    final Object? install = data['install'];
+    return registry.line.tickets.any(
+      (Ticket t) => t.id == rawTicket && t.install == install,
+    );
+  }
+
+  /// Section 48.1 item 2: the shape of a `find_game` payload, the checks the
+  /// handler makes before it touches the line. Pure.
+  bool _findGameShapeOk(Map<String, Object?> data) {
+    const Set<String> allowedKeys = <String>{
+      'name',
+      'install',
+      'ticket',
+      'account_key',
+    };
+    if (!data.keys.every(allowedKeys.contains)) {
+      return false;
+    }
+    final Object? rawName = data['name'];
+    if (rawName is! String || registry.validDisplayName(rawName) == null) {
+      return false;
+    }
+    final Object? rawInstall = data['install'];
+    if (rawInstall is! String || !_installPattern.hasMatch(rawInstall)) {
+      return false;
+    }
+    return !data.containsKey('ticket') || data['ticket'] is String;
+  }
+
   /// `find_game`, section 33 item 3. The ladder: the per-IP `join_room`
   /// limit (`RATE_LIMITED`), a seat already held (`ALREADY_SEATED`), then,
   /// after this socket's open knock is withdrawn and any ticket it holds is
@@ -1095,6 +1141,18 @@ class Connection {
   /// its old place, when that is still held for the same `install`, else a
   /// new one at the tail; it is answered by `queued` with `re`.
   void _handleFindGame(ParsedEnvelope envelope) {
+    // Section 48.1 items 2, 4 and 5: a find_game without a ticket, once its
+    // payload is well formed, meets the switches before anything is counted.
+    if (_findGameShapeOk(envelope.data) && !_namesHeldTicket(envelope.data)) {
+      if (registry.maintenance) {
+        _reject(envelope, ProtocolError.maintenance, room: '-');
+        return;
+      }
+      if (!registry.matchingEnabled) {
+        _reject(envelope, ProtocolError.matchingUnavailable, room: '-');
+        return;
+      }
+    }
     if (!rateLimiter.recordJoinOrResume(ip)) {
       _reject(envelope, ProtocolError.rateLimited);
       return;
@@ -1109,33 +1167,15 @@ class Connection {
     _withdrawOwnKnock();
     _dropOwnTicket();
 
-    const Set<String> allowedKeys = <String>{
-      'name',
-      'install',
-      'ticket',
-      'account_key',
-    };
-    if (!envelope.data.keys.every(allowedKeys.contains)) {
+    if (!_findGameShapeOk(envelope.data)) {
       _reject(envelope, ProtocolError.badField, room: '-');
       return;
     }
-    final Object? rawName = envelope.data['name'];
-    final String? name =
-        rawName is String ? registry.validDisplayName(rawName) : null;
-    if (name == null) {
-      _reject(envelope, ProtocolError.badField, room: '-');
-      return;
-    }
-    final Object? rawInstall = envelope.data['install'];
-    if (rawInstall is! String || !_installPattern.hasMatch(rawInstall)) {
-      _reject(envelope, ProtocolError.badField, room: '-');
-      return;
-    }
+    final String name = registry.validDisplayName(
+      envelope.data['name']! as String,
+    )!;
+    final String rawInstall = envelope.data['install']! as String;
     final Object? rawTicket = envelope.data['ticket'];
-    if (envelope.data.containsKey('ticket') && rawTicket is! String) {
-      _reject(envelope, ProtocolError.badField, room: '-');
-      return;
-    }
 
     expireWaitingLine(registry);
     // An unknown, expired or mismatched ticket is a fresh find_game: null
@@ -1225,6 +1265,51 @@ class Connection {
     );
   }
 
+  /// Section 48.1 item 3: the shape of a `play_computer` payload, the checks
+  /// the handler makes before it asks the registry. Pure.
+  bool _playComputerShapeOk(Map<String, Object?> data) {
+    const Set<String> allowedKeys = <String>{
+      'name',
+      'players',
+      'install',
+      'client_seed',
+      'await_seed',
+      'account_key',
+    };
+    if (!data.keys.every(allowedKeys.contains)) {
+      return false;
+    }
+    final Object? rawInstall = data['install'];
+    if (data.containsKey('install') &&
+        (rawInstall is! String || !_installPattern.hasMatch(rawInstall))) {
+      return false;
+    }
+    final Object? rawName = data['name'];
+    final Object? rawPlayers = data['players'];
+    if (rawName is! String ||
+        registry.validDisplayName(rawName) == null ||
+        rawPlayers is! int ||
+        (rawPlayers != 2 && rawPlayers != 4)) {
+      return false;
+    }
+    if (data.containsKey('client_seed') &&
+        !registry.validClientSeedText(data['client_seed'])) {
+      return false;
+    }
+    // Section 45: true asks for the room first and the start on the seed,
+    // so a seed alongside it is a malformed pair.
+    if (data.containsKey('await_seed')) {
+      final Object? rawAwait = data['await_seed'];
+      if (rawAwait is! bool) {
+        return false;
+      }
+      if (rawAwait && data.containsKey('client_seed')) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   /// `play_computer`, section 34 item 2. The ladder: a seat already held
   /// (`ALREADY_SEATED`), the per-IP creation limit (`RATE_LIMITED`, as
   /// `create_room`), then the payload: `name` as section 4, `players` 2 or 4,
@@ -1233,6 +1318,16 @@ class Connection {
   /// dropped first. The caller gets `seat_assigned`, `room` (with `re`),
   /// every `seat_seed`, then `game_started` and the first `turn`.
   void _handlePlayComputer(ParsedEnvelope envelope) {
+    if (_playComputerShapeOk(envelope.data)) {
+      if (registry.maintenance) {
+        _reject(envelope, ProtocolError.maintenance);
+        return;
+      }
+      if (!registry.computerEnabled) {
+        _reject(envelope, ProtocolError.computerUnavailable);
+        return;
+      }
+    }
     if (_holdsSeat) {
       _reject(envelope, ProtocolError.alreadySeated);
       return;
@@ -1247,42 +1342,15 @@ class Connection {
     }
     _withdrawOwnKnock();
 
-    const Set<String> allowedKeys = <String>{
-      'name',
-      'players',
-      'install',
-      'client_seed',
-      'await_seed',
-      'account_key',
-    };
-    if (!envelope.data.keys.every(allowedKeys.contains)) {
+    if (!_playComputerShapeOk(envelope.data)) {
       _reject(envelope, ProtocolError.badField);
       return;
     }
     final Object? rawInstall = envelope.data['install'];
-    if (envelope.data.containsKey('install') &&
-        (rawInstall is! String || !_installPattern.hasMatch(rawInstall))) {
-      _reject(envelope, ProtocolError.badField);
-      return;
-    }
-    final Object? rawName = envelope.data['name'];
-    final Object? rawPlayers = envelope.data['players'];
-    if (rawName is! String || rawPlayers is! int) {
-      _reject(envelope, ProtocolError.badField);
-      return;
-    }
+    final String rawName = envelope.data['name']! as String;
+    final int rawPlayers = envelope.data['players']! as int;
     final Object? rawSeed = envelope.data['client_seed'];
-    if (envelope.data.containsKey('client_seed') && rawSeed is! String) {
-      _reject(envelope, ProtocolError.badField);
-      return;
-    }
-
-    // Section 45: true asks for the room first and the start on the seed.
     final Object? rawAwait = envelope.data['await_seed'];
-    if (envelope.data.containsKey('await_seed') && rawAwait is! bool) {
-      _reject(envelope, ProtocolError.badField);
-      return;
-    }
 
     final PlayComputerResult result = registry.playComputer(
       name: rawName,
@@ -1341,6 +1409,17 @@ class Connection {
   /// socket-identified messages; the registry runs the rest of the ladder.
   /// The host's copy of the first frame it is sent carries `re`.
   void _handleFillComputer(ParsedEnvelope envelope) {
+    // Section 48.1 items 3 and 4: the payload of fill_computer is empty.
+    if (envelope.data.isEmpty) {
+      if (registry.maintenance) {
+        _reject(envelope, ProtocolError.maintenance, room: roomCode);
+        return;
+      }
+      if (!registry.computerEnabled) {
+        _reject(envelope, ProtocolError.computerUnavailable, room: roomCode);
+        return;
+      }
+    }
     if (!_hasIdentity) {
       _reject(envelope, ProtocolError.badSeatToken);
       return;
@@ -1785,6 +1864,11 @@ class Connection {
   }
 
   void _handleStartGame(ParsedEnvelope envelope) {
+    // Section 48.1 item 4: the payload of start_game is empty.
+    if (registry.maintenance && envelope.data.isEmpty) {
+      _reject(envelope, ProtocolError.maintenance, room: roomCode);
+      return;
+    }
     // docs/PROTOCOL.md section 7: the identity check runs before payload
     // validation for the five socket-identified messages, because checking
     // it costs nothing and touches nothing, and a socket in no room gets
@@ -2437,6 +2521,11 @@ class Connection {
   /// `registry.rematch` re-runs the room-exists and seat-authorised steps
   /// itself as defence in depth, the same as every other call in this file.
   void _handleRematch(ParsedEnvelope envelope) {
+    // Section 48.1 item 4: the payload of rematch is empty.
+    if (registry.maintenance && envelope.data.isEmpty) {
+      _reject(envelope, ProtocolError.maintenance, room: roomCode);
+      return;
+    }
     if (!_hasIdentity) {
       _reject(envelope, ProtocolError.badSeatToken);
       return;
@@ -2647,6 +2736,11 @@ class Connection {
         : null;
     if (text == null) {
       _reject(envelope, ProtocolError.badField, room: liveRoom.code);
+      return;
+    }
+    // Section 48.1 item 1: nothing below is counted, filtered or stored.
+    if (!registry.chatEnabled) {
+      _reject(envelope, ProtocolError.chatUnavailable, room: liveRoom.code);
       return;
     }
     final String? install = registry.chatInstallOf(liveRoom, seat.seatToken);

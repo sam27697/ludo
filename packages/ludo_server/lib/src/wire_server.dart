@@ -104,6 +104,7 @@ const String _assetLinksPath = '/.well-known/assetlinks.json';
 /// Matched before the WebSocket upgrade like [_healthPath]; no trailing-slash
 /// form.
 const String _appFloorPath = '/app-floor';
+const String _appNoticePath = '/app-notice';
 
 /// The robots exclusion file and the W3C TDMRep file
 /// (`lib/src/usage_preferences.dart`). Exact, case-sensitive, matched before
@@ -282,6 +283,9 @@ class WireServer {
   /// Section 47: the admin panel, null when it is off.
   AdminPanel? _admin;
 
+  /// Section 48.2: the announcement the panel set, null when none.
+  AdminAnnouncement? _announcement;
+
   /// Sockets accepted and not yet closed (section 47.5 item 1).
   int _socketsOpen = 0;
 
@@ -413,6 +417,9 @@ class WireServer {
       }
       if (path == _appFloorPath) {
         return _handleAppFloor(request);
+      }
+      if (path == _appNoticePath) {
+        return _handleAppNotice(request);
       }
       if (path == _robotsPath) {
         return _handleStaticText(
@@ -1632,6 +1639,44 @@ class WireServer {
     }
   }
 
+  /// `GET /app-notice` and `HEAD /app-notice` (section 48.3): the switches
+  /// and the announcement that is showing now, so the app knows before it
+  /// opens a socket. Answers the same whether the panel is on or off; off,
+  /// every value is its default. `HEAD` has the headers of `GET` and no body;
+  /// any other method is a `405` naming `GET` and `HEAD`.
+  shelf.Response _handleAppNotice(shelf.Request request) {
+    switch (request.method) {
+      case 'GET':
+      case 'HEAD':
+        final AdminAnnouncement? notice = _announcement;
+        final bool showing = notice != null && notice.showingAt(clock.now);
+        final String body = jsonEncode(<String, Object?>{
+          'maintenance': registry.maintenance,
+          'chat': registry.chatEnabled,
+          'matching': registry.matchingEnabled,
+          'computer': registry.computerEnabled,
+          'announcement': showing
+              ? <String, Object?>{
+                  'en': notice.en,
+                  'ar': notice.ar,
+                  'until': notice.untilMs,
+                }
+              : null,
+        });
+        return shelf.Response.ok(
+          request.method == 'HEAD' ? '' : body,
+          headers: const <String, String>{
+            'content-type': 'application/json',
+            'cache-control': 'no-store',
+          },
+        );
+      default:
+        return shelf.Response(405, headers: const <String, String>{
+          'allow': 'GET, HEAD',
+        });
+    }
+  }
+
   /// True when [request] asks for a WebSocket upgrade: its `upgrade` header
   /// contains `websocket`, in any casing. Such a request is the game socket
   /// on whatever path it names -- the client connects to path `/` -- and is
@@ -2152,8 +2197,43 @@ class _WireAdminHost implements AdminHost {
       uptimeSeconds: s._uptimeSeconds,
       signInOn: s._signInOn,
       geoRows: s.registry.geo.rows,
+      chatOn: s.registry.chatEnabled,
+      matchingOn: s.registry.matchingEnabled,
+      computerOn: s.registry.computerEnabled,
+      maintenanceOn: s.registry.maintenance,
+      announcement: announcementWord(s._announcement, s.clock.now),
     );
   }
+
+  @override
+  bool get chatOn => _server.registry.chatEnabled;
+
+  @override
+  set chatOn(bool value) => _server.registry.chatEnabled = value;
+
+  @override
+  bool get matchingOn => _server.registry.matchingEnabled;
+
+  @override
+  set matchingOn(bool value) => _server.registry.matchingEnabled = value;
+
+  @override
+  bool get computerOn => _server.registry.computerEnabled;
+
+  @override
+  set computerOn(bool value) => _server.registry.computerEnabled = value;
+
+  @override
+  bool get maintenanceOn => _server.registry.maintenance;
+
+  @override
+  set maintenanceOn(bool value) => _server.registry.maintenance = value;
+
+  @override
+  AdminAnnouncement? get announcement => _server._announcement;
+
+  @override
+  set announcement(AdminAnnouncement? value) => _server._announcement = value;
 
   @override
   bool get voiceOn => _server.registry.voiceEnabled;

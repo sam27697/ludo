@@ -99,6 +99,12 @@ String wireErrorCode(ProtocolError error) {
       return 'VOICE_UNAVAILABLE';
     case ProtocolError.voiceNotConsented:
       return 'VOICE_NOT_CONSENTED';
+    case ProtocolError.maintenance:
+      return 'MAINTENANCE';
+    case ProtocolError.matchingUnavailable:
+      return 'MATCHING_UNAVAILABLE';
+    case ProtocolError.computerUnavailable:
+      return 'COMPUTER_UNAVAILABLE';
   }
 }
 
@@ -351,6 +357,12 @@ String defaultErrorMessage(ProtocolError error) {
       return 'voice is not available here';
     case ProtocolError.voiceNotConsented:
       return 'listener has not consented to voice';
+    case ProtocolError.maintenance:
+      return 'the server is draining for maintenance';
+    case ProtocolError.matchingUnavailable:
+      return 'matching strangers is switched off';
+    case ProtocolError.computerUnavailable:
+      return 'computer seats are switched off';
   }
 }
 
