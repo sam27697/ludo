@@ -3516,7 +3516,7 @@ takes the default. A value of the wrong shape in the file sets the file aside as
 6. The switches act on the next message after the write. A switch changes nothing already
    running: a ticket, a room, a game, a voice session (as 47.5 item 2).
 
-New rows for the error table of section 6:
+New rows for the error table of section 7:
 
 | Code | Meaning |
 |---|---|
