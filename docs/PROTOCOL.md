@@ -3511,9 +3511,15 @@ takes the default. A value of the wrong shape in the file sets the file aside as
    exist. Everything else is unchanged: a game in progress plays to its end, `join_room` and
    link joins into a lobby that exists still work, `resume` always works. Maintenance never
    closes a room and never touches a running game.
-5. **Precedence.** For one message, `MAINTENANCE` is checked before `MATCHING_UNAVAILABLE` and
+5. **Payload checks** in items 1 to 4 means every check that answers `BAD_FIELD` from the payload
+   alone (keys, types, shapes, and values such as `players` outside 2 or 4 for `play_computer`). A
+   malformed message gets `BAD_FIELD` whatever the switches say. **A ticket** in items 2 and 4
+   means one the line still holds for that `install` (a real re-attach). A `find_game` naming an
+   unknown, expired or mismatched ticket is a fresh `find_game` (section 33) and meets the
+   switches as one without a ticket.
+6. **Precedence.** For one message, `MAINTENANCE` is checked before `MATCHING_UNAVAILABLE` and
    `COMPUTER_UNAVAILABLE`.
-6. The switches act on the next message after the write. A switch changes nothing already
+7. The switches act on the next message after the write. A switch changes nothing already
    running: a ticket, a room, a game, a voice session (as 47.5 item 2).
 
 New rows for the error table of section 7:
