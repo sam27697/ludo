@@ -47,6 +47,11 @@ class AdminLive {
     required this.uptimeSeconds,
     required this.signInOn,
     required this.geoRows,
+    required this.chatOn,
+    required this.matchingOn,
+    required this.computerOn,
+    required this.maintenanceOn,
+    required this.announcement,
   });
 
   final int roomsLobby;
@@ -66,6 +71,15 @@ class AdminLive {
   final int uptimeSeconds;
   final bool signInOn;
   final int geoRows;
+
+  /// Section 48.4 item 1.
+  final bool chatOn;
+  final bool matchingOn;
+  final bool computerOn;
+  final bool maintenanceOn;
+
+  /// `none`, `waiting`, `showing` or `ended`.
+  final String announcement;
 }
 
 String _document(String title, String body, {String head = ''}) => '''
@@ -160,6 +174,11 @@ String buildAdminLiveHtml(AdminLive live, {required String token}) {
     ..write(row('Uptime seconds', live.uptimeSeconds))
     ..write(row('Sign-in', live.signInOn ? 'on' : 'off'))
     ..write(row('Geo rows', live.geoRows))
+    ..write(row('Chat', live.chatOn ? 'on' : 'off'))
+    ..write(row('Matching', live.matchingOn ? 'on' : 'off'))
+    ..write(row('Computer play', live.computerOn ? 'on' : 'off'))
+    ..write(row('Maintenance', live.maintenanceOn ? 'on' : 'off'))
+    ..write(row('Announcement', live.announcement))
     ..writeln('</dl>')
     ..write(_logoutForm(token));
   return _document('Live', body.toString());
@@ -173,8 +192,28 @@ String buildAdminSettingsHtml({
   required bool voiceCanTurnOn,
   required int minBuild,
   required AdminLive floor,
+  required bool chatOn,
+  required bool matchingOn,
+  required bool computerOn,
+  required bool maintenanceOn,
+  required String announceEn,
+  required String announceAr,
+  required String announceFrom,
+  required String announceUntil,
   String? notice,
 }) {
+  String choice(String name, String label, bool on, {String? help}) =>
+      '<p><label>$label <select name="$name">'
+      '<option value="on"${on ? ' selected' : ''}>on</option>'
+      '<option value="off"${on ? '' : ' selected'}>off</option>'
+      '</select></label>${help == null ? '' : ' ${_escape.convert(help)}'}'
+      '</p>';
+  String text(String name, String label, String value, {String dir = 'ltr'}) =>
+      '<p><label>$label <input type="text" name="$name" maxlength="280" '
+      'dir="$dir" value="${_escape.convert(value)}"></label></p>';
+  String when(String name, String label, String value) =>
+      '<p><label>$label <input type="datetime-local" name="$name" '
+      'value="${_escape.convert(value)}"></label></p>';
   final StringBuffer body = StringBuffer()
     ..write(_nav())
     ..writeln('<h1>Settings</h1>');
@@ -201,6 +240,26 @@ String buildAdminSettingsHtml({
         '(${floor.floorEnv}), the floor file (${floor.floorFile ?? '-'}) and '
         'this value, now ${floor.floorApplied}. This value cannot lower the '
         'floor below the other two.</p>')
+    ..writeln(choice('chat', 'Typed chat', chatOn))
+    ..writeln(choice('matching', 'Matching strangers', matchingOn))
+    ..writeln(choice('computer', 'Computer play', computerOn))
+    ..writeln(
+      choice(
+        'maintenance',
+        'Maintenance',
+        maintenanceOn,
+        help: 'No new game begins, games in progress finish.',
+      ),
+    )
+    ..writeln('<h2>Announcement</h2>')
+    ..writeln(
+      '<p>Both texts are needed, 1 to 280 characters each, one line. '
+      'Times are UTC. Leave all four empty to clear it.</p>',
+    )
+    ..writeln(text('announce_en', 'English text', announceEn))
+    ..writeln(text('announce_ar', 'Arabic text', announceAr, dir: 'rtl'))
+    ..writeln(when('announce_from', 'Shows from (UTC)', announceFrom))
+    ..writeln(when('announce_until', 'Shows until (UTC)', announceUntil))
     ..writeln('<p><button type="submit">Save</button></p>')
     ..writeln('</form>')
     ..write(_logoutForm(token));

@@ -23,6 +23,27 @@ bool containsBlocked(String text) => _filter.matches(text);
 
 final _Filter _filter = _Filter();
 
+/// Section 42 item 1's character ban, for text that is not a typed line: true
+/// when [text] holds a control character (U+0000-U+001F, U+007F-U+009F), a
+/// bidi override or isolate (U+202A-U+202E, U+2066-U+2069), a zero-width
+/// character (U+200B-U+200D, U+2060, U+FEFF) or an unpaired surrogate. Section
+/// 48.2 item 2 uses it for the announcement.
+bool hasBannedChatCharacter(String text) {
+  for (final int r in text.runes) {
+    if (r <= 0x1F ||
+        (r >= 0x7F && r <= 0x9F) ||
+        (r >= 0x202A && r <= 0x202E) ||
+        (r >= 0x2066 && r <= 0x2069) ||
+        (r >= 0x200B && r <= 0x200D) ||
+        r == 0x2060 ||
+        r == 0xFEFF ||
+        (r >= 0xD800 && r <= 0xDFFF)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // ---------------------------------------------------------------------------
 // Folding.
 

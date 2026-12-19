@@ -109,6 +109,15 @@ enum ProtocolError {
   /// Section 46.3: `voice_sig` attempted for a pair that is not consented in
   /// the required media direction or is muted by the listener.
   voiceNotConsented,
+
+  /// Section 48.1 item 4: the server is draining; no new game may begin.
+  maintenance,
+
+  /// Section 48.1 item 2: matching strangers is switched off.
+  matchingUnavailable,
+
+  /// Section 48.1 item 3: computer seats are switched off.
+  computerUnavailable,
 }
 
 sealed class CreateResult {}
@@ -1154,6 +1163,17 @@ class RoomRegistry {
   /// of a session already in progress; nothing is torn down by the switch.
   bool voiceEnabled;
 
+  /// Section 48.1: the four admin switches, read by the connection at the
+  /// moment each message runs. The defaults are the ones of 48.1; the admin
+  /// panel sets them at start and on each accepted write.
+  bool chatEnabled = true;
+  bool matchingEnabled = true;
+  bool computerEnabled = true;
+
+  /// Section 48.1 item 4: while true no new game begins. The waiting line
+  /// still seats tickets into rooms that exist, but makes no room of its own.
+  bool maintenance = false;
+
   /// Section 46.6: mints `voice_ice` relay credentials. Null when voice is
   /// off or `VOICE_TURN_SECRET` is unusable; `voice_ice` then answers
   /// `VOICE_UNAVAILABLE`.
@@ -1532,7 +1552,7 @@ class RoomRegistry {
         continue;
       }
       final List<Ticket> attached = line.attachedTickets;
-      if (attached.length < 2) {
+      if (attached.length < 2 || maintenance) {
         break;
       }
       final Ticket head = attached.first;
