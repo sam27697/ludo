@@ -809,6 +809,80 @@ void main() {
     );
   });
 
+  // Section 48.1 item 5: a find_game naming a ticket the line does not hold is
+  // a fresh find_game and meets the switches.
+  const String name3c = '3c matching off: a find_game with a made-up ticket '
+      'is MATCHING_UNAVAILABLE';
+  test(name3c, () async {
+    final AdminRig rig = await start(name3c);
+    final Panel panel = await rig.openPanel();
+    await panel.accept(<String, String>{'matching': 'off'}, 'matching off');
+    final AdminWire stranger = await rig.openWire();
+    rig.expectError(
+      await rig.ask(stranger, 'find_game', <String, Object?>{
+        ...findGame('Made'),
+        'ticket': 'abcdefghijklmnopqrstuv',
+      }),
+      'MATCHING_UNAVAILABLE',
+      'find_game with a made-up 22 character ticket and matching off',
+    );
+  });
+
+  const String name5e = '5e maintenance on: a find_game with a made-up '
+      'ticket is MAINTENANCE';
+  test(name5e, () async {
+    final AdminRig rig = await start(name5e);
+    final Panel panel = await rig.openPanel();
+    await panel.accept(<String, String>{'maintenance': 'on'}, 'maintenance on');
+    final AdminWire stranger = await rig.openWire();
+    rig.expectError(
+      await rig.ask(stranger, 'find_game', <String, Object?>{
+        ...findGame('Made'),
+        'ticket': 'abcdefghijklmnopqrstuv',
+      }),
+      'MAINTENANCE',
+      'find_game with a made-up 22 character ticket and maintenance on',
+    );
+  });
+
+  const String name5f = '5f maintenance on: create_room with players 5 or '
+      'rules of the wrong type is BAD_FIELD';
+  test(name5f, () async {
+    final AdminRig rig = await start(name5f);
+    final Panel panel = await rig.openPanel();
+    await panel.accept(<String, String>{'maintenance': 'on'}, 'maintenance on');
+    final AdminWire solo = await rig.openWire();
+    rig.expectError(
+      await rig.ask(solo, 'create_room', <String, Object?>{
+        'name': 'Five',
+        'players': 5,
+        'install': freshTestInstall(),
+      }),
+      'BAD_FIELD',
+      'create_room with players 5 and maintenance on',
+    );
+    rig.expectError(
+      await rig.ask(solo, 'create_room', <String, Object?>{
+        'name': 'Rules',
+        'players': 2,
+        'rules': 'classic',
+        'install': freshTestInstall(),
+      }),
+      'BAD_FIELD',
+      'create_room with rules as a string and maintenance on',
+    );
+    rig.expectError(
+      await rig.ask(solo, 'create_room', <String, Object?>{
+        'name': 'Rules',
+        'players': 2,
+        'rules': <Object?>[1, 2],
+        'install': freshTestInstall(),
+      }),
+      'BAD_FIELD',
+      'create_room with rules as a list and maintenance on',
+    );
+  });
+
   const String name5b = '5b maintenance on: a ticket in the line is seated '
       'into a room that already exists';
   test(name5b, () async {
