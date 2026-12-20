@@ -464,6 +464,92 @@ void main() {
     await v.done();
   });
 
+  testWidgets('a listener who drops and comes back is sent to again, even '
+      'after their link gave up, with no tap on the mic', (tester) async {
+    final _V v = await _open(tester, players: 4);
+    v.engine.granted = true;
+    await v.voiceState(
+      pairs: const <(int, int, String)>[(0, 1, 'accepted'), (0, 3, 'accepted')],
+      micOn: const <int>[0],
+    );
+    await v.tapMic();
+    await v.answerIce();
+    expect(v.engine.links, containsAll(<VoiceLink>[_to1, _to3]));
+
+    // Dan's phone drops: his link fails, the one restart finds nobody and
+    // fails too, before the server says he is gone.
+    for (int i = 0; i < 2; i++) {
+      v.engine.emitState(_to3, VoiceLinkState.failed);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(v.engine.links, isNot(contains(_to3)));
+    expect(v.engine.micIsOpen, isTrue, reason: 'Bob still hears me');
+    await v.drive.push(tester, 'presence', <String, Object?>{
+      'seat': 3,
+      'connected': false,
+    });
+
+    final int back = v.sent;
+    final int offersBefore = v.engine.calls
+        .where((String c) => c == 'offer:3')
+        .length;
+    await v.drive.push(tester, 'presence', <String, Object?>{
+      'seat': 3,
+      'connected': true,
+    });
+    await tester.pump(const Duration(milliseconds: 300));
+    if (v.framesSince(back, 'voice_ice').isNotEmpty) {
+      await v.answerIce();
+    }
+    expect(
+      v.engine.calls.where((String c) => c == 'offer:3'),
+      hasLength(offersBefore + 1),
+      reason: 'a fresh offer, not a restart, once Dan is back',
+    );
+    expect(v.engine.links, contains(_to3));
+    expect(
+      v.dataSince(back, 'voice_sig'),
+      contains(
+        equals(<String, Object?>{
+          'to': 3,
+          'kind': 'offer',
+          'payload': FakeVoiceEngine.offerSdp(3),
+        }),
+      ),
+    );
+    await v.done();
+  });
+
+  testWidgets('a listener the server reports gone loses the link at once, '
+      'no restart is tried toward nobody, and the mic stays on', (
+    tester,
+  ) async {
+    final _V v = await _open(tester, players: 4);
+    v.engine.granted = true;
+    await v.voiceState(
+      pairs: const <(int, int, String)>[(0, 1, 'accepted'), (0, 3, 'accepted')],
+      micOn: const <int>[0],
+    );
+    await v.tapMic();
+    await v.answerIce();
+    await v.drive.push(tester, 'presence', <String, Object?>{
+      'seat': 3,
+      'connected': false,
+    });
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(v.engine.links, isNot(contains(_to3)));
+    expect(v.engine.links, contains(_to1));
+    v.engine.emitState(_to3, VoiceLinkState.failed);
+    await tester.pump(const Duration(seconds: 4));
+    expect(
+      v.engine.calls.where((String c) => c.startsWith('restart')),
+      isEmpty,
+    );
+    expect(v.engine.micIsOpen, isTrue);
+    await v.done();
+  });
+
   testWidgets('denied: a line, no voice_mic, and a second tap asks once '
       'more, never in a loop', (tester) async {
     final _V v = await _open(tester);
