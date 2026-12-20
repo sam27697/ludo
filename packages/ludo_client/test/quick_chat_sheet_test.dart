@@ -848,8 +848,8 @@ void main() {
     }
 
     testWidgets(
-      'sits at the end of the header, one gap before the sound toggle '
-      'button, mirrored in Arabic',
+      'sits in the table\'s bottom corner, under the board, at the end '
+      'side (the right in English, the left in Arabic), off the header row',
       (tester) async {
         for (final Locale locale in const <Locale>[
           Locale('en'),
@@ -863,24 +863,32 @@ void main() {
           try {
             final Rect chat = tester.getRect(button());
             final Rect sound = tester.getRect(find.byKey(kSoundToggleKey));
+            final Rect board = tester.getRect(
+              find.byKey(const Key('game-screen-board')),
+            );
+            final Size screen =
+                tester.view.physicalSize / tester.view.devicePixelRatio;
             expect(
-              (chat.center.dy - sound.center.dy).abs(),
-              lessThan(1.0),
-              reason: s.why('same header row'),
+              chat.top,
+              greaterThanOrEqualTo(board.bottom),
+              reason: s.why('under the board, not in the header: $chat $sound'),
+            );
+            expect(
+              chat.width,
+              greaterThanOrEqualTo(48),
+              reason: s.why('48 dp target: $chat'),
             );
             if (locale.languageCode == 'en') {
               expect(
-                chat.right,
-                closeTo(sound.left - kSpace1, 1.0),
-                reason: s.why(
-                  'chat ends kSpace1 before the sound toggle: $chat $sound',
-                ),
+                chat.center.dx,
+                greaterThan(screen.width * 0.75),
+                reason: s.why('at the end (right) side: $chat'),
               );
             } else {
               expect(
-                chat.left,
-                closeTo(sound.right + kSpace1, 1.0),
-                reason: s.why('mirrored: $chat $sound'),
+                chat.center.dx,
+                lessThan(screen.width * 0.25),
+                reason: s.why('mirrored to the left: $chat'),
               );
             }
           } finally {

@@ -121,7 +121,9 @@ const List<String> _boardChatKeys = <String>[
 /// end side while the row carries the chat button.
 const double _rowDp = 48;
 const double _inset = kSpace2 + _rowDp + kSpace1;
-const double _insetWithChat = _inset + _rowDp + kSpace1;
+// The header row no longer carries the chat button: it stands in the
+// table's bottom corner, so the end inset is the plain one in every state.
+const double _insetWithChat = _inset;
 
 /// The bubble's own chrome: a 2 dp border and 8 dp of padding a side.
 const double _chrome = 2 * (2 + 8);
@@ -1411,7 +1413,6 @@ void main() {
         'place: ${width.toInt()} dp, ${ar ? 'ar' : 'en'}: a short line is '
         'centred in the span between the insets, vertically in the row',
         (tester) async {
-          expect(_insetWithChat, 112);
           final _Fix f = await _fix(
             tester,
             'place $width ${ar ? 'ar' : 'en'}',
@@ -1464,7 +1465,9 @@ void main() {
   // screen (the case's old width), so the Arabic case moved to 280 dp (a
   // 108 dp span), where several still are.
   for (final (double, bool, bool) setup in const <(double, bool, bool)>[
-    (360, false, true),
+    // The header row carries no chat button any more, so at 360 dp the span
+    // is 240 dp and no English preset is too long for it either.
+    (360, false, false),
     (360, true, false),
     (320, false, true),
     (280, true, true),
@@ -2099,7 +2102,7 @@ void main() {
   // -------------------------------------------------------------------
   for (final bool ar in const <bool>[false, true]) {
     for (final (double, List<String>) setup in <(double, List<String>)>[
-      (360, <String>['i' * 20, 'W' * 12, 'Jo']),
+      (360, <String>['i' * 20, 'W' * 16, 'Jo']),
       (411, <String>['i' * 20, 'W' * 18, 'Jo']),
     ]) {
       testWidgets(

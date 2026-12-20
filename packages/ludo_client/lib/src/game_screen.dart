@@ -44,9 +44,12 @@ import 'end_card_account.dart';
 import 'fair_check.dart'
     show EndCardFairSource, debugFairSourceOverride, wholeGameFrames;
 import 'feedback.dart';
+import 'game_corner.dart';
 import 'game_die.dart';
 import 'game_stats.dart';
 import 'hint_button.dart';
+import 'home_brand.dart' show HomePressSink;
+import 'home_style.dart';
 import 'lobby_closing_banner.dart';
 import 'mic_hardware.dart';
 import 'lobby_screen.dart'
@@ -969,6 +972,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _voiceSession?.removeListener(_onVoiceSessionChanged);
     _voiceSession?.dispose();
     _voiceSession = null;
+    _micLineTimer?.cancel();
     _spokenLine.dispose();
     _countdownTimer?.cancel();
     _countdownRemaining.dispose();
@@ -3119,6 +3123,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     setState(() => _micPresent = present);
   }
 
+  /// Whether the mic stands in the header row: when it shows at all and
+  /// the body is not the table, which carries it in its corner.
+  bool _headerMic(RoomSnapshot? room) =>
+      _showsVoiceMic && !(room != null && _showsPlayingBody(room));
+
   /// The microphone button: hidden unless [GameScreen.voiceClientEnabled]
   /// and the room has a `voice_state`.
   bool get _showsVoiceMic =>
@@ -3154,10 +3163,37 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     );
     made.addListener(_onVoiceSessionChanged);
     _voiceSession = made;
+    // The first line (normally "You are muted") shows on entry, as every
+    // later change does.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _onVoiceSessionChanged(),
+    );
     return made;
   }
 
   VoiceMicLine? _voiceLineSpoken;
+
+  /// The line on screen beside the mic: each new line shows for
+  /// [kMicLineLife], then the button and its label carry the state alone.
+  VoiceMicLine? _micLineUp;
+  Timer? _micLineTimer;
+
+  /// The corner controls' top, from the foot of the body: set where the
+  /// table lays them out, read by the mic's line layer.
+  double _cornerTop = kSpace2 + kCornerColumnHeight;
+
+  void _showMicLine(VoiceMicLine? line) {
+    _micLineTimer?.cancel();
+    _micLineUp = line;
+    if (line == null) {
+      return;
+    }
+    _micLineTimer = Timer(kMicLineLife, () {
+      if (mounted) {
+        setState(() => _micLineUp = null);
+      }
+    });
+  }
 
   void _onVoiceSessionChanged() {
     if (!mounted) {
@@ -3166,6 +3202,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     final VoiceMicLine? line = _voiceSession?.line;
     if (line != _voiceLineSpoken) {
       _voiceLineSpoken = line;
+      _showMicLine(line);
       // The permanent muted line is drawn, not announced every time; a
       // refusal or a lost connection is said once.
       if (line != null &&
@@ -3203,28 +3240,42 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     }
   }
 
-  Widget _voiceMicButton(AppLocalizations loc) {
+  Widget _voiceMicButton(
+    AppLocalizations loc, {
+    double diameter = kVoiceTarget,
+  }) {
     final VoiceSession session = _voice();
     return VoiceMicButton(
       seat: widget.controller.seat ?? 0,
       on: session.micOn,
       level: session.level,
       refusals: session.refusals,
+      diameter: diameter,
       onPressed: () => unawaited(session.toggleMic()),
+      onLongPress: _openVoiceRows,
     );
   }
 
-  /// The line under the mic button, over the top of the body, taking no
-  /// layout space. A tap opens the speaker's rows (who accepted).
-  Widget? _voiceMicLineLayer() {
+  /// The line beside the mic, over the body, taking no layout space. A tap
+  /// opens the speaker's rows (who accepted), as a long press on the mic
+  /// does. With the mic in the table's corner it stands just above the
+  /// corner controls; with the mic in the header, just under the header.
+  Widget? _voiceMicLineLayer(RoomSnapshot? room, bool liveTable) {
     final VoiceSession? session = _voiceSession;
-    final VoiceMicLine? line = session?.line;
+    final VoiceMicLine? line = _micLineUp;
     if (!_showsVoiceMic || session == null || line == null) {
+      return null;
+    }
+    final bool inCorner = room != null && _showsPlayingBody(room);
+    if (inCorner && (!liveTable || _cornerPlanShown == null)) {
+      // A dimmed table draws no mic, so no line beside it either.
       return null;
     }
     return PositionedDirectional(
       key: const Key('voice-mic-line-layer'),
-      top: kFeltEdgeThickness + 48,
+      top: inCorner ? null : kFeltEdgeThickness + 48,
+      // Just over the corner controls.
+      bottom: inCorner ? _cornerTop + kSpace1 : null,
       end: kSpace2,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 280),
@@ -3309,8 +3360,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       seat: seat,
       serial: serial,
       // The insets of this line's own moment, kept for its whole life.
-      // C-500 D4.
-      clearOfChatButton: _showsChatButton(widget.controller, room),
+      // C-500 D4. The header's extra end button is now the mic, off the
+      // table only.
+      clearOfChatButton: _headerMic(room),
       timer: Timer(text == null ? kChatBubbleLife : kTypedBubbleLife, () {
         if (_chat?.serial != serial) {
           return;
@@ -3448,12 +3500,30 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             hint: resting ? loc.chatResting : null,
             child: Opacity(
               opacity: resting ? 0.38 : 1,
-              child: IconButton(
-                key: const Key('game-chat-button'),
-                style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
-                tooltip: loc.chatButtonTooltip,
-                onPressed: _onChatButtonTap,
-                icon: const Icon(Icons.chat_bubble_outline_rounded),
+              // A quiet candy button, the home redesign's shape on the
+              // table's paper.
+              child: HomePressSink(
+                enabled: !resting,
+                child: CustomPaint(
+                  painter: const HomeGoldFramePainter(
+                    radius: kCornerChatSize / 2,
+                    strong: false,
+                    tone: HomeTone.quiet,
+                  ),
+                  child: IconButton(
+                    key: const Key('game-chat-button'),
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.only(bottom: kHomeButtonLip),
+                    ),
+                    tooltip: loc.chatButtonTooltip,
+                    onPressed: _onChatButtonTap,
+                    icon: const Icon(
+                      Icons.chat_bubble_outline_rounded,
+                      color: LudoColors.ink,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -6607,6 +6677,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _syncShownHint();
 
     final Widget body;
+    // Whether the body is the live table (not dimmed under a card), the one
+    // body that carries the corner controls.
+    bool liveTable = false;
     if (controller.updateRequired) {
       // Section 27 rule 6: outranks every other body, the takeover card and
       // the offline end card included. The table behind it is not drawn: a
@@ -6678,6 +6751,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       // C-540 D5: my own leave is closing the socket. The table the player
       // last saw stays as it was, with no card and no dimming.
       body = _connectedBody(loc, controller, room);
+      liveTable = _showsPlayingBody(room);
     } else if (room != null && isOffline) {
       // C-282 rules 1 and 2: a dropped or retrying connection keeps the
       // last snapshot's table in view (dimmed, untappable) under the
@@ -6715,6 +6789,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       }
     } else {
       body = _connectedBody(loc, controller, room);
+      liveTable = _showsPlayingBody(room);
     }
 
     // C-500 D1: the one quick message line is drawn on every body, so the
@@ -6724,7 +6799,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       room,
       controller.lastFinished,
     );
-    final bool showsChatButton = _showsChatButton(controller, room);
+    final bool headerMic = _headerMic(room);
 
     // Icon brightness only, no bar colour: the table runs edge-to-edge
     // (lib/src/system_bars.dart).
@@ -6810,14 +6885,13 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                               icon: const Icon(Icons.close),
                             ),
                           ),
-                          if (showsChatButton)
+                          // The quick message button and, on the table, the
+                          // mic stand in the table's bottom corner. Off the
+                          // table (a lobby, the end card) the mic keeps a
+                          // place here, next to the sound switch.
+                          if (headerMic)
                             PositionedDirectional(
                               end: kSpace2 + 48 + kSpace1,
-                              child: _chatButton(loc),
-                            ),
-                          if (_showsVoiceMic)
-                            PositionedDirectional(
-                              end: kSpace2 + 2 * (48 + kSpace1),
                               child: _voiceMicButton(loc),
                             ),
                           PositionedDirectional(
@@ -6859,13 +6933,14 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                   start: 0,
                   child: SpokenLineRegion(controller: _spokenLine),
                 ),
-                ?_voiceMicLineLayer(),
+                ?_cornerLayer(loc, room, liveTable),
+                ?_voiceMicLineLayer(room, liveTable),
                 ?_voiceAskLayer(),
                 if (chatLine != null && !controller.updateRequired)
                   _chatLayer(
                     loc,
                     chatLine,
-                    clearOfChatButton: _chat?.clearOfChatButton ?? false,
+                    clearOfChatButton: _chat?.clearOfChatButton ?? headerMic,
                   ),
                 // C-554 D2: above everything the screen draws, and gone once
                 // the fade is over. Never drawn under reduced motion.
@@ -7325,6 +7400,78 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     return (faces, states, color);
   }
 
+  /// How the corner controls stand on the live table: whether my roll
+  /// queue holds the die row, chat over mic or beside it, the mic's size,
+  /// and how far above the body's foot. Worked out where the table is laid
+  /// out (it needs the column's metrics); drawn by [_cornerLayer] over the
+  /// body, outside its repaint layer, so the controls take none of the
+  /// body's height (the board keeps its size) and none of its frames' paint
+  /// work. A new plan reaches the layer on the next frame.
+  _CornerPlan? _cornerPlanShown;
+
+  void _planCorner(_CornerPlan? plan) {
+    if (plan == _cornerPlanShown) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && plan != _cornerPlanShown) {
+        setState(() => _cornerPlanShown = plan);
+      }
+    });
+  }
+
+  /// The corner layer. The body has [kSpace2] padding on every side, so the
+  /// controls sit that far in from the screen's end and its foot.
+  Widget? _cornerLayer(AppLocalizations loc, RoomSnapshot? room, bool live) {
+    final _CornerPlan? plan = _cornerPlanShown;
+    if (!live || plan == null || room == null) {
+      return null;
+    }
+    final Widget? corner = _cornerColumn(
+      loc,
+      room,
+      stale: false,
+      trayUp: plan.trayUp,
+      stacked: plan.stacked,
+      micSize: plan.micSize,
+    );
+    if (corner == null) {
+      return null;
+    }
+    return PositionedDirectional(
+      key: const Key('game-corner-layer'),
+      end: kSpace2,
+      bottom: kSpace2 + plan.bottom,
+      child: RepaintBoundary(child: corner),
+    );
+  }
+
+  /// The quick message button over the microphone, or null when neither
+  /// shows. On a stale table (dimmed under a card) they are drawn as part of
+  /// the table and take no taps there.
+  Widget? _cornerColumn(
+    AppLocalizations loc,
+    RoomSnapshot room, {
+    required bool stale,
+    bool trayUp = false,
+    bool stacked = true,
+    double micSize = kCornerMicSize,
+  }) {
+    final bool chat =
+        !stale && !trayUp && _showsChatButton(widget.controller, room);
+    final bool mic = _showsVoiceMic;
+    if (!chat && !mic) {
+      return null;
+    }
+    return GameCornerColumn(
+      key: const Key('game-corner-column'),
+      chat: chat ? _chatButton(loc) : null,
+      mic: mic ? _voiceMicButton(loc, diameter: micSize) : null,
+      micSize: micSize,
+      stacked: stacked,
+    );
+  }
+
   /// C-471 D3. The die's row, with the hint control overlaid on its
   /// leading edge. The control is absent unless the room is PLAYING and
   /// this device holds a seat. C-511 D1/D2: the die, its no-move mark and
@@ -7348,6 +7495,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     int? ownRollHeld, {
     bool wrapTray = false,
     double? sideMaxWidth,
+    double trail = 0,
   }) {
     final HintControlState? hintState = _hintControlState(room, seat);
     final bool hinted = hintState != null && seat != null;
@@ -7514,6 +7662,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                   box.maxWidth -
                       reserved -
                       overhang -
+                      trail -
                       (trayInRow ? kSpace2 : 0),
                 )
               : double.infinity;
@@ -7521,6 +7670,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             reserved: reserved,
             overhang: overhang,
             textDirection: Directionality.of(context),
+            trail: trail,
             child: rowFor(cap),
           );
         },
@@ -7971,6 +8121,61 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             // K1: the tray sits on the die's own row, after it in reading
             // order -- a plain Row under the ambient Directionality already
             // mirrors that for Arabic, nothing here flips it by hand.
+            // The corner controls (the quick message button over the mic)
+            // stand at the bottom end of the table, in thumb reach.
+            // While my own roll queue is in the tray, the tray keeps the
+            // whole row (its tiles stay 48 dp): the corner then holds the mic
+            // alone, smaller, under the tray's row, and no reserve is taken
+            // from the row.
+            final bool trayUp = trayFaces != null && boardRecord == null;
+            // The corner's room on a phone: from the painted board's bottom
+            // (the board is the largest square in its rectangle, centred, so
+            // a rectangle taller than it is wide leaves free height under
+            // it) down to the notice line. Chat over a 64 dp mic when that
+            // holds both; then over a 48 dp mic; else the two side by side
+            // at 48 dp. Large screens always take the first, in their free
+            // corner.
+            final bool phone =
+                MediaQuery.sizeOf(this.context).shortestSide <
+                _largeScreenShortestSide;
+            final double lowerHeight = metrics.noticeHeight + metrics.noticeGap;
+            final double boardRect = constraints.hasBoundedHeight
+                ? constraints.maxHeight -
+                      metrics.headerHeight -
+                      metrics.headerGap -
+                      metrics.boardGap -
+                      _dieRowHeight -
+                      metrics.dieGap -
+                      lowerHeight
+                : 0;
+            final double underBoard = math.max(
+              0.0,
+              (boardRect - math.min(constraints.maxWidth, boardRect)) / 2,
+            );
+            final double zone =
+                underBoard + metrics.boardGap + _dieRowHeight + metrics.dieGap;
+            final bool roomy = !phone || zone >= kCornerColumnHeight;
+            final bool stacked =
+                roomy || zone >= kCornerChatSize + kSpace2 + kCornerMicSmall;
+            final double micSize = trayUp || !roomy
+                ? kCornerMicSmall
+                : kCornerMicSize;
+            final bool cornerShows =
+                !stale &&
+                (_showsVoiceMic || _showsChatButton(widget.controller, room));
+            final double trail = !cornerShows || trayUp
+                ? 0
+                : (stacked ? micSize : kCornerChatSize + kSpace2 + micSize) +
+                      kSpace2;
+            final bool cornerChat =
+                !stale && !trayUp && _showsChatButton(widget.controller, room);
+            final double cornerHeight = stacked && cornerChat
+                ? kCornerChatSize + kSpace2 + micSize
+                : micSize;
+            // Where the mic's line stands: just over the corner, measured
+            // from the foot of the screen's body (its padding included).
+            _cornerTop =
+                kSpace2 + (trayUp || !phone ? 0 : lowerHeight) + cornerHeight;
             Widget dieRow({bool wrapTray = false, double? sideMaxWidth}) =>
                 _dieRow(
                   room,
@@ -7990,6 +8195,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                   ownRollHeld,
                   wrapTray: wrapTray,
                   sideMaxWidth: sideMaxWidth,
+                  trail: sideMaxWidth == null ? trail : 0,
                 );
             final Widget notice = RepaintBoundary(
               child: _belowDieNoticeSlot(
@@ -8021,6 +8227,22 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                 SizedBox(height: metrics.noticeGap),
               ],
             );
+
+            // The corner stands over the notice line, so the line keeps its
+            // whole width; while my own roll queue holds the die row, at the
+            // very foot, under the tray's row. Large screens: at the foot.
+            if (!stale) {
+              _planCorner(
+                cornerShows
+                    ? (
+                        trayUp: trayUp,
+                        stacked: stacked,
+                        micSize: micSize,
+                        bottom: trayUp || !phone ? 0.0 : lowerHeight,
+                      )
+                    : null,
+              );
+            }
 
             // C-667 D3: a phone keeps the column it always had.
             final Size screen = MediaQuery.sizeOf(this.context);
@@ -10853,6 +11075,14 @@ String? _stringAt(Map<String, Object?> data, String key) {
 /// play-column gaps (C-402 decision 2), in the same order they appear in
 /// the column -- after the header, after the board, after the die row,
 /// after the notice.
+/// See [_GameScreenState._cornerPlanShown].
+typedef _CornerPlan = ({
+  bool trayUp,
+  bool stacked,
+  double micSize,
+  double bottom,
+});
+
 class _PlayColumnMetrics {
   const _PlayColumnMetrics({
     required this.textScaleClamp,
@@ -11005,6 +11235,7 @@ class _DieBand extends SingleChildRenderObjectWidget {
     required this.reserved,
     required this.overhang,
     required this.textDirection,
+    this.trail = 0,
     required super.child,
   });
 
@@ -11012,26 +11243,42 @@ class _DieBand extends SingleChildRenderObjectWidget {
   final double overhang;
   final TextDirection textDirection;
 
+  /// The room kept free at the band's end: the corner controls' column.
+  final double trail;
+
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderDieBand(reserved, overhang, textDirection);
+      _RenderDieBand(reserved, overhang, textDirection, trail);
 
   @override
   void updateRenderObject(BuildContext context, _RenderDieBand renderObject) {
     renderObject
       ..reserved = reserved
       ..overhang = overhang
-      ..textDirection = textDirection;
+      ..textDirection = textDirection
+      ..trail = trail;
   }
 }
 
 class _RenderDieBand extends RenderShiftedBox {
-  _RenderDieBand(this._reserved, this._overhang, this._textDirection)
-    : super(null);
+  _RenderDieBand(
+    this._reserved,
+    this._overhang,
+    this._textDirection,
+    this._trail,
+  ) : super(null);
 
   double _reserved;
   double _overhang;
   TextDirection _textDirection;
+  double _trail;
+
+  set trail(double value) {
+    if (value != _trail) {
+      _trail = value;
+      markNeedsLayout();
+    }
+  }
 
   set reserved(double value) {
     if (value != _reserved) {
@@ -11061,7 +11308,7 @@ class _RenderDieBand extends RenderShiftedBox {
       return constraints.loosen();
     }
     return BoxConstraints(
-      maxWidth: math.max(0, constraints.maxWidth - _lead),
+      maxWidth: math.max(0, constraints.maxWidth - _lead - _trail),
       maxHeight: constraints.maxHeight,
     );
   }
@@ -11095,6 +11342,11 @@ class _RenderDieBand extends RenderShiftedBox {
     child.layout(_childConstraints(constraints), parentUsesSize: true);
     size = _sizeFor(constraints, child.size);
     double start = (size.width - child.size.width) / 2;
+    // Centred while it fits; otherwise kept clear of the corner controls at
+    // the end first, then of the hint control at the start.
+    if (start + child.size.width > size.width - _trail) {
+      start = size.width - _trail - child.size.width;
+    }
     if (start < _lead) {
       start = _lead;
     }
