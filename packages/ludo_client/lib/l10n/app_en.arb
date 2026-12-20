@@ -244,6 +244,30 @@
   "@lobbyErrorRateLimited": {
     "description": "Error shown on the lobby screen when the server reports RATE_LIMITED."
   },
+  "noticeMaintenanceTitle": "Back in a few minutes",
+  "@noticeMaintenanceTitle": {
+    "description": "The title of the banner at the top of home while the server is in maintenance."
+  },
+  "noticeMaintenanceBody": "We are updating the game. New games are paused; games already running play to the end.",
+  "@noticeMaintenanceBody": {
+    "description": "The body of the maintenance banner on home."
+  },
+  "errorMaintenance": "New games are paused for a few minutes. Try again soon.",
+  "@errorMaintenance": {
+    "description": "Error shown when the server reports MAINTENANCE."
+  },
+  "errorMatchingUnavailable": "Playing with new people is off for now. Invite a friend instead.",
+  "@errorMatchingUnavailable": {
+    "description": "Error shown when the server reports MATCHING_UNAVAILABLE."
+  },
+  "errorComputerUnavailable": "Playing the computer is off for now. Invite a friend instead.",
+  "@errorComputerUnavailable": {
+    "description": "Error shown when the server reports COMPUTER_UNAVAILABLE."
+  },
+  "homeAnnouncementClose": "Close",
+  "@homeAnnouncementClose": {
+    "description": "Label of the close control on the announcement card on home."
+  },
   "lobbyErrorTransport": "Could not reach the server. Check your connection and try again.",
   "@lobbyErrorTransport": {
     "description": "Error shown on the lobby screen when the connector itself failed, before any request reached the server."

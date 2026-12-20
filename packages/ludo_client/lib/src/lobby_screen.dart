@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../l10n/gen/app_localizations.dart';
+import 'app_notice.dart';
 import 'code_ban_notice.dart' show RefusalNoticeMark;
 import 'die_mark.dart';
 import 'feedback.dart';
@@ -185,6 +186,12 @@ String lobbyErrorMessage(AppLocalizations loc, String? code) {
       return loc.lobbyErrorTooManyKnocks;
     case 'ALREADY_IN_ROOM':
       return loc.homeAlreadyInGame;
+    case 'MAINTENANCE':
+      return loc.errorMaintenance;
+    case 'MATCHING_UNAVAILABLE':
+      return loc.errorMatchingUnavailable;
+    case 'COMPUTER_UNAVAILABLE':
+      return loc.errorComputerUnavailable;
     case 'transport':
       return loc.lobbyErrorTransport;
     default:
@@ -341,6 +348,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
   void initState() {
     super.initState();
     widget.controller.addListener(_onControllerChanged);
+    currentAppNotice.addListener(_onNoticeChanged);
     _framesSubscription = widget.controller.frames.listen(_onFrame);
     _seenAskSerial = widget.controller.lastStartAsked?.serial ?? 0;
     _syncFillCount();
@@ -356,7 +364,15 @@ class _LobbyScreenState extends State<LobbyScreen> {
     _framesSubscription?.cancel();
     _framesSubscription = null;
     widget.controller.removeListener(_onControllerChanged);
+    currentAppNotice.removeListener(_onNoticeChanged);
     super.dispose();
+  }
+
+  /// Order 782: the server's computer switch changed under an open lobby.
+  void _onNoticeChanged() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   void _onControllerChanged() {
@@ -701,7 +717,8 @@ class _LobbyScreenState extends State<LobbyScreen> {
   /// open room still in its lobby, a free seat, and the server's wait run
   /// out on this phone's count. A guest's snapshot carries no `fill_ms`.
   bool _fillOffered(RoomController controller, RoomSnapshot room) {
-    return controller.isHost &&
+    return currentAppNotice.value.computer &&
+        controller.isHost &&
         controller.phase == RoomPhase.connected &&
         room.state == RoomState.lobby &&
         room.open &&
@@ -714,7 +731,8 @@ class _LobbyScreenState extends State<LobbyScreen> {
   /// condition of [_fillOffered] but the run-out count, with the count still
   /// running.
   bool _fillWaiting(RoomController controller, RoomSnapshot room) {
-    return controller.isHost &&
+    return currentAppNotice.value.computer &&
+        controller.isHost &&
         controller.phase == RoomPhase.connected &&
         room.state == RoomState.lobby &&
         room.open &&
