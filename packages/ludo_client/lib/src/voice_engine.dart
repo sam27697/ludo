@@ -158,6 +158,11 @@ abstract class VoiceEngine {
   /// Candidates and state changes, as they happen.
   Stream<VoiceEngineEvent> get events;
 
+  /// Fires once when another app takes the open microphone (a WhatsApp
+  /// or phone call, a recorder). The session closes the mic on it: two apps
+  /// never hold the microphone at once.
+  Stream<void> get micTaken;
+
   /// The microphone's input level, 0 to 1, while it is open; 0 otherwise.
   ValueListenable<double> get level;
 

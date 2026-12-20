@@ -328,6 +328,7 @@ class VoiceMicLineView extends StatelessWidget {
       ),
       VoiceMicLine.failed => (loc.voiceMicFailed, Icons.error_outline_rounded),
       VoiceMicLine.lost => (loc.voiceMicLost, Icons.wifi_off_rounded),
+      VoiceMicLine.taken => (loc.voiceMicTaken, Icons.phone_in_talk_rounded),
       VoiceMicLine.nobodyYet => (
         loc.voiceNobodyYet,
         Icons.hourglass_empty_rounded,

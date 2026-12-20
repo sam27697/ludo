@@ -37,11 +37,15 @@ enum VoiceMicLine {
   /// The network changed and the one ICE restart did not bring it back.
   lost,
 
+  /// Another app took the microphone (a call, a recorder), so it went off
+  /// here. A tap turns it on again once that app is done.
+  taken,
+
   /// On, but nobody has accepted yet, so nobody hears it.
   nobodyYet,
 }
 
-/// How long a sending link may sit disconnected before its one ICE restart.
+/// How long a sending link may sit disconnected before its ICE restart.
 const Duration kVoiceRestartAfter = Duration(seconds: 3);
 
 /// How long a "no relay" answer to `voice_ice` is trusted before asking
@@ -63,6 +67,7 @@ class VoiceSession extends ChangeNotifier {
     controller.addListener(_reconcile);
     _signalSub = controller.voiceSignals.listen(_onSignal);
     _engineSub = engine.events.listen(_onEngineEvent);
+    _takenSub = engine.micTaken.listen((_) => _onMicTaken());
     _reconcile();
   }
 
@@ -80,6 +85,7 @@ class VoiceSession extends ChangeNotifier {
 
   StreamSubscription<VoiceSignal>? _signalSub;
   StreamSubscription<VoiceEngineEvent>? _engineSub;
+  StreamSubscription<void>? _takenSub;
 
   bool _micOn = false;
   bool _micConfirmed = false;
@@ -230,6 +236,16 @@ class VoiceSession extends ChangeNotifier {
       onCue(FeedbackCue.voiceOff);
     }
     _changed();
+  }
+
+  /// Another app took the microphone: it goes off here at once, the server
+  /// hears `voice_mic` off, and the line says why. Never reopened on its
+  /// own; the player's next tap does that.
+  void _onMicTaken() {
+    if (_disposed || !_micOn) {
+      return;
+    }
+    unawaited(_micOff(sendWire: true, cue: true, notice: VoiceMicLine.taken));
   }
 
   /// The app went to the background: no microphone and no link stays open
@@ -549,6 +565,10 @@ class VoiceSession extends ChangeNotifier {
     switch (state) {
       case VoiceLinkState.connected:
         _restartTimers.remove(listener)?.cancel();
+        // Back up: the next network change gets its own restart. Without
+        // this, a second wifi/mobile handover in the same game found the
+        // one restart spent and closed the link for good.
+        _restarted.remove(listener);
       case VoiceLinkState.disconnected:
         if (!_restarted.contains(listener) &&
             !_restartTimers.containsKey(listener)) {
@@ -566,19 +586,22 @@ class VoiceSession extends ChangeNotifier {
     }
   }
 
-  /// The network moved under a sending link: one ICE restart, then the link
-  /// goes quietly. When every accepted listener's link has gone that way,
+  /// The network moved under a sending link: one ICE restart for each drop
+  /// (a link that came back may restart again later), then the link goes
+  /// quietly. When every accepted listener's link has gone that way,
   /// the microphone goes back to off and the line says why (never a silent
   /// half-open state, doctrine P3).
   void _restartOrGiveUp(int listener) {
     if (_disposed || !_stillSendingTo(listener)) {
       return;
     }
+    if (_offering.contains(listener)) {
+      // An offer for this link is already on its way; it reports again.
+      return;
+    }
     if (!_restarted.contains(listener)) {
       _restarted.add(listener);
-      if (!_offering.contains(listener)) {
-        unawaited(_offer(listener, restart: true));
-      }
+      unawaited(_offer(listener, restart: true));
       return;
     }
     _gaveUp.add(listener);
@@ -605,6 +628,7 @@ class VoiceSession extends ChangeNotifier {
     controller.removeListener(_reconcile);
     unawaited(_signalSub?.cancel());
     unawaited(_engineSub?.cancel());
+    unawaited(_takenSub?.cancel());
     _cancelRestartTimers();
     _early.clear();
     if (_micOn &&

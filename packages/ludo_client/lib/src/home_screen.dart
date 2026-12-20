@@ -5,12 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/gen/app_localizations.dart';
 import 'account.dart';
 import 'account_sheet.dart';
 import 'app_floor.dart';
+import 'app_notice.dart';
 import 'code_ban_notice.dart';
 import 'create_room_sheet.dart';
 import 'deep_link.dart';
@@ -56,6 +58,7 @@ class HomeScreen extends StatefulWidget {
     this.linkStream = noLinkStream,
     this.clock,
     this.appFloorFetcher = defaultAppFloorFetcher,
+    this.appNoticeFetcher = defaultAppNoticeFetcher,
     this.appBuildReader = defaultAppBuildReader,
     this.updateLauncher,
   });
@@ -87,6 +90,10 @@ class HomeScreen extends StatefulWidget {
   /// Section 40 rule 2: asks the server for its update floor. Defaults to the
   /// real request; a test substitutes a fake.
   final AppFloorFetcher appFloorFetcher;
+
+  /// Section 48.3: asks the server for its notice (maintenance, switches, the
+  /// announcement). Defaults to the real request; a test substitutes a fake.
+  final AppNoticeFetcher appNoticeFetcher;
 
   /// Section 40 rule 4: this app's own build, compared with the floor.
   final AppBuildReader appBuildReader;
@@ -250,6 +257,13 @@ class _HomeScreenState extends State<HomeScreen>
   int? _floor;
   // Section 40 rule 2: at most one request for the floor in flight.
   bool _floorInFlight = false;
+  // Section 48.3: at most one request for the notice in flight.
+  bool _noticeInFlight = false;
+  // The announcement the player closed, as `en + '\n' + ar`. Null until the
+  // stored one is read, or when none was closed.
+  String? _dismissedAnnouncement;
+  bool _announcementMemoryLoaded = false;
+  bool _announcementMemoryRequested = false;
   // True while a store open is in flight, so a double tap opens it once.
   bool _updateOpening = false;
 
@@ -257,7 +271,12 @@ class _HomeScreenState extends State<HomeScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _refreshFloor());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _refreshFloor();
+      _refreshNotice();
+    });
+    currentAppNotice.addListener(_onNoticeChanged);
+    _readAnnouncementMemoryIfNeeded();
     _codeController.addListener(_clearErrorOnEdit);
     _nameController.addListener(_onNameEdited);
     _account = accountService;
@@ -738,6 +757,7 @@ class _HomeScreenState extends State<HomeScreen>
     } else {
       _releaseCodeEntry();
     }
+    currentAppNotice.removeListener(_onNoticeChanged);
     _nameController.dispose();
     _nameFocusNode.dispose();
     _floorShakeRejoin.dispose();
@@ -1022,6 +1042,7 @@ class _HomeScreenState extends State<HomeScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _refreshFloor();
+      _refreshNotice();
       _ownedController?.onAppResumed();
       // C-669 r2 D2: a phone back after more than the trust age shows no
       // Rejoin for a seat the server has long since played on.
@@ -1056,6 +1077,87 @@ class _HomeScreenState extends State<HomeScreen>
       return;
     }
     setState(() => _floor = answer);
+  }
+
+  /// Order 782: whether the server is in maintenance and this app can still
+  /// say so. Below the floor the update banner is the one that speaks, and
+  /// the floor gate already refuses what maintenance would.
+  bool get _maintenanceOn => currentAppNotice.value.maintenance && !_belowFloor;
+
+  void _onNoticeChanged() {
+    if (_screenDisposed || !mounted) {
+      return;
+    }
+    _readAnnouncementMemoryIfNeeded();
+    setState(() {});
+  }
+
+  /// The closed-announcement memory is read once, the first time an
+  /// announcement is present, so a home with none never touches storage.
+  void _readAnnouncementMemoryIfNeeded() {
+    if (_announcementMemoryRequested ||
+        currentAppNotice.value.announcement == null) {
+      return;
+    }
+    _announcementMemoryRequested = true;
+    unawaited(_restoreDismissedAnnouncement());
+  }
+
+  /// Section 48.3: asks for the notice once and keeps a readable answer in
+  /// [currentAppNotice]. A request in flight, a screen that is gone and an
+  /// answer that gives nothing all change nothing. It is never awaited by the
+  /// build: home paints with what [currentAppNotice] holds.
+  Future<void> _refreshNotice() async {
+    if (_screenDisposed || _noticeInFlight) {
+      return;
+    }
+    _noticeInFlight = true;
+    AppNotice? answer;
+    try {
+      answer = await widget.appNoticeFetcher();
+    } catch (error, stackTrace) {
+      _reportLinkError(error, stackTrace, 'reading the app notice');
+    } finally {
+      _noticeInFlight = false;
+    }
+    if (_screenDisposed || !mounted || answer == null) {
+      return;
+    }
+    currentAppNotice.value = answer;
+  }
+
+  /// The key a closed announcement is remembered under.
+  static const String _dismissedAnnouncementKey = 'dismissed_announcement';
+
+  Future<void> _restoreDismissedAnnouncement() async {
+    String? stored;
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      stored = prefs.getString(_dismissedAnnouncementKey);
+    } catch (error, stackTrace) {
+      _reportLinkError(error, stackTrace, 'reading the closed announcement');
+    }
+    if (_screenDisposed || !mounted) {
+      return;
+    }
+    setState(() {
+      _dismissedAnnouncement ??= stored;
+      _announcementMemoryLoaded = true;
+    });
+  }
+
+  /// One tap on the announcement's close: it goes at once and stays away for
+  /// as long as the server sends the same two texts.
+  Future<void> _dismissAnnouncement(AppNoticeAnnouncement announcement) async {
+    final String value = '${announcement.en}\n${announcement.ar}';
+    FeedbackScope.of(context).play(FeedbackCue.tap);
+    setState(() => _dismissedAnnouncement = value);
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_dismissedAnnouncementKey, value);
+    } catch (error, stackTrace) {
+      _reportLinkError(error, stackTrace, 'storing the closed announcement');
+    }
   }
 
   Future<void> _openUpdateStore() async {
@@ -1185,6 +1287,9 @@ class _HomeScreenState extends State<HomeScreen>
       'RATE_LIMITED' => loc.lobbyErrorRateLimited,
       'ALREADY_IN_ROOM' => loc.homeAlreadyInGame,
       'transport' || 'closed' || 'timeout' => loc.lobbyErrorTransport,
+      'MAINTENANCE' => loc.errorMaintenance,
+      'MATCHING_UNAVAILABLE' => loc.errorMatchingUnavailable,
+      'COMPUTER_UNAVAILABLE' => loc.errorComputerUnavailable,
       _ => loc.lobbyErrorGeneric,
     };
   }
@@ -1329,7 +1434,7 @@ class _HomeScreenState extends State<HomeScreen>
   /// C-701: Create room. With a name, opens the create sheet; a tile there
   /// creates the room at once. With no name, nothing opens.
   Future<void> _onCreateTapped() async {
-    if (_belowFloor) {
+    if (_belowFloor || _maintenanceOn) {
       return;
     }
     if (_typedName.isEmpty) {
@@ -1366,6 +1471,7 @@ class _HomeScreenState extends State<HomeScreen>
         onJoinCode: _joinFromSheet,
         onDismissBan: () => _sheetCodeBan.value = null,
         onRoute: (Route<Object?> route) => _joinSheetRoute = route,
+        onRandomRefused: _floorBannerPulse.fire,
       );
     } finally {
       _joinSheetUp = false;
@@ -1765,7 +1871,7 @@ class _HomeScreenState extends State<HomeScreen>
   /// home notice for that class of failure). A computer game started from the
   /// window lands the same way as a seat from the line.
   Future<void> _findGame() async {
-    if (_belowFloor) {
+    if (_belowFloor || _maintenanceOn) {
       return;
     }
     final String name = _typedName;
@@ -2220,7 +2326,12 @@ class _HomeScreenState extends State<HomeScreen>
     } else if (lineError != null) {
       textKey = const Key('home-line-error-notice');
       text = _lineErrorText(loc, lineError);
-      refusal = true;
+      // The three switch codes are news, not a refusal of this player.
+      refusal = !const <String>{
+        'MAINTENANCE',
+        'MATCHING_UNAVAILABLE',
+        'COMPUTER_UNAVAILABLE',
+      }.contains(lineError);
     } else if (_linkInvalidNotice) {
       textKey = const Key('home-link-invalid-notice');
       text = loc.homeRoomCodeInvalid;
@@ -2405,7 +2516,12 @@ class _HomeScreenState extends State<HomeScreen>
 
   /// The slot at the top of the home content. The banner grows into it and
   /// folds away again, so the wordmark below moves rather than jumps.
-  Widget _updateBannerSlot(AppLocalizations loc, bool gated, bool compact) {
+  Widget _updateBannerSlot(
+    AppLocalizations loc,
+    bool gated,
+    bool maintenance,
+    bool compact,
+  ) {
     final Widget content = gated
         ? RefusedMotion(
             key: const ValueKey<String>('home-floor-banner-pulse'),
@@ -2420,6 +2536,52 @@ class _HomeScreenState extends State<HomeScreen>
                 buttonLabel: loc.updateRequiredStoreButton,
                 onUpdate: _openUpdateStore,
               ),
+            ),
+          )
+        : maintenance
+        ? RefusedMotion(
+            key: const ValueKey<String>('home-maintenance-banner-pulse'),
+            trigger: _floorBannerPulse,
+            pulse: true,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: compact ? kSpace3 : kSpace4),
+              child: _HomeMaintenanceBanner(
+                key: const Key('home-maintenance-banner'),
+                title: loc.noticeMaintenanceTitle,
+                body: loc.noticeMaintenanceBody,
+              ),
+            ),
+          )
+        : const SizedBox(width: double.infinity);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return content;
+    }
+    return AnimatedSize(
+      duration: kMotionShort,
+      curve: Curves.easeOut,
+      alignment: Alignment.topCenter,
+      child: content,
+    );
+  }
+
+  /// Order 782: the announcement card under the banner slot, in the player's
+  /// language. It never blocks anything and goes with one tap. It grows into
+  /// its place and folds away, so what is below it moves rather than jumps.
+  Widget _announcementSlot(AppLocalizations loc, bool compact) {
+    final AppNoticeAnnouncement? announcement =
+        currentAppNotice.value.announcement;
+    final bool shown =
+        announcement != null &&
+        _announcementMemoryLoaded &&
+        _dismissedAnnouncement != '${announcement.en}\n${announcement.ar}';
+    final Widget content = shown
+        ? Padding(
+            padding: EdgeInsets.only(bottom: compact ? kSpace3 : kSpace4),
+            child: _HomeAnnouncement(
+              key: const Key('home-announcement'),
+              announcement: announcement,
+              closeLabel: loc.homeAnnouncementClose,
+              onClose: () => _dismissAnnouncement(announcement),
             ),
           )
         : const SizedBox(width: double.infinity);
@@ -2550,6 +2712,7 @@ class _HomeScreenState extends State<HomeScreen>
     final AppLocalizations loc = AppLocalizations.of(context);
     final SeatRecord? seatRecord = _trustedSeat();
     final bool gated = _belowFloor;
+    final bool maintenance = _maintenanceOn;
     final TextTheme textTheme = Theme.of(context).textTheme;
     final MediaQueryData media = MediaQuery.of(context);
     final Animation<double> brandOpacity = CurvedAnimation(
@@ -2744,7 +2907,13 @@ class _HomeScreenState extends State<HomeScreen>
                                 children: [
                                   // Section 40 rule 5: first in the content, above the
                                   // wordmark, so it is in view without scrolling.
-                                  _updateBannerSlot(loc, gated, compact),
+                                  _updateBannerSlot(
+                                    loc,
+                                    gated,
+                                    maintenance,
+                                    compact,
+                                  ),
+                                  _announcementSlot(loc, compact),
                                   FadeTransition(
                                     opacity: brandOpacity,
                                     child: SlideTransition(
@@ -2866,7 +3035,7 @@ class _HomeScreenState extends State<HomeScreen>
                                             key: const Key(
                                               'create-room-button',
                                             ),
-                                            onPressed: gated
+                                            onPressed: gated || maintenance
                                                 ? null
                                                 : _onCreateTapped,
                                             label: loc.homeCreateRoomButton,
@@ -3356,6 +3525,202 @@ class _HomeUpdateBannerState extends State<_HomeUpdateBanner> {
       return card;
     }
     // Fades in; it never pops. The slot above grows to hold it.
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+      builder: (context, value, child) => Opacity(opacity: value, child: child),
+      child: card,
+    );
+  }
+}
+
+/// Order 782: the card at the top of home while the server is in maintenance.
+/// The update card's family (the game's gold frame, an icon and words, never a
+/// grey strip or the red of a refusal), without its button: there is nothing
+/// to press, new games simply wait. A live region, spoken once when it
+/// appears. It plays no cue.
+class _HomeMaintenanceBanner extends StatefulWidget {
+  const _HomeMaintenanceBanner({
+    super.key,
+    required this.title,
+    required this.body,
+  });
+
+  final String title;
+  final String body;
+
+  @override
+  State<_HomeMaintenanceBanner> createState() => _HomeMaintenanceBannerState();
+}
+
+class _HomeMaintenanceBannerState extends State<_HomeMaintenanceBanner> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onShown());
+  }
+
+  void _onShown() {
+    if (!mounted) {
+      return;
+    }
+    SemanticsService.sendAnnouncement(
+      View.of(context),
+      widget.title,
+      Directionality.of(context),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final Widget card = HomeGoldFrame(
+      tone: HomeTone.card,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          kSpace4,
+          kSpace3,
+          kSpace4,
+          kSpace3,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Padding(
+              padding: EdgeInsets.only(top: 2),
+              child: ExcludeSemantics(
+                child: Icon(
+                  Icons.build_circle_rounded,
+                  color: LudoColors.ink,
+                  size: 28,
+                ),
+              ),
+            ),
+            const SizedBox(width: kSpace3),
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
+                container: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: _kBannerLabelMaxScale,
+                      child: Text(
+                        widget.title,
+                        key: const Key('home-maintenance-title'),
+                        textAlign: TextAlign.start,
+                        style: textTheme.titleMedium?.copyWith(
+                          color: LudoColors.ink,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: kSpace1),
+                    Text(
+                      widget.body,
+                      key: const Key('home-maintenance-body'),
+                      textAlign: TextAlign.start,
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: LudoColors.ink,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return card;
+    }
+    // Fades in; it never pops. The slot above grows to hold it.
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+      builder: (context, value, child) => Opacity(opacity: value, child: child),
+      child: card,
+    );
+  }
+}
+
+/// Order 782: the server's announcement on home. The text is the one for the
+/// app's language and reads in that language's direction; the close sits at
+/// the end edge and is 48 dp. Not a grey card: the update card's gold frame.
+class _HomeAnnouncement extends StatelessWidget {
+  const _HomeAnnouncement({
+    super.key,
+    required this.announcement,
+    required this.closeLabel,
+    required this.onClose,
+  });
+
+  final AppNoticeAnnouncement announcement;
+  final String closeLabel;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final bool arabic = Localizations.localeOf(context).languageCode == 'ar';
+    final String text = arabic ? announcement.ar : announcement.en;
+    final Widget card = HomeGoldFrame(
+      tone: HomeTone.card,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          kSpace4,
+          kSpace1,
+          kSpace1,
+          kSpace1,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            const ExcludeSemantics(
+              child: Icon(
+                Icons.campaign_rounded,
+                color: LudoColors.ink,
+                size: 28,
+              ),
+            ),
+            const SizedBox(width: kSpace3),
+            Expanded(
+              child: Directionality(
+                textDirection: arabic ? TextDirection.rtl : TextDirection.ltr,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: kSpace2),
+                  child: Text(
+                    text,
+                    key: const Key('home-announcement-text'),
+                    textAlign: TextAlign.start,
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: LudoColors.ink,
+                      height: 1.3,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              key: const Key('home-announcement-close'),
+              onPressed: onClose,
+              tooltip: closeLabel,
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              color: LudoColors.ink,
+              icon: const Icon(Icons.close_rounded),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return card;
+    }
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: 1),
       duration: const Duration(milliseconds: 220),

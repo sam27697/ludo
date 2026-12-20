@@ -45,6 +45,7 @@ class MainActivity : FlutterFragmentActivity() {
     private val channelName = "app.fayad.ludo/feedback"
     private val appChannelName = "app.fayad.ludo/app"
     private var soundPool: SoundPool? = null
+    private var micGuard: MicGuard? = null
     private val soundIds = HashMap<String, Int>()
 
     // C-225's starting shapes: ms segments (an initial delay, then
@@ -183,6 +184,9 @@ class MainActivity : FlutterFragmentActivity() {
             soundIds[id] = pool.load(this, resId, 1)
         }
 
+        // The in-room mic gives way to another app's call (MicGuard.kt).
+        micGuard = MicGuard(this, flutterEngine.dartExecutor.binaryMessenger)
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 val id = call.argument<String>("id")
@@ -260,6 +264,8 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
+        micGuard?.dispose()
+        micGuard = null
         soundPool?.release()
         soundPool = null
         super.onDestroy()
