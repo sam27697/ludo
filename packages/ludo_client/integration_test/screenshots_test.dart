@@ -152,6 +152,9 @@
 //                             the top row beside the sound toggle
 //   225-226-home-verify-pill-{en,ar}.png  order 751, the gold verify pill
 //                             beside the tagline, signed in with a last game
+//   227-230-home-{maintenance,announcement}-{en,ar}.png  order 782, home
+//                             with the maintenance banner, then with an
+//                             announcement card, each in English and Arabic
 //   (114 stays unused: dropped in run 124, a 360 x 640 surface hung the
 //   emulator. 117, the lobby closed card with no room held, is not built:
 //   the controller cannot be left in that state by any frame sequence.)
@@ -178,6 +181,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:ludo_client/l10n/gen/app_localizations.dart';
 import 'package:ludo_client/src/account.dart';
+import 'package:ludo_client/src/app_notice.dart';
 import 'package:ludo_client/src/app.dart'
     show appSupportedLocales, buildAppTheme;
 import 'package:ludo_client/src/board.dart' show LudoBoard;
@@ -7767,6 +7771,162 @@ void main() {
       readySeats: const <int>[0, 2],
       closing: _RematchClosing.closedThenSocketEnded,
     );
+  });
+
+  // ==========================================================================
+  // 227-230: order 782, the two things the app notice puts on home. 227 and
+  // 228 the maintenance banner, 229 and 230 the announcement card, each in
+  // English and Arabic. The state is not poked into the screen: it is the
+  // answer appNoticeFetcherOverride gives HomeScreen's own fetch (set after
+  // installOfflineSeams, put back at the end), with currentAppNotice and the
+  // closed-announcement memory cleared before each mount so the shown state
+  // comes from that fetch alone. Home is remounted between the two states.
+  // ==========================================================================
+  testWidgets('capture 227-home-maintenance-en, 228-home-maintenance-ar, '
+      '229-home-announcement-en, 230-home-announcement-ar', (tester) async {
+    binding.testTextInput.register();
+    _stubScreenshotChannel(tester);
+    await binding.convertFlutterSurfaceToImage();
+
+    const String announcementEn =
+        'Tonight at 9: double sixes tournament with friends.';
+    const String announcementAr = 'الليلة الساعة 9: بطولة دبل شيش مع الأصحاب.';
+
+    final AppNoticeFetcher? previousFetcher = appNoticeFetcherOverride;
+    final AppNotice previousNotice = currentAppNotice.value;
+    addTearDown(() async {
+      appNoticeFetcherOverride = previousFetcher;
+      currentAppNotice.value = previousNotice;
+      await (await SharedPreferences.getInstance()).remove(
+        'dismissed_announcement',
+      );
+    });
+
+    Future<void> mountHomeAnswering(AppNotice answer) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await (await SharedPreferences.getInstance()).remove(
+        'dismissed_announcement',
+      );
+      currentAppNotice.value = AppNotice.defaults;
+      appNoticeFetcherOverride = () async => answer;
+      final factory = _ScreenshotControllerFactory();
+      await tester.pumpWidget(
+        _ScreenshotHarness(controllerFactory: factory.call),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    // Maintenance on, every other switch at its default, no announcement.
+    await mountHomeAnswering(
+      const AppNotice(
+        maintenance: true,
+        chat: true,
+        matching: true,
+        computer: true,
+      ),
+    );
+    await _settleForScreenshot(
+      tester,
+      find.byKey(const Key('home-maintenance-banner')),
+      'the English home-maintenance-banner laid out on home after its own '
+      'fetch answered maintenance true, before capture 227-home-maintenance-en',
+    );
+    await _expectHomeScreen(tester, localeName: 'en');
+    expect(
+      find.byKey(const Key('home-maintenance-banner')),
+      findsOneWidget,
+      reason:
+          'expected home-maintenance-banner on screen before capture '
+          '227-home-maintenance-en; the fetcher answered maintenance true',
+    );
+    await _capture(binding, tester, '227-home-maintenance-en', frames: 0);
+
+    await tester.tap(find.byKey(const Key('locale-toggle-button')));
+    await tester.pumpAndSettle();
+    await _settleForScreenshot(
+      tester,
+      find.byKey(const Key('home-maintenance-banner')),
+      'home-maintenance-banner still laid out after the locale toggle, '
+      'before capture 228-home-maintenance-ar',
+    );
+    await _expectHomeScreen(tester, localeName: 'ar');
+    expect(
+      find.byKey(const Key('home-maintenance-banner')),
+      findsOneWidget,
+      reason:
+          'expected home-maintenance-banner still on screen after the '
+          'locale toggle, before capture 228-home-maintenance-ar',
+    );
+    await _capture(binding, tester, '228-home-maintenance-ar', frames: 0);
+
+    // An announcement with no end, maintenance off.
+    await mountHomeAnswering(
+      const AppNotice(
+        maintenance: false,
+        chat: true,
+        matching: true,
+        computer: true,
+        announcement: AppNoticeAnnouncement(
+          en: announcementEn,
+          ar: announcementAr,
+        ),
+      ),
+    );
+    await _settleForScreenshot(
+      tester,
+      find.text(announcementEn),
+      'the English announcement text ("$announcementEn") laid out on home '
+      'after its own fetch answered it, before capture '
+      '229-home-announcement-en',
+    );
+    await _expectHomeScreen(tester, localeName: 'en');
+    expect(
+      find.byKey(const Key('home-announcement-text')),
+      findsOneWidget,
+      reason:
+          'expected home-announcement-text on screen before capture '
+          '229-home-announcement-en',
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const Key('home-announcement-text'))).data,
+      announcementEn,
+      reason:
+          'expected home-announcement-text to read the English '
+          'announcement before capture 229-home-announcement-en',
+    );
+    expect(
+      find.byKey(const Key('home-maintenance-banner')),
+      findsNothing,
+      reason:
+          'maintenance is off in this state; the banner must not show in '
+          'capture 229-home-announcement-en',
+    );
+    await _capture(binding, tester, '229-home-announcement-en', frames: 0);
+
+    await tester.tap(find.byKey(const Key('locale-toggle-button')));
+    await tester.pumpAndSettle();
+    await _settleForScreenshot(
+      tester,
+      find.text(announcementAr),
+      'the Arabic announcement text ("$announcementAr") laid out on home '
+      'after the locale toggle, before capture 230-home-announcement-ar',
+    );
+    await _expectHomeScreen(tester, localeName: 'ar');
+    expect(
+      find.byKey(const Key('home-announcement-text')),
+      findsOneWidget,
+      reason:
+          'expected home-announcement-text on screen before capture '
+          '230-home-announcement-ar',
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const Key('home-announcement-text'))).data,
+      announcementAr,
+      reason:
+          'expected home-announcement-text to read the Arabic '
+          'announcement before capture 230-home-announcement-ar',
+    );
+    await _capture(binding, tester, '230-home-announcement-ar', frames: 0);
   });
 }
 

@@ -12,6 +12,7 @@ import 'package:ludo_client/src/feedback.dart';
 import 'package:ludo_client/src/game_screen.dart';
 import 'package:ludo_client/src/voice_consent.dart';
 import 'package:ludo_client/src/voice_engine.dart';
+import 'package:ludo_client/src/voice_session.dart' show kVoiceRestartAfter;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/c468_harness.dart';
@@ -461,6 +462,128 @@ void main() {
     ]);
     expect(_line('lost'), findsOneWidget);
     expect(find.text('The connection changed, your mic is off'), findsOne);
+    await v.done();
+  });
+
+  testWidgets('a second network switch after the link came back gets its '
+      'own restart, the mic stays on', (tester) async {
+    final _V v = await _open(tester);
+    v.engine.granted = true;
+    await v.voiceState(pairs: const <(int, int, String)>[(0, 1, 'accepted')]);
+    await v.tapMic();
+    await v.answerIce();
+
+    // First handover: restart, and the link comes back.
+    v.engine.emitState(_to1, VoiceLinkState.failed);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    v.engine.emitState(_to1, VoiceLinkState.connected);
+    await tester.pump();
+
+    // Second handover in the same game: a new restart, not a give-up.
+    final int from = v.sent;
+    v.engine.emitState(_to1, VoiceLinkState.failed);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      v.engine.calls.where((String c) => c.startsWith('restart')),
+      hasLength(2),
+    );
+    expect(v.dataSince(from, 'voice_sig'), <Map<String, Object?>>[
+      <String, Object?>{
+        'to': 1,
+        'kind': 'offer',
+        'payload': FakeVoiceEngine.offerSdp(1, restart: true),
+      },
+    ]);
+    expect(v.dataSince(from, 'voice_mic'), isEmpty);
+    expect(v.engine.micIsOpen, isTrue);
+    expect(v.engine.links, contains(_to1));
+    expect(_line('lost'), findsNothing);
+    await v.done();
+  });
+
+  testWidgets('a slow drop (disconnected, then 3 s) restarts again after the '
+      'link came back', (tester) async {
+    final _V v = await _open(tester);
+    v.engine.granted = true;
+    await v.voiceState(pairs: const <(int, int, String)>[(0, 1, 'accepted')]);
+    await v.tapMic();
+    await v.answerIce();
+
+    for (int i = 0; i < 2; i++) {
+      v.engine.emitState(_to1, VoiceLinkState.disconnected);
+      await tester.pump();
+      await tester.pump(kVoiceRestartAfter + const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 300));
+      v.engine.emitState(_to1, VoiceLinkState.connected);
+      await tester.pump();
+    }
+    expect(
+      v.engine.calls.where((String c) => c.startsWith('restart')),
+      hasLength(2),
+    );
+    expect(v.engine.micIsOpen, isTrue);
+    await v.done();
+  });
+
+  testWidgets('another app takes the mic: it goes off at once, voice_mic '
+      'off goes, the line says why, and only a tap opens it again', (
+    tester,
+  ) async {
+    final _V v = await _open(tester);
+    v.engine.granted = true;
+    await v.voiceState(pairs: const <(int, int, String)>[(0, 1, 'accepted')]);
+    await v.tapMic();
+    await v.answerIce();
+    expect(v.engine.micIsOpen, isTrue);
+    expect(v.engine.links, contains(_to1));
+    final int from = v.sent;
+    final int offs = v.cues(FeedbackCue.voiceOff);
+
+    v.engine.emitTaken();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(v.engine.micIsOpen, isFalse);
+    expect(v.engine.links.where((VoiceLink l) => l.sending), isEmpty);
+    expect(v.dataSince(from, 'voice_mic'), <Map<String, Object?>>[
+      <String, Object?>{'on': false},
+    ]);
+    expect(v.cues(FeedbackCue.voiceOff), offs + 1);
+    expect(_line('taken'), findsOneWidget);
+    expect(
+      find.text('Another app is using the mic, yours is off'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('voice-mic-off')), findsOneWidget);
+
+    // A second report while off changes nothing, and nothing reopens.
+    final int quiet = v.sent;
+    v.engine.emitTaken();
+    await tester.pump(const Duration(seconds: 5));
+    expect(v.dataSince(quiet, 'voice_mic'), isEmpty);
+    expect(v.engine.openMicCalls, 1);
+
+    await v.tapMic();
+    expect(v.engine.openMicCalls, 2);
+    expect(v.engine.micIsOpen, isTrue);
+    await v.done();
+  });
+
+  testWidgets('another app takes the mic: the line reads in Arabic', (
+    tester,
+  ) async {
+    final _V v = await _open(tester, locale: const Locale('ar'));
+    v.engine.granted = true;
+    await v.voiceState(pairs: const <(int, int, String)>[(0, 1, 'accepted')]);
+    await v.tapMic();
+    v.engine.emitTaken();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      find.text('تطبيق تاني عم يستعمل المايك، مايكك تسكّر'),
+      findsOneWidget,
+    );
     await v.done();
   });
 
