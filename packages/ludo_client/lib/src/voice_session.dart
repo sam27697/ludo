@@ -45,7 +45,7 @@ enum VoiceMicLine {
   nobodyYet,
 }
 
-/// How long a sending link may sit disconnected before its one ICE restart.
+/// How long a sending link may sit disconnected before its ICE restart.
 const Duration kVoiceRestartAfter = Duration(seconds: 3);
 
 /// How long a "no relay" answer to `voice_ice` is trusted before asking
@@ -586,6 +586,10 @@ class VoiceSession extends ChangeNotifier {
     switch (state) {
       case VoiceLinkState.connected:
         _restartTimers.remove(listener)?.cancel();
+        // Back up: the next network change gets its own restart. Without
+        // this, a second wifi/mobile handover in the same game found the
+        // one restart spent and closed the link for good.
+        _restarted.remove(listener);
       case VoiceLinkState.disconnected:
         if (!_restarted.contains(listener) &&
             !_restartTimers.containsKey(listener)) {
@@ -603,19 +607,22 @@ class VoiceSession extends ChangeNotifier {
     }
   }
 
-  /// The network moved under a sending link: one ICE restart, then the link
-  /// goes quietly. When every accepted listener's link has gone that way,
+  /// The network moved under a sending link: one ICE restart for each drop
+  /// (a link that came back may restart again later), then the link goes
+  /// quietly. When every accepted listener's link has gone that way,
   /// the microphone goes back to off and the line says why (never a silent
   /// half-open state, doctrine P3).
   void _restartOrGiveUp(int listener) {
     if (_disposed || !_stillSendingTo(listener)) {
       return;
     }
+    if (_offering.contains(listener)) {
+      // An offer for this link is already on its way; it reports again.
+      return;
+    }
     if (!_restarted.contains(listener)) {
       _restarted.add(listener);
-      if (!_offering.contains(listener)) {
-        unawaited(_offer(listener, restart: true));
-      }
+      unawaited(_offer(listener, restart: true));
       return;
     }
     _gaveUp.add(listener);
