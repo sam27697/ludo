@@ -62,7 +62,7 @@ class MessageLog extends StatelessWidget {
     );
     final TextStyle style =
         (Theme.of(context).textTheme.bodySmall ?? const TextStyle()).copyWith(
-          fontSize: 11.5,
+          fontSize: kTypeNote,
           height: 1.2,
           color: LudoColors.ink,
         );
