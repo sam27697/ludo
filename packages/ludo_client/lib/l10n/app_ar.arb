@@ -420,6 +420,7 @@
   "voiceMicBlocked": "المايك مسكّر من إعدادات تلفونك. اسمح فيه من هنيك لتحكي.",
   "voiceMicFailed": "المايك ما فتح، ما حدا سامعك",
   "voiceMicLost": "الاتصال تغيّر، المايك تسكّر",
+  "voiceMicTaken": "تطبيق تاني عم يستعمل المايك، مايكك تسكّر",
   "voiceNobodyYet": "لسا ما حدا قبل، ما حدا سامعك",
   "seriesScoreTitle": "{count, plural, =1{السهرة: جولة واحدة} =2{السهرة: جولتين} few{السهرة: {count} جولات} other{السهرة: {count} جولة}}",
   "seriesScoreEntry": "{name}: {wins, plural, =0{ولا فوز} =1{فوز واحد} =2{فوزين} few{{wins} مرات فوز} other{{wins} مرة فوز}}",

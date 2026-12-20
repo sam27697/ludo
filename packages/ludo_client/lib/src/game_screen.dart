@@ -3189,6 +3189,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         VoiceMicLine.deniedForever => loc.voiceMicBlocked,
         VoiceMicLine.failed => loc.voiceMicFailed,
         VoiceMicLine.lost => loc.voiceMicLost,
+        VoiceMicLine.taken => loc.voiceMicTaken,
         VoiceMicLine.nobodyYet => loc.voiceNobodyYet,
       };
 

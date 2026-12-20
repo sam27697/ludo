@@ -25,6 +25,7 @@ class FakeVoiceEngine implements VoiceEngine {
   final StreamController<VoiceEngineEvent> _events =
       StreamController<VoiceEngineEvent>.broadcast();
   final ValueNotifier<double> _level = ValueNotifier<double>(0);
+  final StreamController<void> _taken = StreamController<void>.broadcast();
   bool disposed = false;
 
   static String offerSdp(int listener, {bool restart = false}) =>
@@ -41,6 +42,9 @@ class FakeVoiceEngine implements VoiceEngine {
       _events.add(VoiceLinkStateEvent(link, state));
 
   void setLevel(double v) => _level.value = v;
+
+  /// Another app takes the microphone, as MicGuard.kt reports it.
+  void emitTaken() => _taken.add(null);
 
   @override
   Future<bool> micGranted() async => granted;
@@ -125,6 +129,9 @@ class FakeVoiceEngine implements VoiceEngine {
 
   @override
   Stream<VoiceEngineEvent> get events => _events.stream;
+
+  @override
+  Stream<void> get micTaken => _taken.stream;
 
   @override
   ValueListenable<double> get level => _level;

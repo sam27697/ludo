@@ -464,6 +464,66 @@ void main() {
     await v.done();
   });
 
+  testWidgets('another app takes the mic: it goes off at once, voice_mic '
+      'off goes, the line says why, and only a tap opens it again', (
+    tester,
+  ) async {
+    final _V v = await _open(tester);
+    v.engine.granted = true;
+    await v.voiceState(pairs: const <(int, int, String)>[(0, 1, 'accepted')]);
+    await v.tapMic();
+    await v.answerIce();
+    expect(v.engine.micIsOpen, isTrue);
+    expect(v.engine.links, contains(_to1));
+    final int from = v.sent;
+    final int offs = v.cues(FeedbackCue.voiceOff);
+
+    v.engine.emitTaken();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(v.engine.micIsOpen, isFalse);
+    expect(v.engine.links.where((VoiceLink l) => l.sending), isEmpty);
+    expect(v.dataSince(from, 'voice_mic'), <Map<String, Object?>>[
+      <String, Object?>{'on': false},
+    ]);
+    expect(v.cues(FeedbackCue.voiceOff), offs + 1);
+    expect(_line('taken'), findsOneWidget);
+    expect(
+      find.text('Another app is using the mic, yours is off'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('voice-mic-off')), findsOneWidget);
+
+    // A second report while off changes nothing, and nothing reopens.
+    final int quiet = v.sent;
+    v.engine.emitTaken();
+    await tester.pump(const Duration(seconds: 5));
+    expect(v.dataSince(quiet, 'voice_mic'), isEmpty);
+    expect(v.engine.openMicCalls, 1);
+
+    await v.tapMic();
+    expect(v.engine.openMicCalls, 2);
+    expect(v.engine.micIsOpen, isTrue);
+    await v.done();
+  });
+
+  testWidgets('another app takes the mic: the line reads in Arabic', (
+    tester,
+  ) async {
+    final _V v = await _open(tester, locale: const Locale('ar'));
+    v.engine.granted = true;
+    await v.voiceState(pairs: const <(int, int, String)>[(0, 1, 'accepted')]);
+    await v.tapMic();
+    v.engine.emitTaken();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      find.text('تطبيق تاني عم يستعمل المايك، مايكك تسكّر'),
+      findsOneWidget,
+    );
+    await v.done();
+  });
+
   testWidgets('denied: a line, no voice_mic, and a second tap asks once '
       'more, never in a loop', (tester) async {
     final _V v = await _open(tester);
