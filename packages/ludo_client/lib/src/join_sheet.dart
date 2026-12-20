@@ -19,10 +19,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/gen/app_localizations.dart';
+import 'app_notice.dart';
 import 'code_ban_notice.dart';
 import 'directional_icon.dart';
 import 'feedback.dart';
 import 'home_style.dart';
+import 'refused_shake.dart';
 import 'room_code.dart';
 import 'theme.dart';
 
@@ -41,7 +43,8 @@ enum JoinChoice {
 /// [errorText] and returns false for a code that cannot be sent. [onJoinCode]
 /// runs the typed-code join and completes once the room's route has come
 /// back: true when the sheet stays up to show [codeBan], false when it
-/// closes. [onDismissBan] is the notice's close control. [onRoute] hears the
+/// closes. [onDismissBan] is the notice's close control. [onRandomRefused]
+/// hears a tap on Random players while maintenance has it off. [onRoute] hears the
 /// sheet's route, so its owner can take it down if the owner goes first, or
 /// from under an accepted join's room.
 /// Null when the sheet was closed without a choice.
@@ -54,6 +57,7 @@ Future<JoinChoice?> showJoinSheet(
   required Future<bool> Function() onJoinCode,
   required VoidCallback onDismissBan,
   ValueChanged<Route<Object?>>? onRoute,
+  VoidCallback? onRandomRefused,
 }) {
   return showHomeSheet<JoinChoice>(
     context,
@@ -69,6 +73,7 @@ Future<JoinChoice?> showJoinSheet(
         checkCode: checkCode,
         onJoinCode: onJoinCode,
         onDismissBan: onDismissBan,
+        onRandomRefused: onRandomRefused,
       );
     },
   );
@@ -83,6 +88,7 @@ class JoinSheet extends StatefulWidget {
     required this.checkCode,
     required this.onJoinCode,
     required this.onDismissBan,
+    this.onRandomRefused,
   });
 
   final TextEditingController codeController;
@@ -92,6 +98,9 @@ class JoinSheet extends StatefulWidget {
   final Future<bool> Function() onJoinCode;
   final VoidCallback onDismissBan;
 
+  /// Heard on a tap on Random players while maintenance has it off.
+  final VoidCallback? onRandomRefused;
+
   @override
   State<JoinSheet> createState() => _JoinSheetState();
 }
@@ -99,6 +108,14 @@ class JoinSheet extends StatefulWidget {
 class _JoinSheetState extends State<JoinSheet> {
   bool _codeEntry = false;
   bool _joining = false;
+  final RefusedMotionTrigger _randomShake = RefusedMotionTrigger();
+  bool _randomRefused = false;
+
+  @override
+  void dispose() {
+    _randomShake.dispose();
+    super.dispose();
+  }
 
   void _openCodeEntry() {
     FeedbackScope.of(context).play(FeedbackCue.tap);
@@ -108,6 +125,17 @@ class _JoinSheetState extends State<JoinSheet> {
   }
 
   void _chooseRandom() {
+    if (currentAppNotice.value.maintenance) {
+      // Order 782: a new game cannot begin while the server is in
+      // maintenance. The tile shakes and the sheet says why; nothing is sent.
+      FeedbackScope.of(context).play(FeedbackCue.invalidTap);
+      _randomShake.fire();
+      widget.onRandomRefused?.call();
+      if (!_randomRefused) {
+        setState(() => _randomRefused = true);
+      }
+      return;
+    }
     if (_joining) {
       FeedbackScope.of(context).play(FeedbackCue.invalidTap);
       return;
@@ -147,23 +175,74 @@ class _JoinSheetState extends State<JoinSheet> {
   Widget build(BuildContext context) {
     final AppLocalizations loc = AppLocalizations.of(context);
     final bool reduce = MediaQuery.disableAnimationsOf(context);
-    final Widget tiles = HomeSheetTilePair(
+    final Widget codeTile = HomeSheetTile(
+      key: const Key('join-code-tile'),
+      picture: const Icon(Icons.dialpad_rounded),
+      word: loc.joinCodeTile,
+      semanticLabel: loc.joinCodeTile,
+      emphasised: true,
+      onTap: _openCodeEntry,
+    );
+    final Widget tiles = ValueListenableBuilder<AppNotice>(
       key: const ValueKey<String>('join-tiles'),
-      first: HomeSheetTile(
-        key: const Key('join-code-tile'),
-        picture: const Icon(Icons.dialpad_rounded),
-        word: loc.joinCodeTile,
-        semanticLabel: loc.joinCodeTile,
-        emphasised: true,
-        onTap: _openCodeEntry,
-      ),
-      second: HomeSheetTile(
-        key: const Key('join-random-tile'),
-        picture: const Icon(Icons.casino_rounded),
-        word: loc.joinRandomTile,
-        semanticLabel: loc.joinRandomTile,
-        onTap: _chooseRandom,
-      ),
+      valueListenable: currentAppNotice,
+      builder: (BuildContext context, AppNotice notice, _) {
+        // Order 782: maintenance keeps the tile but refuses it, dimmed, with
+        // the reason a tap away. Matching switched off takes it away.
+        if (!notice.maintenance && !notice.matching) {
+          return Row(children: <Widget>[Expanded(child: codeTile)]);
+        }
+        final Widget random = HomeSheetTile(
+          key: const Key('join-random-tile'),
+          picture: const Icon(Icons.casino_rounded),
+          word: loc.joinRandomTile,
+          semanticLabel: loc.joinRandomTile,
+          onTap: _chooseRandom,
+        );
+        final Widget second = notice.maintenance
+            ? RefusedMotion(
+                key: const ValueKey<String>('join-random-shake'),
+                trigger: _randomShake,
+                child: Opacity(opacity: 0.45, child: random),
+              )
+            : random;
+        final Widget pair = HomeSheetTilePair(first: codeTile, second: second);
+        if (!notice.maintenance || !_randomRefused) {
+          return pair;
+        }
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            pair,
+            const SizedBox(height: kSpace3),
+            Semantics(
+              liveRegion: true,
+              child: Row(
+                key: const Key('join-random-why'),
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const ExcludeSemantics(
+                    child: Icon(
+                      Icons.info_outline_rounded,
+                      size: 18,
+                      color: LudoColors.inkMuted,
+                    ),
+                  ),
+                  const SizedBox(width: kSpace2),
+                  Flexible(
+                    child: Text(
+                      loc.errorMaintenance,
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: LudoColors.ink),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
     final Widget content = _codeEntry
         ? _CodeEntry(

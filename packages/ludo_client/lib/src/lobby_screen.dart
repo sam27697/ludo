@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../l10n/gen/app_localizations.dart';
+import 'app_notice.dart';
 import 'code_ban_notice.dart' show RefusalNoticeMark;
 import 'die_mark.dart';
 import 'feedback.dart';
@@ -185,6 +186,12 @@ String lobbyErrorMessage(AppLocalizations loc, String? code) {
       return loc.lobbyErrorTooManyKnocks;
     case 'ALREADY_IN_ROOM':
       return loc.homeAlreadyInGame;
+    case 'MAINTENANCE':
+      return loc.errorMaintenance;
+    case 'MATCHING_UNAVAILABLE':
+      return loc.errorMatchingUnavailable;
+    case 'COMPUTER_UNAVAILABLE':
+      return loc.errorComputerUnavailable;
     case 'transport':
       return loc.lobbyErrorTransport;
     default:
@@ -337,10 +344,17 @@ class _LobbyScreenState extends State<LobbyScreen> {
   /// the lobby's error line under the control until the next tap.
   String? _fillErrorCode;
 
+  /// The code a Start was refused with because of the server's switches
+  /// (maintenance, computer off), shown under the Start control until the
+  /// next Start tap or until the room leaves the phase it was refused in.
+  String? _startRefusedCode;
+  RoomState? _startRefusedState;
+
   @override
   void initState() {
     super.initState();
     widget.controller.addListener(_onControllerChanged);
+    currentAppNotice.addListener(_onNoticeChanged);
     _framesSubscription = widget.controller.frames.listen(_onFrame);
     _seenAskSerial = widget.controller.lastStartAsked?.serial ?? 0;
     _syncFillCount();
@@ -356,7 +370,15 @@ class _LobbyScreenState extends State<LobbyScreen> {
     _framesSubscription?.cancel();
     _framesSubscription = null;
     widget.controller.removeListener(_onControllerChanged);
+    currentAppNotice.removeListener(_onNoticeChanged);
     super.dispose();
+  }
+
+  /// Order 782: the server's computer switch changed under an open lobby.
+  void _onNoticeChanged() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   void _onControllerChanged() {
@@ -701,7 +723,8 @@ class _LobbyScreenState extends State<LobbyScreen> {
   /// open room still in its lobby, a free seat, and the server's wait run
   /// out on this phone's count. A guest's snapshot carries no `fill_ms`.
   bool _fillOffered(RoomController controller, RoomSnapshot room) {
-    return controller.isHost &&
+    return currentAppNotice.value.computer &&
+        controller.isHost &&
         controller.phase == RoomPhase.connected &&
         room.state == RoomState.lobby &&
         room.open &&
@@ -714,7 +737,8 @@ class _LobbyScreenState extends State<LobbyScreen> {
   /// condition of [_fillOffered] but the run-out count, with the count still
   /// running.
   bool _fillWaiting(RoomController controller, RoomSnapshot room) {
-    return controller.isHost &&
+    return currentAppNotice.value.computer &&
+        controller.isHost &&
         controller.phase == RoomPhase.connected &&
         room.state == RoomState.lobby &&
         room.open &&
@@ -894,13 +918,18 @@ class _LobbyScreenState extends State<LobbyScreen> {
   /// The refusal's words with their mark ahead of them: the refusal mark for
   /// the codes `_refusalCodes` names, the info mark for the rest, so colour is
   /// never the only signal (doctrine P9).
-  Widget _fillRefusalLine(String words, String code, {bool small = false}) {
+  Widget _fillRefusalLine(
+    String words,
+    String code, {
+    bool small = false,
+    Key lineKey = const Key('lobby-fill-computer-error'),
+  }) {
     final Color color = Theme.of(context).colorScheme.error;
     final TextStyle? base = small
         ? Theme.of(context).textTheme.bodySmall
         : Theme.of(context).textTheme.bodyMedium;
     return Row(
-      key: const Key('lobby-fill-computer-error'),
+      key: lineKey,
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: <Widget>[
@@ -966,6 +995,67 @@ class _LobbyScreenState extends State<LobbyScreen> {
     );
   }
 
+  /// The tap handler for `lobby-start-button`. The server's switch refusals
+  /// leave the room as it was; they are worded under the control and felt as
+  /// an invalid tap, once.
+  Future<void> _onStart() async {
+    final RoomController controller = widget.controller;
+    await _startAndWordRefusal(controller.startGame);
+  }
+
+  /// Runs [start], and when it came back with a switch refusal in
+  /// `controller.errorCode` on a room still connected in the same phase,
+  /// shows its line and plays the invalid-tap cue once.
+  Future<void> _startAndWordRefusal(Future<void> Function() start) async {
+    final RoomController controller = widget.controller;
+    if (_startRefusedCode != null) {
+      setState(() {
+        _startRefusedCode = null;
+        _startRefusedState = null;
+      });
+    }
+    final RoomState? before = controller.room?.state;
+    await start();
+    if (!mounted) {
+      return;
+    }
+    final String? code = controller.errorCode;
+    if (controller.phase == RoomPhase.connected &&
+        (code == 'MAINTENANCE' || code == 'COMPUTER_UNAVAILABLE') &&
+        controller.room?.state == before) {
+      setState(() {
+        _startRefusedCode = code;
+        _startRefusedState = before;
+      });
+      FeedbackScope.of(context).play(FeedbackCue.invalidTap);
+      _spokenLine.speak(lobbyErrorMessage(AppLocalizations.of(context), code));
+    }
+  }
+
+  /// The line under the Start control for a refused Start, or nothing. It
+  /// goes the moment the room frame changes phase.
+  List<Widget> _startRefusedLine(AppLocalizations loc, RoomSnapshot room) {
+    final String? code = _startRefusedCode;
+    if (code == null) {
+      return const <Widget>[];
+    }
+    if (_startRefusedState != room.state) {
+      _startRefusedCode = null;
+      _startRefusedState = null;
+      return const <Widget>[];
+    }
+    return <Widget>[
+      Padding(
+        padding: const EdgeInsets.only(top: kSpace1),
+        child: _fillRefusalLine(
+          lobbyErrorMessage(loc, code),
+          code,
+          lineKey: const Key('lobby-start-refused'),
+        ),
+      ),
+    ];
+  }
+
   /// The tap handler for `lobby-start-with-present-button`: shrinks the
   /// room to [count], the seats occupied right now, then starts the game
   /// with them, but only when that shrink actually landed the room full on
@@ -987,7 +1077,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
       if (controller.phase == RoomPhase.connected &&
           room != null &&
           room.seats.length == room.players) {
-        await controller.startGame();
+        await _startAndWordRefusal(controller.startGame);
       }
     }
     if (!mounted) {
@@ -2031,9 +2121,10 @@ class _LobbyScreenState extends State<LobbyScreen> {
           style: ElevatedButton.styleFrom(
             minimumSize: const Size.fromHeight(48),
           ),
-          onPressed: controller.startGame,
+          onPressed: () => unawaited(_onStart()),
           child: Text(loc.lobbyStartButton, textAlign: TextAlign.center),
         ),
+        ..._startRefusedLine(loc, room),
       ];
     }
     if (room.state == RoomState.lobby && room.seats.length >= 2) {
@@ -2052,6 +2143,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
             textAlign: TextAlign.center,
           ),
         ),
+        ..._startRefusedLine(loc, room),
       ];
     }
     return <Widget>[

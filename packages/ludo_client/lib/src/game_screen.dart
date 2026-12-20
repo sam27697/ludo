@@ -710,6 +710,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   // or failure alike -- `RoomController.rematch` never throws, so the
   // `await` below always resumes.
   bool _rematchInFlight = false;
+
+  /// True after the last rematch tap was refused with `MAINTENANCE`; the end
+  /// card words it. Cleared on the next tap.
+  bool _rematchRefused = false;
   // Set as the first line of dispose(). _onRematchTap's own setState guard
   // reads this alongside `mounted`, synchronously true from the top of
   // dispose() rather than depending on the framework's own unmount
@@ -3193,6 +3197,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         VoiceMicLine.deniedForever => loc.voiceMicBlocked,
         VoiceMicLine.failed => loc.voiceMicFailed,
         VoiceMicLine.lost => loc.voiceMicLost,
+        VoiceMicLine.taken => loc.voiceMicTaken,
         VoiceMicLine.nobodyYet => loc.voiceNobodyYet,
       };
 
@@ -6500,6 +6505,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     }
     setState(() {
       _rematchInFlight = true;
+      _rematchRefused = false;
     });
     if (widget.controller.phase != RoomPhase.connected) {
       await widget.controller.reconnectAndRematch();
@@ -6510,9 +6516,18 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (_screenDisposed || !mounted) {
       return;
     }
+    // MAINTENANCE leaves the room alive; the end card words it and the
+    // control stays for a later tap.
+    final bool refused =
+        widget.controller.phase == RoomPhase.connected &&
+        widget.controller.errorCode == 'MAINTENANCE';
     setState(() {
       _rematchInFlight = false;
+      _rematchRefused = refused;
     });
+    if (refused) {
+      FeedbackScope.of(context).play(FeedbackCue.invalidTap);
+    }
   }
 
   /// Opens the match `verify_url` in an external browser. The app does not
@@ -9842,6 +9857,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         rematchByDeparted: rematchByDeparted,
         isOffline: isOffline,
         onRematch: _rematchInFlight ? null : () => _onRematchTap(),
+        rematchRefused: _rematchRefused,
         onStartReady: controller.isHost ? controller.startGame : null,
         onInviteFriend: canInviteRematchFriend
             ? () => unawaited(
