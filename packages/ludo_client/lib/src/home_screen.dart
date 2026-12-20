@@ -263,6 +263,7 @@ class _HomeScreenState extends State<HomeScreen>
   // stored one is read, or when none was closed.
   String? _dismissedAnnouncement;
   bool _announcementMemoryLoaded = false;
+  bool _announcementMemoryRequested = false;
   // True while a store open is in flight, so a double tap opens it once.
   bool _updateOpening = false;
 
@@ -275,7 +276,7 @@ class _HomeScreenState extends State<HomeScreen>
       _refreshNotice();
     });
     currentAppNotice.addListener(_onNoticeChanged);
-    unawaited(_restoreDismissedAnnouncement());
+    _readAnnouncementMemoryIfNeeded();
     _codeController.addListener(_clearErrorOnEdit);
     _nameController.addListener(_onNameEdited);
     _account = accountService;
@@ -1087,7 +1088,19 @@ class _HomeScreenState extends State<HomeScreen>
     if (_screenDisposed || !mounted) {
       return;
     }
+    _readAnnouncementMemoryIfNeeded();
     setState(() {});
+  }
+
+  /// The closed-announcement memory is read once, the first time an
+  /// announcement is present, so a home with none never touches storage.
+  void _readAnnouncementMemoryIfNeeded() {
+    if (_announcementMemoryRequested ||
+        currentAppNotice.value.announcement == null) {
+      return;
+    }
+    _announcementMemoryRequested = true;
+    unawaited(_restoreDismissedAnnouncement());
   }
 
   /// Section 48.3: asks for the notice once and keeps a readable answer in
