@@ -218,6 +218,18 @@ const Set<String> _setPlayersRejectedCodes = <String>{
   'ROOM_STARTED',
 };
 
+/// The two codes a `start_game`, `fill_computer` or `rematch` can be refused
+/// with because of the server's switches, not because anything is wrong with
+/// the room: maintenance never closes a room that is alive (PROTOCOL 48.1
+/// item 4), and the computer being off says nothing about the connection. The
+/// request ends with [RoomController.phase] still connected and the code in
+/// [RoomController.errorCode]. No in-room request can be answered
+/// `MATCHING_UNAVAILABLE`, so it is not here.
+const Set<String> _switchRefusalCodes = <String>{
+  'MAINTENANCE',
+  'COMPUTER_UNAVAILABLE',
+};
+
 /// The five codes [RoomController.kick] can be refused with that the host
 /// can read off the room and act on: not the host, not in play, a bad seat,
 /// a seat that is not a playing one, a seat whose socket is up. Each leaves
@@ -1744,6 +1756,7 @@ class RoomController extends ChangeNotifier {
     if (_disposed || _phase != RoomPhase.connected || connection == null) {
       return null;
     }
+    _clearSwitchRefusal();
     try {
       final Frame frame = await connection.fillComputer();
       if (_disposed) {
@@ -1759,6 +1772,9 @@ class RoomController extends ChangeNotifier {
       }
       return null;
     } catch (error) {
+      if (_failFromSwitchRefusal(error)) {
+        return (error as ProtocolErrorException).code;
+      }
       _failFromHostRequest(error);
       if (error is ProtocolErrorException &&
           _hostRequestSoftCodes.contains(error.code)) {
@@ -1794,6 +1810,7 @@ class RoomController extends ChangeNotifier {
     if (_disposed || _phase != RoomPhase.connected || connection == null) {
       return;
     }
+    _clearSwitchRefusal();
     try {
       await connection.startGame();
     } catch (error) {
@@ -1813,7 +1830,9 @@ class RoomController extends ChangeNotifier {
   /// itself uses for an unsolicited push.
   ///
   /// Unlike [roll], [move], [startGame] and [setPlayers], there is no
-  /// race-code carve-out here: every failure, whatever the code, routes
+  /// race-code carve-out here: every failure, whatever the code, except
+  /// `MAINTENANCE` and `COMPUTER_UNAVAILABLE` (the server's switches, which
+  /// leave the room alive and land in [errorCode] only), routes
   /// straight through [_failFromInRoomRequest], the same in-room request
   /// failure path those methods fall through to once their own races are
   /// ruled out. C-246's own rule 8 is the screen's to read, not this
@@ -1836,6 +1855,7 @@ class RoomController extends ChangeNotifier {
     if (_disposed || _phase != RoomPhase.connected || connection == null) {
       return;
     }
+    _clearSwitchRefusal();
     try {
       final Frame frame = await connection.rematch();
       if (_disposed) {
@@ -1855,6 +1875,9 @@ class RoomController extends ChangeNotifier {
       _askStartAvailableAt = null;
       notifyListeners();
     } catch (error) {
+      if (_failFromSwitchRefusal(error)) {
+        return;
+      }
       _failFromInRoomRequest(error);
     }
   }
@@ -4175,7 +4198,37 @@ class RoomController extends ChangeNotifier {
         _startGameRejectedCodes.contains(error.code)) {
       return;
     }
+    if (_failFromSwitchRefusal(error)) {
+      return;
+    }
     _failFromInRoomRequest(error);
+  }
+
+  /// A request refused with one of [_switchRefusalCodes]: the code lands in
+  /// [errorCode], listeners are told, and nothing else changes -- [phase] and
+  /// the connection are as they were. False, and nothing touched, for any
+  /// other error.
+  bool _failFromSwitchRefusal(Object error) {
+    if (error is! ProtocolErrorException ||
+        !_switchRefusalCodes.contains(error.code)) {
+      return false;
+    }
+    if (_disposed) {
+      return true;
+    }
+    _errorCode = error.code;
+    _errorMessage = error.message;
+    notifyListeners();
+    return true;
+  }
+
+  /// A refusal from an earlier request must not read as the answer to the
+  /// next one: drop it, without a notification, when a new request starts.
+  void _clearSwitchRefusal() {
+    if (_switchRefusalCodes.contains(_errorCode)) {
+      _errorCode = null;
+      _errorMessage = null;
+    }
   }
 
   /// What [setPlayers] does with a caught error, ahead of everything else,

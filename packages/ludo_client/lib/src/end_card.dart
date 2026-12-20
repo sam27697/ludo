@@ -218,6 +218,12 @@ class EndCard extends StatefulWidget {
   /// predates C-246).
   final VoidCallback? onRematch;
 
+  /// True after the last `rematch` this device sent was refused with
+  /// `MAINTENANCE`: one line with the neutral mark sits under the control,
+  /// which stays (a later tap may succeed). The caller clears it on the next
+  /// tap.
+  final bool rematchRefused;
+
   /// Host-only: forces the start of a partially-ready rematch LOBBY
   /// (`start_game`, C-246 rule 4). Null hides the control entirely, not
   /// merely disables it: a non-host, or a caller that predates C-246,
@@ -335,6 +341,7 @@ class EndCard extends StatefulWidget {
     this.isHost = false,
     this.rematchGone = false,
     this.onRematch,
+    this.rematchRefused = false,
     this.onStartReady,
     this.departedNames = const <String>[],
     this.everyoneLeft = false,
@@ -2137,7 +2144,7 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
   /// showing above it.
   Widget _rematchButton(AppLocalizations loc) {
     final Color seatColor = _seatColor(widget.mySeat ?? 0);
-    return ElevatedButton.icon(
+    final Widget button = ElevatedButton.icon(
       key: const Key('end-card-rematch'),
       style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
       onPressed: widget.onRematch,
@@ -2147,6 +2154,38 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
         decoration: BoxDecoration(color: seatColor, shape: BoxShape.circle),
       ),
       label: Text(loc.endRematch),
+    );
+    if (!widget.rematchRefused) {
+      return button;
+    }
+    final Color color = Theme.of(context).colorScheme.error;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        button,
+        Padding(
+          padding: const EdgeInsets.only(top: kSpace1),
+          child: Row(
+            key: const Key('end-card-rematch-refused'),
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              ExcludeSemantics(
+                child: Icon(Icons.info_outline_rounded, size: 18, color: color),
+              ),
+              const SizedBox(width: kSpace2),
+              Flexible(
+                child: Text(
+                  loc.errorMaintenance,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: color),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
