@@ -3025,6 +3025,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 
   void _onVoiceNotNow(int seat) {
+    _voiceNotNowPulse[seat] = (_voiceNotNowPulse[seat] ?? 0) + 1;
     unawaited(widget.controller.sendVoiceAnswer(seat, accept: false));
     _voiceRefresh();
   }
@@ -3044,46 +3045,49 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     }
   }
 
-  /// The mute control for every human opponent seated in [room], keyed by
-  /// seat. Empty for a spectator.
-  Map<int, Widget> _voiceMuteControls(RoomSnapshot room) {
-    if (widget.controller.seat == null) {
+  /// The one voice icon for every human opponent seated in [room], keyed by
+  /// seat: muted, then "Not now", then asking, else listening. Empty for a
+  /// spectator. Without a `voice_state` it is the mute alone, which hides
+  /// their typed lines too.
+  Map<int, Widget> _voiceSeatControls(RoomSnapshot room) {
+    final int? me = widget.controller.seat;
+    if (me == null) {
       return const <int, Widget>{};
     }
+    final VoiceState? state = widget.controller.voiceState;
     final Map<int, String> names = seatLabelsFor(context, room.seats);
     return <int, Widget>{
       for (final int seat in _voiceHumanOpponents(room))
         if (names[seat] != null)
-          seat: VoiceSeatMuteButton(
-            seat: seat,
-            name: names[seat]!,
-            muted: _typed.isHidden(seat),
-            onPressed: () => _toggleSeatMute(seat),
-          ),
+          seat: _voiceSeatButton(seat, names[seat]!, state, me),
     };
   }
 
-  /// "Allow X" on the seat of every speaker this phone said no to. Only
-  /// with a `voice_state`.
-  Map<int, Widget> _voiceAllowControls(RoomSnapshot room) {
-    final VoiceState? state = widget.controller.voiceState;
-    final int? me = widget.controller.seat;
-    if (state == null || me == null) {
-      return const <int, Widget>{};
-    }
-    final Map<int, String> names = seatLabelsFor(context, room.seats);
-    return <int, Widget>{
-      for (final int seat in _voiceHumanOpponents(room))
-        if (names[seat] != null &&
-            !_typed.isHidden(seat) &&
-            state.pair(seat, me) == VoicePairState.declined)
-          seat: VoiceSeatAllowButton(
-            seat: seat,
-            name: names[seat]!,
-            onPressed: () => _onVoiceAllow(seat),
-          ),
-    };
+  Widget _voiceSeatButton(int seat, String name, VoiceState? state, int me) {
+    final VoicePairState? pair = state?.pair(seat, me);
+    final VoiceSeatMode mode = _typed.isHidden(seat)
+        ? VoiceSeatMode.muted
+        : pair == VoicePairState.declined
+        ? VoiceSeatMode.declined
+        : pair == VoicePairState.asked && _voiceAskSeat == seat
+        ? VoiceSeatMode.asking
+        : VoiceSeatMode.listening;
+    return VoiceSeatButton(
+      seat: seat,
+      name: name,
+      mode: mode,
+      pulse: _voiceNotNowPulse[seat] ?? 0,
+      onPressed: switch (mode) {
+        VoiceSeatMode.muted ||
+        VoiceSeatMode.listening => () => _toggleSeatMute(seat),
+        VoiceSeatMode.declined ||
+        VoiceSeatMode.asking => () => _onVoiceAllow(seat),
+      },
+    );
   }
+
+  /// Moves once for each "Not now" said to a seat, so its icon swells once.
+  final Map<int, int> _voiceNotNowPulse = <int, int>{};
 
   /// The listener's sheet, laid over the bottom of the screen. Not modal.
   Widget? _voiceAskLayer() {
@@ -7877,8 +7881,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                   for (final SeatState s in room.seats)
                     if (s.country != null) s.seat: s.country!,
                 },
-                seatEdgeControls: _voiceMuteControls(room),
-                seatInnerControls: _voiceAllowControls(room),
+                // One voice icon per seat, at the yard's outer edge.
+                seatEdgeControls: _voiceSeatControls(room),
                 youLabel: loc.seatYou,
                 turnSeat: lost || gateShut ? null : turn?.seat,
                 mySeat: seat,

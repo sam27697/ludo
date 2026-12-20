@@ -4,6 +4,8 @@
 // report rows. Every state drawn here comes from the server's `voice_state`
 // and `voice_ask` (docs/PROTOCOL.md section 46).
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../l10n/gen/app_localizations.dart';
@@ -23,66 +25,95 @@ const double kVoiceTarget = 48;
 /// How long the ask sheet takes to come up. Reduced motion: no slide.
 const Duration kVoiceAskEntrance = Duration(milliseconds: 220);
 
-/// The mute control on another player's seat: a speaker that becomes a
-/// crossed speaker, so the state is a shape and not only a colour. Local to
-/// this phone. Keyed `voice-mute-<seat>`.
-class VoiceSeatMuteButton extends StatelessWidget {
-  const VoiceSeatMuteButton({
+/// What the one voice icon on another player's seat says and does.
+enum VoiceSeatMode {
+  /// Not muted, and no "Not now" stands: a speaker. A tap mutes them.
+  listening,
+
+  /// Muted on this phone: a crossed speaker. A tap unmutes them. Outranks
+  /// [declined]: unmuting goes back to it.
+  muted,
+
+  /// This phone said "Not now" to them: a crossed ear. A tap allows them,
+  /// the way back from a "Not now" tapped by mistake.
+  declined,
+
+  /// They are asking to be heard and the ask sheet is up: an ear with a dot.
+  /// A tap allows them, as the sheet's Allow does.
+  asking,
+}
+
+/// The one voice icon on another player's seat: whether this phone hears
+/// them, and the one tap that changes it (DESIGN-X250 section 2 rules 3 and
+/// 4). Its state is a shape, never only a colour. Keyed `voice-mute-<seat>`
+/// while a tap mutes or unmutes (its icon `voice-mute-<seat>-on` or
+/// `-off`), `voice-allow-<seat>` while a tap allows. [pulse] moves once when
+/// the player says "Not now", and the icon swells once (not under reduced
+/// motion) so the way back is seen.
+class VoiceSeatButton extends StatelessWidget {
+  const VoiceSeatButton({
     super.key,
     required this.seat,
     required this.name,
-    required this.muted,
+    required this.mode,
     required this.onPressed,
+    this.pulse = 0,
   });
 
   final int seat;
   final String name;
-  final bool muted;
+  final VoiceSeatMode mode;
   final VoidCallback onPressed;
+  final int pulse;
 
   @override
   Widget build(BuildContext context) {
     final AppLocalizations loc = AppLocalizations.of(context);
-    final String label = muted
-        ? loc.voiceUnmuteSeat(name)
-        : loc.voiceMuteSeat(name);
-    return _SeatRoundButton(
-      key: Key('voice-mute-$seat'),
-      label: label,
-      toggled: muted,
-      icon: muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
-      iconKey: Key(muted ? 'voice-mute-$seat-on' : 'voice-mute-$seat-off'),
-      seat: seat,
-      onPressed: onPressed,
+    final Widget button = switch (mode) {
+      VoiceSeatMode.listening || VoiceSeatMode.muted => _SeatRoundButton(
+        key: Key('voice-mute-$seat'),
+        label: mode == VoiceSeatMode.muted
+            ? loc.voiceUnmuteSeat(name)
+            : loc.voiceMuteSeat(name),
+        toggled: mode == VoiceSeatMode.muted,
+        icon: mode == VoiceSeatMode.muted
+            ? Icons.volume_off_rounded
+            : Icons.volume_up_rounded,
+        iconKey: Key(
+          mode == VoiceSeatMode.muted
+              ? 'voice-mute-$seat-on'
+              : 'voice-mute-$seat-off',
+        ),
+        seat: seat,
+        onPressed: onPressed,
+      ),
+      VoiceSeatMode.declined || VoiceSeatMode.asking => _SeatRoundButton(
+        key: Key('voice-allow-$seat'),
+        label: loc.voiceAllowName(name),
+        icon: mode == VoiceSeatMode.declined
+            ? Icons.hearing_disabled_rounded
+            : Icons.hearing_rounded,
+        badge: mode == VoiceSeatMode.asking,
+        seat: seat,
+        onPressed: onPressed,
+      ),
+    };
+    if (pulse == 0 || MediaQuery.disableAnimationsOf(context)) {
+      return button;
+    }
+    return TweenAnimationBuilder<double>(
+      key: ValueKey<int>(pulse),
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: kVoiceSeatPulse,
+      builder: (BuildContext context, double t, Widget? child) =>
+          Transform.scale(scale: 1 + 0.3 * math.sin(math.pi * t), child: child),
+      child: button,
     );
   }
 }
 
-/// The listener's way back after "Not now": on the speaker's seat, an ear.
-/// Keyed `voice-allow-<seat>`.
-class VoiceSeatAllowButton extends StatelessWidget {
-  const VoiceSeatAllowButton({
-    super.key,
-    required this.seat,
-    required this.name,
-    required this.onPressed,
-  });
-
-  final int seat;
-  final String name;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return _SeatRoundButton(
-      key: Key('voice-allow-$seat'),
-      label: AppLocalizations.of(context).voiceAllowName(name),
-      icon: Icons.hearing_rounded,
-      seat: seat,
-      onPressed: onPressed,
-    );
-  }
-}
+/// The one swell after "Not now". Well under 900 ms.
+const Duration kVoiceSeatPulse = Duration(milliseconds: 600);
 
 /// A paper disc with a seat-coloured rim and an ink icon, on a 48 dp target
 /// whatever the board's cell size.
@@ -95,6 +126,7 @@ class _SeatRoundButton extends StatelessWidget {
     required this.onPressed,
     this.toggled,
     this.iconKey,
+    this.badge = false,
   });
 
   final String label;
@@ -103,6 +135,9 @@ class _SeatRoundButton extends StatelessWidget {
   final VoidCallback onPressed;
   final bool? toggled;
   final Key? iconKey;
+
+  /// A small dot in the seat's colour on the disc: someone is asking.
+  final bool badge;
 
   @override
   Widget build(BuildContext context) {
@@ -132,11 +167,34 @@ class _SeatRoundButton extends StatelessWidget {
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(3),
-                    child: Icon(
-                      icon,
-                      key: iconKey,
-                      size: 18,
-                      color: LudoColors.ink,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: <Widget>[
+                        Icon(
+                          icon,
+                          key: iconKey,
+                          size: 18,
+                          color: LudoColors.ink,
+                        ),
+                        if (badge)
+                          PositionedDirectional(
+                            top: -4,
+                            end: -4,
+                            child: Container(
+                              key: const Key('voice-seat-asking-dot'),
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: rim,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: LudoColors.paper,
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ),
