@@ -650,8 +650,8 @@ void main() {
     }
   });
 
-  testWidgets('after an admit the device rests 60 s: disabled send, '
-      'countdown, then ready at 60 s', (tester) async {
+  testWidgets('after an admit the device rests 25 s: disabled send, '
+      'countdown, then ready at 25 s (section 49)', (tester) async {
     final EndGame g = await _game(tester, 'rest after admit');
     try {
       await _open(g);
@@ -669,7 +669,7 @@ void main() {
           '${_sheetText(tester)}',
         ),
       );
-      expect(start, inInclusiveRange(58, 60), reason: g.why('about 60 s'));
+      expect(start, inInclusiveRange(23, 25), reason: g.why('about 25 s'));
       expect(_sendEnabled(tester), isFalse, reason: g.why('send disabled'));
       final int mark = g.sentCount;
       await g.tester.tap(_sendButton(), warnIfMissed: false);
@@ -678,29 +678,29 @@ void main() {
       await g.tester.pump();
       expect(_says(g, mark), isEmpty, reason: g.why('resting never sends'));
       await g.s.pump(
-        const Duration(seconds: 30),
+        const Duration(seconds: 10),
         step: const Duration(seconds: 1),
       );
       expect(
         _restSeconds(tester),
-        inInclusiveRange(28, 31),
+        inInclusiveRange(13, 16),
         reason: g.why('the countdown is live: ${_sheetText(tester)}'),
       );
       await g.s.pump(
-        const Duration(seconds: 29),
+        const Duration(seconds: 14),
         step: const Duration(seconds: 1),
       );
       expect(
         _sendEnabled(tester),
         isFalse,
-        reason: g.why('still resting at 59 s'),
+        reason: g.why('still resting at 24 s'),
       );
       await g.s.pump(
         const Duration(milliseconds: 2500),
         step: const Duration(milliseconds: 500),
       );
       expect(_restSeconds(tester), isNull, reason: g.why('rest line gone'));
-      expect(_sendEnabled(tester), isTrue, reason: g.why('ready after 60 s'));
+      expect(_sendEnabled(tester), isTrue, reason: g.why('ready after 25 s'));
       expect(
         _draft(tester),
         'second',

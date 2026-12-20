@@ -3585,3 +3585,24 @@ panel is on or off; with the panel off every value is its default. Nothing in it
 
 Every existing frame, field, close code and route. `/app-floor` keeps its single key. `/health`
 gains nothing. No setting here can see or change a seed, a roll, a move or a result.
+
+## 49. Typed chat waits 25 seconds, not 60, 2026-12-20
+
+Players found a minute between typed lines too long in a live game. This section amends section 42
+rule 5 only.
+
+1. **The cadence.** One admitted `say` per seat token per 25 000 ms, measured from the last ADMITTED
+   one, in place of 60 000 ms. Everything else in section 42 rule 5 holds as written: a
+   `CHAT_BLOCKED` or `RATE_LIMITED` line does not move the clock, too soon is `RATE_LIMITED` with
+   `d.retry_ms` (ms until admit), and the check sits before the filter.
+2. **Old and new together.** An app built before this section keeps its own 60 s rest on the device
+   clock and so sends no sooner than it did; the server admits it. An app built after it rests 25 s;
+   against a server that still waits 60 s it is answered `RATE_LIMITED` with `retry_ms` and rests for
+   that, as rule 5 already provides. No version check is needed. The server ships first.
+3. **What does not change.** Quick messages (`emote`, section 25 rule 3: 3 000 ms apart, at most 10 in
+   60 000 ms), the 80 code point limit, the filter, the mute ladder, the `chat` setting of section
+   48, and every other frame, field and error.
+4. **Tests this section requires.** A second line 24 999 ms after the last admitted one is
+   `RATE_LIMITED` with `retry_ms` 1; one at 25 000 ms is admitted; a line at +1 000 ms carries
+   `retry_ms` 24 000. On the client: after an admit the send button rests about 25 s with a live
+   countdown and is ready after it.
