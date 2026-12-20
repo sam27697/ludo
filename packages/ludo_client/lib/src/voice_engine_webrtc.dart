@@ -175,14 +175,16 @@ class WebRtcVoiceEngine implements VoiceEngine {
     }
   }
 
+  static Map<String, Object?> _config(VoiceIce ice) => <String, Object?>{
+    'iceServers': ice.iceServers,
+    'sdpSemantics': 'unified-plan',
+    'bundlePolicy': 'max-bundle',
+    'rtcpMuxPolicy': 'require',
+  };
+
   Future<RTCPeerConnection> _newPc(VoiceLink link, VoiceIce ice) async {
     await _init();
-    final RTCPeerConnection pc = await createPeerConnection(<String, Object?>{
-      'iceServers': ice.iceServers,
-      'sdpSemantics': 'unified-plan',
-      'bundlePolicy': 'max-bundle',
-      'rtcpMuxPolicy': 'require',
-    });
+    final RTCPeerConnection pc = await createPeerConnection(_config(ice));
     pc.onIceCandidate = (RTCIceCandidate c) {
       final String? cand = c.candidate;
       if (cand == null || cand.isEmpty || _disposed) {
@@ -227,6 +229,13 @@ class WebRtcVoiceEngine implements VoiceEngine {
     final VoiceLink link = VoiceLink(remote: listener, sending: true);
     try {
       RTCPeerConnection? pc = restart ? _pcs[link] : null;
+      if (pc != null) {
+        // An ICE restart gathers a new relay. The TURN username carries its
+        // own expiry, so the credentials the link was made with may have
+        // run out by now (ttl 600 s): the relay would then refuse the new
+        // allocation and the restart could only find direct paths.
+        await pc.setConfiguration(_config(ice));
+      }
       if (pc == null) {
         await close(link);
         pc = await _newPc(link, ice);
@@ -289,6 +298,10 @@ class WebRtcVoiceEngine implements VoiceEngine {
       if (pc == null) {
         pc = await _newPc(link, ice);
         _pcs[link] = pc;
+      } else {
+        // A new offer on a link that exists is the speaker's ICE restart:
+        // gather it with credentials that have not expired.
+        await pc.setConfiguration(_config(ice));
       }
       await pc.setRemoteDescription(RTCSessionDescription(sdp, 'offer'));
       for (final RTCRtpTransceiver t in await pc.getTransceivers()) {
