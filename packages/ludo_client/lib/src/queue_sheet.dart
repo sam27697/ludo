@@ -11,6 +11,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../l10n/gen/app_localizations.dart';
+import 'app_notice.dart';
 import 'die_mark.dart';
 import 'directional_icon.dart';
 import 'feedback.dart';
@@ -84,6 +85,7 @@ class _QueueSheetState extends State<QueueSheet>
     super.initState();
     _turn = AnimationController(vsync: this, duration: kQueueDieTurn);
     widget.controller.addListener(_onControllerChanged);
+    currentAppNotice.addListener(_onNoticeChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _onControllerChanged());
   }
 
@@ -103,9 +105,17 @@ class _QueueSheetState extends State<QueueSheet>
   @override
   void dispose() {
     widget.controller.removeListener(_onControllerChanged);
+    currentAppNotice.removeListener(_onNoticeChanged);
     _holdTimer?.cancel();
     _turn.dispose();
     super.dispose();
+  }
+
+  /// Order 782: the server's computer switch changed while the window is up.
+  void _onNoticeChanged() {
+    if (mounted && !_closed) {
+      setState(() {});
+    }
   }
 
   void _onControllerChanged() {
@@ -192,7 +202,7 @@ class _QueueSheetState extends State<QueueSheet>
   @override
   Widget build(BuildContext context) {
     final bool reduce = MediaQuery.disableAnimationsOf(context);
-    final Widget content = _vsComputer
+    final Widget content = _vsComputer && currentAppNotice.value.computer
         ? _computerChoice(context)
         : _waiting(context);
     return SafeArea(
@@ -299,17 +309,20 @@ class _QueueSheetState extends State<QueueSheet>
           ],
         ],
         const SizedBox(height: kSpace5),
-        HomeGoldFrame(
-          strong: true,
-          child: ElevatedButton.icon(
-            key: const Key('queue-vs-computer'),
-            onPressed: () => _showComputerChoice(true),
-            style: homeGoldButtonStyle(),
-            icon: const Icon(Icons.smart_toy_rounded),
-            label: Text(loc.queueVsComputer),
+        // Order 782: with the computer switched off there is nothing to offer.
+        if (currentAppNotice.value.computer) ...<Widget>[
+          HomeGoldFrame(
+            strong: true,
+            child: ElevatedButton.icon(
+              key: const Key('queue-vs-computer'),
+              onPressed: () => _showComputerChoice(true),
+              style: homeGoldButtonStyle(),
+              icon: const Icon(Icons.smart_toy_rounded),
+              label: Text(loc.queueVsComputer),
+            ),
           ),
-        ),
-        const SizedBox(height: kSpace3),
+          const SizedBox(height: kSpace3),
+        ],
         HomeGoldFrame(
           child: OutlinedButton(
             key: const Key('queue-cancel'),
