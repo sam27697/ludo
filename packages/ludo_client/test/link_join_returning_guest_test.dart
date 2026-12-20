@@ -36,11 +36,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'net/fake_transport.dart';
 import 'support/home_flow.dart';
 
-const Key _nameKey = Key('home-name-field');
 const Key _codeKey = Key('room-code-field');
 const Key _chipKey = Key('home-last-table-chip');
 const Key _aboveHomeKey = Key('above-home-probe');
-const Key _createKey = Key('create-room-button');
+const Key _createKey = Key('home-friends-button');
 const Key _joinKey = Key('join-room-button');
 const Key _lobbyRoomCodeKey = Key('lobby-room-code');
 
@@ -208,11 +207,19 @@ class _RecordingNavigatorObserver extends NavigatorObserver {
 
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    // The name dialog (opened from the chip or by a link that came with no
+    // name) is a route of its own; these rows count the room pushes.
+    if (route is DialogRoute) {
+      return;
+    }
     pushCount += 1;
   }
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is DialogRoute) {
+      return;
+    }
     popCount += 1;
   }
 
@@ -419,7 +426,7 @@ Future<String> _completeSuccessfulCreate(
   required String name,
   required int seats,
 }) async {
-  await tester.enterText(find.byKey(_nameKey), name);
+  await enterName(tester, name);
   await tester.pump();
   // Order 701: Create opens the sheet; the friends-only tile creates the
   // room.
@@ -488,7 +495,7 @@ Future<String> _completeSuccessfulJoin(
   required String seatToken,
 }) async {
   if (name != null) {
-    await tester.enterText(find.byKey(_nameKey), name);
+    await enterName(tester, name);
     await tester.pump();
   }
   // Order 701: the code field is behind the join sheet's code tile.
@@ -611,13 +618,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        _fieldText(tester, _nameKey),
+        nameOnChip(tester),
         'Nour',
         reason:
             'decision 2: after a join as "Nour" and a relaunch, '
             'home-name-field must show "Nour" without retyping, whether or '
             'not a seat count is also stored; got '
-            '"${_fieldText(tester, _nameKey)}"',
+            '"${nameOnChip(tester)}"',
       );
 
       final Map<String, Object?> prefs = await _rawPrefs();
@@ -795,11 +802,11 @@ void main() {
       await _pumpLinkHome(tester, mount);
 
       expect(
-        _fieldText(tester, _nameKey),
+        nameOnChip(tester),
         'Nour',
         reason:
             'decision 2: a stored name with no stored seats must still '
-            'fill home-name-field; got "${_fieldText(tester, _nameKey)}"',
+            'fill home-name-field; got "${nameOnChip(tester)}"',
       );
       expect(
         find.byKey(_chipKey),

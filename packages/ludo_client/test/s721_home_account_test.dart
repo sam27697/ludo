@@ -15,6 +15,8 @@ import 'package:ludo_client/src/home_screen.dart';
 import 'package:ludo_client/src/net/room_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/home_flow.dart';
+
 const Key _signIn = Key('home-google-sign-in');
 const Key _chip = Key('home-account-chip');
 const Key _sheet = Key('account-sheet');
@@ -22,9 +24,9 @@ const Key _signOut = Key('account-sheet-sign-out');
 const Key _delete = Key('account-sheet-delete');
 const Key _confirm = Key('account-delete-confirm');
 const Key _cancel = Key('account-delete-cancel');
-const Key _name = Key('home-name-field');
-const Key _create = Key('create-room-button');
-const Key _join = Key('join-game-button');
+const Key _name = Key('home-name-chip');
+const Key _create = Key('home-random-button');
+const Key _join = Key('home-friends-button');
 
 class _Google implements GoogleIdTokenSource {
   String? token = 'tok';
@@ -117,8 +119,7 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-String _nameText(WidgetTester t) =>
-    t.widget<TextField>(find.byKey(_name)).controller!.text;
+String _nameText(WidgetTester t) => nameOnChip(t);
 
 void main() {
   tearDown(() {
@@ -144,11 +145,11 @@ void main() {
       greaterThanOrEqualTo(48),
     );
     // Order 751: the control is a round icon in the top row, 48 wide as well,
-    // above the name field and not under it.
+    // beside the name chip and above the play buttons.
     expect(tester.getSize(find.byKey(_signIn)).width, greaterThanOrEqualTo(48));
     expect(
       tester.getRect(find.byKey(_signIn)).bottom,
-      lessThanOrEqualTo(tester.getRect(find.byKey(_name)).top),
+      lessThanOrEqualTo(tester.getRect(find.byKey(_create)).top),
     );
     expect(tester.getRect(find.byKey(_create)).bottom, lessThanOrEqualTo(640));
     expect(tester.getRect(find.byKey(_join)).bottom, lessThanOrEqualTo(640));

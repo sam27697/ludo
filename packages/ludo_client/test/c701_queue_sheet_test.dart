@@ -278,7 +278,7 @@ void main() {
         what: 'queue-sheet after find_cancelled',
       );
       expect(
-        find.byKey(createRoomButtonKey),
+        find.byKey(homeRandomButtonKey),
         findsOneWidget,
         reason: 'expected home after cancel. ${r.repro}',
       );
@@ -289,9 +289,8 @@ void main() {
       );
       expect(
         r.taps,
-        3,
-        reason:
-            'P5: Join, Random players, Cancel is 3 taps, took ${r.taps}. ${r.repro}',
+        2,
+        reason: 'P5: Random game, Cancel is 2 taps, took ${r.taps}. ${r.repro}',
       );
     });
 
@@ -320,9 +319,9 @@ void main() {
       );
       expect(
         r.taps,
-        2,
+        1,
         reason:
-            'P5: Join then Random players, then no more taps, took ${r.taps}. ${r.repro}',
+            'P5: Random game, then no more taps, took ${r.taps}. ${r.repro}',
       );
     });
 
@@ -605,9 +604,10 @@ void main() {
         );
         expect(
           r.taps,
-          4,
+          3,
           reason:
-              'P5: Join, Random, Play the computer, a tile is 4 taps, took ${r.taps}. ${r.repro}',
+              'P5: Random game, Play the computer, a tile is 3 taps from the '
+              'line, took ${r.taps}. ${r.repro}',
         );
         _expectWindowUp(r, 'until the room arrives');
         await r.push('seat_assigned', <String, Object?>{
@@ -704,8 +704,7 @@ void main() {
       await r.mount();
       await r.typeName();
       r.failConnects = true;
-      await r.openJoinSheet();
-      await r.tap(find.byKey(joinRandomTileKey), what: 'join-random-tile');
+      await r.tap(find.byKey(homeRandomButtonKey), what: 'home-random-button');
       await r.waitSeconds(
         () => find.byKey(queueSheetKey).evaluate().isEmpty,
         'the window to close',

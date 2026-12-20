@@ -483,7 +483,7 @@ class _Home {
       .length;
 
   bool get onHome =>
-      find.byKey(joinGameButtonKey).evaluate().isNotEmpty &&
+      find.byKey(homeFriendsButtonKey).evaluate().isNotEmpty &&
       find.byType(GameScreen, skipOffstage: false).evaluate().isEmpty &&
       find.byType(LobbyScreen, skipOffstage: false).evaluate().isEmpty;
 

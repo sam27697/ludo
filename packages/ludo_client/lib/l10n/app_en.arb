@@ -19,7 +19,7 @@
   },
   "homeCreateRoomButton": "Create Room",
   "@homeCreateRoomButton": {
-    "description": "Button on the home screen that starts creating a new room."
+    "description": "Play with friends sheet, tile that goes on to create a new room (then who can join)."
   },
   "homeJoinRoomButton": "Join Room",
   "@homeJoinRoomButton": {
@@ -1453,13 +1453,9 @@
   "@lobbyErrorCodeBanned": {
     "description": "Fallback error when the server answers CODE_BANNED without a readable ban object."
   },
-  "homeJoinGameButton": "Join a game",
-  "@homeJoinGameButton": {
-    "description": "Home, the second of the two buttons. Opens the join sheet."
-  },
   "homeNameRequired": "Enter your name first",
   "@homeNameRequired": {
-    "description": "Red line under the name field when Create or Join is tapped with no name."
+    "description": "Red line under the field of the name dialog when it is saved with no name."
   },
   "createSheetTitle": "Who can join?",
   "@createSheetTitle": {
@@ -1481,17 +1477,9 @@
   "@createFriendsTileLabel": {
     "description": "Screen reader label of the Friends only tile."
   },
-  "joinSheetTitle": "Join a game",
-  "@joinSheetTitle": {
-    "description": "Title of the sheet Join a game opens."
-  },
   "joinCodeTile": "Friend's code",
   "@joinCodeTile": {
-    "description": "Join sheet, tile that opens the code entry."
-  },
-  "joinRandomTile": "Random players",
-  "@joinRandomTile": {
-    "description": "Join sheet, tile that joins the waiting line."
+    "description": "Play with friends sheet, tile that opens the room code entry."
   },
   "queueTitle": "Looking for players",
   "@queueTitle": {
@@ -1516,6 +1504,60 @@
   "vsComputerFourLabel": "4 players: you and three computers",
   "@vsComputerFourLabel": {
     "description": "Screen reader label of the 4 tile."
+  },
+  "homeRandomGameButton": "Random game",
+  "@homeRandomGameButton": {
+    "description": "Home, the first play button. One tap joins the waiting line for a game with random players."
+  },
+  "homeFriendsButton": "Play with friends",
+  "@homeFriendsButton": {
+    "description": "Home, the second play button. Opens the sheet that creates a room or joins one with a friend's code."
+  },
+  "homeComputerButton": "Play the computer",
+  "@homeComputerButton": {
+    "description": "Home, the third play button, quieter than the other two. Opens the 2 or 4 player choice for a game against computer seats."
+  },
+  "joinSheetTitle": "Join a game",
+  "@joinSheetTitle": {
+    "description": "Title of the Play with friends sheet once Friend's code has swapped it to the room code entry."
+  },
+  "friendsSheetTitle": "Play with friends",
+  "@friendsSheetTitle": {
+    "description": "Title of the sheet Play with friends opens: create a room, or join one with a code."
+  },
+  "computerStarting": "Setting up the board",
+  "@computerStarting": {
+    "description": "Line under the turning die while a game against the computer is being started from home."
+  },
+  "homeNameChipEmpty": "Add your name",
+  "@homeNameChipEmpty": {
+    "description": "Home, the name chip at the top when no name is set yet. Tapping it opens the name dialog."
+  },
+  "homeNameChipLabel": "Your name: {name}. Tap to change it.",
+  "@homeNameChipLabel": {
+    "description": "Screen reader label of the name chip at the top of home when a name is set.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Karim"
+      }
+    }
+  },
+  "homeNameChipEmptyLabel": "No name yet. Tap to add your name.",
+  "@homeNameChipEmptyLabel": {
+    "description": "Screen reader label of the name chip at the top of home when no name is set."
+  },
+  "homeRenameSave": "Save",
+  "@homeRenameSave": {
+    "description": "Name dialog, the button that keeps the typed name."
+  },
+  "homeRenameSaveAndPlay": "Save and play",
+  "@homeRenameSaveAndPlay": {
+    "description": "Name dialog opened by a play button tapped with no name: keeps the name and goes on to the game the player chose."
+  },
+  "homeRenameCancel": "Cancel",
+  "@homeRenameCancel": {
+    "description": "Name dialog, closes it without changing the name."
   },
   "endFairGame": "Fair game",
   "@endFairGame": {

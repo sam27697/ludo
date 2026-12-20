@@ -197,11 +197,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(HomeScreen), findsOneWidget);
-    expect(find.byKey(const Key('create-room-button')), findsOneWidget);
+    expect(find.byKey(const Key('home-random-button')), findsOneWidget);
     // Order 701: home's join control is join-game-button; the code field and
     // join-room-button are in the join sheet's code entry, measured there
     // and closed again before the home guidelines and shots.
-    expect(find.byKey(joinGameButtonKey), findsOneWidget);
+    expect(find.byKey(homeFriendsButtonKey), findsOneWidget);
     await enterName(tester, 'Player');
     await openCodeEntry(tester);
     // Join is in the tree only with a full-length code (C-523 D3).
@@ -213,8 +213,8 @@ void main() {
     await backOutOfSheet(tester, joinSheetKey);
     await tester.pumpAndSettle();
 
-    _printSize(tester, const Key('create-room-button'), 'create-room');
-    _printSize(tester, joinGameButtonKey, 'join-game');
+    _printSize(tester, const Key('home-random-button'), 'create-room');
+    _printSize(tester, homeFriendsButtonKey, 'join-game');
     _printSize(tester, const Key('locale-toggle-button'), 'locale-toggle');
     _printSize(tester, const Key('home-name-field'), 'name-field');
     // C-666 D1: the players control is gone, so there is no size to print.
@@ -252,7 +252,7 @@ void main() {
     await tester.pumpWidget(_homeApp(factory.call));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byKey(const Key('home-name-field')), 'Priya');
+    await enterName(tester, 'Priya');
     // Order 701: Create opens the sheet; the friends-only tile creates.
     await tapCreateRoom(tester);
     await tester.pump();

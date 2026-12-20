@@ -302,7 +302,9 @@ void main() {
     await installId();
   });
 
-  testWidgets('home screen renders and shows both actions', (tester) async {
+  testWidgets('home screen renders and shows the three play buttons', (
+    tester,
+  ) async {
     await tester.pumpWidget(const LudoApp());
     await tester.pumpAndSettle();
 
@@ -310,8 +312,12 @@ void main() {
     final loc = AppLocalizations.of(context);
 
     expect(find.text(loc.appTitle), findsOneWidget);
-    expect(find.byKey(const Key('create-room-button')), findsOneWidget);
-    expect(find.text(loc.homeCreateRoomButton), findsOneWidget);
+    expect(find.byKey(homeRandomButtonKey), findsOneWidget);
+    expect(find.text(loc.homeRandomGameButton), findsOneWidget);
+    expect(find.byKey(homeFriendsButtonKey), findsOneWidget);
+    expect(find.text(loc.homeFriendsButton), findsOneWidget);
+    expect(find.byKey(homeComputerButtonKey), findsOneWidget);
+    expect(find.text(loc.homeComputerButton), findsOneWidget);
     // Join is in the tree only with a full-length code (C-523 D3). Order 701:
     // the code field is behind the join sheet's code tile.
     await enterName(tester, 'Player');
@@ -426,19 +432,26 @@ void main() {
     await tester.pumpWidget(const LudoApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('Create Room'), findsOneWidget);
+    expect(find.text('Random game'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('locale-toggle-button')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Create Room'), findsNothing);
-    expect(find.text('افتح غرفة'), findsOneWidget);
+    expect(find.text('Random game'), findsNothing);
+    expect(find.text('لعبة عشوائية'), findsOneWidget);
   });
 
   group('the name field, order 080 rule 11', () {
+    // A saved name persists at once, so one test's name must not reach the
+    // next one's chip.
+    setUp(() async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('session.lastName');
+    });
+
     testWidgets(
-      'is present, keyed home-name-field, with the localised label on '
-      'a Semantics ancestor',
+      'is in the name dialog the chip opens, keyed home-name-field, with the '
+      'localised label on a Semantics ancestor',
       (tester) async {
         await tester.pumpWidget(_homeScreenApp());
         await tester.pumpAndSettle();
@@ -446,6 +459,8 @@ void main() {
         final context = tester.element(find.byType(Scaffold));
         final loc = AppLocalizations.of(context);
 
+        expect(find.byKey(const Key('home-name-field')), findsNothing);
+        await openNameDialog(tester);
         final Finder nameField = find.byKey(const Key('home-name-field'));
         expect(nameField, findsOneWidget);
         expect(
@@ -471,7 +486,7 @@ void main() {
       await tester.pumpWidget(_homeScreenApp());
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byKey(const Key('home-name-field')), 'Priya');
+      await enterName(tester, 'Priya');
       await _createAndAwaitPushedRoute(tester);
 
       final LobbyScreen pushed = _pushedLobbyScreen(tester);
@@ -479,49 +494,53 @@ void main() {
     });
 
     // Order 701 (X226): the localised default name is no longer a silent
-    // fallback. An empty or blank name opens no sheet and pushes no lobby;
-    // the field asks for a name with home-name-required.
-    testWidgets('an empty name field opens nothing, pushes no lobby, and shows '
-        'home-name-required', (tester) async {
+    // fallback. A play button tapped with no name opens the name dialog,
+    // not a sheet, and pushes no lobby.
+    testWidgets('with no name, Play with friends opens the name dialog, no '
+        'sheet and no lobby', (tester) async {
       await tester.pumpWidget(_homeScreenApp());
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(createRoomButtonKey));
+      await tester.ensureVisible(find.byKey(homeFriendsButtonKey));
+      await tester.tap(find.byKey(homeFriendsButtonKey));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
+      expect(find.byKey(homeNameDialogKey), findsOneWidget);
       expect(
-        find.byKey(createRoomSheetKey),
+        find.byKey(joinSheetKey),
         findsNothing,
-        reason: 'X226: Create with an empty name must not open the sheet',
+        reason: 'X226: a play button with no name must not open its sheet',
       );
       expect(
         find.byType(LobbyScreen),
         findsNothing,
         reason: 'X226: an empty name must never reach a pushed LobbyScreen',
       );
-      expect(find.byKey(homeNameRequiredKey), findsOneWidget);
     });
 
     testWidgets(
-      'a name field containing only whitespace is empty after trim: nothing '
-      'opens and home-name-required shows',
+      'a name of only whitespace is empty after trim: Save keeps the dialog '
+      'up and home-name-required shows',
       (tester) async {
         await tester.pumpWidget(_homeScreenApp());
         await tester.pumpAndSettle();
 
-        await tester.enterText(find.byKey(const Key('home-name-field')), '   ');
-        await tester.tap(find.byKey(createRoomButtonKey));
+        await tester.ensureVisible(find.byKey(homeFriendsButtonKey));
+        await tester.tap(find.byKey(homeFriendsButtonKey));
+        await tester.pump();
+        await pumpUntilAtRest(
+          tester,
+          find.byKey(homeNameFieldKey),
+          what: 'home-name-field',
+        );
+        await tester.enterText(find.byKey(homeNameFieldKey), '   ');
+        await tester.tap(find.byKey(homeNameSaveKey));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
 
-        expect(
-          find.byKey(createRoomSheetKey),
-          findsNothing,
-          reason:
-              'X226: a name of only whitespace is empty after trim; Create '
-              'must not open the sheet',
-        );
+        expect(find.byKey(homeNameDialogKey), findsOneWidget);
+        expect(find.byKey(joinSheetKey), findsNothing);
         expect(find.byType(LobbyScreen), findsNothing);
         expect(find.byKey(homeNameRequiredKey), findsOneWidget);
       },

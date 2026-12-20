@@ -33,7 +33,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/home_flow.dart';
 
-const Key _createKey = Key('create-room-button');
+// The primary play button, elevated as Create was.
+const Key _createKey = Key('home-random-button');
 const Key _joinKey = Key('join-room-button');
 const Key _codeKey = Key('room-code-field');
 
@@ -96,7 +97,7 @@ void _expectCreateElevatedJoinOutlined(WidgetTester tester) {
     _keyedButton(tester, _createKey),
     isA<ElevatedButton>(),
     reason:
-        'create-room-button must be an ElevatedButton; found '
+        'home-random-button must be an ElevatedButton; found '
         '${_keyedButton(tester, _createKey).runtimeType}',
   );
   expect(
@@ -116,7 +117,7 @@ void _expectCreateElevatedJoinAbsent(WidgetTester tester) {
     _keyedButton(tester, _createKey),
     isA<ElevatedButton>(),
     reason:
-        'create-room-button must be an ElevatedButton; found '
+        'home-random-button must be an ElevatedButton; found '
         '${_keyedButton(tester, _createKey).runtimeType}',
   );
   expect(
@@ -142,7 +143,7 @@ void _expectJoinElevatedCreateStaysElevated(WidgetTester tester) {
     _keyedButton(tester, _createKey),
     isA<ElevatedButton>(),
     reason:
-        'create-room-button stays an ElevatedButton on home (order 701); '
+        'home-random-button stays an ElevatedButton on home (order 701); '
         'found ${_keyedButton(tester, _createKey).runtimeType}',
   );
 }

@@ -203,7 +203,9 @@ class _MotionHarnessState extends State<_MotionHarness> {
 
 Future<void> _tapAndAwaitPushedRoute(WidgetTester tester, Key buttonKey) async {
   if (buttonKey == const Key('create-room-button')) {
-    // Order 701: a name, then the create sheet's friends-only tile.
+    // Order 701: a name, then the create sheet's friends-only tile. The key
+    // names the step only: Create a room is a tile in the Play with friends
+    // sheet, which createViaSheet opens.
     await createViaSheet(tester);
     return;
   }
@@ -2038,7 +2040,7 @@ Future<void> _runHostSeat0(
   Stopwatch elapsed,
 ) async {
   const String hostName = 'Priya';
-  await tester.enterText(find.byKey(const Key('home-name-field')), hostName);
+  await enterName(tester, hostName);
   // C-666 D1: home has no players control; the room is created for four and
   // the host starts with the one friend who sits.
   expect(find.byKey(const Key('home-players-button')), findsNothing);
@@ -2263,7 +2265,7 @@ Future<void> _runJoinerSeat2(
   const String hostName = 'Priya';
   const String joinerName = 'Karim';
 
-  await tester.enterText(find.byKey(const Key('home-name-field')), joinerName);
+  await enterName(tester, joinerName);
   await enterCodeInEntry(tester, _roomCode);
   // Join is in the tree only once the field holds a full code (C-523 D3);
   // let its entry finish before the tap.

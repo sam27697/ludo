@@ -143,9 +143,9 @@ Uri _roomLink(String code) => Uri.parse('https://$kAppLinkHost/r/$code');
 /// Scrollable, since more than one exists in this tree).
 ///
 /// Order 701: room-code-field is no longer on home; the walk starts from
-/// home-name-field, which sits in the same scroll view.
+/// home-random-button, which sits in the same scroll view.
 Scrollable _homeScrollable(WidgetTester tester) {
-  final BuildContext context = tester.element(find.byKey(homeNameFieldKey));
+  final BuildContext context = tester.element(find.byKey(homeRandomButtonKey));
   return Scrollable.of(context).widget;
 }
 
@@ -205,7 +205,7 @@ void _expectBottomWithinInset(
 
 void main() {
   testWidgets(
-    'IN-LINK: a warm valid link keeps home-name-required out of a 48px bottom '
+    'IN-LINK: a warm valid link keeps home-name-save out of a 48px bottom '
     'inset',
     (tester) async {
       _useInsetSurface(tester, bottomInset: _kBottomInset);
@@ -216,16 +216,16 @@ void main() {
 
       _expectInsetInEffect(tester, 'IN-LINK', _kBottomInset);
 
-      // Order 701: with no saved name the link waits on home and shows
-      // `home-name-required`; that line is the last thing the link adds.
+      // With no saved name the link waits on home and opens the name
+      // dialog; its Save button is the lowest thing the link adds.
       opener.add(_roomLink(_linkId));
       await _settle(tester);
 
       _expectBottomWithinInset(
         tester,
-        key: homeNameRequiredKey,
+        key: homeNameSaveKey,
         caseId: 'IN-LINK',
-        elementLabel: 'home-name-required',
+        elementLabel: 'home-name-save',
         bottomInset: _kBottomInset,
       );
     },
@@ -242,8 +242,8 @@ void main() {
 
       _expectInsetInEffect(tester, 'IN-END', _kBottomInset);
 
-      // Order 701: home ends with its two buttons; join-game-button, the
-      // second, is the last control home renders. A large
+      // Home ends with its three play buttons; home-computer-button, the
+      // third, is the last control home renders. A large
       // negative dy drags the scroll view past its max scroll extent, so
       // the physics settle at the end regardless of exactly how far short
       // of that a single drag falls.
@@ -255,11 +255,9 @@ void main() {
 
       _expectBottomWithinInset(
         tester,
-        key: joinGameButtonKey,
+        key: homeComputerButtonKey,
         caseId: 'IN-END',
-        elementLabel:
-            'join-game-button (the last control home renders since order '
-            '701)',
+        elementLabel: 'home-computer-button (the last control home renders)',
         bottomInset: _kBottomInset,
       );
     },
@@ -289,30 +287,27 @@ void main() {
     },
   );
 
-  testWidgets(
-    "IN-ZERO: a warm valid link keeps home-name-required in view with no "
-    "inset (today's behaviour)",
-    (tester) async {
-      _useInsetSurface(tester, bottomInset: 0);
-      final _FakeLinkStreamOpener opener = _FakeLinkStreamOpener();
+  testWidgets("IN-ZERO: a warm valid link keeps home-name-save in view with no "
+      "inset (today's behaviour)", (tester) async {
+    _useInsetSurface(tester, bottomInset: 0);
+    final _FakeLinkStreamOpener opener = _FakeLinkStreamOpener();
 
-      await tester.pumpWidget(_homeScreenApp(linkStream: opener.call));
-      await tester.pump();
+    await tester.pumpWidget(_homeScreenApp(linkStream: opener.call));
+    await tester.pump();
 
-      // Order 701: with no saved name the link waits on home and shows
-      // `home-name-required`; that line is the last thing the link adds.
-      opener.add(_roomLink(_linkId));
-      await _settle(tester);
+    // With no saved name the link waits on home and opens the name
+    // dialog; its Save button is the lowest thing the link adds.
+    opener.add(_roomLink(_linkId));
+    await _settle(tester);
 
-      _expectBottomWithinInset(
-        tester,
-        key: homeNameRequiredKey,
-        caseId: 'IN-ZERO',
-        elementLabel: 'home-name-required',
-        bottomInset: 0,
-      );
-    },
-  );
+    _expectBottomWithinInset(
+      tester,
+      key: homeNameSaveKey,
+      caseId: 'IN-ZERO',
+      elementLabel: 'home-name-save',
+      bottomInset: 0,
+    );
+  });
 
   testWidgets('IN-AR: IN-LINK in Locale(ar)', (tester) async {
     _useInsetSurface(tester, bottomInset: _kBottomInset);
@@ -325,16 +320,16 @@ void main() {
 
     _expectInsetInEffect(tester, 'IN-AR', _kBottomInset);
 
-    // Order 701: with no saved name the link waits on home and shows
-    // `home-name-required`; that line is the last thing the link adds.
+    // With no saved name the link waits on home and opens the name
+    // dialog; its Save button is the lowest thing the link adds.
     opener.add(_roomLink(_linkId));
     await _settle(tester);
 
     _expectBottomWithinInset(
       tester,
-      key: homeNameRequiredKey,
+      key: homeNameSaveKey,
       caseId: 'IN-AR',
-      elementLabel: 'home-name-required',
+      elementLabel: 'home-name-save',
       bottomInset: _kBottomInset,
     );
   });

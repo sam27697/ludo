@@ -13,9 +13,9 @@
 // Order 701 moved the room code field and Join into the join sheet, so a link
 // no longer fills a field or has a button to bring into view. What it still
 // owes the player is the same thing in the new shape: with no saved name the
-// link waits on home and the red line `home-name-required` (with the focused
-// name field above it) must lie fully in view, and an invalid link's error
-// line must too. A foreign link still moves nothing.
+// link waits on home behind the name dialog, whose focused name field must
+// lie fully in view, and an invalid link's error line must too. A foreign
+// link still moves nothing.
 //
 // Written against lib/src/home_screen.dart as it stands before order 194:
 // the body is one SingleChildScrollView with no controller and nothing
@@ -47,7 +47,7 @@ import 'support/home_flow.dart';
 // --- fixed test surface --------------------------------------------------
 //
 // The default widget-test surface (800x600 logical pixels) already shows
-// join-game-button in full: measured against this same HomeScreen tree,
+// home-computer-button in full: measured against this same HomeScreen tree,
 // pumped with no link and settled, join-room-button's rect is
 // Rect.fromLTRB(224.0, 468.0, 576.0, 516.0), comfortably inside a viewport
 // 600 logical pixels tall (bottom 516 <= 600). A case run at that size
@@ -169,16 +169,16 @@ bool _fullyInView(Rect rect, double viewHeight) =>
     rect.top >= 0 && rect.bottom <= viewHeight;
 
 /// The fixture check every case in this file runs before delivering its
-/// link: join-game-button, the last thing on home, must sit below the fold
+/// link: home-computer-button, the last thing on home, must sit below the fold
 /// at this surface, or the scroll under test has nothing to prove.
 void _expectButtonBelowFold(WidgetTester tester, String caseId) {
-  final Rect rect = tester.getRect(find.byKey(joinGameButtonKey));
+  final Rect rect = tester.getRect(find.byKey(homeComputerButtonKey));
   final double viewHeight = _viewHeight(tester);
   expect(
     _fullyInView(rect, viewHeight),
     isFalse,
     reason:
-        '$caseId fixture check: join-game-button must not already be fully '
+        '$caseId fixture check: home-computer-button must not already be fully '
         'in view before any link is delivered, or this case measures '
         'nothing; got rect $rect against a viewport $viewHeight logical '
         'pixels tall. This file mounts at $_kSurfaceSize (devicePixelRatio '
@@ -215,9 +215,10 @@ void _expectFullyInView(
 }
 
 /// The [ScrollPosition] of the home screen's own scroll view, found by
-/// walking up from the name field to its nearest ancestor [Scrollable].
+/// walking up from the Random game button to its nearest ancestor
+/// [Scrollable].
 ScrollPosition _homeScrollPosition(WidgetTester tester) {
-  final BuildContext context = tester.element(find.byKey(homeNameFieldKey));
+  final BuildContext context = tester.element(find.byKey(homeRandomButtonKey));
   return Scrollable.of(context).position;
 }
 
@@ -229,14 +230,14 @@ bool _nameFieldFocused(WidgetTester tester) {
   return tester.widget<EditableText>(editable).focusNode.hasFocus;
 }
 
-/// A valid link with no saved name: the link waits on home, the red line
-/// shows and the name field takes focus. Both must be in view.
+/// A valid link with no saved name: the link waits on home, the name dialog
+/// opens and its field takes focus. Both must be in view.
 void _expectNameLineInView(WidgetTester tester, String caseId) {
   _expectFullyInView(
     tester,
-    finder: find.byKey(homeNameRequiredKey),
+    finder: find.byKey(homeNameDialogKey),
     caseId: caseId,
-    elementLabel: 'home-name-required',
+    elementLabel: 'home-name-dialog',
   );
   _expectFullyInView(
     tester,
@@ -253,7 +254,7 @@ void _expectNameLineInView(WidgetTester tester, String caseId) {
 
 void main() {
   testWidgets(
-    'LS-COLD: a valid cold-start link with no name scrolls the name line '
+    'LS-COLD: a valid cold-start link with no name brings the name dialog '
     'into view',
     (tester) async {
       _useFoldedSurface(tester);
@@ -271,7 +272,7 @@ void main() {
   );
 
   testWidgets(
-    'LS-WARM: a valid warm-start link with no name scrolls the name line '
+    'LS-WARM: a valid warm-start link with no name brings the name dialog '
     'into view',
     (tester) async {
       _useFoldedSurface(tester);

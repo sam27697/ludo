@@ -478,7 +478,9 @@ void _stubScreenshotChannel(WidgetTester tester) {
 /// its request on the wire by the time this returns.
 Future<void> _tapAndAwaitPushedRoute(WidgetTester tester, Key buttonKey) async {
   if (buttonKey == const Key('create-room-button')) {
-    // Order 701: a name, then the create sheet's friends-only tile.
+    // Order 701: a name, then the create sheet's friends-only tile. The key
+    // names the step only: Create a room is a tile in the Play with friends
+    // sheet, which createViaSheet opens.
     await createViaSheet(tester);
     return;
   }
@@ -496,7 +498,8 @@ Future<void> _tapAndAwaitPushedRoute(WidgetTester tester, Key buttonKey) async {
 Future<void> _tapCreateRoom(WidgetTester tester) async {
   const Key createKey = Key('create-room-button');
   if (tester.platformDispatcher.textScaleFactor > 1.0) {
-    await tester.ensureVisible(find.byKey(createKey));
+    // Create a room sits behind Play with friends.
+    await tester.ensureVisible(find.byKey(homeFriendsButtonKey));
     await tester.pumpAndSettle();
   }
   await _tapAndAwaitPushedRoute(tester, createKey);
@@ -937,9 +940,9 @@ void main() {
     );
     await _settleForScreenshot(
       tester,
-      find.text(enHomeLoc.homeCreateRoomButton),
-      'the English Create Room button label '
-      '("${enHomeLoc.homeCreateRoomButton}") laid out on the home screen '
+      find.text(enHomeLoc.homeRandomGameButton),
+      'the English Random game button label '
+      '("${enHomeLoc.homeRandomGameButton}") laid out on the home screen '
       'before the first capture',
     );
     await _expectHomeScreen(tester, localeName: 'en');
@@ -957,8 +960,8 @@ void main() {
     );
     await _settleForScreenshot(
       tester,
-      find.text(arHomeLoc.homeCreateRoomButton),
-      'the Arabic Create Room button label ("${arHomeLoc.homeCreateRoomButton}") '
+      find.text(arHomeLoc.homeRandomGameButton),
+      'the Arabic Random game button label ("${arHomeLoc.homeRandomGameButton}") '
       'laid out on the home screen after the locale toggle',
     );
     await _expectHomeScreen(tester, localeName: 'ar');
@@ -974,7 +977,7 @@ void main() {
     const String hostName = 'Priya';
     const String roomCode = 'PLAY42';
 
-    await tester.enterText(find.byKey(const Key('home-name-field')), hostName);
+    await enterName(tester, hostName);
     await _tapAndAwaitPushedRoute(tester, const Key('create-room-button'));
 
     expect(
@@ -1418,10 +1421,7 @@ void main() {
     const String joinerName = 'Dee';
     const String roomCode = 'SH2T5R';
 
-    await tester.enterText(
-      find.byKey(const Key('home-name-field')),
-      joinerName,
-    );
+    await enterName(tester, joinerName);
     await enterCodeInEntry(tester, roomCode);
     // Join is in the tree only once the field holds a full code (C-523 D3);
     // let its entry finish before the tap. Home only, so this settles.
@@ -2287,10 +2287,7 @@ void main() {
           'controller, and the tap below never reaches LobbyScreen at all',
     );
 
-    await tester.enterText(
-      find.byKey(const Key('home-name-field')),
-      joinerName,
-    );
+    await enterName(tester, joinerName);
     await enterCodeInEntry(tester, roomCode);
     // Join is in the tree only once the field holds a full code (C-523 D3);
     // let its entry finish before the tap. Home only, so this settles.
@@ -2563,43 +2560,33 @@ void main() {
 
     const String hostName = 'Huda';
 
-    await tester.enterText(find.byKey(const Key('home-name-field')), hostName);
+    await enterName(tester, hostName);
 
-    // A player typing on a real keyboard does not leave the text cursor
-    // handle showing once done, and this is a store screenshot: take focus
-    // off the name field before anything else in this capture happens.
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pump();
-
-    final Finder nameFieldEditableFinder = find.descendant(
-      of: find.byKey(const Key('home-name-field')),
-      matching: find.byType(EditableText),
-    );
+    // The name is saved from the rename dialog, which has closed: no field
+    // is left on home to hold a text cursor in this store screenshot.
     expect(
-      tester.widget<EditableText>(nameFieldEditableFinder).focusNode.hasFocus,
-      isFalse,
+      find.byKey(homeNameFieldKey),
+      findsNothing,
       reason:
-          'capture 14: expected home-name-field to have lost focus right '
-          'after FocusManager.instance.primaryFocus?.unfocus() above, so no '
-          'text cursor handle is painted under it in the screenshot; it '
-          'still has focus',
+          'capture 14: expected the name dialog closed after Save, so no '
+          'text cursor handle is painted in the screenshot',
     );
     expect(
-      tester.widget<EditableText>(nameFieldEditableFinder).controller.text,
+      nameOnChip(tester),
       hostName,
       reason:
-          'capture 14: expected home-name-field to still read "$hostName" '
-          'right after the unfocus above; the create_room assertions below '
-          'depend on the typed name surviving the unfocus',
+          'capture 14: expected home-name-chip to read "$hostName" after '
+          'Save; the create_room assertions below depend on the saved name',
     );
 
-    // Order 207 step 4: the Create button of a plain home must be on screen
-    // without scrolling; a create-room-button left below the fold is a
-    // finding for the master, not something this test scrolls around.
+    // Order 207 step 4: the play buttons of a plain home must be on screen
+    // without scrolling; Play with friends (the way to Create a room) left
+    // below the fold is a finding for the master, not something this test
+    // scrolls around.
     _expectRectInsideView(
       tester,
-      find.byKey(const Key('create-room-button')),
-      label: 'create-room-button',
+      find.byKey(homeFriendsButtonKey),
+      label: 'home-friends-button',
       context: 'on the plain home before capture 14',
     );
 
@@ -2797,7 +2784,7 @@ void main() {
     const String hostName = 'Priya';
     const String roomCode = 'SHOT15';
 
-    await tester.enterText(find.byKey(const Key('home-name-field')), hostName);
+    await enterName(tester, hostName);
     await _tapAndAwaitPushedRoute(tester, const Key('create-room-button'));
 
     expect(
@@ -3014,7 +3001,7 @@ void main() {
     const String hostName = 'Priya';
     const String roomCode = 'SHOT16';
 
-    await tester.enterText(find.byKey(const Key('home-name-field')), hostName);
+    await enterName(tester, hostName);
     await _tapAndAwaitPushedRoute(tester, const Key('create-room-button'));
 
     expect(factory.controllers, hasLength(1));
@@ -3264,7 +3251,7 @@ void main() {
     const String hostName = 'Priya';
     const String roomCode = 'SIX134';
 
-    await tester.enterText(find.byKey(const Key('home-name-field')), hostName);
+    await enterName(tester, hostName);
     await _tapAndAwaitPushedRoute(tester, const Key('create-room-button'));
 
     expect(factory.controllers, hasLength(1));
@@ -3437,7 +3424,7 @@ void main() {
     const String hostName = 'Priya';
     const String roomCode = 'SIX135';
 
-    await tester.enterText(find.byKey(const Key('home-name-field')), hostName);
+    await enterName(tester, hostName);
     await _tapAndAwaitPushedRoute(tester, const Key('create-room-button'));
 
     expect(factory.controllers, hasLength(1));
@@ -5208,10 +5195,7 @@ void main() {
       await _expectHomeScreen(tester, localeName: 'en');
 
       const String roomCode37 = 'SHOT37';
-      await tester.enterText(
-        find.byKey(const Key('home-name-field')),
-        hostName,
-      );
+      await enterName(tester, hostName);
       await _tapCreateRoom(tester);
 
       expect(
@@ -5437,10 +5421,7 @@ void main() {
       await _expectHomeScreen(tester, localeName: 'ar');
 
       const String roomCode38 = 'SHOT38';
-      await tester.enterText(
-        find.byKey(const Key('home-name-field')),
-        hostName,
-      );
+      await enterName(tester, hostName);
       await _tapCreateRoom(tester);
 
       expect(
@@ -5660,10 +5641,7 @@ void main() {
       await _expectHomeScreen(tester, localeName: 'en');
 
       const String roomCode39 = 'SHOT39';
-      await tester.enterText(
-        find.byKey(const Key('home-name-field')),
-        hostName,
-      );
+      await enterName(tester, hostName);
       await _tapCreateRoom(tester);
 
       expect(
@@ -8392,8 +8370,8 @@ Future<void> _shootC721(
   );
   await _settleForScreenshot(
     tester,
-    find.text(loc.homeCreateRoomButton),
-    'capture $shotName: the ${locale.languageCode} Create Room button label '
+    find.text(loc.homeRandomGameButton),
+    'capture $shotName: the ${locale.languageCode} Random game button label '
     'laid out on the home screen',
   );
   const Key signInKey = Key('home-google-sign-in');
@@ -8413,7 +8391,12 @@ Future<void> _shootC721(
 
   _c712ExpectKeys(
     tester,
-    <Key>[signedIn ? chipKey : signInKey, _c712Create, _c712Join],
+    <Key>[
+      signedIn ? chipKey : signInKey,
+      _c712Random,
+      _c712Friends,
+      _c712Computer,
+    ],
     shotName: shotName,
     scenario: scenario,
     repro: repro,
@@ -8426,12 +8409,12 @@ Future<void> _shootC721(
     repro: repro,
   );
   if (signedIn) {
-    final String shown = _c712Editable(tester, _c712NameField).controller.text;
+    final String shown = nameOnChip(tester);
     expect(
       shown,
       googleName,
       reason:
-          'capture $shotName ($scenario): expected the name row to show the '
+          'capture $shotName ($scenario): expected the name chip to show the '
           'Google name "$googleName", it shows "$shown". Reproduce: $repro',
     );
   }
@@ -9354,7 +9337,7 @@ Future<_RealEntry> _enterRealGame(
   );
 
   // The device's own entry: its recorded name, then Create or Join.
-  await tester.enterText(find.byKey(const Key('home-name-field')), playerName);
+  await enterName(tester, playerName);
   if (isHost) {
     await _tapCreateRoom(tester);
   } else {
@@ -12655,7 +12638,7 @@ Future<_OpenedTrayGame> _openHostGame(
     await tester.pumpAndSettle();
     await _expectHomeScreen(tester, localeName: locale.languageCode);
 
-    await tester.enterText(find.byKey(const Key('home-name-field')), hostName);
+    await enterName(tester, hostName);
     await _tapCreateRoom(tester);
 
     expect(
@@ -14037,7 +14020,7 @@ Future<_OpenedTrayGame> _openGuestSeat(
 
     const String hostName = 'Priya';
     const String guestName = 'Karim';
-    await tester.enterText(find.byKey(const Key('home-name-field')), guestName);
+    await enterName(tester, guestName);
     await enterCodeInEntry(tester, roomCode);
     // Join is in the tree only once the field holds a full code (C-523 D3);
     // let its entry finish before the tap. Home only, so this settles.
@@ -14519,7 +14502,7 @@ Future<_OpenedTrayGame> _openHostGameNamedOpponent(
     await _expectHomeScreen(tester, localeName: locale.languageCode);
 
     const String hostName = 'Priya';
-    await tester.enterText(find.byKey(const Key('home-name-field')), hostName);
+    await enterName(tester, hostName);
     await _tapAndAwaitPushedRoute(tester, const Key('create-room-button'));
 
     expect(
@@ -15129,7 +15112,7 @@ Future<_OpenedTrayGame> _openFourSeatGuestGame(
     await tester.pumpAndSettle();
     await _expectHomeScreen(tester, localeName: locale.languageCode);
 
-    await tester.enterText(find.byKey(const Key('home-name-field')), 'Karim');
+    await enterName(tester, 'Karim');
     await enterCodeInEntry(tester, roomCode);
     // Join is in the tree only once the field holds a full code (C-523 D3);
     // let its entry finish before the tap. Home only, so this settles.
@@ -16911,7 +16894,7 @@ Future<_OpenedTrayGame> _openFourSeatHostGame(
     await _expectHomeScreen(tester, localeName: locale.languageCode);
 
     const String hostName = 'Priya';
-    await tester.enterText(find.byKey(const Key('home-name-field')), hostName);
+    await enterName(tester, hostName);
     await _tapAndAwaitPushedRoute(tester, const Key('create-room-button'));
 
     expect(
@@ -19002,9 +18985,9 @@ Future<void> _mountPlainHome(
   );
   await _settleForScreenshot(
     tester,
-    find.text(loc.homeCreateRoomButton),
-    'capture $shotName: the ${locale.languageCode} Create Room button label '
-    '("${loc.homeCreateRoomButton}") laid out on the home screen',
+    find.text(loc.homeRandomGameButton),
+    'capture $shotName: the ${locale.languageCode} Random game button label '
+    '("${loc.homeRandomGameButton}") laid out on the home screen',
   );
   expect(
     find.byKey(const Key('home-rejoin-button')),
@@ -19146,14 +19129,14 @@ Future<void> _shootHomePlain(
   await _mountPlainHome(tester, binding, shotName: shotName, locale: locale);
 
   final ScrollableState? scroll = Scrollable.maybeOf(
-    tester.element(find.byKey(const Key('home-name-field'))),
+    tester.element(find.byKey(homeRandomButtonKey)),
   );
   expect(
     scroll,
     isNotNull,
     reason:
-        'capture $shotName: expected home-name-field inside the home scroll '
-        'view',
+        'capture $shotName: expected home-random-button inside the home '
+        'scroll view',
   );
   expect(
     scroll!.position.pixels,
@@ -19166,7 +19149,7 @@ Future<void> _shootHomePlain(
   _expectPlainHome(tester, shotName: shotName, locale: locale);
   for (final (String key, String label) in const <(String, String)>[
     ('home-sound-toggle', 'home-sound-toggle'),
-    ('create-room-button', 'create-room-button'),
+    ('home-friends-button', 'home-friends-button'),
   ]) {
     _expectRectInsideView(
       tester,
@@ -19276,7 +19259,9 @@ Future<void> _shootHomeLargeText(
         '$scaledTen',
   );
 
-  await tester.ensureVisible(find.byKey(const Key('create-room-button')));
+  // Play with friends, the way to Create a room, is the button this capture
+  // has always scrolled to and read the label of.
+  await tester.ensureVisible(find.byKey(homeFriendsButtonKey));
   await tester.pumpAndSettle();
 
   expect(
@@ -19289,21 +19274,21 @@ Future<void> _shootHomeLargeText(
   _expectPlainHome(tester, shotName: shotName, locale: locale);
   _expectRectInsideView(
     tester,
-    find.byKey(const Key('create-room-button')),
-    label: 'create-room-button',
+    find.byKey(homeFriendsButtonKey),
+    label: 'home-friends-button',
     context: 'at text scale 2.0 before capture $shotName',
   );
   final AppLocalizations homeLoc = AppLocalizations.of(
     tester.element(find.byType(HomeScreen)),
   );
   final Finder label = find.descendant(
-    of: find.byKey(const Key('create-room-button')),
-    matching: find.text(homeLoc.homeCreateRoomButton),
+    of: find.byKey(homeFriendsButtonKey),
+    matching: find.text(homeLoc.homeFriendsButton),
   );
   _expectRectInsideView(
     tester,
     label,
-    label: 'the Create label',
+    label: 'the Play with friends label',
     context: 'at text scale 2.0 before capture $shotName',
   );
   final RenderParagraph paragraph = tester.renderObject<RenderParagraph>(label);
@@ -19311,7 +19296,8 @@ Future<void> _shootHomeLargeText(
     paragraph.didExceedMaxLines,
     isFalse,
     reason:
-        'capture $shotName: the Create label is clipped at text scale 2.0 '
+        'capture $shotName: the Play with friends label is clipped at text '
+        'scale 2.0 '
         '(${_viewText(tester)}); it exceeds its line limit',
   );
   await _capture(binding, tester, shotName, frames: 0);
@@ -19393,8 +19379,8 @@ Future<void> _shootHomeUpdateBanner(
   );
   expect(
     tester.getTopLeft(banner).dy,
-    lessThan(tester.getTopLeft(find.byKey(const Key('home-name-field'))).dy),
-    reason: '$scenario: the banner must sit above home-name-field',
+    lessThan(tester.getTopLeft(find.byKey(homeRandomButtonKey)).dy),
+    reason: '$scenario: the banner must sit above home-random-button',
   );
   await _capture(binding, tester, shotName);
 }
@@ -20157,10 +20143,7 @@ Future<void> _shootHomeRoomClosed(
       factory: factory,
     );
 
-    await tester.enterText(
-      find.byKey(const Key('home-name-field')),
-      host ? 'Priya' : 'Karim',
-    );
+    await enterName(tester, host ? 'Priya' : 'Karim');
     final String request = host ? 'create_room' : 'join_room';
     if (host) {
       await _tapCreateRoom(tester);
@@ -20328,12 +20311,10 @@ Future<void> _shootHomeRoomClosed(
     );
     expect(
       tester.getTopLeft(notice).dy,
-      lessThan(
-        tester.getTopLeft(find.byKey(const Key('create-room-button'))).dy,
-      ),
+      lessThan(tester.getTopLeft(find.byKey(homeRandomButtonKey)).dy),
       reason:
           'capture $shotName ($scenario): the notice takes the slot above '
-          'create-room-button',
+          'home-random-button',
     );
     _expectRectInsideView(
       tester,
@@ -20383,7 +20364,7 @@ Future<void> _shootLobbyJoinRefused(
       // Section 31 (order 681): a link carries a link id, never a code, so it
       // fills no field and shows no Join to tap. Order 701 (X226): this
       // first-time player has no name, so the link waits on Home with the
-      // name-required line until a name is submitted from the keyboard; the
+      // name dialog open until a name is submitted from the keyboard; the
       // name typed is the default the old home sent in its place.
       for (int i = 0; i < 6; i += 1) {
         await tester.runAsync(() => Future<void>.delayed(Duration.zero));
@@ -20391,8 +20372,8 @@ Future<void> _shootLobbyJoinRefused(
       }
       await _pumpUntilFound(
         tester,
-        find.byKey(homeNameRequiredKey),
-        'capture $shotName ($scenario): home-name-required while the cold '
+        find.byKey(homeNameDialogKey),
+        'capture $shotName ($scenario): home-name-dialog while the cold '
         'link waits for a first-time player\'s name',
       );
       expect(
@@ -21729,7 +21710,7 @@ Future<void> _shootLobbySameNames(
     await tester.pumpAndSettle();
     await _expectHomeScreen(tester, localeName: locale.languageCode);
 
-    await tester.enterText(find.byKey(const Key('home-name-field')), player);
+    await enterName(tester, player);
     await _tapCreateRoom(tester);
 
     expect(
@@ -25427,19 +25408,26 @@ Future<void> _shootFriendJoined(
     await tester.pumpAndSettle();
     await _expectHomeScreen(tester, localeName: locale.languageCode);
 
-    await tester.enterText(find.byKey(const Key('home-name-field')), host);
+    await enterName(tester, host);
+    // Naming plays its own taps (the chip, Save); the create path is counted
+    // from here.
+    final int cuesBeforeCreate = cues.played.length;
     await _tapCreateRoom(tester);
 
-    // C-701: Create room opens the create sheet, and its friends-only tile
-    // plays the one tap of the create path. That tap is the only cue before
-    // the lobby.
-    const List<FeedbackCue> createPathCues = <FeedbackCue>[FeedbackCue.tap];
+    // C-701: Play with friends opens its sheet without a cue; its Create a
+    // room tile and then the create sheet's friends-only tile play one tap
+    // each. Those taps are the only cues before the lobby.
+    const List<FeedbackCue> createPathCues = <FeedbackCue>[
+      FeedbackCue.tap,
+      FeedbackCue.tap,
+    ];
     expect(
-      cues.played,
+      cues.played.sublist(cuesBeforeCreate),
       createPathCues,
       reason:
-          '$scenario: the create path (Create room, then the friends-only '
-          'tile) plays exactly $createPathCues, got ${cues.played}',
+          '$scenario: the create path (Play with friends, Create a room, '
+          'then the friends-only tile) plays exactly $createPathCues, got '
+          '${cues.played.sublist(cuesBeforeCreate)}',
     );
 
     expect(
@@ -25487,11 +25475,11 @@ Future<void> _shootFriendJoined(
       find.byType(LobbyScreen),
       '$scenario: LobbyScreen after the create_room reply',
     );
-    // Everything played up to the lobby's arrival is the create path's tap;
-    // the joins below are counted from here.
+    // Everything played up to the lobby's arrival after the name is the
+    // create path's taps; the joins below are counted from here.
     final List<FeedbackCue> cuesAtLobby = List<FeedbackCue>.of(cues.played);
     expect(
-      cuesAtLobby,
+      cuesAtLobby.sublist(cuesBeforeCreate),
       createPathCues,
       reason:
           '$scenario: up to the lobby coming up the only cues are the create '
@@ -27741,7 +27729,7 @@ Future<void> _shootX202Knocker(
         'code. $scenario',
   );
   final String joiner = ar ? 'سام' : 'Sam';
-  await tester.enterText(find.byKey(const Key('home-name-field')), joiner);
+  await enterName(tester, joiner);
   await enterCodeInEntry(tester, roomCode);
   await tester.pumpAndSettle();
   await _tapAndAwaitPushedRoute(tester, const Key('join-room-button'));
@@ -27984,7 +27972,7 @@ Future<_X203Join> _x203JoinFromHome(
         '$scenario. Reproduce: $repro',
   );
   final String joiner = ar ? 'سام' : 'Sam';
-  await tester.enterText(find.byKey(const Key('home-name-field')), joiner);
+  await enterName(tester, joiner);
   await enterCodeInEntry(tester, code);
   await tester.pumpAndSettle();
   await _tapAndAwaitPushedRoute(tester, const Key('join-room-button'));
@@ -28779,8 +28767,12 @@ Future<void> _shootLobbyKickedCard(
 // --- host of an open LOBBY with a free seat, `fill_ms`; a seat's `via` may be
 // --- `public` or `bot`, and a computer seat carries `bot`.
 
-const Key _c712Create = Key('create-room-button');
-const Key _c712Join = Key('join-game-button');
+// Home's three play buttons, in order, and the name chip at the top. Create
+// a room and join with a code sit behind Play with friends.
+const Key _c712Random = Key('home-random-button');
+const Key _c712Friends = Key('home-friends-button');
+const Key _c712Computer = Key('home-computer-button');
+const Key _c712NameChip = Key('home-name-chip');
 const Key _c712NameField = Key('home-name-field');
 const Key _c712CodeField = Key('room-code-field');
 const Key _c712JoinRoom = Key('join-room-button');
@@ -28941,9 +28933,9 @@ Future<_ShotFactory> _c712MountHome(
   );
   await _settleForScreenshot(
     tester,
-    find.text(loc.homeCreateRoomButton),
-    'capture $shotName: the ${locale.languageCode} Create Room button label '
-    '("${loc.homeCreateRoomButton}") laid out on the home screen',
+    find.text(loc.homeRandomGameButton),
+    'capture $shotName: the ${locale.languageCode} Random game button label '
+    '("${loc.homeRandomGameButton}") laid out on the home screen',
   );
   expect(
     find.byKey(const Key('home-rejoin-button')),
@@ -28955,8 +28947,8 @@ Future<_ShotFactory> _c712MountHome(
   return factory;
 }
 
-/// Types the player's name into home and drops the focus, so the sheet a
-/// button opens is photographed without the name field's caret.
+/// Saves the player's name from the chip's rename dialog, which closes, so
+/// the sheet a button opens is photographed with no caret on screen.
 Future<void> _c712TypeName(
   WidgetTester tester,
   Locale locale, {
@@ -28965,14 +28957,12 @@ Future<void> _c712TypeName(
 }) async {
   final String name = _c712Name(locale);
   await enterName(tester, name);
-  FocusManager.instance.primaryFocus?.unfocus();
-  await tester.pump();
-  final String shown = _c712Editable(tester, _c712NameField).controller.text;
+  final String shown = nameOnChip(tester);
   expect(
     shown,
     name,
     reason:
-        'capture $shotName: typed "$name" into home-name-field, it holds '
+        'capture $shotName: saved "$name" in the name dialog, the chip reads '
         '"$shown" (a dropped enterText). Reproduce: $repro',
   );
 }
@@ -28984,9 +28974,10 @@ Future<void> _c712TapHomeButton(WidgetTester tester, Key key) async {
   await tester.pump();
 }
 
-/// 180: home on a fresh install. No name typed, the two buttons of the same
-/// size stacked, and nothing under them: no notice, no last-game card (no
-/// sign-in yet), no code field.
+/// 180: home on a fresh install. No name saved, so the chip shows its prompt;
+/// the three play buttons stacked in order (Random game and Play with friends
+/// of the same size, Play the computer quieter under them), and nothing
+/// else: no notice, no last-game card (no sign-in yet), no code field.
 Future<void> _shootC712HomeFresh(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding, {
@@ -28996,7 +28987,7 @@ Future<void> _shootC712HomeFresh(
   final String repro = _x203Repro(shotName);
   final String scenario =
       'locale ${locale.languageCode}, fresh install: empty store, no name '
-      'typed, not signed in';
+      'saved, not signed in';
   final _ShotFactory factory = await _c712MountHome(
     tester,
     binding,
@@ -29013,23 +29004,25 @@ Future<void> _shootC712HomeFresh(
     );
     _c712ExpectKeys(
       tester,
-      const <Key>[_c712NameField, _c712Create, _c712Join],
+      const <Key>[_c712NameChip, _c712Random, _c712Friends, _c712Computer],
       shotName: shotName,
       scenario: scenario,
       repro: repro,
     );
-    final String typed = _c712Editable(tester, _c712NameField).controller.text;
+    final String shownName = nameOnChip(tester);
     expect(
-      typed,
+      shownName,
       isEmpty,
       reason:
-          'capture $shotName ($scenario): expected the name field empty on a '
-          'fresh install (X226, no default name), it holds "$typed". '
+          'capture $shotName ($scenario): expected no name on the chip on a '
+          'fresh install (X226, no default name), it reads "$shownName". '
           'Reproduce: $repro',
     );
     _c712ExpectNoKeys(
       tester,
       const <Key>[
+        _c712NameField,
+        Key('home-name-dialog'),
         Key('home-name-required'),
         Key('home-notice'),
         Key('home-code-ban'),
@@ -29047,43 +29040,48 @@ Future<void> _shootC712HomeFresh(
       scenario: scenario,
       repro: repro,
     );
-    final Size createSize = tester.getSize(find.byKey(_c712Create));
-    final Size joinSize = tester.getSize(find.byKey(_c712Join));
+    final Size randomSize = tester.getSize(find.byKey(_c712Random));
+    final Size friendsSize = tester.getSize(find.byKey(_c712Friends));
     expect(
-      (createSize.width - joinSize.width).abs() <= 0.5 &&
-          (createSize.height - joinSize.height).abs() <= 0.5,
+      (randomSize.width - friendsSize.width).abs() <= 0.5 &&
+          (randomSize.height - friendsSize.height).abs() <= 0.5,
       isTrue,
       reason:
-          'capture $shotName ($scenario): expected the two buttons of equal '
-          'width and height (order 701), create-room-button is '
-          '${createSize.width.toStringAsFixed(1)} x '
-          '${createSize.height.toStringAsFixed(1)}, join-game-button is '
-          '${joinSize.width.toStringAsFixed(1)} x '
-          '${joinSize.height.toStringAsFixed(1)}. Reproduce: $repro',
+          'capture $shotName ($scenario): expected the two human play '
+          'buttons of equal width and height, home-random-button is '
+          '${randomSize.width.toStringAsFixed(1)} x '
+          '${randomSize.height.toStringAsFixed(1)}, home-friends-button is '
+          '${friendsSize.width.toStringAsFixed(1)} x '
+          '${friendsSize.height.toStringAsFixed(1)}. Reproduce: $repro',
     );
-    _expectAtLeast48(
-      tester,
-      find.byKey(_c712Create),
-      'capture $shotName: create-room-button',
-    );
-    _expectAtLeast48(
-      tester,
-      find.byKey(_c712Join),
-      'capture $shotName: join-game-button',
-    );
-    await tester.ensureVisible(find.byKey(_c712Join));
+    for (final (Key key, String label) in const <(Key, String)>[
+      (_c712NameChip, 'home-name-chip'),
+      (_c712Random, 'home-random-button'),
+      (_c712Friends, 'home-friends-button'),
+      (_c712Computer, 'home-computer-button'),
+    ]) {
+      _expectAtLeast48(tester, find.byKey(key), 'capture $shotName: $label');
+    }
+    await tester.ensureVisible(find.byKey(_c712Computer));
     await tester.pump();
-    final Rect create = tester.getRect(find.byKey(_c712Create));
-    final Rect join = tester.getRect(find.byKey(_c712Join));
+    final Rect random = tester.getRect(find.byKey(_c712Random));
+    final Rect friends = tester.getRect(find.byKey(_c712Friends));
+    final Rect computer = tester.getRect(find.byKey(_c712Computer));
     expect(
-      join.top >= create.bottom - 0.5,
+      friends.top >= random.bottom - 0.5 &&
+          computer.top >= friends.bottom - 0.5,
       isTrue,
       reason:
-          'capture $shotName ($scenario): expected join-game-button stacked '
-          'under create-room-button, create ${_c712Rect(create)}, join '
-          '${_c712Rect(join)}. Reproduce: $repro',
+          'capture $shotName ($scenario): expected Random game, Play with '
+          'friends and Play the computer stacked in that order, random '
+          '${_c712Rect(random)}, friends ${_c712Rect(friends)}, computer '
+          '${_c712Rect(computer)}. Reproduce: $repro',
     );
-    for (final Key key in const <Key>[_c712Create, _c712Join]) {
+    for (final Key key in const <Key>[
+      _c712Random,
+      _c712Friends,
+      _c712Computer,
+    ]) {
       _expectRectInsideView(
         tester,
         find.byKey(key),
@@ -29107,9 +29105,10 @@ Future<void> _shootC712HomeFresh(
     );
     _c712Print(
       shotName,
-      'join-game-button',
-      join,
-      'create-room-button=${_c712Rect(create)}',
+      'home-computer-button',
+      computer,
+      'home-random-button=${_c712Rect(random)} '
+          'home-friends-button=${_c712Rect(friends)}',
       scenario,
     );
     await _capture(binding, tester, shotName);
@@ -29118,8 +29117,9 @@ Future<void> _shootC712HomeFresh(
   }
 }
 
-/// 181: Create tapped with an empty name. Nothing opens; the name field has
-/// the focus and the red line with the refusal mark stands under it.
+/// 181: Random game tapped with no name. Nothing is sent; the rename dialog
+/// opens in place of the waiting line, and Save with the field empty puts
+/// the red line with the refusal mark under the focused field.
 Future<void> _shootC712NameRequired(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding, {
@@ -29128,9 +29128,10 @@ Future<void> _shootC712NameRequired(
 }) async {
   final String repro = _x203Repro(shotName);
   final String scenario =
-      'locale ${locale.languageCode}, fresh install, create-room-button '
-      'tapped with the name field empty';
+      'locale ${locale.languageCode}, fresh install, home-random-button '
+      'tapped with no name, then Save with the dialog field empty';
   const Key lineKey = Key('home-name-required');
+  const Key dialogKey = Key('home-name-dialog');
   final _ShotFactory factory = await _c712MountHome(
     tester,
     binding,
@@ -29138,27 +29139,36 @@ Future<void> _shootC712NameRequired(
     locale: locale,
   );
   try {
-    await _c712TapHomeButton(tester, _c712Create);
+    await _c712TapHomeButton(tester, _c712Random);
+    await pumpUntilAtRest(
+      tester,
+      find.byKey(_c712NameField),
+      what:
+          'capture $shotName ($scenario): home-name-field in the name dialog '
+          'after Random game with no name. Reproduce: $repro',
+    );
+    await tester.tap(find.byKey(homeNameSaveKey));
+    await tester.pump();
     await pumpUntilFound(
       tester,
       find.byKey(lineKey),
       what:
-          'capture $shotName ($scenario): home-name-required after Create '
-          'with no name. Reproduce: $repro',
+          'capture $shotName ($scenario): home-name-required after Save with '
+          'no name. Reproduce: $repro',
     );
     await pumpUntilAtRest(
       tester,
       find.byKey(_c712NameField),
       what:
-          'capture $shotName ($scenario): home-name-field at rest after its '
-          'shake. Reproduce: $repro',
+          'capture $shotName ($scenario): home-name-field at rest after the '
+          'refused Save. Reproduce: $repro',
     );
     final AppLocalizations loc = AppLocalizations.of(
       tester.element(find.byType(HomeScreen)),
     );
     _c712ExpectKeys(
       tester,
-      const <Key>[lineKey, _c712NameField, _c712Create, _c712Join],
+      const <Key>[dialogKey, lineKey, _c712NameField],
       shotName: shotName,
       scenario: scenario,
       repro: repro,
@@ -29183,7 +29193,7 @@ Future<void> _shootC712NameRequired(
       _c712Editable(tester, _c712NameField).focusNode.hasFocus,
       isTrue,
       reason:
-          'capture $shotName ($scenario): expected home-name-field to take '
+          'capture $shotName ($scenario): expected home-name-field to keep '
           'the focus (X226). Reproduce: $repro',
     );
     _c712ExpectNoKeys(
@@ -29197,9 +29207,10 @@ Future<void> _shootC712NameRequired(
       factory.controllers,
       isEmpty,
       reason:
-          'capture $shotName ($scenario): Create with no name must build no '
-          'controller and send nothing; built ${factory.controllers.length}, '
-          'sent ${factory.allTypes}. Reproduce: $repro',
+          'capture $shotName ($scenario): a play button with no name must '
+          'build no controller and send nothing; built '
+          '${factory.controllers.length}, sent ${factory.allTypes}. '
+          'Reproduce: $repro',
     );
     for (final Key key in const <Key>[lineKey, _c712NameField]) {
       _expectRectInsideView(
@@ -29229,8 +29240,9 @@ Future<void> _shootC712NameRequired(
   }
 }
 
-/// 182 and 183: the create sheet ([create]) or the join sheet, opened from
-/// home with a name typed, both tiles at rest. Nothing is sent.
+/// 182 and 183: the create sheet ([create]: Play with friends, then Create a
+/// room) or the Play with friends sheet itself, opened from home with a name
+/// saved, both tiles at rest. Nothing is sent.
 Future<void> _shootC712Sheet(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding, {
@@ -29239,21 +29251,19 @@ Future<void> _shootC712Sheet(
   required bool create,
 }) async {
   final String sheetName = create ? 'create-room-sheet' : 'join-sheet';
-  final String firstName = create ? 'create-open-tile' : 'join-code-tile';
-  final String secondName = create ? 'create-friends-tile' : 'join-random-tile';
+  final String firstName = create ? 'create-open-tile' : 'friends-create-tile';
+  final String secondName = create ? 'create-friends-tile' : 'join-code-tile';
   final Key sheetKey = Key(sheetName);
   final Key firstKey = Key(firstName);
   final Key secondKey = Key(secondName);
-  final IconData firstIcon = create
-      ? Icons.public_rounded
-      : Icons.dialpad_rounded;
+  final IconData firstIcon = create ? Icons.public_rounded : Icons.add_rounded;
   final IconData secondIcon = create
       ? Icons.group_rounded
-      : Icons.casino_rounded;
+      : Icons.dialpad_rounded;
   final String repro = _x203Repro(shotName);
   final String scenario =
-      'locale ${locale.languageCode}, name "${_c712Name(locale)}" typed, '
-      '${create ? 'create-room-button' : 'join-game-button'} tapped';
+      'locale ${locale.languageCode}, name "${_c712Name(locale)}" saved, '
+      'home-friends-button tapped${create ? ', then friends-create-tile' : ''}';
   final _ShotFactory factory = await _c712MountHome(
     tester,
     binding,
@@ -29262,7 +29272,25 @@ Future<void> _shootC712Sheet(
   );
   try {
     await _c712TypeName(tester, locale, shotName: shotName, repro: repro);
-    await _c712TapHomeButton(tester, create ? _c712Create : _c712Join);
+    await _c712TapHomeButton(tester, _c712Friends);
+    if (create) {
+      await pumpUntilAtRest(
+        tester,
+        find.byKey(friendsCreateTileKey),
+        what:
+            'capture $shotName ($scenario): friends-create-tile in the Play '
+            'with friends sheet. Reproduce: $repro',
+      );
+      await tester.tap(find.byKey(friendsCreateTileKey));
+      await tester.pump();
+      await pumpUntilGone(
+        tester,
+        find.byKey(joinSheetKey),
+        what:
+            'capture $shotName ($scenario): the Play with friends sheet after '
+            'Create a room. Reproduce: $repro',
+      );
+    }
     for (final Key key in <Key>[firstKey, secondKey]) {
       await pumpUntilAtRest(
         tester,
@@ -29281,7 +29309,7 @@ Future<void> _shootC712Sheet(
     );
     final Finder sheet = find.byKey(sheetKey);
     final AppLocalizations loc = AppLocalizations.of(tester.element(sheet));
-    final String title = create ? loc.createSheetTitle : loc.joinSheetTitle;
+    final String title = create ? loc.createSheetTitle : loc.friendsSheetTitle;
     expect(
       find.descendant(of: sheet, matching: find.text(title)),
       findsOneWidget,
@@ -29381,7 +29409,8 @@ Future<void> _shootC712CodeEntry(
   final String repro = _x203Repro(shotName);
   final String scenario =
       'locale ${locale.languageCode}, name "${_c712Name(locale)}" typed, '
-      'join-game-button, join-code-tile, "$typed" typed, keyboard inset 40 % '
+      'home-friends-button, join-code-tile, "$typed" typed, keyboard inset '
+      '40 % '
       'of the view height';
   expect(
     normalizeRoomCode(typed),
@@ -29437,7 +29466,11 @@ Future<void> _shootC712CodeEntry(
     );
     _c712ExpectNoKeys(
       tester,
-      const <Key>[Key('join-code-tile'), Key('join-random-tile'), _c712Queue],
+      const <Key>[
+        Key('join-code-tile'),
+        Key('friends-create-tile'),
+        _c712Queue,
+      ],
       shotName: shotName,
       scenario: scenario,
       repro: repro,
@@ -29593,10 +29626,9 @@ Future<void> _shootC712CodeBan(
   await _capture(binding, tester, shotName);
 }
 
-/// Home to the waiting window: a name, the join sheet, the random-players
-/// tile, and the `find_game` it sends answered by `queued` at [position]
-/// (section 33 item 3). Returns once the controller holds that position
-/// and the join sheet has gone.
+/// Home to the waiting window: a name, then Random game, one tap, and the
+/// `find_game` it sends answered by `queued` at [position] (section 33 item
+/// 3). Returns once the controller holds that position.
 Future<void> _c712EnterQueue(
   WidgetTester tester,
   _ShotFactory factory, {
@@ -29607,19 +29639,11 @@ Future<void> _c712EnterQueue(
   required String repro,
 }) async {
   await _c712TypeName(tester, locale, shotName: shotName, repro: repro);
-  await _c712TapHomeButton(tester, _c712Join);
-  const Key randomTile = Key('join-random-tile');
-  await pumpUntilAtRest(
-    tester,
-    find.byKey(randomTile),
-    what: 'capture $shotName ($scenario): join-random-tile. Reproduce: $repro',
-  );
-  await tester.tap(find.byKey(randomTile));
-  await tester.pump();
+  await _c712TapHomeButton(tester, _c712Random);
   await _pumpUntilFound(
     tester,
     find.byKey(_c712Queue),
-    'capture $shotName ($scenario): queue-sheet after join-random-tile. '
+    'capture $shotName ($scenario): queue-sheet after home-random-button. '
     'Reproduce: $repro',
   );
   var pumps = 0;
@@ -29698,7 +29722,7 @@ Future<void> _shootC712Queue(
   final String repro = _x203Repro(shotName);
   final String scenario =
       'locale ${locale.languageCode}, name "${_c712Name(locale)}", '
-      'join-random-tile, find_game answered queued position $position';
+      'home-random-button, find_game answered queued position $position';
   final _ShotFactory factory = await _c712MountHome(
     tester,
     binding,

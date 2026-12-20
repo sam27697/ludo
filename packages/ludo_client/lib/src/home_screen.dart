@@ -17,7 +17,6 @@ import 'code_ban_notice.dart';
 import 'create_room_sheet.dart';
 import 'deep_link.dart';
 import 'die_mark.dart' show dieMarkSize, homeDieMarkSize;
-import 'directional_icon.dart';
 import 'feedback.dart';
 import 'google_mark.dart';
 import 'game_screen.dart' show GameScreenResult;
@@ -42,13 +41,15 @@ import 'theme.dart';
 import 'update_required_view.dart' show UpdateLauncher, openUpdateStore;
 import 'verify_link.dart';
 
-/// How long the name field shakes when Create or Join is tapped with no name
-/// (C-701), the same small shake every refused tap in the app gets.
+/// How long the name dialog's field shakes when it is saved with no name, the
+/// same small shake every refused tap in the app gets.
 const Duration kNameShakeDuration = Duration(milliseconds: 260);
 
 /// Home screen: one branded composition (wordmark, tagline, die mark), the
-/// name, and two buttons: Create room opens the create sheet, Join a game
-/// opens the join sheet (C-701).
+/// player's name on a chip at the top, and three play buttons: Random game
+/// joins the waiting line in one tap, Play with friends opens the sheet that
+/// creates a room or joins one by code, and Play the computer opens the 2 or
+/// 4 player choice. A play button tapped with no name asks for one first.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
@@ -116,24 +117,22 @@ class _HomeScreenState extends State<HomeScreen>
   // C-701: the room code lives in the join sheet now; home keeps the text and
   // its error line so both survive the sheet closing and opening again.
   final TextEditingController _codeController = TextEditingController();
+  // The player's name. Shown on the name chip at the top of home and changed
+  // only through the name dialog the chip opens.
   final TextEditingController _nameController = TextEditingController();
   final ValueNotifier<String?> _codeError = ValueNotifier<String?>(null);
-  // C-701 (X226): the name is required. [_nameRequired] shows the red line
-  // under the field until the field is edited; [_nameShake] is the refused
-  // tap's shake.
-  final FocusNode _nameFocusNode = FocusNode();
-  final GlobalKey _nameLineKey = GlobalKey();
-  late final AnimationController _nameShake;
+  // True while the name dialog is up, so a second ask does not stack another.
+  bool _nameDialogUp = false;
 
   // Refused-tap motion counters (X255): each bump plays one shake or pulse.
   final RefusedMotionTrigger _floorShakeRejoin = RefusedMotionTrigger();
-  final RefusedMotionTrigger _floorShakeCreate = RefusedMotionTrigger();
-  final RefusedMotionTrigger _floorShakeJoin = RefusedMotionTrigger();
+  final RefusedMotionTrigger _floorShakeRandom = RefusedMotionTrigger();
+  final RefusedMotionTrigger _floorShakeFriends = RefusedMotionTrigger();
+  final RefusedMotionTrigger _floorShakeComputer = RefusedMotionTrigger();
   final RefusedMotionTrigger _floorBannerPulse = RefusedMotionTrigger();
   final RefusedMotionTrigger _googleShake = RefusedMotionTrigger();
-  bool _nameRequired = false;
   // C-701: a tapped room link that arrived with no name. Joined as soon as a
-  // name is submitted from the keyboard.
+  // name is saved in the name dialog.
   String? _linkWaitingForName;
   // C-701: an incoming room link this app cannot read. Shown as a home notice,
   // since the code field it used to mark is no longer on home.
@@ -189,9 +188,6 @@ class _HomeScreenState extends State<HomeScreen>
   Timer? _autoResumeTimer;
   StreamSubscription<Uri>? _linkSubscription;
   late final AnimationController _enter;
-  // The name the field held at the last edit, so the red line clears on an
-  // edit and not on a focus change.
-  String _lastNameText = '';
   bool _enterMotionArmed = false;
   List<String> _recentCodes = const <String>[];
   RoomController? _ownedController;
@@ -278,10 +274,8 @@ class _HomeScreenState extends State<HomeScreen>
     currentAppNotice.addListener(_onNoticeChanged);
     _readAnnouncementMemoryIfNeeded();
     _codeController.addListener(_clearErrorOnEdit);
-    _nameController.addListener(_onNameEdited);
     _account = accountService;
     _account.addListener(_onAccountChanged);
-    _nameShake = AnimationController(vsync: this, duration: kNameShakeDuration);
     unawaited(_restoreSessionMemory());
     // Duration and reduced-motion short-circuit need Theme / MediaQuery, which
     // are not available until [didChangeDependencies].
@@ -334,9 +328,9 @@ class _HomeScreenState extends State<HomeScreen>
   /// current route (order 296, C-394).
   ///
   /// A stored seat for that room resumes, whether or not a name is stored.
-  /// Otherwise a non-empty name joins with that name. With no name (C-701)
-  /// the link is kept, the name field takes focus with the name-required
-  /// line, and the join goes as soon as a name is submitted.
+  /// Otherwise a non-empty name joins with that name. With no name the link
+  /// is kept, the name dialog opens, and the join goes as soon as a name is
+  /// saved.
   ///
   /// Nothing happens while another route (a lobby, a game, a sheet) is above
   /// Home (rule B5). A link id that cannot be read shows the invalid-code
@@ -416,26 +410,19 @@ class _HomeScreenState extends State<HomeScreen>
     // (rule 6): the link does not navigate.
   }
 
-  /// C-701 (X226): a link arrived with no name. The field takes focus with
-  /// the name-required line; [_submitName] joins once a name is there.
+  /// A link arrived with no name. The link is kept and the name dialog opens;
+  /// [_joinWaitingLink] joins once a name is saved there.
   void _waitForNameThenJoin(String linkId) {
     setState(() {
       _linkWaitingForName = linkId;
-      _nameRequired = true;
     });
-    _nameFocusNode.requestFocus();
-    _revealNameLineWhenReduced();
+    unawaited(_askForName());
   }
 
-  /// The name field's keyboard action. A link waiting for a name joins now;
-  /// with no name it stays waiting and says so.
-  void _submitName() {
+  /// A link waiting for a name joins now that one is saved.
+  Future<void> _joinWaitingLink() async {
     final String? linkId = _linkWaitingForName;
-    if (linkId == null) {
-      return;
-    }
-    if (_typedName.isEmpty) {
-      _refuseForName();
+    if (linkId == null || _typedName.isEmpty || !mounted) {
       return;
     }
     setState(() {
@@ -444,33 +431,58 @@ class _HomeScreenState extends State<HomeScreen>
     if (_linkJoinInFlight) {
       return;
     }
-    unawaited(_joinFromLink(linkId));
+    await _joinFromLink(linkId);
   }
 
-  /// The trimmed name in the field; empty when none was typed. Never stands
-  /// in a default (C-701, X226).
+  /// The trimmed name; empty when none was given. Never stands in a default
+  /// (C-701, X226).
   String get _typedName => _nameController.text.trim();
 
-  /// C-701 (X226): Create or Join tapped with no name. Nothing opens; the
-  /// field takes focus, shakes once, and the red line shows until an edit.
-  void _refuseForName() {
-    FeedbackScope.of(context).play(FeedbackCue.invalidTap);
-    setState(() {
-      _nameRequired = true;
-    });
-    _nameFocusNode.requestFocus();
-    if (!MediaQuery.disableAnimationsOf(context)) {
-      _nameShake.forward(from: 0);
+  /// Opens the name dialog over home. [then] is the play action a tap with
+  /// no name asked for: it runs as soon as a valid name is saved, and the
+  /// dialog's button says so. With no [then], a link waiting for a name
+  /// joins once one is saved. Cancel keeps the name as it was and runs
+  /// nothing. A saved name is kept at once in session memory, as a name used
+  /// for a game is.
+  Future<void> _askForName({Future<void> Function()? then}) async {
+    if (_nameDialogUp || !mounted) {
+      return;
     }
-    _revealNameLineWhenReduced();
+    _nameDialogUp = true;
+    final String? saved;
+    try {
+      saved = await showDialog<String>(
+        context: context,
+        builder: (BuildContext dialogContext) => Theme(
+          data: homeTheme(Theme.of(dialogContext)),
+          child: _NameDialog(
+            initial: _nameController.text,
+            continues: then != null || _linkWaitingForName != null,
+          ),
+        ),
+      );
+    } finally {
+      _nameDialogUp = false;
+    }
+    final String name = saved ?? '';
+    if (!mounted || name.isEmpty) {
+      return;
+    }
+    setState(() {
+      _nameController.text = name;
+    });
+    unawaited(SessionMemory.recordName(name));
+    if (then != null) {
+      await then();
+    } else {
+      await _joinWaitingLink();
+    }
   }
 
-  /// With reduced motion the line takes its place on the next frame and no
-  /// size animation ends to say so, so reveal it after that frame.
-  void _revealNameLineWhenReduced() {
-    if (MediaQuery.disableAnimationsOf(context)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _revealNameLine());
-    }
+  /// The name chip's tap: change the name.
+  void _onNameChip() {
+    FeedbackScope.of(context).play(FeedbackCue.tap);
+    unawaited(_askForName());
   }
 
   /// X255: a tap on a control that is off below the update floor. The cue
@@ -481,10 +493,12 @@ class _HomeScreenState extends State<HomeScreen>
     switch (which) {
       case 'rejoin':
         _floorShakeRejoin.fire();
-      case 'create':
-        _floorShakeCreate.fire();
-      case 'join':
-        _floorShakeJoin.fire();
+      case 'random':
+        _floorShakeRandom.fire();
+      case 'friends':
+        _floorShakeFriends.fire();
+      case 'computer':
+        _floorShakeComputer.fire();
     }
     _floorBannerPulse.fire();
   }
@@ -506,19 +520,6 @@ class _HomeScreenState extends State<HomeScreen>
         child: child,
       ),
     );
-  }
-
-  void _onNameEdited() {
-    final String text = _nameController.text;
-    if (text == _lastNameText) {
-      return;
-    }
-    _lastNameText = text;
-    if (_nameRequired && mounted) {
-      setState(() {
-        _nameRequired = false;
-      });
-    }
   }
 
   /// Resolves any pending link held while session memory was loading
@@ -627,17 +628,19 @@ class _HomeScreenState extends State<HomeScreen>
     _codeError.value = null;
   }
 
-  /// Restores a stored name (from a create or a join), last successful-create
+  /// Restores a stored name (from the name dialog, a create or a join), last
+  /// successful-create
   /// seats, the last-table chip, recent join codes, a seat record held
   /// across a process kill (H3), and the last finished game's verify link
   /// (C-322 rule 3) from [SessionMemory]. An empty or unreadable store
-  /// leaves the name field empty, the four-seat disclosure, no recent
+  /// leaves the name empty, the four-seat disclosure, no recent
   /// chips, no rejoin button and no home-last-game entry as they are. The
   /// load itself returns empty on failure, so nothing is caught here.
   /// Completing the load marks session memory as loaded, drains any
   /// pending room link (order 296) and, when no link was decided and the
-  /// stored seat is fresh, resumes it on its own once (C-447 D3). A stored name fills the name field on
-  /// its own; the last-table chip still requires a seat count too.
+  /// stored seat is fresh, resumes it on its own once (C-447 D3). A stored
+  /// name fills the name chip on its own; the last-table chip still requires
+  /// a seat count too.
   Future<void> _restoreSessionMemory() async {
     SessionMemory? memory;
     try {
@@ -706,8 +709,8 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
-  /// C-701 (X226): the name field starts empty, its label the hint; no
-  /// default name is ever filled in or sent.
+  /// C-701 (X226): the name starts empty; no default name is ever filled in
+  /// or sent.
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -743,11 +746,10 @@ class _HomeScreenState extends State<HomeScreen>
     _autoResumeTimer = null;
     _autoResumeWaiting = null;
     _codeController.removeListener(_clearErrorOnEdit);
-    _nameController.removeListener(_onNameEdited);
     _account.removeListener(_onAccountChanged);
     final Route<Object?>? sheet = _joinSheetRoute;
     if (_joinSheetUp && sheet != null) {
-      // Released in [_onJoinTapped] once the sheet's future completes.
+      // Released in [_onFriendsTapped] once the sheet's future completes.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final NavigatorState? navigator = sheet.navigator;
         if (sheet.isActive && navigator != null) {
@@ -759,13 +761,12 @@ class _HomeScreenState extends State<HomeScreen>
     }
     currentAppNotice.removeListener(_onNoticeChanged);
     _nameController.dispose();
-    _nameFocusNode.dispose();
     _floorShakeRejoin.dispose();
-    _floorShakeCreate.dispose();
-    _floorShakeJoin.dispose();
+    _floorShakeRandom.dispose();
+    _floorShakeFriends.dispose();
+    _floorShakeComputer.dispose();
     _floorBannerPulse.dispose();
     _googleShake.dispose();
-    _nameShake.dispose();
     _enter.dispose();
     _pendingLinkUri = null;
     final RoomController? owned = _ownedController;
@@ -1083,6 +1084,13 @@ class _HomeScreenState extends State<HomeScreen>
   /// say so. Below the floor the update banner is the one that speaks, and
   /// the floor gate already refuses what maintenance would.
   bool get _maintenanceOn => currentAppNotice.value.maintenance && !_belowFloor;
+
+  /// Order 782: the server's matching and computer switches. A switch that is
+  /// off takes its play button away, unless the floor or maintenance already
+  /// shows every play button dimmed with the reason above them.
+  bool get _matchingOn => currentAppNotice.value.matching;
+  bool get _computerOn => currentAppNotice.value.computer;
+  bool _offeredBySwitch(bool on) => on || _belowFloor || _maintenanceOn;
 
   void _onNoticeChanged() {
     if (_screenDisposed || !mounted) {
@@ -1431,31 +1439,42 @@ class _HomeScreenState extends State<HomeScreen>
       _linkFilledCode != null &&
       normalizeRoomCode(_codeController.text) == _linkFilledCode;
 
-  /// C-701: Create room. With a name, opens the create sheet; a tile there
-  /// creates the room at once. With no name, nothing opens.
-  Future<void> _onCreateTapped() async {
-    if (_belowFloor || _maintenanceOn) {
+  /// Random game: one tap into the waiting line. With no name the name
+  /// dialog opens first and the line follows once a name is saved.
+  Future<void> _onRandomTapped() async {
+    if (_belowFloor || _maintenanceOn || !_matchingOn) {
       return;
     }
     if (_typedName.isEmpty) {
-      _refuseForName();
+      await _askForName(then: _onRandomTapped);
       return;
     }
-    final bool? open = await showCreateRoomSheet(context);
-    if (!mounted || open == null) {
-      return;
-    }
-    await _createRoom(open: open);
+    await _findGame();
   }
 
-  /// C-701: Join a game. With a name, opens the join sheet: the code tile
-  /// leads to the typed-code join, the random tile to the waiting line.
-  Future<void> _onJoinTapped() async {
+  /// Play the computer: opens the 2 or 4 player choice; a pick starts the
+  /// game. With no name the name dialog opens first.
+  Future<void> _onComputerTapped() async {
+    if (_belowFloor || _maintenanceOn || !_computerOn) {
+      return;
+    }
+    if (_typedName.isEmpty) {
+      await _askForName(then: _onComputerTapped);
+      return;
+    }
+    await _runQueue(computerOnly: true);
+  }
+
+  /// Play with friends. With a name, opens the friends sheet: the create
+  /// tile goes on to the create sheet (who can join), whose tile creates the
+  /// room at once; the code tile leads to the typed-code join. With no name
+  /// the name dialog opens first and the sheet follows once a name is saved.
+  Future<void> _onFriendsTapped() async {
     if (_belowFloor) {
       return;
     }
     if (_typedName.isEmpty) {
-      _refuseForName();
+      await _askForName(then: _onFriendsTapped);
       return;
     }
     _sheetCodeBan.value = null;
@@ -1471,7 +1490,7 @@ class _HomeScreenState extends State<HomeScreen>
         onJoinCode: _joinFromSheet,
         onDismissBan: () => _sheetCodeBan.value = null,
         onRoute: (Route<Object?> route) => _joinSheetRoute = route,
-        onRandomRefused: _floorBannerPulse.fire,
+        onCreateRefused: _floorBannerPulse.fire,
       );
     } finally {
       _joinSheetUp = false;
@@ -1485,8 +1504,12 @@ class _HomeScreenState extends State<HomeScreen>
     }
     _sheetCodeBan.value = null;
     switch (choice) {
-      case JoinChoice.random:
-        await _findGame();
+      case JoinChoice.create:
+        final bool? open = await showCreateRoomSheet(context);
+        if (!mounted || open == null) {
+          return;
+        }
+        await _createRoom(open: open);
       case JoinChoice.code:
       case null:
         // The typed-code join already ran from the sheet.
@@ -1601,7 +1624,7 @@ class _HomeScreenState extends State<HomeScreen>
     }
     final String name = _typedName;
     if (name.isEmpty) {
-      _refuseForName();
+      await _askForName(then: () => _createRoom(open: open));
       return;
     }
     if (_hasNotice) {
@@ -1715,7 +1738,7 @@ class _HomeScreenState extends State<HomeScreen>
     final String name = _typedName;
     if (name.isEmpty) {
       onRouteReturned?.call(false);
-      _refuseForName();
+      unawaited(_askForName());
       return;
     }
     final RoomController controller = widget.controllerFactory();
@@ -1870,13 +1893,19 @@ class _HomeScreenState extends State<HomeScreen>
   /// after a join), the player leaves the line, or the line fails (then the
   /// home notice for that class of failure). A computer game started from the
   /// window lands the same way as a seat from the line.
-  Future<void> _findGame() async {
+  Future<void> _findGame() => _runQueue(computerOnly: false);
+
+  /// The waiting window over a fresh controller: the line ([computerOnly]
+  /// false, [_findGame]) or home's computer choice ([computerOnly] true),
+  /// which sends nothing until a player count is picked. A seat or a computer
+  /// game lands in the room's route the same way either way.
+  Future<void> _runQueue({required bool computerOnly}) async {
     if (_belowFloor || _maintenanceOn) {
       return;
     }
     final String name = _typedName;
     if (name.isEmpty) {
-      _refuseForName();
+      await _askForName(then: () => _runQueue(computerOnly: computerOnly));
       return;
     }
     if (_hasNotice) {
@@ -1884,11 +1913,14 @@ class _HomeScreenState extends State<HomeScreen>
     }
     final RoomController controller = widget.controllerFactory();
     _watchOwnedController(controller);
-    unawaited(controller.findGame(name: name));
+    if (!computerOnly) {
+      unawaited(controller.findGame(name: name));
+    }
     final QueueOutcome? outcome = await showQueueSheet(
       context,
       controller: controller,
       playerName: name,
+      computerOnly: computerOnly,
     );
     if (!mounted) {
       await _retireOwnedController(controller);
@@ -2059,11 +2091,13 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
-  /// C-701: the two home buttons, stacked, equal in width and height. The
-  /// primary one is an [ElevatedButton] on the strong gold frame; the quiet
-  /// one an [OutlinedButton] on the light frame.
+  /// The two big play buttons, stacked, equal in width and height: Random
+  /// game an [ElevatedButton] on the yellow candy frame, Play with friends an
+  /// [OutlinedButton] on the aqua one. [which] names the control for the
+  /// refused tap below the update floor.
   Widget _homeButton({
     required Key key,
+    required String which,
     required VoidCallback? onPressed,
     required String label,
     required Widget icon,
@@ -2120,17 +2154,65 @@ class _HomeScreenState extends State<HomeScreen>
         ),
       ),
     );
-    final String? which = key == const Key('create-room-button')
-        ? 'create'
-        : key == const Key('join-game-button')
-        ? 'join'
-        : null;
-    if (onPressed != null || which == null) {
+    if (onPressed != null) {
       return dimmed;
     }
     return _floorRefusing(
       which: which,
-      trigger: which == 'create' ? _floorShakeCreate : _floorShakeJoin,
+      trigger: primary ? _floorShakeRandom : _floorShakeFriends,
+      child: dimmed,
+    );
+  }
+
+  /// Play the computer: on the main screen with the two human options, but
+  /// quieter than them, a glass pill on the sky rather than a candy button,
+  /// so it does not crowd them.
+  Widget _computerButton(
+    AppLocalizations loc, {
+    required bool gated,
+    required bool off,
+  }) {
+    final Widget button = HomeGoldFrame(
+      radius: kHomeRadiusPill,
+      tone: HomeTone.glass,
+      child: TextButton.icon(
+        key: const Key('home-computer-button'),
+        onPressed: off ? null : _onComputerTapped,
+        style:
+            homeGoldButtonStyle(
+              radius: kHomeRadiusPill,
+              foreground: HomeColors.onSky,
+            ).copyWith(
+              padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
+                EdgeInsets.symmetric(horizontal: kSpace4, vertical: kSpace2),
+              ),
+              textStyle: const WidgetStatePropertyAll<TextStyle>(
+                TextStyle(
+                  fontFamily: kLudoFontFamily,
+                  fontFamilyFallback: kLudoFontFallbacks,
+                  fontWeight: FontWeight.w700,
+                  fontSize: kTypeLabel,
+                ),
+              ),
+            ),
+        icon: const Icon(Icons.smart_toy_rounded, size: 22),
+        label: Text(
+          loc.homeComputerButton,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
+    final Widget dimmed = _dimmedWhenOff(
+      off: off,
+      child: HomePressSink(enabled: !off, child: button),
+    );
+    if (!off) {
+      return dimmed;
+    }
+    return _floorRefusing(
+      which: 'computer',
+      trigger: _floorShakeComputer,
       child: dimmed,
     );
   }
@@ -2219,23 +2301,107 @@ class _HomeScreenState extends State<HomeScreen>
     });
   }
 
-  /// The small signed-in mark at the end of the name field. It opens the
-  /// account sheet. Its screen reader label says what it is.
+  /// The signed-in mark, a round icon in the top row while signed in. It
+  /// opens the account sheet. Its screen reader label says what it is.
   Widget _accountChip(AppLocalizations loc) {
     return Semantics(
       button: true,
       label: loc.accountChipLabel,
       excludeSemantics: true,
-      child: IconButton(
-        key: const Key('home-account-chip'),
-        onPressed: _onAccountChip,
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        icon: const Icon(
-          Icons.account_circle_rounded,
-          color: HomeColors.violet,
-          size: 28,
+      child: HomeGoldFrame(
+        radius: kHomeRadiusPill,
+        tone: HomeTone.glass,
+        child: IconButton(
+          key: const Key('home-account-chip'),
+          onPressed: _onAccountChip,
+          style: homeGoldIconStyle(),
+          icon: const Icon(Icons.account_circle_rounded, size: 26),
         ),
       ),
+    );
+  }
+
+  /// The player's name at the start of the top row: an avatar with the
+  /// name's first letter, the name, and a pencil. A tap opens the name
+  /// dialog. With no name yet it asks for one. At least 48 dp tall; a long
+  /// name ends in an ellipsis rather than pushing the icons off the row.
+  Widget _nameChip(AppLocalizations loc, TextTheme textTheme) {
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _nameController,
+      builder: (BuildContext context, TextEditingValue value, _) {
+        final String name = value.text.trim();
+        final bool empty = name.isEmpty;
+        return Semantics(
+          button: true,
+          label: empty
+              ? loc.homeNameChipEmptyLabel
+              : loc.homeNameChipLabel(name),
+          excludeSemantics: true,
+          onTap: _onNameChip,
+          child: HomeGoldFrame(
+            radius: kHomeRadiusPill,
+            tone: HomeTone.glass,
+            child: TextButton(
+              key: const Key('home-name-chip'),
+              onPressed: _onNameChip,
+              style:
+                  homeGoldButtonStyle(
+                    radius: kHomeRadiusPill,
+                    foreground: HomeColors.onSky,
+                  ).copyWith(
+                    padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
+                      EdgeInsetsDirectional.only(start: kSpace1, end: kSpace3),
+                    ),
+                  ),
+              // On a narrow phone with every top row icon showing, the
+              // pencil goes first so the chip never overflows; the name
+              // ellipsises after it.
+              child: LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints box) => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    CircleAvatar(
+                      radius: 18,
+                      backgroundColor: HomeColors.violet,
+                      foregroundColor: LudoColors.actionOn,
+                      child: empty
+                          ? const Icon(
+                              Icons.person,
+                              size: 22,
+                              color: LudoColors.actionOn,
+                            )
+                          : Text(
+                              name.characters.first.toUpperCase(),
+                              style: const TextStyle(
+                                color: LudoColors.actionOn,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                    ),
+                    const SizedBox(width: kSpace2),
+                    Flexible(
+                      child: Text(
+                        empty ? loc.homeNameChipEmpty : name,
+                        key: const Key('home-name-chip-text'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.titleSmall?.copyWith(
+                          color: HomeColors.onSky,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (box.maxWidth >= 120) ...<Widget>[
+                      const SizedBox(width: kSpace1),
+                      const Icon(Icons.edit_outlined, size: 18),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -2355,162 +2521,6 @@ class _HomeScreenState extends State<HomeScreen>
       refusal: refusal,
       dismissLabel: loc.homeNoticeDismiss,
       onDismiss: _dismissNotice,
-    );
-  }
-
-  /// The focus scroll keeps the field in view, and the line under it grows
-  /// in after that. Once it has grown, scroll by the least distance that
-  /// shows all of it, so the reason the join is waiting is never off screen.
-  void _revealNameLine() {
-    final BuildContext? line = _nameLineKey.currentContext;
-    if (!mounted || !_nameRequired || line == null || !line.mounted) {
-      return;
-    }
-    unawaited(
-      Scrollable.ensureVisible(
-        line,
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-        duration: kMotionShort,
-        curve: Curves.easeOut,
-      ),
-    );
-  }
-
-  /// The name row: the field (its label the hint, C-701), and under it the
-  /// red name-required line with the refusal mark while it stands. A refused
-  /// tap shakes the field; under reduced motion the line and the mark carry
-  /// it alone.
-  Widget _nameField(AppLocalizations loc, TextTheme textTheme, bool compact) {
-    OutlineInputBorder border(Color? color) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(999),
-      borderSide: color == null
-          ? BorderSide.none
-          : BorderSide(color: color, width: 2),
-    );
-    final bool reduce = MediaQuery.disableAnimationsOf(context);
-    final Widget field = Semantics(
-      label: loc.homeNameFieldLabel,
-      child: ValueListenableBuilder<TextEditingValue>(
-        valueListenable: _nameController,
-        builder: (context, nameValue, _) {
-          final String trimmed = nameValue.text.trim();
-          return TextField(
-            key: const Key('home-name-field'),
-            controller: _nameController,
-            focusNode: _nameFocusNode,
-            textAlign: TextAlign.center,
-            textInputAction: _linkWaitingForName != null
-                ? TextInputAction.go
-                : TextInputAction.done,
-            onSubmitted: (_) => _submitName(),
-            inputFormatters: const <TextInputFormatter>[_NameInputFormatter()],
-            style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-            decoration: InputDecoration(
-              hintText: loc.homeNameFieldLabel,
-              hintStyle: textTheme.titleMedium?.copyWith(
-                color: HomeColors.night.withValues(alpha: 0.62),
-                fontWeight: FontWeight.w500,
-              ),
-              filled: true,
-              fillColor: HomeColors.sheet,
-              isDense: compact,
-              border: border(_nameRequired ? LudoColors.error : null),
-              enabledBorder: border(_nameRequired ? LudoColors.error : null),
-              focusedBorder: border(
-                _nameRequired ? LudoColors.error : HomeColors.sunTop,
-              ),
-              prefixIcon: CircleAvatar(
-                radius: 16,
-                backgroundColor: HomeColors.violet,
-                foregroundColor: LudoColors.actionOn,
-                child: trimmed.isEmpty
-                    ? const Icon(
-                        Icons.person,
-                        size: 20,
-                        color: LudoColors.actionOn,
-                      )
-                    : Text(
-                        trimmed.characters.first.toUpperCase(),
-                        style: const TextStyle(
-                          color: LudoColors.actionOn,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-              ),
-              suffixIcon: _account.signedIn
-                  ? _accountChip(loc)
-                  : const Icon(
-                      Icons.edit_outlined,
-                      color: HomeColors.violet,
-                      size: 20,
-                    ),
-            ),
-          );
-        },
-      ),
-    );
-    final Widget line = _nameRequired
-        ? Padding(
-            key: _nameLineKey,
-            padding: const EdgeInsetsDirectional.only(
-              top: kSpace2,
-              start: kSpace3,
-              end: kSpace3,
-            ),
-            child: Row(
-              key: const Key('home-name-required'),
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: HomeColors.onSky,
-                    shape: BoxShape.circle,
-                  ),
-                  child: RefusalNoticeMark(size: 20),
-                ),
-                const SizedBox(width: kSpace2),
-                Flexible(
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      loc.homeNameRequired,
-                      textAlign: TextAlign.center,
-                      style: textTheme.bodyMedium?.copyWith(
-                        color: HomeColors.refusalOnSky,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          )
-        : const SizedBox(width: double.infinity);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        AnimatedBuilder(
-          animation: _nameShake,
-          builder: (BuildContext context, Widget? child) {
-            final double v = _nameShake.value;
-            final double dx = 6 * math.sin(v * math.pi * 4) * (1 - v);
-            return Transform.translate(offset: Offset(dx, 0), child: child);
-          },
-          child: field,
-        ),
-        // With reduced motion the line takes its place on the next frame; an
-        // AnimatedSize of zero duration is not used for that (C-701 R2).
-        if (reduce)
-          line
-        else
-          AnimatedSize(
-            duration: kMotionShort,
-            curve: Curves.easeOut,
-            alignment: Alignment.topCenter,
-            onEnd: _revealNameLine,
-            child: line,
-          ),
-      ],
     );
   }
 
@@ -2803,7 +2813,6 @@ class _HomeScreenState extends State<HomeScreen>
                           (!_hasNotice || safeHeight >= kHomeDesignHeight));
                   final double afterBrand = compact ? kSpace3 : kSpace6;
                   final double afterDie = compact ? kSpace4 : kSpace7;
-                  final double beforeCreate = compact ? kSpace3 : kSpace4;
                   final double betweenButtons = compact ? kSpace2 : kSpace3;
 
                   final Widget content = Column(
@@ -2812,77 +2821,86 @@ class _HomeScreenState extends State<HomeScreen>
                       Padding(
                         padding: const EdgeInsetsDirectional.only(
                           top: kSpace2,
+                          start: kSpace2,
                           end: kSpace2,
                         ),
-                        child: Align(
-                          alignment: AlignmentDirectional.topEnd,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (_account.available && !_account.signedIn) ...[
-                                _googleSignInIcon(loc),
-                                const SizedBox(width: kSpace2),
-                              ],
-                              // Section 44.7: the record, in the same place
-                              // the sign-in control holds for a guest.
-                              if (_account.signedIn) ...[
-                                _profileIcon(loc),
-                                const SizedBox(width: kSpace2),
-                              ],
-                              // C-523 D7: the one sound switch, in the frame the
-                              // settings button had.
-                              HomeGoldFrame(
-                                radius: kHomeRadiusPill,
-                                tone: HomeTone.glass,
-                                child: SoundToggleButton(
-                                  key: const Key('home-sound-toggle'),
-                                  style: homeGoldIconStyle(),
-                                ),
+                        child: Row(
+                          children: [
+                            // The player's name, at the start of the row;
+                            // the round controls keep the end.
+                            Expanded(
+                              child: Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: _nameChip(loc, textTheme),
                               ),
+                            ),
+                            const SizedBox(width: kSpace2),
+                            if (_account.available && !_account.signedIn) ...[
+                              _googleSignInIcon(loc),
                               const SizedBox(width: kSpace2),
-                              HomeGoldFrame(
-                                radius: kHomeRadiusPill,
-                                tone: HomeTone.glass,
-                                child: TextButton(
-                                  key: const Key('locale-toggle-button'),
-                                  onPressed: widget.onToggleLocale,
-                                  style: homeGoldIconStyle(),
-                                  child: Semantics(
-                                    label: loc.homeLocaleToggleLabel,
-                                    excludeSemantics: true,
-                                    child: Tooltip(
-                                      message: loc.homeLocaleToggleTooltip,
-                                      child: SizedBox(
-                                        width: 40,
-                                        height: 40,
-                                        child: FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          child: Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: <Widget>[
-                                              const Icon(
-                                                Icons.translate_rounded,
-                                                size: 18,
+                            ],
+                            // Section 44.7: the record, in the same place
+                            // the sign-in control holds for a guest, after
+                            // the account mark.
+                            if (_account.signedIn) ...[
+                              _accountChip(loc),
+                              const SizedBox(width: kSpace2),
+                              _profileIcon(loc),
+                              const SizedBox(width: kSpace2),
+                            ],
+                            // C-523 D7: the one sound switch, in the frame the
+                            // settings button had.
+                            HomeGoldFrame(
+                              radius: kHomeRadiusPill,
+                              tone: HomeTone.glass,
+                              child: SoundToggleButton(
+                                key: const Key('home-sound-toggle'),
+                                style: homeGoldIconStyle(),
+                              ),
+                            ),
+                            const SizedBox(width: kSpace2),
+                            HomeGoldFrame(
+                              radius: kHomeRadiusPill,
+                              tone: HomeTone.glass,
+                              child: TextButton(
+                                key: const Key('locale-toggle-button'),
+                                onPressed: widget.onToggleLocale,
+                                style: homeGoldIconStyle(),
+                                child: Semantics(
+                                  label: loc.homeLocaleToggleLabel,
+                                  excludeSemantics: true,
+                                  child: Tooltip(
+                                    message: loc.homeLocaleToggleTooltip,
+                                    child: SizedBox(
+                                      width: 40,
+                                      height: 40,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: <Widget>[
+                                            const Icon(
+                                              Icons.translate_rounded,
+                                              size: 18,
+                                            ),
+                                            Text(
+                                              loc.homeLocaleToggleCode,
+                                              style: const TextStyle(
+                                                fontSize: kTypeCode,
+                                                fontWeight: FontWeight.w700,
+                                                height: 1.1,
+                                                letterSpacing: 0.5,
                                               ),
-                                              Text(
-                                                loc.homeLocaleToggleCode,
-                                                style: const TextStyle(
-                                                  fontSize: kTypeCode,
-                                                  fontWeight: FontWeight.w700,
-                                                  height: 1.1,
-                                                  letterSpacing: 0.5,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                       Expanded(
@@ -3029,31 +3047,49 @@ class _HomeScreenState extends State<HomeScreen>
                                                   : kSpace5,
                                             ),
                                           ],
-                                          _nameField(loc, textTheme, compact),
-                                          SizedBox(height: beforeCreate),
+                                          if (_offeredBySwitch(
+                                            _matchingOn,
+                                          )) ...[
+                                            _homeButton(
+                                              key: const Key(
+                                                'home-random-button',
+                                              ),
+                                              which: 'random',
+                                              onPressed: gated || maintenance
+                                                  ? null
+                                                  : _onRandomTapped,
+                                              label: loc.homeRandomGameButton,
+                                              icon: const Icon(
+                                                Icons.casino_rounded,
+                                              ),
+                                              primary: true,
+                                            ),
+                                            SizedBox(height: betweenButtons),
+                                          ],
                                           _homeButton(
                                             key: const Key(
-                                              'create-room-button',
+                                              'home-friends-button',
                                             ),
-                                            onPressed: gated || maintenance
-                                                ? null
-                                                : _onCreateTapped,
-                                            label: loc.homeCreateRoomButton,
-                                            icon: const Icon(Icons.add_rounded),
-                                            primary: true,
-                                          ),
-                                          SizedBox(height: betweenButtons),
-                                          _homeButton(
-                                            key: const Key('join-game-button'),
+                                            which: 'friends',
                                             onPressed: gated
                                                 ? null
-                                                : _onJoinTapped,
-                                            label: loc.homeJoinGameButton,
-                                            icon: const DirectionalIcon(
-                                              Icons.login_rounded,
+                                                : _onFriendsTapped,
+                                            label: loc.homeFriendsButton,
+                                            icon: const Icon(
+                                              Icons.group_rounded,
                                             ),
                                             primary: false,
                                           ),
+                                          if (_offeredBySwitch(
+                                            _computerOn,
+                                          )) ...[
+                                            SizedBox(height: betweenButtons),
+                                            _computerButton(
+                                              loc,
+                                              gated: gated,
+                                              off: gated || maintenance,
+                                            ),
+                                          ],
                                         ],
                                       ),
                                     ),
@@ -3220,6 +3256,213 @@ class _NameInputFormatter extends TextInputFormatter {
       end--;
     }
     return value.substring(0, end);
+  }
+}
+
+/// The name dialog: one field with the name rules the server keeps
+/// ([_NameInputFormatter]), Cancel, and Save. Saving with no name refuses:
+/// the cue plays, the field shakes once (not under reduced motion) and the
+/// red name-required line shows until the next edit. A valid save closes the
+/// dialog with the trimmed name; Cancel, back or a tap outside close it with
+/// null. [continues] words Save as Save and play, for a dialog a play button
+/// opened. The keyboard's done action saves.
+class _NameDialog extends StatefulWidget {
+  const _NameDialog({required this.initial, required this.continues});
+
+  final String initial;
+  final bool continues;
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog>
+    with SingleTickerProviderStateMixin {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initial,
+  );
+  late final AnimationController _shake;
+  late String _lastText = widget.initial;
+  bool _required = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _shake = AnimationController(vsync: this, duration: kNameShakeDuration);
+    _controller.addListener(_onEdited);
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onEdited);
+    _controller.dispose();
+    _shake.dispose();
+    super.dispose();
+  }
+
+  /// The red line clears on an edit of the text, not on a caret move.
+  void _onEdited() {
+    final String text = _controller.text;
+    if (text == _lastText) {
+      return;
+    }
+    _lastText = text;
+    if (_required) {
+      setState(() {
+        _required = false;
+      });
+    }
+  }
+
+  void _save() {
+    final String name = _controller.text.trim();
+    if (name.isEmpty) {
+      FeedbackScope.of(context).play(FeedbackCue.invalidTap);
+      setState(() {
+        _required = true;
+      });
+      if (!MediaQuery.disableAnimationsOf(context)) {
+        _shake.forward(from: 0);
+      }
+      return;
+    }
+    FeedbackScope.of(context).play(FeedbackCue.tap);
+    Navigator.of(context).pop(name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations loc = AppLocalizations.of(context);
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    OutlineInputBorder border(Color color) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(999),
+      borderSide: BorderSide(color: color, width: 2),
+    );
+    final Color edge = _required ? LudoColors.error : HomeColors.violet;
+    final Widget field = Semantics(
+      label: loc.homeNameFieldLabel,
+      child: TextField(
+        key: const Key('home-name-field'),
+        controller: _controller,
+        autofocus: true,
+        textAlign: TextAlign.center,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _save(),
+        inputFormatters: const <TextInputFormatter>[_NameInputFormatter()],
+        style: textTheme.titleMedium?.copyWith(
+          color: HomeColors.night,
+          fontWeight: FontWeight.w600,
+        ),
+        decoration: InputDecoration(
+          hintText: loc.homeNameFieldLabel,
+          hintStyle: textTheme.titleMedium?.copyWith(
+            color: HomeColors.night.withValues(alpha: 0.62),
+            fontWeight: FontWeight.w500,
+          ),
+          filled: true,
+          fillColor: HomeColors.sheet,
+          border: border(edge.withValues(alpha: _required ? 1 : 0.4)),
+          enabledBorder: border(edge.withValues(alpha: _required ? 1 : 0.4)),
+          focusedBorder: border(
+            _required ? LudoColors.error : HomeColors.violet,
+          ),
+          prefixIcon: const Icon(Icons.person, color: HomeColors.violet),
+        ),
+      ),
+    );
+    return AlertDialog(
+      key: const Key('home-name-dialog'),
+      backgroundColor: HomeColors.sheet,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(kHomeSheetRadius),
+      ),
+      title: Semantics(
+        header: true,
+        child: Text(
+          loc.homeNameFieldLabel,
+          textAlign: TextAlign.center,
+          style: textTheme.titleLarge?.copyWith(
+            color: HomeColors.night,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            AnimatedBuilder(
+              animation: _shake,
+              builder: (BuildContext context, Widget? child) {
+                final double v = _shake.value;
+                final double dx = 6 * math.sin(v * math.pi * 4) * (1 - v);
+                return Transform.translate(offset: Offset(dx, 0), child: child);
+              },
+              child: field,
+            ),
+            if (_required)
+              Padding(
+                padding: const EdgeInsets.only(top: kSpace2),
+                child: Row(
+                  key: const Key('home-name-required'),
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    const RefusalNoticeMark(size: 20),
+                    const SizedBox(width: kSpace2),
+                    Flexible(
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          loc.homeNameRequired,
+                          textAlign: TextAlign.center,
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: LudoColors.error,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+      actionsAlignment: MainAxisAlignment.spaceBetween,
+      actions: <Widget>[
+        TextButton(
+          key: const Key('home-name-cancel'),
+          onPressed: () => Navigator.of(context).pop(),
+          style: TextButton.styleFrom(
+            foregroundColor: HomeColors.night,
+            minimumSize: const Size(48, 48),
+          ),
+          child: Text(loc.homeRenameCancel),
+        ),
+        HomeGoldFrame(
+          radius: kHomeRadiusPill,
+          tone: HomeTone.primary,
+          child: ElevatedButton(
+            key: const Key('home-name-save'),
+            onPressed: _save,
+            style: homeGoldButtonStyle(radius: kHomeRadiusPill).copyWith(
+              padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
+                EdgeInsets.fromLTRB(
+                  kSpace4,
+                  kSpace2,
+                  kSpace4,
+                  kSpace2 + kHomeButtonLip,
+                ),
+              ),
+            ),
+            child: Text(
+              widget.continues ? loc.homeRenameSaveAndPlay : loc.homeRenameSave,
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 

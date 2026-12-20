@@ -4,6 +4,11 @@
 // not close it; the server's answer does. A seat (`seat_assigned` and `room`)
 // closes it seated, `find_cancelled` closes it cancelled, a failure the line
 // cannot recover from closes it failed and home says why.
+//
+// Home's Play the computer button opens the same window in its computer
+// mode: it starts on the 2 or 4 player choice, with no line behind it. Back
+// or a tap outside closes it until a count is picked; the pick starts the
+// game and the window shows the turning die until the room answers.
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -43,16 +48,25 @@ const Duration kComputerStartHold = Duration(seconds: 4);
 /// Opens the waiting window over [controller], which has already been asked
 /// to [RoomController.findGame]. [playerName] is the name a computer game is
 /// started with.
+///
+/// With [computerOnly] the controller holds nothing yet and the window opens
+/// on the player count choice for a computer game. It completes null when
+/// it was closed before a count was picked.
 Future<QueueOutcome?> showQueueSheet(
   BuildContext context, {
   required RoomController controller,
   required String playerName,
+  bool computerOnly = false,
 }) {
   return showHomeSheet<QueueOutcome>(
     context,
-    dismissible: false,
-    builder: (BuildContext sheetContext) =>
-        QueueSheet(controller: controller, playerName: playerName),
+    dismissible: computerOnly,
+    drag: false,
+    builder: (BuildContext sheetContext) => QueueSheet(
+      controller: controller,
+      playerName: playerName,
+      computerOnly: computerOnly,
+    ),
   );
 }
 
@@ -61,10 +75,15 @@ class QueueSheet extends StatefulWidget {
     super.key,
     required this.controller,
     required this.playerName,
+    this.computerOnly = false,
   });
 
   final RoomController controller;
   final String playerName;
+
+  /// Opened from home's Play the computer: the count choice with no line
+  /// behind it and no way back to one.
+  final bool computerOnly;
 
   @override
   State<QueueSheet> createState() => _QueueSheetState();
@@ -73,7 +92,7 @@ class QueueSheet extends StatefulWidget {
 class _QueueSheetState extends State<QueueSheet>
     with SingleTickerProviderStateMixin {
   late final AnimationController _turn;
-  bool _vsComputer = false;
+  late bool _vsComputer = widget.computerOnly;
   bool _cancelSent = false;
   bool _computerSent = false;
   bool _closed = false;
@@ -113,9 +132,22 @@ class _QueueSheetState extends State<QueueSheet>
 
   /// Order 782: the server's computer switch changed while the window is up.
   void _onNoticeChanged() {
-    if (mounted && !_closed) {
-      setState(() {});
+    if (!mounted || _closed) {
+      return;
     }
+    // Opened from home's Play the computer with no count picked yet: with
+    // the switch off there is no line behind the choice to fall back to, so
+    // the window closes and home shows the button gone.
+    if (widget.computerOnly &&
+        !_computerSent &&
+        !currentAppNotice.value.computer) {
+      _closed = true;
+      _holdTimer?.cancel();
+      _turn.stop();
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() {});
   }
 
   void _onControllerChanged() {
@@ -158,6 +190,9 @@ class _QueueSheetState extends State<QueueSheet>
   }
 
   void _close(QueueOutcome outcome) {
+    if (_closed) {
+      return;
+    }
     _closed = true;
     _holdTimer?.cancel();
     _turn.stop();
@@ -202,10 +237,12 @@ class _QueueSheetState extends State<QueueSheet>
   @override
   Widget build(BuildContext context) {
     final bool reduce = MediaQuery.disableAnimationsOf(context);
-    final Widget content = _vsComputer && currentAppNotice.value.computer
+    final Widget content = widget.computerOnly && _computerSent
+        ? _computerStarting(context)
+        : _vsComputer && currentAppNotice.value.computer
         ? _computerChoice(context)
         : _waiting(context);
-    return SafeArea(
+    final Widget sheet = SafeArea(
       top: false,
       child: SingleChildScrollView(
         key: const Key('queue-sheet'),
@@ -224,6 +261,49 @@ class _QueueSheetState extends State<QueueSheet>
                 child: content,
               ),
       ),
+    );
+    if (!widget.computerOnly) {
+      return sheet;
+    }
+    // Back and outside taps close the computer window only until a count is
+    // picked; after that the room's answer closes it, as in the line.
+    // A close by back or a tap outside marks the window closed at once, so
+    // the controller home retires next cannot pop a second route.
+    return PopScope<QueueOutcome>(
+      canPop: !_computerSent,
+      onPopInvokedWithResult: (bool didPop, QueueOutcome? _) {
+        if (didPop) {
+          _closed = true;
+        }
+      },
+      child: sheet,
+    );
+  }
+
+  /// The computer window once a count is picked: the turning die and one
+  /// line, until the room answers.
+  Widget _computerStarting(BuildContext context) {
+    final AppLocalizations loc = AppLocalizations.of(context);
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    return Column(
+      key: const ValueKey<String>('queue-computer-starting'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        HomeSheetHeader(title: loc.homeComputerButton),
+        const SizedBox(height: kSpace4),
+        Center(child: ExcludeSemantics(child: _die())),
+        const SizedBox(height: kSpace3),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            loc.computerStarting,
+            key: const Key('queue-computer-starting-line'),
+            textAlign: TextAlign.center,
+            style: textTheme.bodyLarge?.copyWith(color: LudoColors.ink),
+          ),
+        ),
+      ],
     );
   }
 
@@ -344,14 +424,21 @@ class _QueueSheetState extends State<QueueSheet>
       children: <Widget>[
         HomeSheetHeader(
           title: loc.vsComputerTitle,
-          leading: IconButton(
-            key: const Key('vs-computer-back'),
-            onPressed: () => _showComputerChoice(false),
-            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            color: LudoColors.ink,
-            icon: const DirectionalIcon(Icons.arrow_back_rounded),
-          ),
+          // From home there is no line to go back to: back or a tap outside
+          // closes the window instead.
+          leading: widget.computerOnly
+              ? null
+              : IconButton(
+                  key: const Key('vs-computer-back'),
+                  onPressed: () => _showComputerChoice(false),
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                  color: LudoColors.ink,
+                  icon: const DirectionalIcon(Icons.arrow_back_rounded),
+                ),
         ),
         const SizedBox(height: kSpace5),
         HomeSheetTilePair(

@@ -32,6 +32,11 @@
 // button's label (AppLocalizations.homeCreateRoomButton, ar), read off the
 // live mount. The selected versus unselected comparison of the option
 // numerals has no counterpart and is gone. The font axes below are unchanged.
+// Retargeted once more for the fewer taps home: Create Room moved into the
+// Play with friends sheet, so the label measured is now the first play
+// button's (AppLocalizations.homeRandomGameButton, ar, on
+// home-random-button), which carries the same theme style the Create label
+// did.
 //
 // Font manager mechanics cited in comments below (TestFontManager's
 // "unmatched family name falls back to the first test font family",
@@ -230,10 +235,10 @@ Future<void> _mount(WidgetTester tester, Locale locale) async {
   await tester.pump(const Duration(milliseconds: 1000));
 
   expect(
-    find.byKey(const Key('create-room-button')),
+    find.byKey(const Key('home-random-button')),
     findsOneWidget,
     reason:
-        'fixture is broken: create-room-button must be on screen so this '
+        'fixture is broken: home-random-button must be on screen so this '
         'file can measure its label',
   );
 }
@@ -241,7 +246,7 @@ Future<void> _mount(WidgetTester tester, Locale locale) async {
 /// The live paragraph behind the Create button's Arabic label.
 RenderParagraph _paragraphOfCreateLabel(WidgetTester tester, String text) {
   final Finder labelFinder = find.descendant(
-    of: find.byKey(const Key('create-room-button')),
+    of: find.byKey(const Key('home-random-button')),
     matching: find.text(text),
   );
   expect(
@@ -249,7 +254,7 @@ RenderParagraph _paragraphOfCreateLabel(WidgetTester tester, String text) {
     findsOneWidget,
     reason:
         'fixture is broken: the Create label "$text" must be painted '
-        'exactly once in create-room-button',
+        'exactly once in home-random-button',
   );
   final Finder textFinder = find.descendant(
     of: labelFinder,
@@ -331,7 +336,7 @@ void main() {
       await _mount(tester, const Locale('ar'));
       final BuildContext context = tester.element(find.byType(Scaffold));
       final AppLocalizations loc = AppLocalizations.of(context);
-      label = loc.homeCreateRoomButton;
+      label = loc.homeRandomGameButton;
 
       final RenderParagraph labelParagraph = _paragraphOfCreateLabel(
         tester,

@@ -464,7 +464,7 @@ class _Resume {
       .length;
 
   bool get onHome =>
-      find.byKey(joinGameButtonKey).evaluate().isNotEmpty &&
+      find.byKey(homeFriendsButtonKey).evaluate().isNotEmpty &&
       find.byType(GameScreen, skipOffstage: false).evaluate().isEmpty;
 
   String why(String expected) =>

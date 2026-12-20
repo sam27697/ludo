@@ -58,7 +58,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'net/fake_transport.dart';
 import 'support/home_flow.dart';
 
-const Key _createKey = Key('create-room-button');
+// Create Room sits in the Play with friends sheet; its entry is this button.
+const Key _createKey = Key('home-friends-button');
 const Key _removedNoticeKey = Key('home-removed-notice');
 const Key _roomClosedNoticeKey = Key('home-room-closed-notice');
 const Key _gameGoneNoticeKey = Key('home-game-gone-notice');

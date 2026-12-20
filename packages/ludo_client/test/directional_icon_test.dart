@@ -17,7 +17,7 @@ import 'package:ludo_client/src/home_screen.dart';
 import 'support/home_flow.dart';
 
 const Key _joinKey = Key('join-room-button');
-const Key _createKey = Key('create-room-button');
+const Key _createKey = Key('home-random-button');
 
 Future<void> _mountHome(WidgetTester tester, Locale locale) async {
   await tester.pumpWidget(LudoApp(initialLocale: locale));
@@ -123,7 +123,7 @@ void main() {
   });
 
   testWidgets(
-    'ar: the Create Room button icon has no Transform with a negative '
+    'ar: the Random game button icon has no Transform with a negative '
     'matrix entry (0, 0) between the button and the icon',
     (tester) async {
       await _mountHome(tester, const Locale('ar'));
@@ -132,7 +132,7 @@ void main() {
         TextDirection.rtl,
         reason: 'ar fixture: HomeScreen must be rtl',
       );
-      _expectMirror(tester, _createKey, Icons.add_rounded, false);
+      _expectMirror(tester, _createKey, Icons.casino_rounded, false);
     },
   );
 }

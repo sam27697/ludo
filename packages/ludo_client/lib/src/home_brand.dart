@@ -40,9 +40,6 @@ abstract final class HomeColors {
   static const Color aquaTop = Color(0xFF4DF0E0);
   static const Color aquaBottom = Color(0xFF12C2C9);
   static const Color aquaLip = Color(0xFF067A8C);
-
-  /// The name-required line on the sky, 4.5:1 or better on every stop.
-  static const Color refusalOnSky = Color(0xFFFFD0D8);
 }
 
 /// The wordmark's face (OFL, fonts/LilitaOne-OFL.txt).

@@ -310,10 +310,10 @@ void main() {
           reason: 'C-356: home-rule-blocks must not exist anywhere on home',
         );
         expect(
-          find.byKey(const Key('create-room-button')),
+          find.byKey(const Key('home-random-button')),
           findsOneWidget,
           reason:
-              'fixture: create-room-button must exist, or this case is not '
+              'fixture: home-random-button must exist, or this case is not '
               'actually looking at the home screen',
         );
       });

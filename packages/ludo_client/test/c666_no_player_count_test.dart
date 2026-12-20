@@ -61,8 +61,10 @@ import 'support/home_flow.dart';
 
 const String _testUrl = 'wss://c666-test.invalid/ws';
 
-const Key _createKey = Key('create-room-button');
-const Key _nameKey = Key('home-name-field');
+// Create a room now sits behind Play with friends; the friends button is the
+// home control that leads to it.
+const Key _createKey = Key('home-friends-button');
+const Key _randomKey = Key('home-random-button');
 const Key _lastTableKey = Key('home-last-table-chip');
 const Key _startKey = Key('lobby-start-button');
 const Key _startWithPresentKey = Key('lobby-start-with-present-button');
@@ -713,12 +715,12 @@ void main() {
       );
     });
 
-    testWidgets('the mounted home resolves its Create label to Poppins '
-        'with Noto Sans Arabic in the fallback, off the real theme', (
+    testWidgets('the mounted home resolves its Play with friends label to '
+        'Poppins with Noto Sans Arabic in the fallback, off the real theme', (
       tester,
     ) async {
       await _mountHome(tester, locale: const Locale('en'));
-      final String label = _loc(tester).homeCreateRoomButton;
+      final String label = _loc(tester).homeFriendsButton;
       final RenderParagraph paragraph = tester.renderObject<RenderParagraph>(
         find.descendant(of: find.byKey(_createKey), matching: find.text(label)),
       );
@@ -796,28 +798,31 @@ void main() {
       });
 
       testWidgets('the gap the control left is closed: less room between '
-          'the name field and Create than a 48 dp row needs', (tester) async {
+          'the first two play buttons than a 48 dp row needs', (tester) async {
         const String name = 'no empty slot above create';
         final String repro = _repro(name, locale);
         await _mountHome(tester, locale: locale);
 
-        final Rect field = tester.getRect(find.byKey(_nameKey));
+        // The name field moved to the chip at the top of home; the players
+        // row used to sit above Create, which is now Play with friends,
+        // right under Random game.
+        final Rect random = tester.getRect(find.byKey(_randomKey));
         final Rect create = tester.getRect(find.byKey(_createKey));
-        final double gap = create.top - field.bottom;
+        final double gap = create.top - random.bottom;
         expect(
           gap > 0,
           isTrue,
           reason:
-              'expected Create below the name field; field $field, create '
-              '$create. $repro',
+              'expected Play with friends below Random game; random $random, '
+              'friends $create. $repro',
         );
         expect(
           gap < 48,
           isTrue,
           reason:
-              'expected the space between the name field and Create to be '
-              'smaller than the 48 dp row the players control used to take '
-              '(no empty slot); it is $gap dp (field $field, create '
+              'expected the space between Random game and Play with friends '
+              'to be smaller than the 48 dp row the players control used to '
+              'take (no empty slot); it is $gap dp (random $random, friends '
               '$create). $repro',
         );
       });
@@ -879,11 +884,11 @@ void main() {
             );
 
             expect(
-              tester.widget<TextField>(find.byKey(_nameKey)).controller!.text,
+              nameOnChip(tester),
               'Zed Quartz',
               reason:
-                  'expected the stored table name restored into the name '
-                  'field. $repro',
+                  'expected the stored table name restored onto the name '
+                  'chip. $repro',
             );
             expect(
               find.byKey(_lastTableKey, skipOffstage: false),
@@ -931,7 +936,7 @@ void main() {
           locale: locale,
           controllerFactory: factory.call,
         );
-        await tester.enterText(find.byKey(_nameKey), 'Rima');
+        await enterName(tester, 'Rima');
         await tester.pump();
         await tester.ensureVisible(find.byKey(_createKey));
         await tapCreateRoom(tester);

@@ -53,7 +53,8 @@ const int _seat = 2;
 const String _token = 'tok-c681-lr-001';
 const String _knownName = 'Nour';
 
-const Key _createKey = Key('create-room-button');
+// Create Room sits in the Play with friends sheet; its entry is this button.
+const Key _createKey = Key('home-friends-button');
 
 const String _namePrefsKey = 'session.lastName';
 const String _seatsPrefsKey = 'session.lastSeats';

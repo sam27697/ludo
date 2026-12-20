@@ -237,19 +237,23 @@ const double kHomeSheetTileMinHeight = 96;
 
 /// Opens a home sheet in the app's own surface: paper, a rounded top, the ink
 /// scrim. [dismissible] false keeps it up against back and outside taps (the
-/// waiting window); the sheet itself then decides when it closes. The sheet
-/// sizes to its content and rises with the keyboard.
+/// waiting window); the sheet itself then decides when it closes. [drag]
+/// false keeps a dismissible sheet from being dragged away, for a sheet whose
+/// own back handling decides when a back or outside tap may close it (drag
+/// does not ask it). The sheet sizes to its content and rises with the
+/// keyboard.
 Future<T?> showHomeSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
   bool dismissible = true,
+  bool drag = true,
 }) {
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     isDismissible: dismissible,
-    enableDrag: dismissible,
+    enableDrag: dismissible && drag,
     backgroundColor: HomeColors.sheet,
     barrierColor: HomeColors.night.withValues(alpha: 0.45),
     shape: const RoundedRectangleBorder(

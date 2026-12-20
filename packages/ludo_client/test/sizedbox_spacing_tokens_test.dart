@@ -532,28 +532,26 @@ void main() {
   // contract says the gap the control left "closes" without naming a token;
   // the two gaps that flanked it merge into one, kSpace3 or kSpace4, as the
   // old players-control-to-create gap did. A 48 dp slot does not.
-  testWidgets(
-    'home compact name-field-to-create gap is kSpace3 or kSpace4 (C-666 D1)',
-    (WidgetTester tester) async {
-      await _pumpHome(tester, size: const Size(390, 600));
+  testWidgets('home compact gap between the play buttons is kSpace2 or kSpace3 '
+      '(C-666 D1)', (WidgetTester tester) async {
+    await _pumpHome(tester, size: const Size(390, 600));
 
-      expect(
-        find.byKey(const Key('home-players-button'), skipOffstage: false),
-        findsNothing,
-        reason: 'C-666 D1: home has no players control',
-      );
-      final Rect field = tester.getRect(
-        find.byKey(const Key('home-name-field')),
-      );
-      final Rect create = tester.getRect(
-        find.byKey(const Key('create-room-button')),
-      );
-      _expectGapIn(create.top - field.bottom, <double>{
-        kSpace3,
-        kSpace4,
-      }, 'compact HomeScreen name-field-to-create gap');
-    },
-  );
+    expect(
+      find.byKey(const Key('home-players-button'), skipOffstage: false),
+      findsNothing,
+      reason: 'C-666 D1: home has no players control',
+    );
+    final Rect random = tester.getRect(
+      find.byKey(const Key('home-random-button')),
+    );
+    final Rect friends = tester.getRect(
+      find.byKey(const Key('home-friends-button')),
+    );
+    _expectGapIn(friends.top - random.bottom, <double>{
+      kSpace2,
+      kSpace3,
+    }, 'compact HomeScreen gap between the play buttons');
+  });
 
   testWidgets(
     'lobby connecting label-to-cancel gap (the line bottom to Cancel) is kSpace4',

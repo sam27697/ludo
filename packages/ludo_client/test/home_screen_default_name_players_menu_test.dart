@@ -1,7 +1,10 @@
 // Widget tests for the home screen's player name and the seat count Create
-// forwards. Since order 701 (X226) the name field starts empty with its label
-// as the hint and an empty name opens nothing; since C-666 D1 there is no
-// seat-count control, so Create Room always forwards four seats.
+// forwards. Since order 701 (X226) the name starts empty and an empty name
+// opens nothing. The name now shows on the chip at the top of home; the field,
+// empty with its label as the hint, is in the rename dialog the chip opens,
+// and a play button tapped with no name opens that dialog instead of its
+// sheet. Since C-666 D1 there is no seat-count control, so Create Room always
+// forwards four seats.
 //
 // Create Room builds a RoomController from widget.controllerFactory().
 // The default factory opens a real WebSocket, so every test that taps
@@ -28,7 +31,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support/home_flow.dart';
 
 const Key _nameKey = Key('home-name-field');
-const Key _createKey = Key('create-room-button');
+// Create a room sits behind Play with friends.
+const Key _createKey = Key('home-friends-button');
 const Key _localeKey = Key('locale-toggle-button');
 
 RoomController _neverConnectsControllerFactory() {
@@ -63,10 +67,8 @@ Widget _homeScreenApp({
   );
 }
 
-String _nameFieldText(WidgetTester tester) {
-  expect(find.byKey(_nameKey), findsOneWidget);
-  return tester.widget<TextField>(find.byKey(_nameKey)).controller!.text;
-}
+/// The name home holds: the chip's name, empty while it shows its prompt.
+String _nameFieldText(WidgetTester tester) => nameOnChip(tester);
 
 AppLocalizations _loc(WidgetTester tester) {
   return AppLocalizations.of(tester.element(find.byType(Scaffold)));
@@ -74,7 +76,7 @@ AppLocalizations _loc(WidgetTester tester) {
 
 void _expectLocale(WidgetTester tester, String languageCode, String what) {
   final String shown = Localizations.localeOf(
-    tester.element(find.byKey(_nameKey)),
+    tester.element(find.byKey(homeNameChipKey)),
   ).languageCode;
   expect(
     shown,
@@ -92,15 +94,24 @@ Future<void> _createAndAwaitPushedRoute(WidgetTester tester) async {
 }
 
 /// X226: the empty field carries its label as the hint: the decoration's
-/// `hintText`, as the order says.
-void _expectEmptyWithLabelHint(WidgetTester tester, String locale) {
+/// `hintText`, as the order says. The field is in the dialog the chip opens.
+Future<void> _expectEmptyWithLabelHint(
+  WidgetTester tester,
+  String locale,
+) async {
   final AppLocalizations loc = _loc(tester);
   expect(
     _nameFieldText(tester),
     isEmpty,
     reason:
-        'X226 ($locale): on first paint the name field must be empty; got '
-        '"${_nameFieldText(tester)}"',
+        'X226 ($locale): on first paint the name must be empty; the chip '
+        'reads "${_nameFieldText(tester)}"',
+  );
+  await openNameDialog(tester);
+  expect(
+    tester.widget<TextField>(find.byKey(_nameKey)).controller!.text,
+    isEmpty,
+    reason: 'X226 ($locale): the dialog field must open empty',
   );
   final InputDecoration? decoration = tester
       .widget<TextField>(find.byKey(_nameKey))
@@ -115,26 +126,40 @@ void _expectEmptyWithLabelHint(WidgetTester tester, String locale) {
   );
 }
 
-/// Taps Create on an empty or blank name and asserts nothing opened.
-Future<void> _expectCreateRefused(WidgetTester tester, String scenario) async {
-  await tester.ensureVisible(find.byKey(_createKey));
-  await tester.tap(find.byKey(_createKey));
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 400));
+/// Asserts no sheet and no lobby opened.
+void _expectNothingOpened(WidgetTester tester, String scenario) {
+  expect(
+    find.byKey(joinSheetKey),
+    findsNothing,
+    reason: 'X226 ($scenario): Play with friends must not open its sheet',
+  );
   expect(
     find.byKey(createRoomSheetKey),
     findsNothing,
-    reason: 'X226 ($scenario): Create must not open the create sheet',
+    reason: 'X226 ($scenario): the create sheet must not open',
   );
   expect(
     find.byType(LobbyScreen),
     findsNothing,
     reason: 'X226 ($scenario): no lobby may be pushed without a name',
   );
+}
+
+/// Taps Play with friends with no name: the name dialog opens in place of
+/// the sheet, and nothing else.
+Future<void> _expectCreateAsksForName(
+  WidgetTester tester,
+  String scenario,
+) async {
+  await tester.ensureVisible(find.byKey(_createKey));
+  await tester.tap(find.byKey(_createKey));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  _expectNothingOpened(tester, scenario);
   expect(
-    find.byKey(homeNameRequiredKey),
+    find.byKey(homeNameDialogKey),
     findsOneWidget,
-    reason: 'X226 ($scenario): home-name-required must show under the field',
+    reason: 'X226 ($scenario): the name dialog must open to ask for a name',
   );
 }
 
@@ -151,13 +176,18 @@ LobbyScreen _pushedLobbyScreen(WidgetTester tester) {
 }
 
 void main() {
+  // Saving a name in the dialog stores it; each case starts with none.
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
   testWidgets(
     'first paint name field is empty with its label as the hint in English',
     (tester) async {
       await tester.pumpWidget(const LudoApp());
       await tester.pumpAndSettle();
 
-      _expectEmptyWithLabelHint(tester, 'en');
+      await _expectEmptyWithLabelHint(tester, 'en');
     },
   );
 
@@ -167,7 +197,7 @@ void main() {
       await tester.pumpWidget(const LudoApp(initialLocale: Locale('ar')));
       await tester.pumpAndSettle();
 
-      _expectEmptyWithLabelHint(tester, 'ar');
+      await _expectEmptyWithLabelHint(tester, 'ar');
     },
   );
 
@@ -202,15 +232,13 @@ void main() {
     await tester.pumpWidget(const LudoApp());
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byKey(_nameKey), '');
-    await tester.pump();
     expect(_nameFieldText(tester), isEmpty);
 
     await tester.tap(find.byKey(_localeKey));
     await tester.pumpAndSettle();
 
     expect(
-      find.text('افتح غرفة'),
+      find.text('العب مع أصحابك'),
       findsOneWidget,
       reason: 'fixture is broken: locale toggle must have switched to Arabic',
     );
@@ -281,8 +309,7 @@ void main() {
           isNotEmpty,
           reason: '$scenario: fixture: the $from default name is a string',
         );
-        await tester.enterText(find.byKey(_nameKey), typed);
-        await tester.pump();
+        await enterName(tester, typed);
         expect(_nameFieldText(tester), typed);
 
         await tester.tap(find.byKey(_localeKey));
@@ -339,15 +366,14 @@ void main() {
     await tester.pumpWidget(const LudoApp());
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byKey(_nameKey), 'Priya');
-    await tester.pump();
+    await enterName(tester, 'Priya');
     expect(_nameFieldText(tester), 'Priya');
 
     await tester.tap(find.byKey(_localeKey));
     await tester.pumpAndSettle();
 
     expect(
-      find.text('افتح غرفة'),
+      find.text('العب مع أصحابك'),
       findsOneWidget,
       reason: 'fixture is broken: locale toggle must have switched to Arabic',
     );
@@ -355,28 +381,45 @@ void main() {
       _nameFieldText(tester),
       'Priya',
       reason:
-          'a custom typed name must stay in the field after a locale '
+          'a custom typed name must stay on the chip after a locale '
           'toggle; got "${_nameFieldText(tester)}"',
     );
   });
 
-  testWidgets('an empty name field is not sent: Create opens nothing and '
-      'asks for a name', (tester) async {
+  testWidgets('an empty name is not sent: Play with friends opens nothing '
+      'but the name dialog', (tester) async {
     await tester.pumpWidget(_homeScreenApp());
     await tester.pumpAndSettle();
 
-    await _expectCreateRefused(tester, 'empty name');
+    await _expectCreateAsksForName(tester, 'empty name');
   });
 
   testWidgets(
-    'a whitespace-only name is empty after trim: Create opens nothing and '
-    'asks for a name',
+    'a whitespace-only name is empty after trim: Save is refused with the '
+    'required line and nothing opens',
     (tester) async {
       await tester.pumpWidget(_homeScreenApp());
       await tester.pumpAndSettle();
 
+      const String scenario = 'whitespace-only name';
+      await _expectCreateAsksForName(tester, scenario);
       await tester.enterText(find.byKey(_nameKey), '   ');
-      await _expectCreateRefused(tester, 'whitespace-only name');
+      await tester.pump();
+      await tester.tap(find.byKey(homeNameSaveKey));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        find.byKey(homeNameRequiredKey),
+        findsOneWidget,
+        reason:
+            'X226 ($scenario): home-name-required must show under the field',
+      );
+      expect(
+        find.byKey(homeNameDialogKey),
+        findsOneWidget,
+        reason: 'X226 ($scenario): the dialog must stay up',
+      );
+      _expectNothingOpened(tester, scenario);
     },
   );
 }

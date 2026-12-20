@@ -222,7 +222,7 @@ Future<void> _flushRequests(WidgetTester tester) async {
 
 Future<void> _openJoinSheet(WidgetTester tester, String scenario) async {
   await enterName(tester, 'Sam');
-  await _tapKey(tester, joinGameButtonKey);
+  await _tapKey(tester, homeFriendsButtonKey);
   await pumpUntilAtRest(
     tester,
     find.byKey(joinSheetKey),
@@ -288,8 +288,8 @@ void main() {
         expect(_loc(tester).noticeMaintenanceBody, body, reason: scenario);
         expect(
           tester.getTopLeft(banner).dy,
-          lessThan(tester.getTopLeft(find.byKey(homeNameFieldKey)).dy),
-          reason: '$scenario: the banner must come before the name field',
+          lessThan(tester.getTopLeft(find.byKey(homeRandomButtonKey)).dy),
+          reason: '$scenario: the banner must come before the play buttons',
         );
         expect(
           currentAppNotice.value,
@@ -483,9 +483,20 @@ void main() {
         );
         expect(find.byKey(_maintenanceKey), findsOneWidget, reason: scenario);
         await enterName(tester, 'Sam');
-        await _tapKey(tester, createRoomButtonKey);
-        // If a sheet did open, push through its tiles too: no tile may start
-        // a room while maintenance is on.
+        await _tapKey(tester, homeFriendsButtonKey);
+        await pumpUntilAtRest(
+          tester,
+          find.byKey(friendsCreateTileKey),
+          what: 'friends-create-tile. $scenario',
+        );
+        await _tapKey(tester, friendsCreateTileKey);
+        expect(
+          find.byKey(const Key('friends-create-why')),
+          findsOneWidget,
+          reason: '$scenario: the refused create tile must say why',
+        );
+        // If a create sheet did open, push through its tiles too: no tile may
+        // start a room while maintenance is on.
         for (final Key tile in <Key>[createFriendsTileKey, createOpenTileKey]) {
           if (find.byKey(tile).evaluate().isNotEmpty) {
             await tester.tap(find.byKey(tile), warnIfMissed: false);
@@ -509,7 +520,7 @@ void main() {
       });
     }
 
-    testWidgets('the join sheet keeps the random tile visible but inert', (
+    testWidgets('home keeps the random button visible but inert', (
       tester,
     ) async {
       final String scenario = _scenario('random-refused', 'en');
@@ -521,20 +532,20 @@ void main() {
         notice: _FakeNotice(<AppNotice?>[_maintenanceOn]).call,
         factory: factory,
       );
-      await _openJoinSheet(tester, scenario);
+      await enterName(tester, 'Sam');
       expect(
-        find.byKey(joinRandomTileKey),
+        find.byKey(homeRandomButtonKey),
         findsOneWidget,
         reason:
-            '$scenario: during maintenance the random tile stays, refused '
-            '(P3: it says why when tapped), it is not removed',
+            '$scenario: during maintenance the random button stays, refused '
+            '(the banner above says why), it is not removed',
       );
-      await _tapKey(tester, joinRandomTileKey);
+      await _tapKey(tester, homeRandomButtonKey);
       expect(
         factory.controllers,
         isEmpty,
         reason:
-            '$scenario: the random tile built ${factory.controllers.length} '
+            '$scenario: the random button built ${factory.controllers.length} '
             'controller(s) during maintenance, expected none',
       );
       expect(
@@ -545,7 +556,7 @@ void main() {
       expect(tester.takeException(), isNull, reason: scenario);
     });
 
-    testWidgets('control: with defaults the random tile starts the line', (
+    testWidgets('control: with defaults the random button starts the line', (
       tester,
     ) async {
       final String scenario = _scenario('random-control', 'en');
@@ -557,12 +568,12 @@ void main() {
         notice: _FakeNotice(<AppNotice?>[AppNotice.defaults]).call,
         factory: factory,
       );
-      await _openJoinSheet(tester, scenario);
-      await _tapKey(tester, joinRandomTileKey);
+      await enterName(tester, 'Sam');
+      await _tapKey(tester, homeRandomButtonKey);
       expect(
         factory.controllers,
         hasLength(1),
-        reason: '$scenario: the random tile must build one controller',
+        reason: '$scenario: the random button must build one controller',
       );
       await _flushRequests(tester);
     });
@@ -651,7 +662,7 @@ void main() {
   });
 
   group('matching off', () {
-    testWidgets('the random tile is not in the join sheet; code tile is', (
+    testWidgets('the random button is not on home; the code tile is', (
       tester,
     ) async {
       final String scenario = _scenario('matching-off', 'en');
@@ -668,12 +679,12 @@ void main() {
         findsNothing,
         reason: '$scenario: matching off is not maintenance',
       );
-      await _openJoinSheet(tester, scenario);
       expect(
-        find.byKey(joinRandomTileKey),
+        find.byKey(homeRandomButtonKey),
         findsNothing,
-        reason: '$scenario: with matching off the random tile must be absent',
+        reason: '$scenario: with matching off the random button must be absent',
       );
+      await _openJoinSheet(tester, scenario);
       expect(
         find.byKey(joinCodeTileKey),
         findsOneWidget,
@@ -681,7 +692,7 @@ void main() {
       );
     });
 
-    testWidgets('control: matching on shows the random tile', (tester) async {
+    testWidgets('control: matching on shows the random button', (tester) async {
       final String scenario = _scenario('matching-on', 'en');
       final _CountingFactory factory = _CountingFactory();
       addTearDown(factory.disposeAll);
@@ -691,8 +702,7 @@ void main() {
         notice: _FakeNotice(<AppNotice?>[AppNotice.defaults]).call,
         factory: factory,
       );
-      await _openJoinSheet(tester, scenario);
-      expect(find.byKey(joinRandomTileKey), findsOneWidget, reason: scenario);
+      expect(find.byKey(homeRandomButtonKey), findsOneWidget, reason: scenario);
     });
 
     testWidgets('create still works with matching off', (tester) async {
@@ -738,6 +748,71 @@ void main() {
       expect(tester.takeException(), isNull, reason: scenario);
       await _openJoinSheet(tester, scenario);
       expect(find.byKey(joinCodeTileKey), findsOneWidget, reason: scenario);
+    });
+  });
+
+  group('computer off', () {
+    for (final (String label, bool on) in <(String, bool)>[
+      ('computer off', false),
+      ('control, computer on', true),
+    ]) {
+      testWidgets('$label: the play-the-computer button '
+          '${on ? 'shows' : 'is not on home'}', (tester) async {
+        final String scenario = _scenario('computer-$on', 'en');
+        final _CountingFactory factory = _CountingFactory();
+        addTearDown(factory.disposeAll);
+        await _mount(
+          tester,
+          locale: const Locale('en'),
+          notice: _FakeNotice(<AppNotice?>[
+            AppNotice(
+              maintenance: false,
+              chat: true,
+              matching: true,
+              computer: on,
+            ),
+          ]).call,
+          factory: factory,
+        );
+        expect(
+          find.byKey(homeComputerButtonKey),
+          on ? findsOneWidget : findsNothing,
+          reason: scenario,
+        );
+        expect(
+          find.byKey(homeRandomButtonKey),
+          findsOneWidget,
+          reason: scenario,
+        );
+        expect(
+          find.byKey(homeFriendsButtonKey),
+          findsOneWidget,
+          reason: scenario,
+        );
+      });
+    }
+
+    testWidgets('maintenance keeps the computer button but inert', (
+      tester,
+    ) async {
+      final String scenario = _scenario('computer-maintenance', 'en');
+      final _CountingFactory factory = _CountingFactory();
+      addTearDown(factory.disposeAll);
+      await _mount(
+        tester,
+        locale: const Locale('en'),
+        notice: _FakeNotice(<AppNotice?>[_maintenanceOn]).call,
+        factory: factory,
+      );
+      await enterName(tester, 'Sam');
+      await _tapKey(tester, homeComputerButtonKey);
+      expect(factory.controllers, isEmpty, reason: scenario);
+      expect(
+        find.byKey(const Key('queue-sheet')),
+        findsNothing,
+        reason: '$scenario: the computer choice opened during maintenance',
+      );
+      expect(tester.takeException(), isNull, reason: scenario);
     });
   });
 
@@ -1268,7 +1343,7 @@ void main() {
         factory: factory,
       );
       expect(
-        find.byKey(homeNameFieldKey),
+        find.byKey(homeNameChipKey),
         findsOneWidget,
         reason: '$scenario: home must be on screen with the notice pending',
       );

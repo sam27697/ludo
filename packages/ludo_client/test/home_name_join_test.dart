@@ -1,5 +1,9 @@
 // Name plate, join divider and code slot for C-278.
 //
+// The name plate has since left home: the name shows on the chip at the top
+// (avatar initial or Icons.person, the pencil), and the field, with its hint,
+// fill and label, is in the rename dialog the chip opens.
+//
 // Order 701 removed the join divider and moved the code slot and Join into
 // the join sheet's code entry: the divider cases now pin its absence, and
 // every code-slot case opens the code entry (a name first, X226).
@@ -26,7 +30,10 @@ import 'support/home_flow.dart';
 
 const Key _nameKey = Key('home-name-field');
 const Key _codeKey = Key('room-code-field');
-const Key _createKey = Key('create-room-button');
+// Create a room sits behind Play with friends; Random game is the filled
+// primary button.
+const Key _friendsKey = Key('home-friends-button');
+const Key _randomKey = Key('home-random-button');
 const Key _joinKey = Key('join-room-button');
 const Key _rejoinKey = Key('home-rejoin-button');
 const Key _dividerKey = Key('home-join-divider');
@@ -192,6 +199,7 @@ void main() {
       _nameEn,
       reason: 'fixture: homeNameFieldLabel must be "$_nameEn"',
     );
+    await openNameDialog(tester);
     _expectNamePlate(tester, loc.homeNameFieldLabel);
   });
 
@@ -206,60 +214,58 @@ void main() {
       _nameAr,
       reason: 'fixture: homeNameFieldLabel must be "$_nameAr"',
     );
+    await openNameDialog(tester);
     _expectNamePlate(tester, loc.homeNameFieldLabel);
   });
 
-  testWidgets('typing dee shows D on the name plate', (
+  testWidgets('saving dee shows D on the name chip', (
     WidgetTester tester,
   ) async {
     await _pumpHome(tester);
 
-    await tester.enterText(find.byKey(_nameKey), 'dee');
+    await enterName(tester, 'dee');
     await tester.pump();
 
     expect(
-      _textIn(_nameKey, 'D'),
+      _textIn(homeNameChipKey, 'D'),
       findsOneWidget,
-      reason: 'the name plate avatar must show "D" after typing "dee"',
+      reason: 'the name chip avatar must show "D" after saving "dee"',
     );
     expect(
-      _iconIn(_nameKey, Icons.person),
+      _iconIn(homeNameChipKey, Icons.person),
       findsNothing,
-      reason: 'Icons.person must leave the name plate once a name is typed',
+      reason: 'Icons.person must leave the name chip once a name is saved',
     );
   });
 
-  testWidgets('clearing the name plate shows Icons.person', (
+  testWidgets('with no name the chip shows Icons.person and no initial', (
     WidgetTester tester,
   ) async {
+    // The rename dialog refuses an empty name (homeNameRequired), so a saved
+    // name cannot be cleared; the empty state is a first launch.
     await _pumpHome(tester);
 
-    await tester.enterText(find.byKey(_nameKey), 'dee');
-    await tester.pump();
-    await tester.enterText(find.byKey(_nameKey), '');
-    await tester.pump();
-
     expect(
-      _iconIn(_nameKey, Icons.person),
+      _iconIn(homeNameChipKey, Icons.person),
       findsOneWidget,
-      reason: 'clearing the name plate must show Icons.person',
+      reason: 'a chip with no name must show Icons.person',
     );
     expect(
-      _textIn(_nameKey, 'D'),
+      _textIn(homeNameChipKey, 'D'),
       findsNothing,
-      reason: 'the avatar initial must leave once the name is cleared',
+      reason: 'no avatar initial may show with no name',
     );
   });
 
-  testWidgets('name plate shows Icons.edit_outlined', (
+  testWidgets('name chip shows Icons.edit_outlined', (
     WidgetTester tester,
   ) async {
     await _pumpHome(tester);
 
     expect(
-      _iconIn(_nameKey, Icons.edit_outlined),
+      _iconIn(homeNameChipKey, Icons.edit_outlined),
       findsOneWidget,
-      reason: 'home-name-field must contain Icons.edit_outlined',
+      reason: 'home-name-chip must contain Icons.edit_outlined',
     );
   });
 
@@ -275,6 +281,7 @@ void main() {
       _nameEn,
       reason: 'fixture: homeNameFieldLabel must be "$_nameEn"',
     );
+    await openNameDialog(tester);
     expect(
       find.ancestor(
         of: find.byKey(_nameKey),
@@ -377,15 +384,24 @@ void main() {
     },
   );
 
-  testWidgets('create-room-button contains Icons.add_rounded', (
+  testWidgets('Create a room in the friends sheet contains Icons.add_rounded', (
     WidgetTester tester,
   ) async {
     await _pumpHome(tester);
+    await enterOldDefaultName(tester);
+    await tester.ensureVisible(find.byKey(_friendsKey));
+    await tester.tap(find.byKey(_friendsKey));
+    await tester.pump();
+    await pumpUntilAtRest(
+      tester,
+      find.byKey(friendsCreateTileKey),
+      what: 'friends-create-tile',
+    );
 
     expect(
-      _iconIn(_createKey, Icons.add_rounded),
+      _iconIn(friendsCreateTileKey, Icons.add_rounded),
       findsOneWidget,
-      reason: 'create-room-button must contain Icons.add_rounded',
+      reason: 'friends-create-tile must contain Icons.add_rounded',
     );
   });
 
@@ -434,9 +450,9 @@ void main() {
   );
 
   testWidgets(
-    'control: an empty code keeps elevated Create and no Join, and a valid '
-    'code brings Join in elevated (order 701: in the code entry, while '
-    'Create on home stays primary)',
+    'control: an empty code keeps elevated Random game and no Join, and a '
+    'valid code brings Join in elevated (order 701: in the code entry, while '
+    'the primary play button on home stays filled)',
     (WidgetTester tester) async {
       await _pumpHome(tester);
       await _openEntry(tester);
@@ -447,12 +463,12 @@ void main() {
         reason: 'fixture: room-code-field must start empty',
       );
       expect(
-        tester.widget(find.byKey(_createKey)),
+        tester.widget(find.byKey(_randomKey)),
         isA<ElevatedButton>(),
         reason:
-            'create-room-button must be an ElevatedButton while the code '
+            'home-random-button must be an ElevatedButton while the code '
             'is empty; found '
-            '${tester.widget(find.byKey(_createKey)).runtimeType}',
+            '${tester.widget(find.byKey(_randomKey)).runtimeType}',
       );
       expect(
         find.byKey(_joinKey, skipOffstage: false),
@@ -478,14 +494,14 @@ void main() {
             'is valid; found '
             '${tester.widget(find.byKey(_joinKey)).runtimeType}',
       );
-      // Order 701: Create is home's primary button whatever the sheet
+      // Order 701: home's primary button stays filled whatever the sheet
       // holds; the old swap to outlined is gone with the code field.
       expect(
-        tester.widget(find.byKey(_createKey)),
+        tester.widget(find.byKey(_randomKey)),
         isA<ElevatedButton>(),
         reason:
-            'create-room-button stays an ElevatedButton on home; found '
-            '${tester.widget(find.byKey(_createKey)).runtimeType}',
+            'home-random-button stays an ElevatedButton on home; found '
+            '${tester.widget(find.byKey(_randomKey)).runtimeType}',
       );
     },
   );

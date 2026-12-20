@@ -217,7 +217,7 @@ class _Case {
   /// After a trigger that pops [route]: waits frame by frame for the pop to
   /// begin, probes the sheet at the first frame after it and at +50, +250 and
   /// +300 ms, waits for the pop to end, then requires home with
-  /// `join-game-button` hittable and no sheet in the tree.
+  /// `home-friends-button` hittable and no sheet in the tree.
   Future<void> probePop(ModalRoute<Object?> route, String trigger) async {
     int waited = 0;
     for (int i = 0; i < 200 && !_popping(route); i++) {
@@ -261,10 +261,10 @@ class _Case {
     );
     step('pop ended');
     expect(
-      find.byKey(joinGameButtonKey).hitTestable(),
+      find.byKey(homeFriendsButtonKey).hitTestable(),
       findsOneWidget,
       reason:
-          'expected join-game-button hittable on home when the pop ends '
+          'expected home-friends-button hittable on home when the pop ends '
           '($trigger); a tap at its centre does not reach it '
           '(${sheetTree()}). $why',
     );
@@ -367,7 +367,7 @@ void main() {
 
   group('C-714 coming back from the room shows home at the first frame', () {
     _row('system back from the lobby: no join-sheet drawn at the first frame, '
-        '+50, +250, +300 ms; join-game-button hittable at the end', (
+        '+50, +250, +300 ms; home-friends-button hittable at the end', (
       _Case c,
     ) async {
       final ModalRoute<Object?> lobby = await c.joinedLobby();
@@ -377,7 +377,7 @@ void main() {
     });
 
     _row('kicked from the lobby: no join-sheet drawn at the first frame, '
-        '+50, +250, +300 ms; join-game-button hittable at the end', (
+        '+50, +250, +300 ms; home-friends-button hittable at the end', (
       _Case c,
     ) async {
       final ModalRoute<Object?> lobby = await c.joinedLobby();
@@ -394,7 +394,7 @@ void main() {
     });
 
     _row('room closed while away (resume answered NO_SUCH_ROOM): no join-sheet '
-        'drawn at the first frame, +50, +250, +300 ms; join-game-button '
+        'drawn at the first frame, +50, +250, +300 ms; home-friends-button '
         'hittable at the end', (_Case c) async {
       final ModalRoute<Object?> lobby = await c.joinedLobby();
       final FakeTransport first = c.r.transport;
@@ -441,7 +441,7 @@ void main() {
     }, reconnectDelays: const <Duration>[]);
 
     _row('leaving a game: no join-sheet drawn at the first frame, +50, +250, '
-        '+300 ms; join-game-button hittable at the end', (_Case c) async {
+        '+300 ms; home-friends-button hittable at the end', (_Case c) async {
       await c.joinedLobby();
       c.step('server: room PLAYING seq 2');
       await c.r.push('room', c.playingRoom(mySeat: 1, seq: 2));
@@ -577,9 +577,9 @@ void main() {
         reason: 'expected home after Back to home. ${c.why}',
       );
       expect(
-        find.byKey(joinGameButtonKey).hitTestable(),
+        find.byKey(homeFriendsButtonKey).hitTestable(),
         findsOneWidget,
-        reason: 'expected join-game-button hittable on home. ${c.why}',
+        reason: 'expected home-friends-button hittable on home. ${c.why}',
       );
       c.expectNoSheetInTree('after Back to home from NO_SUCH_ROOM');
     });

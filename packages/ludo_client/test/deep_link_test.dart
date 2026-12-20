@@ -152,11 +152,19 @@ class _RecordingNavigatorObserver extends NavigatorObserver {
 
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    // The name dialog a link with no name opens is a route of its own;
+    // these rows count the room pushes.
+    if (route is DialogRoute) {
+      return;
+    }
     pushCount += 1;
   }
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is DialogRoute) {
+      return;
+    }
     popCount += 1;
   }
 
