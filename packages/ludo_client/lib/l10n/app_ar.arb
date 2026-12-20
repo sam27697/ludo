@@ -242,6 +242,7 @@
   "chatSheetTitle": "رسايل سريعة",
   "chatMuteOthers": "خبّي رسايل الباقين",
   "chatSaid": "{name}: {line}",
+  "messageLogLabel": "آخر الرسايل: {lines}",
   "soundToggleLabel": "الصوت والاهتزاز",
   "gameYouAreNextAfter": "إنت الجاي بعد {name}",
   "gameYouAreNextGoesAgain": "إنت الجاي. دور {name} كمان مرة",

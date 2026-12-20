@@ -39,6 +39,7 @@ import 'chat_bubble.dart'
 import 'dead_mark.dart' show deadBadgeRect;
 import 'die_cube.dart';
 import 'die_mark.dart';
+import 'message_log.dart';
 import 'end_card.dart';
 import 'end_card_account.dart';
 import 'fair_check.dart'
@@ -750,6 +751,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   // line wait, one per seat, in arrival order. One timer ([_chatDwell]) hands
   // over; [_chatDwellOpen] is true from a line's showing until it fires.
   _ChatEntry? _chat;
+
+  /// The last [kMessageLogLines] lines that went up, oldest first, for the
+  /// table's message log. Cleared with the bubbles (a resync, a resume, a
+  /// new game).
+  final List<({String id, String? text, int seat})> _logEntries =
+      <({String id, String? text, int seat})>[];
   int _chatSerial = 0;
   final List<_WaitingChat> _chatWaiting = <_WaitingChat>[];
   Timer? _chatDwell;
@@ -964,6 +971,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _logTimer?.cancel();
     _screenDisposed = true;
     WidgetsBinding.instance.removeObserver(this);
     _voiceSession?.removeListener(_onVoiceSessionChanged);
@@ -3303,6 +3311,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         (feedback as PhraseSoundPlayer).playPhrase(bite);
       }
     }
+    _logEntries.add((id: id, text: text, seat: seat));
+    if (_logEntries.length > kMessageLogLines) {
+      _logEntries.removeAt(0);
+    }
+    _feedLog();
     _chat = _ChatEntry(
       id: id,
       text: text,
@@ -3370,6 +3383,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   /// C-478 D5.4, C-500 D3.
   /// The waiting lines and the hand-over timer go with it. C-596 D3.
   void _clearChatBubbles() {
+    _logEntries.clear();
+    _logTimer?.cancel();
+    _logFresh = false;
     _chatWaiting.clear();
     _chatDwell?.cancel();
     _chatDwell = null;
@@ -6725,6 +6741,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       controller.lastFinished,
     );
     final bool showsChatButton = _showsChatButton(controller, room);
+    // The message log stands in the header band for a while after each
+    // line, once that line's bubble has gone, in place of the seat strip.
+    final bool logShown =
+        chatLine == null && _logFresh && _messageLogLayer(loc, room) != null;
 
     // Icon brightness only, no bar colour: the table runs edge-to-edge
     // (lib/src/system_bars.dart).
@@ -6770,30 +6790,35 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                           // turn state worth drawing: the corner close and the
                           // sound switch stay, the strip goes.
                           if (!controller.updateRequired && !_seatLost)
-                            SeatPipStrip(
-                              key: const Key('game-seat-pip-strip'),
-                              // C-590 D2: 12 dp so every pip's seat mark draws.
-                              pipSize: 12,
-                              seats: room == null ? null : _seatsInPlayOf(room),
-                              // C-660 M2: no seat holds the turn behind the
-                              // gate, so the strip marks neither it nor the
-                              // seat after it.
-                              turnSeat:
-                                  (room != null &&
-                                      room.state == RoomState.playing &&
-                                      !_gateShutFor(room.turn))
-                                  ? room.turn?.seat
-                                  : null,
-                              nextSeat:
-                                  (room != null &&
-                                      room.state == RoomState.playing &&
-                                      room.turn != null &&
-                                      !_gateShutFor(room.turn))
-                                  ? nextSeatInPlay(
-                                      _seatsInPlayOf(room),
-                                      room.turn!.seat,
-                                    )
-                                  : null,
+                            _underLog(
+                              logShown,
+                              SeatPipStrip(
+                                key: const Key('game-seat-pip-strip'),
+                                // C-590 D2: 12 dp so every pip's seat mark draws.
+                                pipSize: 12,
+                                seats: room == null
+                                    ? null
+                                    : _seatsInPlayOf(room),
+                                // C-660 M2: no seat holds the turn behind the
+                                // gate, so the strip marks neither it nor the
+                                // seat after it.
+                                turnSeat:
+                                    (room != null &&
+                                        room.state == RoomState.playing &&
+                                        !_gateShutFor(room.turn))
+                                    ? room.turn?.seat
+                                    : null,
+                                nextSeat:
+                                    (room != null &&
+                                        room.state == RoomState.playing &&
+                                        room.turn != null &&
+                                        !_gateShutFor(room.turn))
+                                    ? nextSeatInPlay(
+                                        _seatsInPlayOf(room),
+                                        room.turn!.seat,
+                                      )
+                                    : null,
+                              ),
                             ),
                           PositionedDirectional(
                             start: kSpace2,
@@ -6861,6 +6886,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                 ),
                 ?_voiceMicLineLayer(),
                 ?_voiceAskLayer(),
+                if (logShown) ?_messageLogLayer(loc, room),
                 if (chatLine != null && !controller.updateRequired)
                   _chatLayer(
                     loc,
@@ -6882,6 +6908,77 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// Whether the log was fed within [kMessageLogLife].
+  bool _logFresh = false;
+  Timer? _logTimer;
+
+  void _feedLog() {
+    _logFresh = true;
+    _logTimer?.cancel();
+    _logTimer = Timer(kMessageLogLife, () {
+      if (mounted) {
+        setState(() => _logFresh = false);
+      }
+    });
+  }
+
+  /// [strip] while the log is not in the band; under it, faded out and
+  /// silent (it keeps its place, so nothing moves when the log goes).
+  Widget _underLog(bool logShown, Widget strip) {
+    if (!logShown) {
+      return strip;
+    }
+    return ExcludeSemantics(child: Opacity(opacity: 0, child: strip));
+  }
+
+  /// The table's message log, in the header band between the leave button
+  /// and the first button at the end side, while no fresh line's bubble is
+  /// up (the bubble shows the newest line first, then it joins the log).
+  /// Only on the live table; seats this phone hid stay out.
+  Widget? _messageLogLayer(AppLocalizations loc, RoomSnapshot? room) {
+    final RoomController controller = widget.controller;
+    if (room == null ||
+        !_showsPlayingBody(room) ||
+        controller.phase != RoomPhase.connected ||
+        controller.updateRequired ||
+        _seatLost) {
+      return null;
+    }
+    final Map<int, String> names = seatLabelsFor(context, room.seats);
+    final List<MessageLogLine> lines = <MessageLogLine>[
+      for (final ({String id, String? text, int seat}) e in _logEntries)
+        if (names[e.seat] != null &&
+            (e.seat == controller.seat || !_typed.isHidden(e.seat)))
+          if ((e.text ?? quickChatLine(loc, e.id)) case final String line)
+            MessageLogLine(
+              seat: e.seat,
+              name: names[e.seat]!,
+              text: line,
+              emoji: e.text == null ? quickChatEmoji(e.id) : null,
+            ),
+    ];
+    if (lines.isEmpty) {
+      return null;
+    }
+    const double startInset = kSpace2 + 48 + kSpace1;
+    final int endButtons =
+        1 +
+        (_showsChatButton(controller, room) ? 1 : 0) +
+        (_showsVoiceMic ? 1 : 0);
+    final double endInset = kSpace2 + endButtons * (48 + kSpace1);
+    return PositionedDirectional(
+      key: const Key('game-message-log-layer'),
+      top: kFeltEdgeThickness,
+      start: startInset,
+      end: endInset,
+      height: 48,
+      child: Align(
+        alignment: AlignmentDirectional.bottomStart,
+        child: MessageLog(lines: lines),
       ),
     );
   }
