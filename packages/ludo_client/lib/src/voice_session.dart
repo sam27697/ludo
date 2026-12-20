@@ -37,6 +37,10 @@ enum VoiceMicLine {
   /// The network changed and the one ICE restart did not bring it back.
   lost,
 
+  /// Another app took the microphone (a call, a recorder), so it went off
+  /// here. A tap turns it on again once that app is done.
+  taken,
+
   /// On, but nobody has accepted yet, so nobody hears it.
   nobodyYet,
 }
@@ -63,6 +67,7 @@ class VoiceSession extends ChangeNotifier {
     controller.addListener(_reconcile);
     _signalSub = controller.voiceSignals.listen(_onSignal);
     _engineSub = engine.events.listen(_onEngineEvent);
+    _takenSub = engine.micTaken.listen((_) => _onMicTaken());
     _reconcile();
   }
 
@@ -80,6 +85,7 @@ class VoiceSession extends ChangeNotifier {
 
   StreamSubscription<VoiceSignal>? _signalSub;
   StreamSubscription<VoiceEngineEvent>? _engineSub;
+  StreamSubscription<void>? _takenSub;
 
   bool _micOn = false;
   bool _micConfirmed = false;
@@ -230,6 +236,16 @@ class VoiceSession extends ChangeNotifier {
       onCue(FeedbackCue.voiceOff);
     }
     _changed();
+  }
+
+  /// Another app took the microphone: it goes off here at once, the server
+  /// hears `voice_mic` off, and the line says why. Never reopened on its
+  /// own; the player's next tap does that.
+  void _onMicTaken() {
+    if (_disposed || !_micOn) {
+      return;
+    }
+    unawaited(_micOff(sendWire: true, cue: true, notice: VoiceMicLine.taken));
   }
 
   /// The app went to the background: no microphone and no link stays open
@@ -605,6 +621,7 @@ class VoiceSession extends ChangeNotifier {
     controller.removeListener(_reconcile);
     unawaited(_signalSub?.cancel());
     unawaited(_engineSub?.cancel());
+    unawaited(_takenSub?.cancel());
     _cancelRestartTimers();
     _early.clear();
     if (_micOn &&

@@ -14,17 +14,28 @@ import 'app_build.dart' show appBuildChannel;
 import 'voice_engine.dart';
 import 'voice_sdp.dart';
 
+/// The platform's mic guard (MicGuard.kt): `watch` and `unwatch` from here,
+/// `taken` back when another app takes the microphone.
+const MethodChannel micGuardChannel = MethodChannel('app.fayad.ludo/mic');
+
 /// How often the level ring reads the microphone level.
 const Duration _kLevelEvery = Duration(milliseconds: 120);
 
 class WebRtcVoiceEngine implements VoiceEngine {
-  WebRtcVoiceEngine();
+  WebRtcVoiceEngine() {
+    micGuardChannel.setMethodCallHandler((MethodCall call) async {
+      if (call.method == 'taken' && _mic != null && !_disposed) {
+        _taken.add(null);
+      }
+    });
+  }
 
   final Map<VoiceLink, RTCPeerConnection> _pcs =
       <VoiceLink, RTCPeerConnection>{};
   final StreamController<VoiceEngineEvent> _events =
       StreamController<VoiceEngineEvent>.broadcast();
   final ValueNotifier<double> _level = ValueNotifier<double>(0);
+  final StreamController<void> _taken = StreamController<void>.broadcast();
   MediaStream? _mic;
   Timer? _levelTimer;
   bool _initialized = false;
@@ -79,7 +90,18 @@ class WebRtcVoiceEngine implements VoiceEngine {
     }
     _levelTimer?.cancel();
     _levelTimer = Timer.periodic(_kLevelEvery, (_) => _readLevel());
+    await _guard('watch');
     return VoiceMicResult.opened;
+  }
+
+  /// Starts or stops the platform's watch for another app taking the
+  /// microphone. Quiet: a platform without the guard simply never fires.
+  Future<void> _guard(String method) async {
+    try {
+      await micGuardChannel.invokeMethod<void>(method);
+    } on Object {
+      // No guard on this platform.
+    }
   }
 
   /// Android shows the rationale only between a first refusal and a
@@ -120,7 +142,11 @@ class WebRtcVoiceEngine implements VoiceEngine {
   }
 
   @override
+  Stream<void> get micTaken => _taken.stream;
+
+  @override
   Future<void> closeMic() async {
+    await _guard('unwatch');
     _levelTimer?.cancel();
     _levelTimer = null;
     for (final VoiceLink link in _pcs.keys.toList()) {
@@ -340,6 +366,7 @@ class WebRtcVoiceEngine implements VoiceEngine {
     await closeMic();
     _disposed = true;
     await _events.close();
+    await _taken.close();
     _level.dispose();
   }
 }

@@ -1899,6 +1899,8 @@
   "@voiceMicFailed": {"description": "Shown when the microphone could not be opened although it was allowed."},
   "voiceMicLost": "The connection changed, your mic is off",
   "@voiceMicLost": {"description": "Shown when the network changed and voice could not come back; the mic went off."},
+  "voiceMicTaken": "Another app is using the mic, yours is off",
+  "@voiceMicTaken": {"description": "Shown when another app (a phone or WhatsApp call, a recorder) took the microphone, so the game turned its mic off. A tap turns it on again."},
   "voiceNobodyYet": "Nobody accepted yet, nobody can hear you",
   "@voiceNobodyYet": {"description": "Shown while the mic is on and no other player has accepted to hear it."},
   "seriesScoreTitle": "{count, plural, =1{Series: 1 game} other{Series: {count} games}}",
