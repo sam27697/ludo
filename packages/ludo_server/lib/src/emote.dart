@@ -59,9 +59,9 @@ bool admitEmote(List<DateTime> admitted, DateTime now) {
   return true;
 }
 
-/// Section 42 item 5: the least time between two admitted typed lines from
-/// one seat, measured from the last admitted one.
-const Duration sayMinGap = Duration(milliseconds: 60000);
+/// Section 42 item 5 as amended by section 49: the least time between two
+/// admitted typed lines from one seat, measured from the last admitted one.
+const Duration sayMinGap = Duration(milliseconds: 25000);
 
 /// Section 42 item 1: the longest typed line, in Unicode code points.
 const int sayMaxCodePoints = 80;

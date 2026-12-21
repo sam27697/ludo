@@ -1771,7 +1771,7 @@
   },
   "typedChatNextIn": "Next message in {seconds} s",
   "@typedChatNextIn": {
-    "description": "Quiet line under the typed chat field while the 60 second pause between typed lines runs.",
+    "description": "Quiet line under the typed chat field while the 25 second pause between typed lines runs.",
     "placeholders": {
       "seconds": {
         "type": "int",
