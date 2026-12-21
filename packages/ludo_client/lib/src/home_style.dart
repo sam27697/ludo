@@ -29,6 +29,11 @@ enum HomeTone {
 
   /// The thick aqua button: join.
   secondary,
+
+  /// A thick paper button, for the game table's quiet controls (the chat
+  /// button, the microphone while it is off): the table's own paper and
+  /// ink, standing on a muted lip.
+  quiet,
 }
 
 /// How far a candy button's face stands above its lip.
@@ -95,6 +100,22 @@ class HomeGoldFramePainter extends CustomPainter {
           HomeColors.aquaTop,
           HomeColors.aquaBottom,
           HomeColors.aquaLip,
+        );
+      case HomeTone.quiet:
+        _candy(
+          canvas,
+          rect,
+          LudoColors.paperElevated,
+          LudoColors.paper,
+          LudoColors.inkMuted,
+        );
+        final double r = math.min(radius, rect.height / 2);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(rect.deflate(stroke / 2), Radius.circular(r)),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = stroke
+            ..color = LudoColors.inkMuted.withValues(alpha: 0.5),
         );
       case HomeTone.card:
         _pane(canvas, rect, HomeColors.lilac, 1.0, 0.94, 0.0);
