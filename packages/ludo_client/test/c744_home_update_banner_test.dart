@@ -274,27 +274,27 @@ Future<void> _tapKey(WidgetTester tester, Key key) async {
   await tester.pump(const Duration(milliseconds: 400));
 }
 
-/// Gated tap on Create with a name typed, so an empty name cannot be the
-/// reason nothing opened.
+/// Gated tap on Random game with a name saved, so an empty name cannot be
+/// the reason nothing opened.
 Future<void> _expectCreateInert(
   WidgetTester tester,
   _CountingFactory factory,
   String scenario,
 ) async {
   await enterName(tester, 'Sam');
-  await _tapKey(tester, createRoomButtonKey);
+  await _tapKey(tester, homeRandomButtonKey);
   expect(
-    find.byKey(createRoomSheetKey),
+    find.byKey(const Key('queue-sheet')),
     findsNothing,
     reason:
-        '$scenario: create-room-button opened the create sheet while below '
+        '$scenario: home-random-button opened the queue sheet while below '
         'the floor',
   );
   expect(
     factory.controllers,
     isEmpty,
     reason:
-        '$scenario: create-room-button built ${factory.controllers.length} '
+        '$scenario: home-random-button built ${factory.controllers.length} '
         'controller(s) while below the floor, expected none',
   );
 }
@@ -315,7 +315,7 @@ void main() {
       final String lang = locale.languageCode;
 
       testWidgets('floor 610 build 603 $lang: banner with the pinned title and '
-          'body, inside 360x640 without scrolling, above the form', (
+          'body, inside 360x640 without scrolling, above the play buttons', (
         tester,
       ) async {
         final String scenario = _scenario(
@@ -385,9 +385,9 @@ void main() {
         }
         final double bannerTop = tester.getTopLeft(banner).dy;
         for (final Key other in <Key>[
-          homeNameFieldKey,
-          createRoomButtonKey,
-          joinGameButtonKey,
+          homeRandomButtonKey,
+          homeFriendsButtonKey,
+          homeComputerButtonKey,
         ]) {
           expect(
             bannerTop,
@@ -485,7 +485,7 @@ void main() {
         }
         expect(
           tester.getTopLeft(find.byKey(_bannerKey)).dy,
-          lessThan(tester.getTopLeft(find.byKey(homeNameFieldKey)).dy),
+          lessThan(tester.getTopLeft(find.byKey(homeRandomButtonKey)).dy),
           reason: '$scenario: the banner must stay first at 2.0',
         );
       });
@@ -724,17 +724,23 @@ void main() {
 
         await enterName(tester, 'Sam');
 
-        await _tapKey(tester, createRoomButtonKey);
+        await _tapKey(tester, homeRandomButtonKey);
         expect(
-          find.byKey(createRoomSheetKey),
+          find.byKey(const Key('queue-sheet')),
           findsNothing,
-          reason: '$scenario: create-room-button opened the create sheet',
+          reason: '$scenario: home-random-button opened the queue sheet',
         );
-        await _tapKey(tester, joinGameButtonKey);
+        await _tapKey(tester, homeFriendsButtonKey);
         expect(
           find.byKey(joinSheetKey),
           findsNothing,
-          reason: '$scenario: join-game-button opened the join sheet',
+          reason: '$scenario: home-friends-button opened the friends sheet',
+        );
+        await _tapKey(tester, homeComputerButtonKey);
+        expect(
+          find.byKey(const Key('queue-sheet')),
+          findsNothing,
+          reason: '$scenario: home-computer-button opened the computer sheet',
         );
         await _tapKey(tester, _rejoinKey);
 
@@ -775,8 +781,9 @@ void main() {
 
       await enterName(tester, 'Sam');
       await _tapKey(tester, _rejoinKey);
-      await _tapKey(tester, createRoomButtonKey);
-      await _tapKey(tester, joinGameButtonKey);
+      await _tapKey(tester, homeRandomButtonKey);
+      await _tapKey(tester, homeFriendsButtonKey);
+      await _tapKey(tester, homeComputerButtonKey);
       await tester.pump(const Duration(seconds: 1));
 
       expect(

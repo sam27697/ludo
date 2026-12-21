@@ -1,6 +1,8 @@
-// Proof for order 701 (the two-button home, the create and join sheets, name
-// required), written from the order and docs/PROTOCOL.md sections 33 and 34
-// item 2, not from the home's code.
+// Proof for order 701 (the home's play buttons, the create and friends
+// sheets, name required), written from the order and docs/PROTOCOL.md
+// sections 33 and 34 item 2, not from the home's code. Since the fewer taps
+// change the home carries three play buttons (Random game, Play with friends,
+// Play the computer) and the name lives in a dialog the name chip opens.
 //
 // Every row runs in English and Arabic at 320x640 and at 412x915 over a real
 // HomeScreen on the project's fake transport. A failure names the variant,
@@ -53,9 +55,6 @@ bool _nameFocused(WidgetTester t) {
   return t.widget<EditableText>(editable).focusNode.hasFocus;
 }
 
-String _nameText(WidgetTester t) =>
-    t.widget<TextField>(find.byKey(homeNameFieldKey)).controller!.text;
-
 Finder _in(Key sheet, Finder what) =>
     find.descendant(of: find.byKey(sheet), matching: what);
 
@@ -68,7 +67,12 @@ void _expectNothingOpened(C701Rig r, String what) {
   expect(
     find.byKey(joinSheetKey, skipOffstage: false),
     findsNothing,
-    reason: '$what opened the join sheet. ${r.repro}',
+    reason: '$what opened the friends sheet. ${r.repro}',
+  );
+  expect(
+    find.byKey(queueSheetKey, skipOffstage: false),
+    findsNothing,
+    reason: '$what opened the queue sheet. ${r.repro}',
   );
   expect(
     r.transports,
@@ -105,6 +109,27 @@ void _expectNameRequired(C701Rig r, String what) {
   );
 }
 
+/// A play button tapped with no name opens the name dialog with its field
+/// focused, and shows no red line until Save is refused.
+void _expectNameDialog(C701Rig r, String what) {
+  expect(
+    find.byKey(homeNameDialogKey),
+    findsOneWidget,
+    reason: '$what: expected the name dialog home-name-dialog. ${r.repro}',
+  );
+  expect(
+    _nameFocused(r.tester),
+    isTrue,
+    reason: '$what: expected the name field to take focus. ${r.repro}',
+  );
+}
+
+/// Taps Save in the name dialog, counted as a tap.
+Future<void> _tapSave(C701Rig r) async {
+  await r.tap(find.byKey(homeNameSaveKey), what: 'home-name-save');
+  await r.tester.pump(const Duration(milliseconds: 400));
+}
+
 Future<void> _seedLastGame(WidgetTester tester, DateTime now) async {
   await tester.runAsync(() async {
     await SessionMemory.recordLastGame(
@@ -126,67 +151,71 @@ void main() {
   });
 
   group('home', () {
-    row('home shows exactly the two buttons and nothing of the old join', (
+    row('home shows the three play buttons and nothing of the old join', (
       C701Rig r,
     ) async {
       await r.mount();
-      final Finder create = find.byKey(createRoomButtonKey);
-      final Finder join = find.byKey(joinGameButtonKey);
-      expect(
-        create,
-        findsOneWidget,
-        reason: 'no create-room-button. ${r.repro}',
-      );
-      expect(join, findsOneWidget, reason: 'no join-game-button. ${r.repro}');
-      expect(
-        find.descendant(
-          of: create,
-          matching: find.text(r.loc.homeCreateRoomButton),
-        ),
-        findsOneWidget,
-        reason:
-            'create button must read "${r.loc.homeCreateRoomButton}". ${r.repro}',
-      );
-      expect(
-        find.descendant(
-          of: join,
-          matching: find.text(r.loc.homeJoinGameButton),
-        ),
-        findsOneWidget,
-        reason:
-            'join button must read "${r.loc.homeJoinGameButton}". ${r.repro}',
-      );
-      expect(
-        find.descendant(of: create, matching: find.byIcon(Icons.add_rounded)),
-        findsOneWidget,
-        reason: 'create button must carry add_rounded. ${r.repro}',
-      );
-      expect(
-        find.descendant(of: join, matching: find.byIcon(Icons.login_rounded)),
-        findsOneWidget,
-        reason: 'join button must carry login_rounded. ${r.repro}',
-      );
-      final Rect c = r.tester.getRect(create);
-      final Rect j = r.tester.getRect(join);
+      final Finder random = find.byKey(homeRandomButtonKey);
+      final Finder friends = find.byKey(homeFriendsButtonKey);
+      final Finder computer = find.byKey(homeComputerButtonKey);
+      final Map<Finder, (String, String, IconData)> buttons =
+          <Finder, (String, String, IconData)>{
+            random: (
+              'home-random-button',
+              r.loc.homeRandomGameButton,
+              Icons.casino_rounded,
+            ),
+            friends: (
+              'home-friends-button',
+              r.loc.homeFriendsButton,
+              Icons.group_rounded,
+            ),
+            computer: (
+              'home-computer-button',
+              r.loc.homeComputerButton,
+              Icons.smart_toy_rounded,
+            ),
+          };
+      for (final MapEntry<Finder, (String, String, IconData)> b
+          in buttons.entries) {
+        expect(b.key, findsOneWidget, reason: 'no ${b.value.$1}. ${r.repro}');
+        expect(
+          find.descendant(of: b.key, matching: find.text(b.value.$2)),
+          findsOneWidget,
+          reason: '${b.value.$1} must read "${b.value.$2}". ${r.repro}',
+        );
+        expect(
+          find.descendant(of: b.key, matching: find.byIcon(b.value.$3)),
+          findsOneWidget,
+          reason: '${b.value.$1} must carry ${b.value.$3}. ${r.repro}',
+        );
+      }
+      final Rect c = r.tester.getRect(random);
+      final Rect j = r.tester.getRect(friends);
+      final Rect k = r.tester.getRect(computer);
       expect(
         (c.width - j.width).abs() < 0.5 && (c.height - j.height).abs() < 0.5,
         isTrue,
         reason:
-            'the two buttons must be of equal width and height, got '
-            'create ${c.size} and join ${j.size}. ${r.repro}',
+            'the two human buttons must be of equal width and height, got '
+            'random ${c.size} and friends ${j.size}. ${r.repro}',
       );
       expect(
-        c.bottom <= j.top + 0.5 && (c.left - j.left).abs() < 0.5,
+        c.bottom <= j.top + 0.5 &&
+            j.bottom <= k.top + 0.5 &&
+            (c.left - j.left).abs() < 0.5,
         isTrue,
         reason:
-            'the buttons must be stacked, create first; got create $c, '
-            'join $j. ${r.repro}',
+            'the buttons must be stacked random, friends, computer; got '
+            'random $c, friends $j, computer $k. ${r.repro}',
       );
-      expect(
-        c.height >= 48,
-        isTrue,
-        reason: 'create is ${c.height} dp tall. ${r.repro}',
-      );
+      for (final Rect b in <Rect>[c, j, k]) {
+        expect(
+          b.height >= 48,
+          isTrue,
+          reason: 'a play button is ${b.height} dp tall. ${r.repro}',
+        );
+      }
       for (final Key gone in <Key>[
         roomCodeFieldKey,
         joinRoomButtonKey,
@@ -259,9 +288,9 @@ void main() {
         reason: 'home-last-game is retired. ${r.repro}',
       );
       expect(
-        find.byKey(createRoomButtonKey),
+        find.byKey(homeRandomButtonKey),
         findsOneWidget,
-        reason: 'the pill must not displace the two buttons. ${r.repro}',
+        reason: 'the pill must not displace the play buttons. ${r.repro}',
       );
       expect(
         find.byKey(roomCodeFieldKey, skipOffstage: false),
@@ -270,10 +299,26 @@ void main() {
       );
     });
 
-    row('the name field starts empty with its label as the hint', (
+    row('the name chip asks for a name and the dialog field starts empty', (
       C701Rig r,
     ) async {
       await r.mount();
+      expect(
+        find.descendant(
+          of: find.byKey(homeNameChipKey),
+          matching: find.text(r.loc.homeNameChipEmpty),
+        ),
+        findsOneWidget,
+        reason:
+            'a first launch must show "${r.loc.homeNameChipEmpty}" on the '
+            'chip. ${r.repro}',
+      );
+      expect(
+        find.byKey(homeNameFieldKey),
+        findsNothing,
+        reason: 'the name field is off the main screen. ${r.repro}',
+      );
+      await openNameDialog(r.tester);
       final TextField field = r.tester.widget<TextField>(
         find.byKey(homeNameFieldKey),
       );
@@ -291,10 +336,21 @@ void main() {
       );
     });
 
-    row('a saved name is prefilled', (C701Rig r) async {
+    row('a saved name is on the chip and prefilled in the dialog', (
+      C701Rig r,
+    ) async {
       await r.mount(prefs: _savedNamePrefs);
       expect(
-        _nameText(r.tester),
+        nameOnChip(r.tester),
+        _savedName,
+        reason: 'the saved name must be on the chip. ${r.repro}',
+      );
+      await openNameDialog(r.tester);
+      expect(
+        r.tester
+            .widget<TextField>(find.byKey(homeNameFieldKey))
+            .controller!
+            .text,
         _savedName,
         reason: 'the saved name must be prefilled. ${r.repro}',
       );
@@ -302,41 +358,53 @@ void main() {
   });
 
   group('name required (X226)', () {
-    row('empty name: Create opens nothing, shows the line and takes focus', (
-      C701Rig r,
-    ) async {
-      await r.mount();
-      await r.tap(find.byKey(createRoomButtonKey), what: 'create-room-button');
-      await r.tester.pump(const Duration(milliseconds: 400));
-      _expectNothingOpened(r, 'Create with an empty name');
-      _expectNameRequired(r, 'Create with an empty name');
-    });
+    for (final (String label, Key key) in <(String, Key)>[
+      ('Random game', homeRandomButtonKey),
+      ('Play with friends', homeFriendsButtonKey),
+      ('Play the computer', homeComputerButtonKey),
+    ]) {
+      row('empty name: $label opens only the name dialog', (C701Rig r) async {
+        await r.mount();
+        await r.tap(find.byKey(key), what: '$key');
+        await r.tester.pump(const Duration(milliseconds: 400));
+        _expectNothingOpened(r, '$label with an empty name');
+        _expectNameDialog(r, '$label with an empty name');
+      });
+    }
 
-    row('empty name: Join opens nothing, shows the line and takes focus', (
+    row('Save with an empty name keeps the dialog up with the line', (
       C701Rig r,
     ) async {
       await r.mount();
-      await r.tap(find.byKey(joinGameButtonKey), what: 'join-game-button');
+      await r.tap(find.byKey(homeRandomButtonKey), what: 'home-random-button');
       await r.tester.pump(const Duration(milliseconds: 400));
-      _expectNothingOpened(r, 'Join with an empty name');
-      _expectNameRequired(r, 'Join with an empty name');
+      await _tapSave(r);
+      _expectNothingOpened(r, 'Save with an empty name');
+      _expectNameDialog(r, 'Save with an empty name');
+      _expectNameRequired(r, 'Save with an empty name');
     });
 
     row('a name of only spaces counts as empty', (C701Rig r) async {
       await r.mount();
-      await r.typeName('   ');
-      await r.tap(find.byKey(createRoomButtonKey), what: 'create-room-button');
+      await r.tap(find.byKey(homeRandomButtonKey), what: 'home-random-button');
       await r.tester.pump(const Duration(milliseconds: 400));
-      _expectNothingOpened(r, 'Create with a name of spaces');
-      _expectNameRequired(r, 'Create with a name of spaces');
+      await r.tester.enterText(find.byKey(homeNameFieldKey), '   ');
+      await _tapSave(r);
+      _expectNothingOpened(r, 'Save with a name of spaces');
+      _expectNameRequired(r, 'Save with a name of spaces');
     });
 
     row('editing the name clears the line', (C701Rig r) async {
       await r.mount();
-      await r.tap(find.byKey(joinGameButtonKey), what: 'join-game-button');
+      await r.tap(
+        find.byKey(homeFriendsButtonKey),
+        what: 'home-friends-button',
+      );
       await r.tester.pump(const Duration(milliseconds: 400));
-      _expectNameRequired(r, 'Join with an empty name');
-      await r.typeName('A');
+      await _tapSave(r);
+      _expectNameRequired(r, 'Save with an empty name');
+      await r.tester.enterText(find.byKey(homeNameFieldKey), 'A');
+      await r.tester.pump();
       expect(
         find.byKey(homeNameRequiredKey),
         findsNothing,
@@ -344,15 +412,15 @@ void main() {
       );
     });
 
-    row('a refused tap shakes the name field once and it comes to rest', (
+    row('a refused Save shakes the name field once and it comes to rest', (
       C701Rig r,
     ) async {
       await r.mount();
+      await r.tap(find.byKey(homeRandomButtonKey), what: 'home-random-button');
+      await r.tester.pump(const Duration(milliseconds: 400));
       final Finder field = find.byKey(homeNameFieldKey);
-      await r.tester.ensureVisible(find.byKey(createRoomButtonKey));
-      await r.tester.pump();
-      await r.tester.tap(find.byKey(createRoomButtonKey));
       final Rect rest = r.tester.getRect(field);
+      await r.tester.tap(find.byKey(homeNameSaveKey));
       double widest = 0;
       for (int i = 0; i < 40; i++) {
         await r.tester.pump(const Duration(milliseconds: 16));
@@ -365,7 +433,7 @@ void main() {
         widest > 0.5,
         isTrue,
         reason:
-            'expected the name field to shake on a refused tap; it moved at most $widest dp. ${r.repro}',
+            'expected the name field to shake on a refused Save; it moved at most $widest dp. ${r.repro}',
       );
       expect(
         (r.tester.getRect(field).left - rest.left).abs() < 0.5,
@@ -442,8 +510,8 @@ void main() {
           findsNothing,
           reason: 'a link with no name must stay on home. ${r.repro}',
         );
-        _expectNameRequired(r, 'a link with no name');
-        await r.typeName(r.defaultName);
+        _expectNameDialog(r, 'a link with no name');
+        await r.tester.enterText(find.byKey(homeNameFieldKey), r.defaultName);
         await r.tester.pump(const Duration(milliseconds: 300));
         expect(
           r.sent('join_room'),
@@ -497,7 +565,7 @@ void main() {
         isEmpty,
         reason: 'nothing may be sent without a name. ${r.repro}',
       );
-      _expectNameRequired(r, 'a cold link with no name');
+      _expectNameDialog(r, 'a cold link with no name');
       await submitName(r.tester, r.defaultName);
       await r.waitUntil(
         () => r.sent('join_room').isNotEmpty,
@@ -600,7 +668,7 @@ void main() {
       }
     });
 
-    row('the open tile sends create_room with open true in two taps', (
+    row('the open tile sends create_room with open true in three taps', (
       C701Rig r,
     ) async {
       await r.mount();
@@ -635,13 +703,14 @@ void main() {
       );
       expect(
         r.taps,
-        2,
+        3,
         reason:
-            'P5: create an open room is Create plus one tile, took ${r.taps}. ${r.repro}',
+            'P5: create an open room is Play with friends, Create Room and '
+            'one tile, took ${r.taps}. ${r.repro}',
       );
     });
 
-    row('the friends tile sends create_room with open false in two taps', (
+    row('the friends tile sends create_room with open false in three taps', (
       C701Rig r,
     ) async {
       await r.mount();
@@ -674,9 +743,10 @@ void main() {
       );
       expect(
         r.taps,
-        2,
+        3,
         reason:
-            'P5: create a friends room is Create plus one tile, took ${r.taps}. ${r.repro}',
+            'P5: create a friends room is Play with friends, Create Room and '
+            'one tile, took ${r.taps}. ${r.repro}',
       );
     });
 
@@ -716,7 +786,7 @@ void main() {
         reason: 'back must open no connection. ${r.repro}',
       );
       expect(
-        find.byKey(createRoomButtonKey),
+        find.byKey(homeRandomButtonKey),
         findsOneWidget,
         reason: 'home must be back. ${r.repro}',
       );
@@ -749,7 +819,7 @@ void main() {
     });
   });
 
-  group('join sheet', () {
+  group('friends sheet', () {
     row('both tiles are there, large, with their icon above one word', (
       C701Rig r,
     ) async {
@@ -757,14 +827,14 @@ void main() {
       await r.typeName();
       await r.openJoinSheet();
       expect(
-        _in(joinSheetKey, find.text(r.loc.joinSheetTitle)),
+        _in(joinSheetKey, find.text(r.loc.friendsSheetTitle)),
         findsOneWidget,
         reason:
-            'the sheet title "${r.loc.joinSheetTitle}" is missing. ${r.repro}',
+            'the sheet title "${r.loc.friendsSheetTitle}" is missing. ${r.repro}',
       );
       final Map<Key, (IconData, String)> tiles = <Key, (IconData, String)>{
+        friendsCreateTileKey: (Icons.add_rounded, r.loc.homeCreateRoomButton),
         joinCodeTileKey: (Icons.dialpad_rounded, r.loc.joinCodeTile),
-        joinRandomTileKey: (Icons.casino_rounded, r.loc.joinRandomTile),
       };
       for (final MapEntry<Key, (IconData, String)> e in tiles.entries) {
         final Finder tile = find.byKey(e.key);
@@ -971,7 +1041,7 @@ void main() {
       );
     });
 
-    row('the random tile sends find_game with name and install in two taps', (
+    row('Random game sends find_game with name and install in one tap', (
       C701Rig r,
     ) async {
       await r.mount();
@@ -1004,20 +1074,15 @@ void main() {
         ),
         reason: 'install shape, got ${d['install']}. ${r.repro}',
       );
-      await pumpUntilGone(
-        r.tester,
-        find.byKey(joinSheetKey),
-        what: 'the join sheet after the random tile',
-      );
       expect(
         r.taps,
-        2,
+        1,
         reason:
-            'P5: random players is Join plus one tile, took ${r.taps}. ${r.repro}',
+            'P5: random players is one tap on Random game, took ${r.taps}. ${r.repro}',
       );
     });
 
-    row('back closes the join sheet and sends nothing', (C701Rig r) async {
+    row('back closes the friends sheet and sends nothing', (C701Rig r) async {
       await r.mount();
       await r.typeName();
       await r.openJoinSheet();
@@ -1036,17 +1101,23 @@ void main() {
       await r.mount();
       r.expectNoOverflow(
         'home',
-        keys: <Key>[createRoomButtonKey, joinGameButtonKey, homeNameFieldKey],
+        keys: <Key>[
+          homeRandomButtonKey,
+          homeFriendsButtonKey,
+          homeComputerButtonKey,
+          homeNameChipKey,
+        ],
       );
     }, variants: kLargeTextVariants);
 
-    row('home with the name-required line', (C701Rig r) async {
+    row('the name dialog with the name-required line', (C701Rig r) async {
       await r.mount();
-      await r.tap(find.byKey(createRoomButtonKey), what: 'create-room-button');
+      await r.tap(find.byKey(homeRandomButtonKey), what: 'home-random-button');
       await r.tester.pump(const Duration(milliseconds: 400));
+      await _tapSave(r);
       r.expectNoOverflow(
-        'home with the name line',
-        keys: <Key>[homeNameRequiredKey],
+        'the name dialog with the name line',
+        keys: <Key>[homeNameRequiredKey, homeNameSaveKey],
       );
     }, variants: kLargeTextVariants);
 
@@ -1060,13 +1131,13 @@ void main() {
       );
     }, variants: kLargeTextVariants);
 
-    row('join sheet', (C701Rig r) async {
+    row('friends sheet', (C701Rig r) async {
       await r.mount();
       await r.typeName();
       await r.openJoinSheet();
       r.expectNoOverflow(
-        'join sheet',
-        keys: <Key>[joinCodeTileKey, joinRandomTileKey],
+        'friends sheet',
+        keys: <Key>[friendsCreateTileKey, joinCodeTileKey],
       );
     }, variants: kLargeTextVariants);
 

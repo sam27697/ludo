@@ -206,7 +206,7 @@ void _expectGapIn(double gap, Set<double> allowed, String label) {
 }
 
 /// Order 701: home-join-divider and room-code-field are gone from home, and
-/// join-game-button is stacked under create-room-button.
+/// home-friends-button is stacked under home-random-button.
 void _expectNoJoinDivider(WidgetTester tester, String label) {
   expect(
     find.byKey(const Key('home-join-divider'), skipOffstage: false),
@@ -219,15 +219,17 @@ void _expectNoJoinDivider(WidgetTester tester, String label) {
     reason: '$label: room-code-field must be gone from home (order 701)',
   );
   final Rect create = tester.getRect(
-    find.byKey(const Key('create-room-button')),
+    find.byKey(const Key('home-random-button')),
   );
-  final Rect join = tester.getRect(find.byKey(const Key('join-game-button')));
+  final Rect join = tester.getRect(
+    find.byKey(const Key('home-friends-button')),
+  );
   expect(
     join.top,
     greaterThanOrEqualTo(create.bottom),
     reason:
-        '$label: join-game-button must be stacked under Create; join top '
-        '${join.top}, Create bottom ${create.bottom}',
+        '$label: home-friends-button must be stacked under Random game; '
+        'friends top ${join.top}, random bottom ${create.bottom}',
   );
 }
 
@@ -310,8 +312,8 @@ void main() {
   });
 
   testWidgets(
-    'tall home tagline-to-die gap is kSpace6 or kSpace7, die-to-name is '
-    'kSpace7, and the join divider is gone with the code field (order 701)',
+    'tall home tagline-to-die gap is kSpace6 or kSpace7, die-to-first-play-button '
+    'is kSpace7, and the join divider is gone with the code field (order 701)',
     (WidgetTester tester) async {
       await _pumpHome(tester, size: const Size(390, 844));
 
@@ -320,8 +322,10 @@ void main() {
       );
       final Rect tagline = tester.getRect(find.text(loc.homeTagline));
       final Rect die = tester.getRect(find.byType(DieMark));
+      // The name lives on the chip in the top row now; the first play
+      // button opens the form column under the hero.
       final Rect name = tester.getRect(
-        find.byKey(const Key('home-name-field')),
+        find.byKey(const Key('home-random-button')),
       );
 
       _expectGapIn(die.top - tagline.bottom, <double>{
@@ -330,28 +334,27 @@ void main() {
       }, 'tall HomeScreen tagline-to-die gap (afterBrand)');
       _expectGapIn(name.top - _heroBottom(tester, loc), <double>{
         kSpace7,
-      }, 'tall HomeScreen die-to-name gap (afterDie)');
+      }, 'tall HomeScreen die-to-first-play-button gap (afterDie)');
       _expectNoJoinDivider(tester, 'tall HomeScreen');
     },
   );
 
-  testWidgets(
-    'compact home hero-to-name gap is kSpace4 and the join divider is gone '
-    'with the code field (order 701)',
-    (WidgetTester tester) async {
-      await _pumpHome(tester, size: const Size(390, 600));
+  testWidgets('compact home hero-to-first-play-button gap is kSpace4 and the join divider is gone '
+      'with the code field (order 701)', (WidgetTester tester) async {
+    await _pumpHome(tester, size: const Size(390, 600));
 
-      final AppLocalizations loc = AppLocalizations.of(
-        tester.element(find.byType(HomeScreen)),
-      );
-      final Rect name = tester.getRect(
-        find.byKey(const Key('home-name-field')),
-      );
+    final AppLocalizations loc = AppLocalizations.of(
+      tester.element(find.byType(HomeScreen)),
+    );
+    // The name lives on the chip in the top row now; the first play
+    // button opens the form column under the hero.
+    final Rect name = tester.getRect(
+      find.byKey(const Key('home-random-button')),
+    );
 
-      _expectGapIn(name.top - _heroBottom(tester, loc), <double>{
-        kSpace4,
-      }, 'compact HomeScreen hero-to-name gap (afterDie)');
-      _expectNoJoinDivider(tester, 'compact HomeScreen');
-    },
-  );
+    _expectGapIn(name.top - _heroBottom(tester, loc), <double>{
+      kSpace4,
+    }, 'compact HomeScreen hero-to-first-play-button gap (afterDie)');
+    _expectNoJoinDivider(tester, 'compact HomeScreen');
+  });
 }

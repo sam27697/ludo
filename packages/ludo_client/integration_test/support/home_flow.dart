@@ -1,27 +1,19 @@
-// Steps for driving the two-button home of order 701 from the integration
-// tests. The shared steps live in test/support/home_flow.dart (a relative
-// import reaches them from here); this file adds the two the integration
-// rigs need on top: a name when the field is empty, and typing a room code
-// into the join sheet's code entry.
+// Steps for driving home's play buttons from the integration tests. The
+// shared steps live in test/support/home_flow.dart (a relative import reaches
+// them from here); this file adds the two the integration rigs need on top: a
+// name when none is set, and typing a room code into the friends sheet's code
+// entry.
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../test/support/home_flow.dart';
 
 export '../../test/support/home_flow.dart';
 
-/// Types the localised default name into `home-name-field` when it is
-/// empty, so a Create or Join that used to send the default name still can.
+/// Sets the localised default name when no name is set, so a Create or Join
+/// that used to send the default name still can.
 Future<void> ensureName(WidgetTester t) async {
-  final Finder field = find.byKey(homeNameFieldKey);
-  expect(
-    field,
-    findsOneWidget,
-    reason: 'home_flow.ensureName: expected one home-name-field on home',
-  );
-  final TextField widget = t.widget<TextField>(field);
-  if ((widget.controller?.text ?? '').trim().isNotEmpty) {
+  if (nameOnChip(t).trim().isNotEmpty) {
     return;
   }
   await enterOldDefaultName(t);
@@ -37,12 +29,12 @@ Future<void> enterCodeInEntry(WidgetTester t, String code) async {
   await t.enterText(find.byKey(roomCodeFieldKey), code);
 }
 
-/// Taps `create-room-button` as a player with a name: the create sheet, the
-/// friends-only tile (or the open tile when [open]). The create flow that
-/// follows is left to the caller's own pumps.
+/// Creates a room as a player with a name: Play with friends, Create Room,
+/// then the friends-only tile (or the open tile when [open]). The create flow
+/// that follows is left to the caller's own pumps.
 Future<void> createViaSheet(WidgetTester t, {bool open = false}) async {
   await ensureName(t);
-  await t.ensureVisible(find.byKey(createRoomButtonKey));
+  await t.ensureVisible(find.byKey(homeFriendsButtonKey));
   await t.pump();
   await tapCreateRoom(t, open: open);
   await t.pump();

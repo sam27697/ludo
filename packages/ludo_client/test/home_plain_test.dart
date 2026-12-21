@@ -51,11 +51,11 @@ import 'net/fake_transport.dart';
 import 'support/home_flow.dart';
 
 const Key _playersButtonKey = Key('home-players-button');
-const Key _createKey = Key('create-room-button');
+// The first play button: the anchor the old Create button was.
+const Key _createKey = Key('home-random-button');
 const Key _joinKey = Key('join-room-button');
 const Key _codeKey = Key('room-code-field');
 const Key _lastTableKey = Key('home-last-table-chip');
-const Key _nameFieldKey = Key('home-name-field');
 
 const Size _phone = Size(390, 844);
 
@@ -291,7 +291,7 @@ List<String> _paintedStrings() {
 
 Future<void> _scrollToEnd(WidgetTester tester) async {
   final ScrollPosition position = Scrollable.of(
-    tester.element(find.byKey(homeNameFieldKey)),
+    tester.element(find.byKey(homeRandomButtonKey)),
   ).position;
   position.jumpTo(position.maxScrollExtent);
   await tester.pump();
@@ -338,8 +338,7 @@ void _expectNoOldStrings(List<String> painted, Locale locale, String repro) {
 Future<void> _tapCreate(WidgetTester tester) async {
   // Order 701 (X226): a name first, then Create opens the sheet and the
   // friends-only tile creates the room (`open: false`).
-  final TextField name = tester.widget<TextField>(find.byKey(homeNameFieldKey));
-  if (name.controller!.text.trim().isEmpty) {
+  if (nameOnChip(tester).trim().isEmpty) {
     await enterOldDefaultName(tester);
   }
   await tester.ensureVisible(find.byKey(_createKey));
@@ -480,9 +479,7 @@ void main() {
       // Red on the base: the always-visible row of C-523 D2 is still
       // there, so the 48 dp control sits between the name and Create.
       testWidgets('home has no players row: nothing keyed home-players-* '
-          'and no row-sized gap between the name field and Create', (
-        tester,
-      ) async {
+          'and no row-sized gap between the play buttons', (tester) async {
         const String name = 'no players row';
         final String repro = _repro(name, locale);
         await _mount(tester, locale: locale);
@@ -492,16 +489,16 @@ void main() {
           findsNothing,
           reason: 'expected no home-players-button on home. $repro',
         );
-        final Rect field = tester.getRect(find.byKey(_nameFieldKey));
-        final Rect create = tester.getRect(find.byKey(_createKey));
-        final double gap = create.top - field.bottom;
+        final Rect random = tester.getRect(find.byKey(_createKey));
+        final Rect friends = tester.getRect(find.byKey(homeFriendsButtonKey));
+        final double gap = friends.top - random.bottom;
         expect(
           gap > 0 && gap < 48,
           isTrue,
           reason:
-              'expected the space between the name field and Create to be '
-              'smaller than the 48 dp the players row took (no empty '
-              'slot); it is $gap dp (field $field, create $create). $repro',
+              'expected the space between the play buttons to be smaller '
+              'than the 48 dp the players row took (no empty slot); it is '
+              '$gap dp (random $random, friends $friends). $repro',
         );
       });
 

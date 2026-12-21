@@ -317,9 +317,9 @@ class _Join {
   }
 
   // Order 701: the code field is no longer on home itself; home is the
-  // screen that holds join-game-button (with or without its sheet up).
+  // screen that holds home-friends-button (with or without its sheet up).
   bool get onHome =>
-      find.byKey(joinGameButtonKey).evaluate().isNotEmpty &&
+      find.byKey(homeFriendsButtonKey).evaluate().isNotEmpty &&
       find.byKey(const Key('knock-waiting')).evaluate().isEmpty &&
       find.byType(LobbyScreen, skipOffstage: false).evaluate().isEmpty;
 

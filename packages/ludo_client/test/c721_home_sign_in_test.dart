@@ -80,8 +80,8 @@ class C721Rig extends C701Rig {
   });
 }
 
-String _name(WidgetTester t) =>
-    t.widget<TextField>(find.byKey(homeNameFieldKey)).controller!.text;
+/// The name the home shows, read off the name chip.
+String _name(WidgetTester t) => nameOnChip(t);
 
 /// Registers one row per variant. [signedIn] seeds the device record,
 /// [clientId] the fake config answer, [typed] the saved player name, and
@@ -238,12 +238,12 @@ void main() {
         reason: 'chip shown while signed out. ${h.rig.repro}',
       );
       expect(
-        find.byKey(createRoomButtonKey),
+        find.byKey(homeRandomButtonKey),
         findsOneWidget,
         reason: 'create button missing. ${h.rig.repro}',
       );
       expect(
-        find.byKey(joinGameButtonKey),
+        find.byKey(homeFriendsButtonKey),
         findsOneWidget,
         reason: 'join button missing. ${h.rig.repro}',
       );
@@ -332,7 +332,7 @@ void main() {
       );
     });
 
-    row('tap signs in, shows the chip and the Google name in the name row', (
+    row('tap signs in, shows the chip and the Google name on the name chip', (
       C721Home h,
     ) async {
       await _signInByTap(h);
@@ -345,7 +345,7 @@ void main() {
         _name(h.t),
         'Layla Google',
         reason:
-            'name field must show the Google name, shows "${_name(h.t)}". '
+            'the name chip must show the Google name, shows "${_name(h.t)}". '
             '${h.rig.repro}',
       );
       expect(
@@ -362,7 +362,7 @@ void main() {
       );
     });
 
-    row('an empty Google name leaves the typed name in the field', (
+    row('an empty Google name leaves the typed name on the name chip', (
       C721Home h,
     ) async {
       h.parts.http.signInAnswers(name: '');
@@ -370,7 +370,7 @@ void main() {
       expect(
         _name(h.t),
         'Nour',
-        reason: 'typed name lost, field shows "${_name(h.t)}". ${h.rig.repro}',
+        reason: 'typed name lost, chip shows "${_name(h.t)}". ${h.rig.repro}',
       );
     }, typed: 'Nour');
 
@@ -660,8 +660,8 @@ void main() {
       C721Home h,
     ) async {
       _expectFullyOnScreen(h.rig, _signInKey, 'sign-in control');
-      _expectFullyOnScreen(h.rig, createRoomButtonKey, 'create button');
-      _expectFullyOnScreen(h.rig, joinGameButtonKey, 'join button');
+      _expectFullyOnScreen(h.rig, homeRandomButtonKey, 'create button');
+      _expectFullyOnScreen(h.rig, homeFriendsButtonKey, 'join button');
       h.rig.expectNoOverflow('home with the sign-in control');
     });
 
@@ -669,8 +669,8 @@ void main() {
       C721Home h,
     ) async {
       _expectFullyOnScreen(h.rig, _chipKey, 'account chip');
-      _expectFullyOnScreen(h.rig, createRoomButtonKey, 'create button');
-      _expectFullyOnScreen(h.rig, joinGameButtonKey, 'join button');
+      _expectFullyOnScreen(h.rig, homeRandomButtonKey, 'create button');
+      _expectFullyOnScreen(h.rig, homeFriendsButtonKey, 'join button');
       h.rig.expectNoOverflow('home with the chip');
     }, signedIn: true);
 

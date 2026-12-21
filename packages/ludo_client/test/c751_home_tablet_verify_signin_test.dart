@@ -195,8 +195,8 @@ void _noThrow(_Env e, String where) {
   );
 }
 
-/// The first Row that holds both [a] and [b] and neither the create button
-/// nor the tagline: the top icon row.
+/// The first Row that holds both [a] and [b] and neither the Random game
+/// button nor the tagline: the top icon row.
 Element? _topRow(_Env e, Key a, Key b) {
   Set<Element> rowsOf(Key k) => find
       .ancestor(of: find.byKey(k), matching: find.byType(Row))
@@ -204,7 +204,7 @@ Element? _topRow(_Env e, Key a, Key b) {
       .toSet();
   final Set<Element> rowsB = rowsOf(b);
   final Set<Element> content = <Element>{
-    ...rowsOf(const Key('create-room-button')),
+    ...rowsOf(homeRandomButtonKey),
     ...rowsOf(_taglineKey),
   };
   for (final Element r in rowsOf(a)) {
@@ -214,10 +214,14 @@ Element? _topRow(_Env e, Key a, Key b) {
 }
 
 /// Text, icons, buttons and frames whose top is at or below the bottom of
-/// the join button: what the content column carries after the two play
+/// the computer button: what the content column carries after the three play
 /// buttons. Must be empty.
 List<String> _belowJoin(_Env e) {
-  final double joinBottom = _rect(e, joinGameButtonKey, 'join button').bottom;
+  final double joinBottom = _rect(
+    e,
+    homeComputerButtonKey,
+    'computer button',
+  ).bottom;
   final List<String> found = <String>[];
   void scan(Finder f, String label) {
     for (final Element el in f.evaluate()) {
@@ -272,8 +276,8 @@ void main() {
       (_Env e) async {
         final Size s = e.rig.variant.size;
         final bool portrait = s.height > s.width;
-        final Rect create = _rect(e, createRoomButtonKey, 'create button');
-        final Rect join = _rect(e, joinGameButtonKey, 'join button');
+        final Rect create = _rect(e, homeRandomButtonKey, 'create button');
+        final Rect join = _rect(e, homeFriendsButtonKey, 'join button');
         _noThrow(e, 'first frame at ${s.width}x${s.height}');
 
         final double minShare = portrait ? 0.50 : 0.30;
@@ -305,14 +309,15 @@ void main() {
 
         if (portrait) {
           final Rect logo = e.t.getRect(find.byType(HomeLogoPanel).first);
-          final double span = join.bottom - logo.top;
+          final Rect last = _rect(e, homeComputerButtonKey, 'computer button');
+          final double span = last.bottom - logo.top;
           expect(
             span >= s.height * 0.55 - 0.5,
             isTrue,
             reason:
                 'expected the span from the top of HomeLogoPanel '
                 '(${logo.top.toStringAsFixed(1)}) to the bottom of '
-                'join-game-button (${join.bottom.toStringAsFixed(1)}) to be at '
+                'home-computer-button (${last.bottom.toStringAsFixed(1)}) to be at '
                 'least 55% of the ${s.height} dp surface '
                 '(${(s.height * 0.55).toStringAsFixed(1)} dp), measured '
                 '${span.toStringAsFixed(1)} dp '
@@ -321,7 +326,11 @@ void main() {
         }
         e.rig.expectNoOverflow(
           'tablet ${s.width}x${s.height}',
-          keys: const <Key>[createRoomButtonKey, joinGameButtonKey],
+          keys: const <Key>[
+            homeRandomButtonKey,
+            homeFriendsButtonKey,
+            homeComputerButtonKey,
+          ],
         );
       },
     );
@@ -343,7 +352,7 @@ void main() {
       'shortest side 600 counts as a tablet (portrait)',
       _variantsFor(const <Size>[Size(600, 960)]),
       (_Env e) async {
-        final Rect create = _rect(e, createRoomButtonKey, 'create button');
+        final Rect create = _rect(e, homeRandomButtonKey, 'create button');
         expect(
           create.width >= 600 * 0.50 - 0.5,
           isTrue,
@@ -362,7 +371,7 @@ void main() {
       (_Env e) async {
         final Size s = e.rig.variant.size;
         final double expected = (s.width < 400 ? s.width : 400) - 2 * _kSpace6;
-        final Rect create = _rect(e, createRoomButtonKey, 'create button');
+        final Rect create = _rect(e, homeRandomButtonKey, 'create button');
         expect(
           (create.width - expected).abs() < 0.5,
           isTrue,
@@ -384,9 +393,9 @@ void main() {
         for (int i = 0; i < 6; i++) {
           await e.t.pump(const Duration(milliseconds: 50));
         }
-        await e.t.ensureVisible(find.byKey(joinGameButtonKey));
+        await e.t.ensureVisible(find.byKey(homeFriendsButtonKey));
         await e.t.pump();
-        final Rect join = _rect(e, joinGameButtonKey, 'join button');
+        final Rect join = _rect(e, homeFriendsButtonKey, 'join button');
         expect(
           join.bottom <= 1280 - keyboard + 0.5,
           isTrue,
@@ -407,7 +416,7 @@ void main() {
       (_Env e) async {
         final Size s = e.rig.variant.size;
         final double expected = (s.width < 400 ? s.width : 400) - 2 * _kSpace6;
-        final Rect create = _rect(e, createRoomButtonKey, 'create button');
+        final Rect create = _rect(e, homeRandomButtonKey, 'create button');
         expect(
           (create.width - expected).abs() < 0.5,
           isTrue,
@@ -417,7 +426,7 @@ void main() {
               'origin/main), measured ${create.width.toStringAsFixed(1)}. '
               '${e.repro}',
         );
-        final Rect join = _rect(e, joinGameButtonKey, 'join button');
+        final Rect join = _rect(e, homeFriendsButtonKey, 'join button');
         expect(
           (join.width - expected).abs() < 0.5,
           isTrue,
@@ -605,7 +614,7 @@ void main() {
     );
 
     _row(
-      'nothing is found below join-game-button',
+      'nothing is found below home-computer-button',
       surfaces,
       (_Env e) async {
         final List<String> below = _belowJoin(e);
@@ -613,7 +622,7 @@ void main() {
           below,
           isEmpty,
           reason:
-              'expected nothing after join-game-button in the content '
+              'expected nothing after home-computer-button in the content '
               'column, found ${below.join('; ')}. ${e.repro}',
         );
       },
@@ -622,7 +631,8 @@ void main() {
     );
 
     _row(
-      'nothing below join-game-button when signed out with sign-in offered',
+      'nothing below home-computer-button when signed out with sign-in '
+      'offered',
       surfaces,
       (_Env e) async {
         final List<String> below = _belowJoin(e);
@@ -630,8 +640,8 @@ void main() {
           below,
           isEmpty,
           reason:
-              'expected nothing after join-game-button (no sign-in '
-              'control under the name field either), found '
+              'expected nothing after home-computer-button (no sign-in '
+              'control under the play buttons either), found '
               '${below.join('; ')}. ${e.repro}',
         );
       },
@@ -905,15 +915,15 @@ void main() {
           isTrue,
           reason:
               'the sign-in icon $signIn must sit above the logo panel '
-              '$logo (top row), not under the name field. ${e.repro}',
+              '$logo (top row), not under the play buttons. ${e.repro}',
         );
-        final Rect name = _rect(e, homeNameFieldKey, 'name field');
+        final Rect random = _rect(e, homeRandomButtonKey, 'random button');
         expect(
-          signIn.bottom <= name.top + 0.5,
+          signIn.bottom <= random.top + 0.5,
           isTrue,
           reason:
-              'the sign-in icon $signIn must not be under the name field '
-              '$name. ${e.repro}',
+              'the sign-in icon $signIn must not be under the play buttons '
+              '$random. ${e.repro}',
         );
         _noThrow(e, 'home with the sign-in icon');
       },

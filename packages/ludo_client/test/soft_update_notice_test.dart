@@ -272,8 +272,9 @@ void main() {
       expect(launched, isNotEmpty, reason: 'the store opens');
 
       await enterName(tester, 'Sam');
-      // The banner pushes Create lower; scroll it into view as a player would.
-      await tester.ensureVisible(find.byKey(createRoomButtonKey));
+      // The banner pushes the play buttons lower; scroll into view as a
+      // player would.
+      await tester.ensureVisible(find.byKey(homeFriendsButtonKey));
       await tester.pumpAndSettle();
       await tapCreateRoom(tester);
       await tester.pump(const Duration(milliseconds: 400));

@@ -100,14 +100,7 @@ class _Rig {
       await tester.pump(const Duration(milliseconds: 100));
     }
     await enterName(tester, 'Sam');
-    await tester.tap(find.byKey(joinGameButtonKey));
-    await tester.pump();
-    await pumpUntilAtRest(
-      tester,
-      find.byKey(joinRandomTileKey),
-      what: 'join-random-tile. $scenario',
-    );
-    await tester.tap(find.byKey(joinRandomTileKey));
+    await tester.tap(find.byKey(homeRandomButtonKey));
     await tester.pump();
     await pumpUntilFound(
       tester,

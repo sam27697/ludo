@@ -134,27 +134,28 @@ Future<void> _expectHomeScreenOn(
   // localisation gap that dropped one of these under Arabic specifically
   // would otherwise pass a check that stopped at findsOneWidget on
   // HomeScreen's own type.
+  // The name shows on the chip at the top of home; its field is in the
+  // rename dialog the chip opens.
   expect(
-    find.byKey(const Key('home-name-field')),
+    find.byKey(const Key('home-name-chip')),
     findsOneWidget,
-    reason: 'HomeScreen is on screen but its name field is not ($localeName)',
+    reason: 'HomeScreen is on screen but its name chip is not ($localeName)',
   );
-  expect(
-    find.byKey(const Key('create-room-button')),
-    findsOneWidget,
-    reason:
-        'HomeScreen is on screen but its Create Room button is not '
-        '($localeName)',
-  );
-  // Order 701: home has exactly two buttons; the room code field and Join
-  // live in the join sheet behind `join-game-button`.
-  expect(
-    find.byKey(const Key('join-game-button')),
-    findsOneWidget,
-    reason:
-        'HomeScreen is on screen but its Join a game button is not '
-        '($localeName)',
-  );
+  // The three play buttons, in order: Random game, Play with friends (create
+  // a room or join with a code, in one sheet) and Play the computer.
+  for (final (String key, String what) in const <(String, String)>[
+    ('home-random-button', 'Random game'),
+    ('home-friends-button', 'Play with friends'),
+    ('home-computer-button', 'Play the computer'),
+  ]) {
+    expect(
+      find.byKey(Key(key)),
+      findsOneWidget,
+      reason:
+          'HomeScreen is on screen but its $what button is not '
+          '($localeName)',
+    );
+  }
   expect(
     find.byKey(const Key('room-code-field'), skipOffstage: false),
     findsNothing,

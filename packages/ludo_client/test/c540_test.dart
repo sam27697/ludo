@@ -66,7 +66,8 @@ import 'support/c468_harness.dart';
 import 'support/home_flow.dart';
 import 'support/roll_tray_harness.dart';
 
-const Key _createKey = Key('create-room-button');
+// Create Room sits in the Play with friends sheet; its entry is this button.
+const Key _createKey = Key('home-friends-button');
 const Key _rejoinKey = Key('home-rejoin-button');
 const Key _removedNoticeKey = Key('home-removed-notice');
 const Key _goneNoticeKey = Key('home-game-gone-notice');

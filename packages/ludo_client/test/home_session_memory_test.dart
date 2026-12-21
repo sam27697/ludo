@@ -28,8 +28,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'net/fake_transport.dart';
 import 'support/home_flow.dart';
 
-const Key _nameKey = Key('home-name-field');
-const Key _createKey = Key('create-room-button');
+// Create a room sits behind Play with friends; Random game is the primary
+// play button.
+const Key _createKey = Key('home-friends-button');
+const Key _randomKey = Key('home-random-button');
 const Key _joinKey = Key('join-room-button');
 const Key _codeKey = Key('room-code-field');
 const Key _chipKey = Key('home-last-table-chip');
@@ -141,10 +143,7 @@ Future<void> _createAndAwaitPushedRoute(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 400));
 }
 
-String _nameFieldText(WidgetTester tester) {
-  expect(find.byKey(_nameKey), findsOneWidget);
-  return tester.widget<TextField>(find.byKey(_nameKey)).controller!.text;
-}
+String _nameFieldText(WidgetTester tester) => nameOnChip(tester);
 
 LobbyScreen _pushedLobbyScreen(WidgetTester tester) {
   final Finder finder = find.byType(LobbyScreen);
@@ -244,7 +243,7 @@ Future<void> _hostThenRelaunchHome(
   );
   await tester.pumpAndSettle();
 
-  await tester.enterText(find.byKey(_nameKey), name);
+  await enterName(tester, name);
   await tester.pump();
   await _createAndAwaitPushedRoute(tester);
 
@@ -306,16 +305,16 @@ void main() {
     );
 
     expect(
-      find.byKey(_nameKey),
+      find.byKey(homeNameChipKey),
       findsOneWidget,
-      reason: 'relaunch must show Home with home-name-field',
+      reason: 'relaunch must show Home with home-name-chip',
     );
     expect(
       _nameFieldText(tester),
       hostedName,
       reason:
           'after a successful create, relaunching Home must show the '
-          'hosted name "$hostedName" in home-name-field without retyping; '
+          'hosted name "$hostedName" on home-name-chip without retyping; '
           'got "${_nameFieldText(tester)}"',
     );
 
@@ -345,7 +344,7 @@ void main() {
   });
 
   testWidgets('relaunch after successful create shows no last-table chip and '
-      'Create still outweighs Join', (tester) async {
+      'Random game is still the filled button', (tester) async {
     await _hostThenRelaunchHome(tester, name: 'Priya');
 
     expect(
@@ -356,13 +355,15 @@ void main() {
           'must not show a widget keyed home-last-table-chip',
     );
 
+    // The primary play button is Random game now; joining a code sits
+    // behind Play with friends.
     expect(
-      _keyedButton(tester, _createKey),
+      _keyedButton(tester, _randomKey),
       isA<ElevatedButton>(),
       reason:
           'with last-table memory and an empty code field, '
-          'create-room-button must still be an ElevatedButton; found '
-          '${_keyedButton(tester, _createKey).runtimeType}',
+          'home-random-button must still be an ElevatedButton; found '
+          '${_keyedButton(tester, _randomKey).runtimeType}',
     );
     // Order 701: the code field lives in the join sheet. The remembered
     // name is already in the name field, so the code entry opens at once; it

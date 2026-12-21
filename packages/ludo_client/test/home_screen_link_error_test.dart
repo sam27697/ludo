@@ -237,7 +237,7 @@ void _expectScreenUndisturbed(
   required _RecordingNavigatorObserver observer,
 }) {
   expect(
-    find.byKey(homeNameFieldKey),
+    find.byKey(homeNameChipKey),
     findsOneWidget,
     reason:
         'declaration E1 requirement 1: the screen must keep building; a '
@@ -380,20 +380,21 @@ void main() {
         final int pushesBefore = observer.pushCount;
         opener.add(_validLink(_linkId));
         await _settleLinkJoin(tester);
-        // Order 701 (X226): no stored name, so the link waits on home until
-        // a name is submitted from the keyboard.
+        // Order 701 (X226): no stored name, so the link waits on home
+        // behind the name dialog (a route of its own) until a name is
+        // submitted from the keyboard.
         await submitName(tester, 'Player');
         await _settleLinkJoin(tester);
 
         expect(
           observer.pushCount,
-          pushesBefore + 1,
+          pushesBefore + 2,
           reason:
               'declaration E1 requirement 4: a stream error must not end '
               'the subscription; a later valid link id on the same stream '
               'must still reach _handleLink and join, under one pushed '
-              'route; pushes went from $pushesBefore to '
-              '${observer.pushCount}',
+              'route after the name dialog\'s; pushes went from '
+              '$pushesBefore to ${observer.pushCount}',
         );
         _expectNoCodeFieldOnHome(tester, 'a link id fills no code field');
         await _unmountAndDrain(tester);
@@ -590,7 +591,11 @@ void main() {
         },
       );
 
-      expect(observer.pushCount, 2, reason: 'one route for Home, one join');
+      expect(
+        observer.pushCount,
+        3,
+        reason: 'one route for Home, one for the name dialog, one join',
+      );
       _expectNoCodeFieldOnHome(tester, 'a valid initial link id');
       expect(captured, isEmpty);
       await _unmountAndDrain(tester);

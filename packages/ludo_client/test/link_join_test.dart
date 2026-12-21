@@ -22,13 +22,13 @@ import 'package:ludo_client/src/app.dart' show appSupportedLocales;
 import 'package:ludo_client/src/home_screen.dart';
 import 'package:ludo_client/src/lobby_screen.dart';
 import 'package:ludo_client/src/net/room_controller.dart';
+import 'package:ludo_client/src/room_route.dart';
 import 'package:ludo_client/src/session_memory.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'net/fake_transport.dart';
 import 'support/home_flow.dart';
 
-const Key _nameKey = Key('home-name-field');
 const Key _codeKey = Key('room-code-field');
 const Key _chipKey = Key('home-last-table-chip');
 const Key _aboveHomeKey = Key('above-home-probe');
@@ -142,7 +142,8 @@ class _FakeLinkStreamOpener {
 /// Records push, pop, replace and remove. [abovePushCount] counts pushes
 /// whose previous route was non-null, so the initial home route is not
 /// counted as a link push. [nameAtFirstAbovePush] is filled only when
-/// [readNameOnAbovePush] is set, and only for the first such push.
+/// [readNameOnAbovePush] is set, and only for the first such push; it is
+/// handed the pushed route.
 class _RecordingNavigatorObserver extends NavigatorObserver {
   int pushCount = 0;
   int popCount = 0;
@@ -150,17 +151,23 @@ class _RecordingNavigatorObserver extends NavigatorObserver {
   int removeCount = 0;
   int abovePushCount = 0;
   String? nameAtFirstAbovePush;
-  String? Function()? readNameOnAbovePush;
+  String? Function(Route<dynamic> route)? readNameOnAbovePush;
 
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    // The name dialog (opened from the chip or by a link that came with no
+    // name) is a route of its own; these rows count the room pushes.
+    if (route is DialogRoute) {
+      return;
+    }
     pushCount += 1;
     if (previousRoute != null) {
       abovePushCount += 1;
       if (nameAtFirstAbovePush == null) {
-        final String? Function()? read = readNameOnAbovePush;
+        final String? Function(Route<dynamic> route)? read =
+            readNameOnAbovePush;
         if (read != null) {
-          nameAtFirstAbovePush = read();
+          nameAtFirstAbovePush = read(route);
         }
       }
     }
@@ -168,6 +175,9 @@ class _RecordingNavigatorObserver extends NavigatorObserver {
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is DialogRoute) {
+      return;
+    }
     popCount += 1;
   }
 
@@ -274,18 +284,36 @@ Future<void> _pumpAfterLink(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 400));
 }
 
-String? _optionalFieldText(WidgetTester tester, Key key) {
+/// The name on home's chip, or null when no single chip is built. Empty while
+/// the chip shows its prompt.
+/// The player name a pushed [RoomRoute] was built with, or null for any other
+/// route.
+String? _pushedPlayerName(Route<dynamic> route) {
+  if (route is! MaterialPageRoute<dynamic>) {
+    return null;
+  }
+  final BuildContext? context = route.navigator?.context;
+  if (context == null) {
+    return null;
+  }
+  final Widget built = route.builder(context);
+  return built is RoomRoute ? built.playerName : null;
+}
+
+String? _optionalChipName(WidgetTester tester) {
   final Iterable<Element> matches = find
-      .byKey(key, skipOffstage: false)
+      .byKey(const Key('home-name-chip-text'), skipOffstage: false)
       .evaluate();
   if (matches.length != 1) {
     return null;
   }
   final Widget widget = matches.single.widget;
-  if (widget is! TextField) {
+  if (widget is! Text) {
     return null;
   }
-  return widget.controller?.text;
+  final String shown = widget.data ?? '';
+  final String prompt = AppLocalizations.of(matches.single).homeNameChipEmpty;
+  return shown == prompt ? '' : shown;
 }
 
 String _fieldText(WidgetTester tester, Key key, {bool skipOffstage = true}) {
@@ -312,12 +340,12 @@ void _expectNoCodeFieldOnHome(WidgetTester tester, String why) {
 
 void _expectKnownName(WidgetTester tester) {
   expect(
-    _fieldText(tester, _nameKey),
+    nameOnChip(tester),
     _knownName,
     reason:
         'fixture is broken: a seeded session.lastName must be restored '
         'into home-name-field before the link is delivered; got '
-        '"${_fieldText(tester, _nameKey)}"',
+        '"${nameOnChip(tester)}"',
   );
   expect(
     find.byKey(_chipKey, skipOffstage: false),
@@ -628,7 +656,7 @@ void main() {
       final _Mount mount = _prepare(tester);
       await _pumpHome(tester, mount);
 
-      expect(_fieldText(tester, _nameKey), isNot(_knownName));
+      expect(nameOnChip(tester), isNot(_knownName));
       expect(find.byKey(_chipKey), findsNothing);
 
       final int pushesBefore = mount.observer.pushCount;
@@ -712,8 +740,10 @@ void main() {
     (tester) async {
       _seedKnownPlayer();
       final _Mount mount = _prepare(tester, immediateLink: _validLink(_linkId));
-      mount.observer.readNameOnAbovePush = () =>
-          _optionalFieldText(tester, _nameKey);
+      // The name the pushed room route carries. The chip only repaints on
+      // the next frame, so it can still show its prompt while the push that
+      // the loaded name decided is made.
+      mount.observer.readNameOnAbovePush = _pushedPlayerName;
 
       // No pumpAndSettle: the cold link is delivered inside this pump,
       // and a lobby ticker must not be chased if the push lands here.
@@ -729,11 +759,11 @@ void main() {
               'pushed more than once; got ${mount.observer.abovePushCount}',
         );
         expect(
-          _optionalFieldText(tester, _nameKey),
+          _optionalChipName(tester),
           _knownName,
           reason:
               'the load must have applied the stored name before any '
-              'later push; got "${_optionalFieldText(tester, _nameKey)}"',
+              'later push; got "${_optionalChipName(tester)}"',
         );
         _expectNoCodeFieldOnHome(
           tester,

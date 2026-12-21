@@ -144,14 +144,14 @@ void main() {
       reason: 'HomeScreen must paint DieMark after enter',
     );
     expect(
-      find.byKey(const Key('create-room-button')),
+      find.byKey(const Key('home-random-button')),
       findsOneWidget,
       reason: 'Create Room must remain after enter',
     );
     // Order 701: home's join control is join-game-button; the code field
     // and join-room-button moved into its sheet.
     expect(
-      find.byKey(joinGameButtonKey),
+      find.byKey(homeFriendsButtonKey),
       findsOneWidget,
       reason: 'Join must remain after enter',
     );

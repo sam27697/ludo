@@ -61,7 +61,7 @@ const double _tapFloor = 48;
 const Key _startKey = Key('lobby-start-button');
 const Key _presentKey = Key('lobby-start-with-present-button');
 const Key _waitingKey = Key('lobby-waiting');
-const Key _createKey = Key('create-room-button');
+const Key _createKey = homeRandomButtonKey;
 const Key _codeKey = Key('room-code-field');
 const Key _joinKey = Key('join-room-button');
 
@@ -703,7 +703,7 @@ Future<void> _mountHome(
         'home screen that drops the create step.',
   );
   expect(
-    find.byKey(joinGameButtonKey),
+    find.byKey(homeFriendsButtonKey),
     findsOneWidget,
     reason:
         'decision 3, $where: join-game-button is in the tree. Catches a '
@@ -865,7 +865,7 @@ Future<void> _runHomeAtRest(
 }) async {
   final String where = _where(shape, scale, locale);
   await _mountHome(tester, locale: locale, where: where);
-  const List<Key> keys = <Key>[_createKey, joinGameButtonKey];
+  const List<Key> keys = <Key>[_createKey, homeFriendsButtonKey];
   final List<String> visProblems = <String>[];
   final String? moved = _scrollNotAtStart(tester);
   if (moved != null) {
@@ -1042,7 +1042,7 @@ Future<void> _runHomeOverflow(
   final String where = _where(shape, scale, locale);
   await _mountHome(tester, locale: locale, where: where);
   expect(
-    find.byKey(joinGameButtonKey),
+    find.byKey(homeFriendsButtonKey),
     findsOneWidget,
     reason:
         'decision 5, $where: join-game-button is in the tree so the '

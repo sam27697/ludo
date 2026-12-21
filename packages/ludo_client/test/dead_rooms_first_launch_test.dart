@@ -69,7 +69,8 @@ import 'support/home_flow.dart';
 
 const Key _nameKey = Key('home-name-field');
 const Key _codeKey = Key('room-code-field');
-const Key _createKey = Key('create-room-button');
+// The first play button: the anchor the old Create button was.
+const Key _createKey = Key('home-random-button');
 const Key _joinKey = Key('join-room-button');
 const Key _lobbyErrorKey = Key('lobby-error');
 const Key _retryKey = Key('lobby-retry-button');
@@ -390,7 +391,7 @@ Future<void> _ensureCodeEntry(WidgetTester tester) async {
   if (find.byKey(_codeKey).evaluate().isNotEmpty) {
     return;
   }
-  if (_fieldText(tester, _nameKey).trim().isEmpty) {
+  if (nameOnChip(tester).trim().isEmpty) {
     await enterOldDefaultName(tester);
   }
   await openCodeEntry(tester);
@@ -405,9 +406,10 @@ Future<void> _typeCode(WidgetTester tester, String code) async {
   await tester.pump(const Duration(milliseconds: 250));
 }
 
-/// Sends the keyboard action `home-name-field` declares, as the keyboard
-/// would on its action key.
+/// Opens the name dialog from the chip and sends the keyboard action
+/// `home-name-field` declares, as the keyboard would on its action key.
 Future<void> _submitNameFromKeyboard(WidgetTester tester) async {
+  await openNameDialog(tester);
   await tester.showKeyboard(find.byKey(_nameKey));
   final TextInputAction action =
       tester.widget<TextField>(find.byKey(_nameKey)).textInputAction ??
@@ -551,7 +553,7 @@ void _expectNotice(
     expect(
       tester.getTopLeft(notice).dy,
       lessThan(tester.getTopLeft(create).dy),
-      reason: '$scenario: the notice takes the slot above create-room-button',
+      reason: '$scenario: the notice takes the slot above home-random-button',
     );
   }
   for (final Key other in <Key>[
@@ -714,7 +716,7 @@ void main() {
         reason: '$scenario: fixture: nothing joined before the link',
       );
 
-      await tester.enterText(find.byKey(_nameKey), 'Dee');
+      await enterName(tester, 'Dee');
       links.stream.add(_linkTo(_linkId));
       await tester.pump();
       await tester.pump();
@@ -770,18 +772,18 @@ void main() {
         final _Rig rig = _Rig();
         await _mount(tester, rig);
 
-        await tester.enterText(find.byKey(_nameKey), 'Eli');
+        await enterName(tester, 'Eli');
         await tester.pump();
         await _submitNameFromKeyboard(tester);
         _expectNothingStarted(tester, rig, '$scenario: the name action');
 
         await _typeCode(tester, _otherCode);
         expect(
-          _fieldText(tester, _nameKey),
+          nameOnChip(tester),
           'Eli',
           reason:
               '$scenario: fixture: opening the code entry must keep the '
-              'typed name; the field reads "${_fieldText(tester, _nameKey)}"',
+              'typed name; the field reads "${nameOnChip(tester)}"',
         );
         await _submitCodeFromKeyboard(tester);
 
@@ -832,7 +834,7 @@ void main() {
         final _Rig rig = _Rig();
         await _mount(tester, rig);
 
-        await tester.enterText(find.byKey(_nameKey), 'Dee');
+        await enterName(tester, 'Dee');
         await tester.pump();
         await _submitNameFromKeyboard(tester);
         _expectNothingStarted(tester, rig, '$scenario: the name action');
@@ -861,7 +863,7 @@ void main() {
 
         final _Rig partial = _Rig();
         await _mount(tester, partial);
-        await tester.enterText(find.byKey(_nameKey), 'Dee');
+        await enterName(tester, 'Dee');
         await tester.pump();
         await _ensureCodeEntry(tester);
         await tester.enterText(find.byKey(_codeKey), 'AB23C');
@@ -997,7 +999,7 @@ void main() {
         await _mount(tester, rig);
         final String pasted = 'n${'\u0007' * 3}${'m' * 40}\u0085z';
 
-        await tester.enterText(find.byKey(_nameKey), pasted);
+        await enterName(tester, pasted);
         await tester.pump();
         await _tapCreate(tester);
 
@@ -1545,6 +1547,9 @@ void main() {
           'BAD_FIELD',
         ]) {
           final String scenario = 'D4d link join answered $code';
+          // Saving the name in the dialog stores it; each code starts as a
+          // first-time player again.
+          SharedPreferences.setMockInitialValues(<String, Object>{});
           final _Rig rig = _Rig();
           await _mount(tester, rig, links: _LinkRig(cold: _linkTo(_linkId)));
           // Order 701 (X226): the link waits for a name submitted from the
@@ -2165,9 +2170,9 @@ bool _hasLoneSurrogate(String text) {
 /// Enters [text] into the name field in one step, the way a paste lands, and
 /// returns what the field holds.
 Future<String> _typeName(WidgetTester tester, String text) async {
-  await tester.enterText(find.byKey(_nameKey), text);
+  await enterName(tester, text);
   await tester.pump();
-  return _fieldText(tester, _nameKey);
+  return nameOnChip(tester);
 }
 
 void _expectLeaveLabel(WidgetTester tester, String expected, String scenario) {

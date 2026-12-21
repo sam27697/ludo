@@ -260,10 +260,7 @@ void main() {
           reason: 'C-666 D1: home has no players control',
         );
 
-        await tester.enterText(
-          find.byKey(const Key('home-name-field')),
-          'Priya',
-        );
+        await enterName(tester, 'Priya');
 
         // Order 701: Create opens the sheet; the friends-only tile creates
         // the room.
@@ -719,10 +716,7 @@ void main() {
         await tester.pumpWidget(_homeScreenApp(factory.call));
         await tester.pumpAndSettle();
 
-        await tester.enterText(
-          find.byKey(const Key('home-name-field')),
-          'Riri',
-        );
+        await enterName(tester, 'Riri');
         // Order 701: the code field is behind the join sheet's code tile.
         await openCodeEntry(tester);
         await tester.enterText(
@@ -878,7 +872,7 @@ void main() {
         await tester.pumpWidget(_homeScreenApp(factory.call));
         await tester.pumpAndSettle();
 
-        await tester.enterText(find.byKey(const Key('home-name-field')), 'Dee');
+        await enterName(tester, 'Dee');
         // Order 701: the code field is behind the join sheet's code tile.
         await openCodeEntry(tester);
         await tester.enterText(
@@ -990,7 +984,7 @@ void main() {
         await tester.pumpWidget(_homeScreenApp(factory.call));
         await tester.pumpAndSettle();
 
-        await tester.enterText(find.byKey(const Key('home-name-field')), 'Zev');
+        await enterName(tester, 'Zev');
         // Order 701: the code field is behind the join sheet's code tile.
         await openCodeEntry(tester);
         await tester.enterText(

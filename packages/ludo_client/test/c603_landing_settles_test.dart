@@ -852,8 +852,8 @@ Future<_Run> _playRecorded(WidgetTester tester) async {
     isNot(_recordedViewer),
     reason: 'the recorded viewer must be a guest; $where',
   );
-  await tester.enterText(
-    find.byKey(const Key('home-name-field')),
+  await enterName(
+    tester,
     (game['names']! as Map<String, Object?>)['$_recordedViewer']! as String,
   );
   // Order 701: the code field is behind the join sheet's code tile.

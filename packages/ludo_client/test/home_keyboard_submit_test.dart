@@ -1,6 +1,8 @@
 // Widget tests for HomeScreen keyboard submit. Since order 701 the name
-// field's keyboard action no longer creates a room: with no room link
-// waiting for a name it opens nothing, and Create goes through the create
+// field's keyboard action no longer creates a room. The field now lives in
+// the name dialog the chip at the top of home opens: its keyboard action
+// saves the name and, with no play button or room link waiting for a name,
+// opens nothing else; Create goes through Play with friends and the create
 // sheet. The room-code field, now in the join sheet's code entry, keeps
 // TextInputAction.go, and that IME action submits the same Join path as
 // the on-screen button.
@@ -32,7 +34,7 @@ import 'support/home_flow.dart';
 
 const Key _nameKey = Key('home-name-field');
 const Key _codeKey = Key('room-code-field');
-const Key _createKey = Key('create-room-button');
+const Key _randomKey = Key('home-random-button');
 const Key _joinKey = Key('join-room-button');
 
 RoomController _neverConnectsControllerFactory() {
@@ -107,8 +109,8 @@ void main() {
   });
 
   testWidgets(
-    'name field keyboard action opens nothing; Create through its sheet '
-    'pushes the create lobby with the typed name',
+    'name field keyboard action saves the name and opens nothing; Create '
+    'through its sheet pushes the create lobby with the typed name',
     (tester) async {
       await tester.pumpWidget(_homeScreenApp());
       await tester.pumpAndSettle();
@@ -120,19 +122,20 @@ void main() {
         findsNothing,
         reason:
             'fixture is broken: no room-code-field may be on home, so '
-            'Create is the enabled primary action',
+            'Random game is the enabled primary action',
       );
       expect(
-        tester.widget(find.byKey(_createKey)),
+        tester.widget(find.byKey(_randomKey)),
         isA<ElevatedButton>(),
-        reason: 'Create must be the enabled primary action',
+        reason: 'Random game must be the enabled primary action',
       );
       expect(
-        tester.widget<ElevatedButton>(find.byKey(_createKey)).onPressed,
+        tester.widget<ElevatedButton>(find.byKey(_randomKey)).onPressed,
         isNotNull,
-        reason: 'Create must be enabled',
+        reason: 'Random game must be enabled',
       );
 
+      await openNameDialog(tester);
       await tester.enterText(find.byKey(_nameKey), 'Priya');
       await tester.pump();
       // The action the field declares, as the keyboard's action key sends
@@ -148,17 +151,19 @@ void main() {
           find.byType(LobbyScreen).evaluate().length,
           find.byKey(createRoomSheetKey).evaluate().length,
           find.byKey(joinSheetKey).evaluate().length,
+          find.byKey(homeNameDialogKey).evaluate().length,
         ],
-        <Object?>[0, 0, 0],
+        <Object?>[0, 0, 0, 0],
         reason:
-            'submitting home-name-field ($nameAction) with no room link '
-            'waiting must open nothing: expected [LobbyScreen, '
-            'create-room-sheet, join-sheet] all 0',
+            'submitting home-name-field ($nameAction) with nothing waiting '
+            'for a name must save it and open nothing: expected '
+            '[LobbyScreen, create-room-sheet, join-sheet, home-name-dialog] '
+            'all 0',
       );
       expect(
-        _field(tester, _nameKey).controller?.text,
+        nameOnChip(tester),
         'Priya',
-        reason: 'the name action must leave the typed name in the field',
+        reason: 'the name action must leave the typed name on the chip',
       );
 
       await tapCreateRoom(tester);
@@ -169,7 +174,9 @@ void main() {
       expect(
         pushed.action,
         LobbyAction.create,
-        reason: 'Create, then the friends-only tile, must push a create lobby',
+        reason:
+            'Play with friends, then Create a room, then the friends-only '
+            'tile, must push a create lobby',
       );
       expect(pushed.code, isNull);
       expect(pushed.playerName, 'Priya');

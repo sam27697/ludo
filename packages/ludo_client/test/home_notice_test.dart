@@ -10,7 +10,7 @@
 // Case ids follow the contract's decisions:
 //   N1, N2   D1  one card, key home-notice, around the removed / game-gone
 //                text; one info icon; the text is not inkMuted
-//   N3       D1  the card sits under the title block and above the name row
+//   N3       D1  the card sits under the title block and above the play buttons
 //   N4       D1  one notice at a time; the newer one replaces the older one
 //                (C-540 D4: refused resume first, then removed)
 //   N5       D2  a dismiss control at least 48 x 48 that removes the card
@@ -71,8 +71,8 @@ const Key _noticeKey = Key('home-notice');
 const Key _dismissKey = Key('home-notice-dismiss');
 const Key _removedTextKey = Key('home-removed-notice');
 const Key _goneTextKey = Key('home-game-gone-notice');
-const Key _nameKey = Key('home-name-field');
-const Key _createKey = Key('create-room-button');
+// The first play button: the anchor the old Create button was.
+const Key _createKey = Key('home-random-button');
 const Key _rejoinKey = Key('home-rejoin-button');
 
 const String _testUrl = 'wss://home-notice-test.invalid/ws';
@@ -87,9 +87,9 @@ const String _kToken = 'tok-home-notice-001';
 // 30fa383 after C-523). C-666 D1 removed the players row, so every pinned top
 // moved by an amount the contract does not state: "the gap it leaves closes"
 // names no token, and the page is centred, so the removed height shifts the
-// top by half of it. N8 now reads the gap that is left between the name field
-// and Create (the two gaps that flanked the row merge into one, kSpace3 or
-// kSpace4: 12 dp on this compact surface), and N8b compares the dismissed-notice layout against a fresh home with no notice,
+// top by half of it. The name field has since moved to the chip at the top of
+// home, so N8 reads the gap between the title block and the first play button
+// (the one afterDie gap, no slot held for a card), and N8b compares the dismissed-notice layout against a fresh home with no notice,
 // both measured in the case, instead of against a number.
 
 enum _Notice { removed, gone }
@@ -515,10 +515,10 @@ double _titleBlockBottom(WidgetTester tester) {
 }
 
 /// The vertical scrollable that holds Home's content: the nearest vertical
-/// Scrollable above the name row.
+/// Scrollable above the first play button.
 Finder _homeScrollable() => find
     .ancestor(
-      of: find.byKey(_nameKey, skipOffstage: false),
+      of: find.byKey(_createKey, skipOffstage: false),
       matching: find.byWidgetPredicate(
         (Widget w) => w is Scrollable && w.axis == Axis.vertical,
         skipOffstage: false,
@@ -620,7 +620,7 @@ void main() {
   for (final _Notice notice in _Notice.values) {
     testWidgets(
       'N3 (D1): the card for ${notice.name} is under the title block and '
-      'above the name row',
+      'above the play buttons',
       (tester) async {
         _seed(withSeat: notice == _Notice.gone);
         final _Factory factory = _Factory();
@@ -635,14 +635,16 @@ void main() {
             reason: '$scenario: home-notice is absent, so it has no position',
           );
           final double noticeTop = tester.getRect(find.byKey(_noticeKey)).top;
-          final double nameTop = tester.getRect(find.byKey(_nameKey)).top;
+          // The name row left home for the chip at the top; the first play
+          // button is the row under the card now.
+          final double playTop = tester.getRect(find.byKey(_createKey)).top;
           final double titleBottom = _titleBlockBottom(tester);
           expect(
             noticeTop,
-            lessThan(nameTop),
+            lessThan(playTop),
             reason:
-                '$scenario: the card top ($noticeTop) must be above the name '
-                'row top ($nameTop)',
+                '$scenario: the card top ($noticeTop) must be above the first '
+                'play button top ($playTop)',
           );
           expect(
             noticeTop,
@@ -1176,7 +1178,9 @@ void main() {
 
   // ----------------------------------------------------------------- D4
   testWidgets('N8 (D4): with no notice there is no card, and no slot is '
-      'reserved between the name field and Create Room', (tester) async {
+      'reserved between the title block and the first play button', (
+    tester,
+  ) async {
     _seed(withSeat: false);
     final _Factory factory = _Factory();
     const String scenario = 'N8 no notice, no seat, locale en, 800x600';
@@ -1189,14 +1193,14 @@ void main() {
       );
       final double gap =
           tester.getRect(find.byKey(_createKey)).top -
-          tester.getRect(find.byKey(const Key('home-name-field'))).bottom;
+          _titleBlockBottom(tester);
       expect(
-        <double>[12.0, 16.0].contains(gap),
+        <double>[kSpace4, kSpace7].contains(gap),
         isTrue,
         reason:
-            '$scenario: the gap between the name field and Create Room is '
-            '$gap; with the players row gone (C-666 D1) the gap it left closes '
-            'into one kSpace3 or kSpace4 (12 or 16)',
+            '$scenario: the gap between the title block and the first play '
+            'button is $gap; with no card it must be the one afterDie gap '
+            '(kSpace4 compact, kSpace7 otherwise), no slot held for a notice',
       );
     });
   });
@@ -1244,7 +1248,7 @@ void main() {
         top,
         reference,
         reason:
-            '$scenario: create-room-button top is $top after the dismiss; a '
+            '$scenario: home-random-button top is $top after the dismiss; a '
             'fresh home with no notice and no seat has it at $reference. A '
             'gap left by the dismissed card moves it',
       );

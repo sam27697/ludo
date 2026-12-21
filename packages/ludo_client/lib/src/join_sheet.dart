@@ -1,9 +1,9 @@
-// C-701: the sheet Join a game opens. Two tiles: Friend's code swaps the
-// sheet's content, in place, to the room code entry home used to carry;
-// Random players closes the sheet and home joins the waiting line. The code
-// field, its formatter, its error line and Join are the ones home had; home
-// keeps owning the code and the error, so a code typed here is still there
-// the next time the sheet opens.
+// The sheet Play with friends opens. Two tiles: Create Room closes the sheet
+// and home goes on to the create sheet (who can join); Friend's code swaps the
+// sheet's content, in place, to the room code entry. The code field, its
+// formatter, its error line and Join are the ones home had; home keeps owning
+// the code and the error, so a code typed here is still there the next time
+// the sheet opens. Random players is its own button on home now.
 //
 // A typed-code join runs while the sheet stays up under the room's route,
 // only for as long as the join's outcome is unknown. Once the join is
@@ -34,8 +34,8 @@ enum JoinChoice {
   /// to show.
   code,
 
-  /// Random players: home joins the waiting line.
-  random,
+  /// Create Room: home opens the create sheet.
+  create,
 }
 
 /// Opens the join sheet over [codeController], [errorText] and [codeBan], all
@@ -43,8 +43,8 @@ enum JoinChoice {
 /// [errorText] and returns false for a code that cannot be sent. [onJoinCode]
 /// runs the typed-code join and completes once the room's route has come
 /// back: true when the sheet stays up to show [codeBan], false when it
-/// closes. [onDismissBan] is the notice's close control. [onRandomRefused]
-/// hears a tap on Random players while maintenance has it off. [onRoute] hears the
+/// closes. [onDismissBan] is the notice's close control. [onCreateRefused]
+/// hears a tap on Create a room while maintenance has it off. [onRoute] hears the
 /// sheet's route, so its owner can take it down if the owner goes first, or
 /// from under an accepted join's room.
 /// Null when the sheet was closed without a choice.
@@ -57,7 +57,7 @@ Future<JoinChoice?> showJoinSheet(
   required Future<bool> Function() onJoinCode,
   required VoidCallback onDismissBan,
   ValueChanged<Route<Object?>>? onRoute,
-  VoidCallback? onRandomRefused,
+  VoidCallback? onCreateRefused,
 }) {
   return showHomeSheet<JoinChoice>(
     context,
@@ -73,7 +73,7 @@ Future<JoinChoice?> showJoinSheet(
         checkCode: checkCode,
         onJoinCode: onJoinCode,
         onDismissBan: onDismissBan,
-        onRandomRefused: onRandomRefused,
+        onCreateRefused: onCreateRefused,
       );
     },
   );
@@ -88,7 +88,7 @@ class JoinSheet extends StatefulWidget {
     required this.checkCode,
     required this.onJoinCode,
     required this.onDismissBan,
-    this.onRandomRefused,
+    this.onCreateRefused,
   });
 
   final TextEditingController codeController;
@@ -98,8 +98,8 @@ class JoinSheet extends StatefulWidget {
   final Future<bool> Function() onJoinCode;
   final VoidCallback onDismissBan;
 
-  /// Heard on a tap on Random players while maintenance has it off.
-  final VoidCallback? onRandomRefused;
+  /// Heard on a tap on Create a room while maintenance has it off.
+  final VoidCallback? onCreateRefused;
 
   @override
   State<JoinSheet> createState() => _JoinSheetState();
@@ -108,12 +108,12 @@ class JoinSheet extends StatefulWidget {
 class _JoinSheetState extends State<JoinSheet> {
   bool _codeEntry = false;
   bool _joining = false;
-  final RefusedMotionTrigger _randomShake = RefusedMotionTrigger();
-  bool _randomRefused = false;
+  final RefusedMotionTrigger _createShake = RefusedMotionTrigger();
+  bool _createRefused = false;
 
   @override
   void dispose() {
-    _randomShake.dispose();
+    _createShake.dispose();
     super.dispose();
   }
 
@@ -124,15 +124,16 @@ class _JoinSheetState extends State<JoinSheet> {
     });
   }
 
-  void _chooseRandom() {
+  void _chooseCreate() {
     if (currentAppNotice.value.maintenance) {
-      // Order 782: a new game cannot begin while the server is in
+      // Order 782: a new room cannot begin while the server is in
       // maintenance. The tile shakes and the sheet says why; nothing is sent.
+      // A code join stays open.
       FeedbackScope.of(context).play(FeedbackCue.invalidTap);
-      _randomShake.fire();
-      widget.onRandomRefused?.call();
-      if (!_randomRefused) {
-        setState(() => _randomRefused = true);
+      _createShake.fire();
+      widget.onCreateRefused?.call();
+      if (!_createRefused) {
+        setState(() => _createRefused = true);
       }
       return;
     }
@@ -141,7 +142,7 @@ class _JoinSheetState extends State<JoinSheet> {
       return;
     }
     FeedbackScope.of(context).play(FeedbackCue.tap);
-    Navigator.of(context).pop(JoinChoice.random);
+    Navigator.of(context).pop(JoinChoice.create);
   }
 
   Future<void> _join() async {
@@ -180,34 +181,31 @@ class _JoinSheetState extends State<JoinSheet> {
       picture: const Icon(Icons.dialpad_rounded),
       word: loc.joinCodeTile,
       semanticLabel: loc.joinCodeTile,
-      emphasised: true,
       onTap: _openCodeEntry,
     );
     final Widget tiles = ValueListenableBuilder<AppNotice>(
       key: const ValueKey<String>('join-tiles'),
       valueListenable: currentAppNotice,
       builder: (BuildContext context, AppNotice notice, _) {
-        // Order 782: maintenance keeps the tile but refuses it, dimmed, with
-        // the reason a tap away. Matching switched off takes it away.
-        if (!notice.maintenance && !notice.matching) {
-          return Row(children: <Widget>[Expanded(child: codeTile)]);
-        }
-        final Widget random = HomeSheetTile(
-          key: const Key('join-random-tile'),
-          picture: const Icon(Icons.casino_rounded),
-          word: loc.joinRandomTile,
-          semanticLabel: loc.joinRandomTile,
-          onTap: _chooseRandom,
+        // Order 782: maintenance keeps the create tile but refuses it,
+        // dimmed, with the reason a tap away.
+        final Widget create = HomeSheetTile(
+          key: const Key('friends-create-tile'),
+          picture: const Icon(Icons.add_rounded),
+          word: loc.homeCreateRoomButton,
+          semanticLabel: loc.homeCreateRoomButton,
+          emphasised: !notice.maintenance,
+          onTap: _chooseCreate,
         );
-        final Widget second = notice.maintenance
+        final Widget first = notice.maintenance
             ? RefusedMotion(
-                key: const ValueKey<String>('join-random-shake'),
-                trigger: _randomShake,
-                child: Opacity(opacity: 0.45, child: random),
+                key: const ValueKey<String>('friends-create-shake'),
+                trigger: _createShake,
+                child: Opacity(opacity: 0.45, child: create),
               )
-            : random;
-        final Widget pair = HomeSheetTilePair(first: codeTile, second: second);
-        if (!notice.maintenance || !_randomRefused) {
+            : create;
+        final Widget pair = HomeSheetTilePair(first: first, second: codeTile);
+        if (!notice.maintenance || !_createRefused) {
           return pair;
         }
         return Column(
@@ -219,7 +217,7 @@ class _JoinSheetState extends State<JoinSheet> {
             Semantics(
               liveRegion: true,
               child: Row(
-                key: const Key('join-random-why'),
+                key: const Key('friends-create-why'),
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   const ExcludeSemantics(
@@ -263,7 +261,11 @@ class _JoinSheetState extends State<JoinSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            HomeSheetHeader(title: loc.joinSheetTitle),
+            // The code entry keeps the short Join a game title: it fits on
+            // one line at large text, which keeps Join above the keyboard.
+            HomeSheetHeader(
+              title: _codeEntry ? loc.joinSheetTitle : loc.friendsSheetTitle,
+            ),
             const SizedBox(height: kSpace5),
             // The sheet eases every change of height (the swap to the code
             // entry, Join arriving, the ban notice) and the content swaps in

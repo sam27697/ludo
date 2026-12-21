@@ -186,14 +186,16 @@ void main() {
           reason: 'expected no home-players-option-$n on home. $repro',
         );
       }
-      final Finder create = find.byKey(const Key('create-room-button'));
+      final Finder create = find.byKey(const Key('home-computer-button'));
       await tester.ensureVisible(create);
       await tester.pumpAndSettle();
-      _reach(tester, create, 'create-room-button', repro);
+      _reach(tester, create, 'home-computer-button', repro);
       expect(
         tester.takeException(),
         isNull,
-        reason: 'expected no exception reaching Create at scale 2.0. $repro',
+        reason:
+            'expected no exception reaching the last play button at scale 2.0. '
+            '$repro',
       );
 
       final Finder toggle = find.byKey(_soundToggleKey);

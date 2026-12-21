@@ -51,10 +51,11 @@ import 'net/fake_transport.dart';
 import 'support/home_flow.dart';
 
 const Key _rejoinKey = Key('home-rejoin-button');
-const Key _nameKey = Key('home-name-field');
+const Key _nameKey = Key('home-name-chip');
 const Key _codeKey = Key('room-code-field');
 const Key _joinKey = Key('join-room-button');
-const Key _createKey = Key('create-room-button');
+// The first play button: the anchor the old Create button was.
+const Key _createKey = Key('home-random-button');
 const Key _lobbyErrorKey = Key('lobby-error');
 const Key _retryKey = Key('lobby-retry-button');
 const Key _lobbyLeaveKey = Key('lobby-leave-button');
@@ -571,14 +572,14 @@ void _expectGoneNotice(
       tester.getTopLeft(notice).dy,
       lessThan(tester.getTopLeft(create).dy),
       reason:
-          '$scenario: the notice takes the slot above create-room-button '
+          '$scenario: the notice takes the slot above home-random-button '
           'that home-removed-notice uses',
     );
   }
 }
 
 /// C-540 D2: a resume refused BAD_SEAT_TOKEN reads the removed line, in the
-/// slot above create-room-button, and never the game-ended line.
+/// slot above home-random-button, and never the game-ended line.
 void _expectRemovedNotice(
   WidgetTester tester, {
   required String expected,
@@ -608,7 +609,7 @@ void _expectRemovedNotice(
     expect(
       tester.getTopLeft(notice).dy,
       lessThan(tester.getTopLeft(create).dy),
-      reason: '$scenario: the notice takes the slot above create-room-button',
+      reason: '$scenario: the notice takes the slot above home-random-button',
     );
   }
 }
@@ -680,7 +681,7 @@ void main() {
       expect(
         find.byKey(_nameKey),
         findsNothing,
-        reason: 'R2: Home\'s name field must not be visible under the game',
+        reason: 'R2: Home\'s name chip must not be visible under the game',
       );
       expect(
         _homeIsCurrent(tester),

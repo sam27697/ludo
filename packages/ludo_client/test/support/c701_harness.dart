@@ -368,8 +368,10 @@ class C701Rig {
     await tester.pump(const Duration(milliseconds: 50));
   }
 
+  /// Play with friends, then Create Room, up to the create sheet.
   Future<void> openCreateSheet() async {
-    await tap(find.byKey(createRoomButtonKey), what: 'create-room-button');
+    await openJoinSheet();
+    await tap(find.byKey(friendsCreateTileKey), what: 'friends-create-tile');
     await pumpUntilAtRest(
       tester,
       find.byKey(createRoomSheetKey),
@@ -377,8 +379,9 @@ class C701Rig {
     );
   }
 
+  /// Play with friends, up to the friends sheet.
   Future<void> openJoinSheet() async {
-    await tap(find.byKey(joinGameButtonKey), what: 'join-game-button');
+    await tap(find.byKey(homeFriendsButtonKey), what: 'home-friends-button');
     await pumpUntilAtRest(
       tester,
       find.byKey(joinSheetKey),
@@ -396,18 +399,17 @@ class C701Rig {
     );
   }
 
-  /// Join sheet, random tile, up to the waiting window.
+  /// Random game, one tap, up to the waiting window.
   Future<void> enterQueue() async {
-    await openJoinSheet();
-    await tap(find.byKey(joinRandomTileKey), what: 'join-random-tile');
+    await tap(find.byKey(homeRandomButtonKey), what: 'home-random-button');
     await pumpUntilFound(
       tester,
       find.byKey(queueSheetKey),
-      what: 'queue-sheet after join-random-tile. $repro',
+      what: 'queue-sheet after home-random-button. $repro',
     );
     await waitUntil(
       () => sent('find_game').isNotEmpty,
-      'a find_game frame after join-random-tile',
+      'a find_game frame after home-random-button',
     );
   }
 

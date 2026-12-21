@@ -43,7 +43,8 @@ import 'support/home_flow.dart';
 
 const String _testUrl = 'wss://last-game-home-test.invalid/ws';
 
-const Key _createKey = Key('create-room-button');
+// Create Room sits in the Play with friends sheet; its entry is this button.
+const Key _createKey = Key('home-friends-button');
 const Key _codeKey = Key('room-code-field');
 const Key _joinKey = Key('join-room-button');
 const Key _appbarLeaveKey = Key('game-screen-appbar-leave');

@@ -386,14 +386,14 @@ void main() {
 
       final EdgeInsets themed = _resolvedThemePadding(
         tester,
-        key: const Key('create-room-button'),
+        key: const Key('home-random-button'),
         elevated: true,
       );
       _expectInsets(
         themed,
         horizontal: kSpace5,
         vertical: kSpace3,
-        label: 'Home Create ElevatedButton theme',
+        label: 'Home Random game ElevatedButton theme',
       );
 
       await tester.pumpWidget(const SizedBox.shrink());

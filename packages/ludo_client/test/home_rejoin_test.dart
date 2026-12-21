@@ -41,7 +41,8 @@ import 'net/fake_transport.dart';
 import 'support/home_flow.dart';
 
 const Key _rejoinKey = Key('home-rejoin-button');
-const Key _nameKey = Key('home-name-field');
+// The first play button: the top of the form column under rejoin.
+const Key _nameKey = Key('home-random-button');
 const Key _codeKey = Key('room-code-field');
 const Key _joinKey = Key('join-room-button');
 const Key _retryKey = Key('lobby-retry-button');
@@ -453,7 +454,7 @@ void main() {
   });
 
   testWidgets('W-2en: a stored record for code K7M2QP shows the rejoin button, '
-      'labelled in English, above home-name-field', (tester) async {
+      'labelled in English, above the play buttons', (tester) async {
     await _recordLegacySeat(
       const SeatRecord(code: _kCode, seat: _kSeat, seatToken: _kToken),
     );
@@ -496,13 +497,13 @@ void main() {
       lessThan(nameFieldTop),
       reason:
           'H3: home-rejoin-button must be the first control of the form '
-          'column, above home-name-field; button top $buttonTop, '
-          'home-name-field top $nameFieldTop',
+          'column, above home-random-button; button top $buttonTop, '
+          'home-random-button top $nameFieldTop',
     );
   });
 
   testWidgets('W-2ar: a stored record for code K7M2QP shows the rejoin button, '
-      'labelled in Arabic, above home-name-field', (tester) async {
+      'labelled in Arabic, above the play buttons', (tester) async {
     await _recordLegacySeat(
       const SeatRecord(code: _kCode, seat: _kSeat, seatToken: _kToken),
     );
@@ -547,8 +548,8 @@ void main() {
       lessThan(nameFieldTop),
       reason:
           'H3: home-rejoin-button must be the first control of the form '
-          'column, above home-name-field, in Arabic too; button top '
-          '$buttonTop, home-name-field top $nameFieldTop',
+          'column, above home-random-button, in Arabic too; button top '
+          '$buttonTop, home-random-button top $nameFieldTop',
     );
   });
 

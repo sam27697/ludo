@@ -29,7 +29,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'net/fake_transport.dart';
 import 'support/home_flow.dart';
 
-const Key _nameKey = Key('home-name-field');
 const Key _joinKey = Key('join-room-button');
 const Key _codeKey = Key('room-code-field');
 const Key _recentListKey = Key('home-recent-codes');
@@ -254,7 +253,7 @@ Future<void> _joinThenReturnHome(
   required String code,
   required String name,
 }) async {
-  await tester.enterText(find.byKey(_nameKey), name);
+  await enterName(tester, name);
   await tester.pump();
   // Order 701: the code field is behind the join sheet's code tile.
   await openCodeEntry(tester);
@@ -298,12 +297,12 @@ Future<void> _joinThenReturnHome(
   );
   await tester.pump();
   await _flushAnyOutstandingRequestTimeout(tester);
-  // Order 701: home holds join-game-button; the code field is in its sheet.
+  // Order 701: home holds home-friends-button; the code field is in its sheet.
   expect(
-    find.byKey(joinGameButtonKey),
+    find.byKey(homeFriendsButtonKey),
     findsOneWidget,
     reason:
-        'backing out of the lobby must return to Home with join-game-button',
+        'backing out of the lobby must return to Home with home-friends-button',
   );
 }
 

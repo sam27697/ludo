@@ -48,10 +48,10 @@ import 'support/home_flow.dart';
 const Key _logoKey = Key('home-logo-panel');
 const Key _localeKey = Key('locale-toggle-button');
 const Key _soundKey = Key('home-sound-toggle');
-const Key _createKey = Key('create-room-button');
+const Key _createKey = Key('home-random-button');
 const Key _joinKey = Key('join-room-button');
 const Key _codeKey = Key('room-code-field');
-const Key _nameKey = Key('home-name-field');
+const Key _nameKey = Key('home-name-chip');
 const Key _taglineKey = Key('home-tagline');
 // Order 751: home-last-game is retired; the verify door is the pill beside
 // the tagline.
@@ -1092,9 +1092,10 @@ void main() {
 
         final Rect screen = Offset.zero & size;
         for (final MapEntry<String, Key> e in <String, Key>{
-          'home-name-field': _nameKey,
-          'create-room-button': _createKey,
-          'join-game-button': joinGameButtonKey,
+          'home-name-chip': _nameKey,
+          'home-random-button': _createKey,
+          'home-friends-button': homeFriendsButtonKey,
+          'home-computer-button': homeComputerButtonKey,
           'home-verify-recent': _lastGameKey,
         }.entries) {
           final Finder f = find.byKey(e.value);
@@ -1127,51 +1128,55 @@ void main() {
     }
 
     for (final Locale locale in _locales) {
-      testWidgets('${_lang(locale)}: name field, create and join in the '
-          'viewport at scroll offset zero', (tester) async {
-        const Size size = Size(393, 780);
-        final String r = _repro(
-          size,
-          locale,
-          1.0,
-          ', memory: name Karim, codes AB23CD EF45GH JK67MN',
-        );
-        await _seedMemoryFully();
-        await _mount(tester, size: size, locale: locale);
-
-        final Rect screen = Offset.zero & size;
-        for (final MapEntry<String, Key> e in <String, Key>{
-          'home-name-field': _nameKey,
-          'create-room-button': _createKey,
-          'join-game-button': joinGameButtonKey,
-        }.entries) {
-          final Finder f = find.byKey(e.value);
-          expect(f, findsOneWidget, reason: '${e.key} missing. $r');
-          final Rect rect = tester.getRect(f);
-          expect(
-            screen.contains(rect.topLeft) &&
-                screen.contains(rect.bottomRight - const Offset(0.01, 0.01)),
-            isTrue,
-            reason:
-                'expected ${e.key} fully inside the $size viewport '
-                'without scrolling, laid out at $rect. $r',
+      testWidgets(
+        '${_lang(locale)}: name chip and the three play buttons in the '
+        'viewport at scroll offset zero',
+        (tester) async {
+          const Size size = Size(393, 780);
+          final String r = _repro(
+            size,
+            locale,
+            1.0,
+            ', memory: name Karim, codes AB23CD EF45GH JK67MN',
           );
-        }
-        for (final Element s in find.byType(Scrollable).evaluate()) {
-          final ScrollableState state =
-              (s as StatefulElement).state as ScrollableState;
-          if (state.axisDirection == AxisDirection.down ||
-              state.axisDirection == AxisDirection.up) {
+          await _seedMemoryFully();
+          await _mount(tester, size: size, locale: locale);
+
+          final Rect screen = Offset.zero & size;
+          for (final MapEntry<String, Key> e in <String, Key>{
+            'home-name-chip': _nameKey,
+            'home-random-button': _createKey,
+            'home-friends-button': homeFriendsButtonKey,
+            'home-computer-button': homeComputerButtonKey,
+          }.entries) {
+            final Finder f = find.byKey(e.value);
+            expect(f, findsOneWidget, reason: '${e.key} missing. $r');
+            final Rect rect = tester.getRect(f);
             expect(
-              state.position.maxScrollExtent,
-              lessThanOrEqualTo(0.5),
+              screen.contains(rect.topLeft) &&
+                  screen.contains(rect.bottomRight - const Offset(0.01, 0.01)),
+              isTrue,
               reason:
-                  'expected no vertical scrolling at all (max extent '
-                  '${state.position.maxScrollExtent}). $r',
+                  'expected ${e.key} fully inside the $size viewport '
+                  'without scrolling, laid out at $rect. $r',
             );
           }
-        }
-      });
+          for (final Element s in find.byType(Scrollable).evaluate()) {
+            final ScrollableState state =
+                (s as StatefulElement).state as ScrollableState;
+            if (state.axisDirection == AxisDirection.down ||
+                state.axisDirection == AxisDirection.up) {
+              expect(
+                state.position.maxScrollExtent,
+                lessThanOrEqualTo(0.5),
+                reason:
+                    'expected no vertical scrolling at all (max extent '
+                    '${state.position.maxScrollExtent}). $r',
+              );
+            }
+          }
+        },
+      );
     }
   });
 }

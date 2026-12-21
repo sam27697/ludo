@@ -61,8 +61,10 @@ import 'support/home_flow.dart';
 // --- keys the order fixes ---------------------------------------------------
 
 const Key _shakeRejoin = ValueKey<String>('home-floor-shake-rejoin');
-const Key _shakeCreate = ValueKey<String>('home-floor-shake-create');
-const Key _shakeJoin = ValueKey<String>('home-floor-shake-join');
+const Key _shakeRandom = ValueKey<String>('home-floor-shake-random');
+const Key _shakeFriends = ValueKey<String>('home-floor-shake-friends');
+const Key _shakeComputer = ValueKey<String>('home-floor-shake-computer');
+const Key _queueSheetKey = Key('queue-sheet');
 const Key _bannerPulse = ValueKey<String>('home-floor-banner-pulse');
 const Key _tryLine = ValueKey<String>('reconnect-try-line');
 const Key _bannerKey = Key('home-update-banner');
@@ -267,8 +269,9 @@ class _HomeRig {
 
 void _usesHomeBelowFloor() {
   const List<(String, Key, Key)> controls = <(String, Key, Key)>[
-    ('create', createRoomButtonKey, _shakeCreate),
-    ('join', joinGameButtonKey, _shakeJoin),
+    ('random', homeRandomButtonKey, _shakeRandom),
+    ('friends', homeFriendsButtonKey, _shakeFriends),
+    ('computer', homeComputerButtonKey, _shakeComputer),
     ('rejoin', _rejoinKey, _shakeRejoin),
   ];
 
@@ -366,7 +369,12 @@ void _usesHomeBelowFloor() {
         expect(
           find.byKey(joinSheetKey),
           findsNothing,
-          reason: '$s: a join sheet opened below the floor',
+          reason: '$s: a friends sheet opened below the floor',
+        );
+        expect(
+          find.byKey(_queueSheetKey),
+          findsNothing,
+          reason: '$s: a queue sheet opened below the floor',
         );
         expect(
           rig.factory.controllers,
@@ -430,6 +438,7 @@ void _usesHomeBelowFloor() {
         );
         expect(find.byKey(createRoomSheetKey), findsNothing, reason: s);
         expect(find.byKey(joinSheetKey), findsNothing, reason: s);
+        expect(find.byKey(_queueSheetKey), findsNothing, reason: s);
         expect(rig.factory.controllers, isEmpty, reason: s);
       });
     }
@@ -447,9 +456,9 @@ void _usesHomeBelowFloor() {
       await rig.mount();
       await rig.typeName();
       final String s = rig.scenario;
-      await rig.tapKey(createRoomButtonKey);
+      await rig.tapKey(homeRandomButtonKey);
       await tester.pump(const Duration(seconds: 1));
-      await rig.tapKey(createRoomButtonKey);
+      await rig.tapKey(homeRandomButtonKey);
       await tester.pump(const Duration(milliseconds: 100));
       expect(
         rig.feedback.invalidTaps,
@@ -459,13 +468,13 @@ void _usesHomeBelowFloor() {
             '${rig.feedback.played}',
       );
       expect(
-        rig.identityUnder(_shakeCreate),
+        rig.identityUnder(_shakeRandom),
         isFalse,
         reason: '$s: a second tap after rest must shake again',
       );
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(milliseconds: 50));
-      expect(rig.identityUnder(_shakeCreate), isTrue, reason: s);
+      expect(rig.identityUnder(_shakeRandom), isTrue, reason: s);
     });
 
     testWidgets('c758 below the floor $lang: tapping with the name empty '
@@ -479,76 +488,88 @@ void _usesHomeBelowFloor() {
       );
       await rig.mount();
       final String s = rig.scenario;
-      await rig.tapKey(createRoomButtonKey);
+      await rig.tapKey(homeRandomButtonKey);
       await tester.pump(const Duration(milliseconds: 100));
       expect(
-        find.byKey(createRoomSheetKey),
+        find.byKey(_queueSheetKey),
         findsNothing,
-        reason: '$s: an empty-name tap below the floor opened the sheet',
+        reason: '$s: an empty-name tap below the floor opened the queue',
+      );
+      expect(
+        find.byKey(homeNameDialogKey),
+        findsNothing,
+        reason:
+            '$s: an empty-name tap below the floor must refuse for the '
+            'floor, not ask for a name',
       );
       expect(rig.factory.controllers, isEmpty, reason: s);
       await tester.pump(const Duration(seconds: 1));
       expect(tester.takeException(), isNull, reason: s);
     });
 
-    testWidgets('c758 below the floor $lang: create, join and rejoin report '
-        'Semantics isEnabled false and keep their labels', (tester) async {
-      final SemanticsHandle handle = tester.ensureSemantics();
-      final _HomeRig rig = _HomeRig(
-        tester,
-        lang: lang,
-        floor: 610,
-        build: 603,
-        reduceMotion: false,
-        seat: true,
-      );
-      await rig.mount();
-      final String s = rig.scenario;
-      final AppLocalizations loc = _loc(tester);
-      final Map<Key, String> labelOf = <Key, String>{
-        createRoomButtonKey: loc.homeCreateRoomButton,
-        joinGameButtonKey: loc.homeJoinGameButton,
-      };
-      for (final Key key in <Key>[
-        createRoomButtonKey,
-        joinGameButtonKey,
-        _rejoinKey,
-      ]) {
-        await tester.ensureVisible(find.byKey(key));
-        await tester.pump();
-        final SemanticsNode node = tester.getSemantics(find.byKey(key));
-        expect(
-          node.flagsCollection.isEnabled,
-          Tristate.isFalse,
-          reason:
-              '$s: $key must be announced as disabled below the floor '
-              '(Semantics enabled: false), its flags are '
-              '${node.flagsCollection}',
+    testWidgets(
+      'c758 below the floor $lang: the play buttons and rejoin report '
+      'Semantics isEnabled false and keep their labels',
+      (tester) async {
+        final SemanticsHandle handle = tester.ensureSemantics();
+        final _HomeRig rig = _HomeRig(
+          tester,
+          lang: lang,
+          floor: 610,
+          build: 603,
+          reduceMotion: false,
+          seat: true,
         );
-        final String? want = labelOf[key];
-        if (want != null) {
+        await rig.mount();
+        final String s = rig.scenario;
+        final AppLocalizations loc = _loc(tester);
+        final Map<Key, String> labelOf = <Key, String>{
+          homeRandomButtonKey: loc.homeRandomGameButton,
+          homeFriendsButtonKey: loc.homeFriendsButton,
+          homeComputerButtonKey: loc.homeComputerButton,
+        };
+        for (final Key key in <Key>[
+          homeRandomButtonKey,
+          homeFriendsButtonKey,
+          homeComputerButtonKey,
+          _rejoinKey,
+        ]) {
+          await tester.ensureVisible(find.byKey(key));
+          await tester.pump();
+          final SemanticsNode node = tester.getSemantics(find.byKey(key));
           expect(
-            node.label,
-            contains(want),
+            node.flagsCollection.isEnabled,
+            Tristate.isFalse,
             reason:
-                '$s: $key must keep its label "$want", reads "${node.label}"',
+                '$s: $key must be announced as disabled below the floor '
+                '(Semantics enabled: false), its flags are '
+                '${node.flagsCollection}',
           );
-        } else {
-          expect(
-            node.label.isNotEmpty,
-            isTrue,
-            reason: '$s: $key (rejoin) must keep a non-empty label',
-          );
+          final String? want = labelOf[key];
+          if (want != null) {
+            expect(
+              node.label,
+              contains(want),
+              reason:
+                  '$s: $key must keep its label "$want", reads "${node.label}"',
+            );
+          } else {
+            expect(
+              node.label.isNotEmpty,
+              isTrue,
+              reason: '$s: $key (rejoin) must keep a non-empty label',
+            );
+          }
         }
-      }
-      handle.dispose();
-    });
+        handle.dispose();
+      },
+    );
   }
 }
 
 void _usesHomeAboveFloor() {
   for (final String lang in <String>['en', 'ar']) {
-    testWidgets('c758 above the floor $lang: create and join open their '
+    testWidgets('c758 above the floor $lang: friends and random open their '
         'sheets and a named tap plays no invalidTap', (tester) async {
       final _HomeRig rig = _HomeRig(
         tester,
@@ -562,31 +583,33 @@ void _usesHomeAboveFloor() {
       final String s = rig.scenario;
       expect(find.byKey(_bannerKey), findsNothing, reason: s);
 
-      await rig.tapKey(createRoomButtonKey);
-      await pumpUntilFound(
-        tester,
-        find.byKey(createRoomSheetKey),
-        what: 'the create sheet above the floor. $s',
-      );
-      expect(
-        rig.feedback.invalidTaps,
-        0,
-        reason: '$s: a named create tap above the floor played invalidTap',
-      );
-      await backOutOfSheet(tester, createRoomSheetKey);
-
-      await rig.tapKey(joinGameButtonKey);
+      await rig.tapKey(homeFriendsButtonKey);
       await pumpUntilFound(
         tester,
         find.byKey(joinSheetKey),
-        what: 'the join sheet above the floor. $s',
+        what: 'the friends sheet above the floor. $s',
       );
       expect(
         rig.feedback.invalidTaps,
         0,
-        reason: '$s: a named join tap above the floor played invalidTap',
+        reason: '$s: a named friends tap above the floor played invalidTap',
+      );
+      await backOutOfSheet(tester, joinSheetKey);
+
+      await rig.tapKey(homeRandomButtonKey);
+      await pumpUntilFound(
+        tester,
+        find.byKey(_queueSheetKey),
+        what: 'the queue sheet above the floor. $s',
+      );
+      expect(
+        rig.feedback.invalidTaps,
+        0,
+        reason: '$s: a named random tap above the floor played invalidTap',
       );
       expect(tester.takeException(), isNull, reason: s);
+      // Let the unanswered find_game request time out before teardown.
+      await tester.pump(const Duration(seconds: 11));
     });
 
     testWidgets('c758 above the floor $lang: no floor answer at all behaves '
@@ -600,13 +623,15 @@ void _usesHomeAboveFloor() {
       );
       await rig.mount();
       await rig.typeName();
-      await rig.tapKey(createRoomButtonKey);
+      await rig.tapKey(homeRandomButtonKey);
       await pumpUntilFound(
         tester,
-        find.byKey(createRoomSheetKey),
-        what: 'the create sheet with an unknown floor. ${rig.scenario}',
+        find.byKey(_queueSheetKey),
+        what: 'the queue sheet with an unknown floor. ${rig.scenario}',
       );
       expect(rig.feedback.invalidTaps, 0, reason: rig.scenario);
+      // Let the unanswered find_game request time out before teardown.
+      await tester.pump(const Duration(seconds: 11));
     });
   }
 }
@@ -1706,14 +1731,9 @@ class _QueueRig {
       await tester.pump(const Duration(milliseconds: 100));
     }
     await enterName(tester, 'Sam');
-    await tester.tap(find.byKey(joinGameButtonKey));
+    await tester.ensureVisible(find.byKey(homeRandomButtonKey));
     await tester.pump();
-    await pumpUntilAtRest(
-      tester,
-      find.byKey(joinRandomTileKey),
-      what: 'join-random-tile. $scenario',
-    );
-    await tester.tap(find.byKey(joinRandomTileKey));
+    await tester.tap(find.byKey(homeRandomButtonKey));
     await tester.pump();
     await pumpUntilFound(
       tester,

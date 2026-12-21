@@ -44,7 +44,8 @@ import 'support/home_flow.dart';
 const String _testUrl = 'wss://c696-test.invalid/ws';
 const String _code = 'K7M2QP';
 const String _token = 'tok-c696-001';
-const Key _createKey = Key('create-room-button');
+// Create Room sits in the Play with friends sheet; its entry is this button.
+const Key _createKey = Key('home-friends-button');
 const Key _codeFieldKey = Key('room-code-field');
 const Key _joinKey = Key('join-room-button');
 const Key _errorCardKey = Key('lobby-error-card');

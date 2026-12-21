@@ -169,7 +169,7 @@ Future<void> _loadAppFonts() async {
   await arabic.load();
 }
 
-/// Create and Join fully inside 360x640 and clear of [bannerKeys], with the
+/// The two play buttons (Random game, Play with friends) fully inside 360x640 and clear of [bannerKeys], with the
 /// measured rects in every message.
 void _expectFits(WidgetTester tester, String scenario, List<Key> bannerKeys) {
   const Rect viewport = Rect.fromLTWH(0, 0, 360, 640);
@@ -179,8 +179,8 @@ void _expectFits(WidgetTester tester, String scenario, List<Key> bannerKeys) {
     seen.add('$k ${tester.getRect(find.byKey(k))}');
   }
   for (final (String name, Key key) in <(String, Key)>[
-    ('Create', createRoomButtonKey),
-    ('Join', joinGameButtonKey),
+    ('Random game', homeRandomButtonKey),
+    ('Play with friends', homeFriendsButtonKey),
   ]) {
     expect(find.byKey(key), findsOneWidget, reason: '$scenario: $name');
     final Rect r = tester.getRect(find.byKey(key));
