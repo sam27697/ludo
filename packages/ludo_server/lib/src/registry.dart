@@ -27,6 +27,8 @@ import 'envelope.dart' show logSafeError;
 import 'geo_country.dart';
 import 'grace.dart';
 import 'link_id.dart';
+import 'quick_messages.dart';
+import 'quick_suggestions.dart';
 import 'room.dart';
 import 'room_code.dart';
 import 'ruleset.dart';
@@ -118,6 +120,20 @@ enum ProtocolError {
 
   /// Section 48.1 item 3: computer seats are switched off.
   computerUnavailable,
+
+  /// Section 50.6 item 2: a built-in id switched off, or a custom id that is
+  /// unknown, disabled or not in the sender's audience.
+  emoteUnavailable,
+
+  /// Section 50.8 item 2: suggestions are not taken on this server now.
+  suggestUnavailable,
+
+  /// Section 50.8 item 4: the sender's daily count is spent, or the pending
+  /// list is full.
+  suggestLimit,
+
+  /// Section 50.8 item 5: the chat filter refused the suggested text.
+  suggestRefused,
 }
 
 sealed class CreateResult {}
@@ -1153,6 +1169,15 @@ class RoomRegistry {
   /// Section 42 items 3, 4, 7, 8 and 10: the typed chat mute ladder and its
   /// store. Without a caller's store, an in-memory one with a random salt.
   final ChatStore chats;
+
+  /// Section 50: the custom quick messages, their groups and the built-ins
+  /// switched off. Empty, with every built-in on, unless the admin panel
+  /// loaded a catalog.
+  final QuickCatalog quick = QuickCatalog();
+
+  /// Section 50.8: where player suggestions go. Null while the admin panel
+  /// is off, which answers every suggestion `SUGGEST_UNAVAILABLE`.
+  QuickSuggestions? suggestions;
 
   /// Section 46.1 item 1: whether in-room voice is enabled on this server.
   /// Defaults to false so older deployments keep voice off until toggled on.

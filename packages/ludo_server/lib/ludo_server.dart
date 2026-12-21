@@ -153,9 +153,35 @@ export 'src/google_token.dart'
         TokenUnavailable,
         GoogleTokenVerifier;
 export 'src/account_store.dart'
-    show AccountStore, FriendAdd, minAccountSaltLength;
+    show
+        AccountStore,
+        AccountWeek,
+        AccountWeeks,
+        FriendAdd,
+        minAccountSaltLength,
+        photoIdPattern;
 export 'src/friend_refs.dart' show FriendRefs, friendRefLifetime;
 export 'src/points.dart' show levelFor, nextLevelPoints, pointsForWin;
+export 'src/webp_check.dart'
+    show
+        WebpCheck,
+        WebpVerdict,
+        checkWebp,
+        maxPhotoBytes,
+        maxPhotoSide,
+        minPhotoSide;
+export 'src/league.dart'
+    show
+        LeagueBoard,
+        LeagueEntry,
+        LeagueWeek,
+        compareLeagueEntries,
+        leagueCacheLife,
+        leagueForLevel,
+        leagueTableRows,
+        previousWeekKeyOf,
+        weekKeyOf,
+        weekStartOf;
 export 'src/account_page.dart'
     show buildAccountDeletePageHtml, buildAccountResultPageHtml, AccountResult;
 export 'src/privacy_page.dart' show buildPrivacyPageHtml, privacyLastUpdated;

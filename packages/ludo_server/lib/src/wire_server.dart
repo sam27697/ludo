@@ -31,10 +31,13 @@ import 'envelope.dart' show logSafeError;
 import 'friend_refs.dart';
 import 'geo_country.dart';
 import 'google_token.dart';
+import 'league.dart';
 import 'link_id.dart';
 import 'link_pages.dart';
 import 'points.dart';
 import 'privacy_page.dart';
+import 'quick_messages.dart' show QuickCatalog;
+import 'quick_suggestions.dart' show QuickSuggestions;
 import 'rate_limit.dart';
 import 'registry.dart';
 import 'room.dart';
@@ -45,6 +48,7 @@ import 'usage_preferences.dart';
 import 'verify_page.dart';
 import 'verify_scripts.dart';
 import 'verify_store.dart';
+import 'webp_check.dart';
 
 /// How often the housekeeping timer fires: `RoomRegistry.reap()` and
 /// `RateLimiter.prune()` both run on this cadence. `docs/PROTOCOL.md` does
@@ -129,6 +133,18 @@ const String _accountProfilePath = '/account/profile';
 const String _accountFriendsPath = '/account/friends';
 const String _accountFriendsAddPath = '/account/friends/add';
 const String _accountFriendsRemovePath = '/account/friends/remove';
+
+/// Section 51: the photo and league routes, authorised by an account key,
+/// and the public photo path.
+const String _accountPhotoPath = '/account/photo';
+const String _accountLeaguePath = '/account/league';
+const String _photoPrefix = '/photo/';
+final RegExp _photoPathPattern = RegExp(r'^/photo/([0-9a-f]{32})\.webp$');
+
+/// Section 51.1 item 4: accepted and refused uploads together, per account,
+/// in a rolling hour.
+const int _photoUploadLimit = 6;
+const Duration _photoUploadWindow = Duration(hours: 1);
 
 /// Section 44.1: `authorization: Bearer <account_key>`. The scheme is matched
 /// without regard to case.
@@ -271,6 +287,9 @@ class WireServer {
     registry.accountGames = _signInOn
         ? AccountGames(store: _accountStore!, refs: friendRefs, clock: clock)
         : null;
+    // Section 51.3: the weekly league reads the same store.
+    _league =
+        _signInOn ? LeagueBoard(store: _accountStore!, clock: clock) : null;
     // Section 47.2 item 3: the panel is on only with sign-in on and a
     // config. The settings file is read here, once, and applied to the
     // registry and the floor before the port opens.
@@ -308,6 +327,12 @@ class WireServer {
       _accountStore != null &&
       _googleClientId != null &&
       _googleClientId.isNotEmpty;
+
+  /// Section 51.3: the league tables, null when sign-in is off.
+  LeagueBoard? _league;
+
+  /// Section 51.1 item 4: upload times per account hash.
+  final Map<String, List<DateTime>> _photoUploads = <String, List<DateTime>>{};
 
   /// Section 36.4's per-IP window, one list of hit times per IP.
   final Map<String, List<DateTime>> _accountHits = <String, List<DateTime>>{};
@@ -480,6 +505,27 @@ class WireServer {
       if (path == _accountFriendsRemovePath) {
         return _handleAccountRoute(
             request, 'POST', 'friends_remove', _friendRemove);
+      }
+      if (path == _accountPhotoPath) {
+        switch (request.method) {
+          case 'PUT':
+            return _handleAccountRoute(request, 'PUT', 'photo_put', _photoPut,
+                photos: true);
+          case 'DELETE':
+            return _handleAccountRoute(
+                request, 'DELETE', 'photo_delete', _photoDelete,
+                photos: true);
+          default:
+            return shelf.Response(405, headers: const <String, String>{
+              'allow': 'PUT, DELETE',
+            });
+        }
+      }
+      if (path == _accountLeaguePath) {
+        return _handleAccountRoute(request, 'GET', 'league', _leagueTable);
+      }
+      if (path.startsWith(_photoPrefix)) {
+        return _handlePhoto(request, path);
       }
       final RegExpMatch? roomLinkMatch = _roomLinkPathPattern.firstMatch(path);
       if (roomLinkMatch != null) {
@@ -795,6 +841,7 @@ class WireServer {
     _announceLobbyWarnings();
     rateLimiter.prune();
     _pruneAccountHits();
+    _prunePhotoUploads();
     friendRefs.prune();
   }
 
@@ -1046,6 +1093,7 @@ class WireServer {
         try {
           final bool deleted = _accountStore!.delete(check.sub);
           friendRefs.forget(_accountStore.hashOf(check.sub));
+          _league?.invalidate();
           _logAccount('account_delete', deleted ? 'deleted' : 'none');
           return _accountJson(200, <String, Object?>{'deleted': deleted});
         } on FileSystemException catch (error) {
@@ -1096,6 +1144,7 @@ class WireServer {
         try {
           final bool deleted = _accountStore!.delete(check.sub);
           friendRefs.forget(_accountStore.hashOf(check.sub));
+          _league?.invalidate();
           _logAccount('account_delete', deleted ? 'deleted' : 'none');
           return _accountResultPage(
             request,
@@ -1120,18 +1169,23 @@ class WireServer {
     String method,
     String route,
     Future<shelf.Response> Function(shelf.Request request, String account)
-        handle,
-  ) async {
+        handle, {
+    bool photos = false,
+  }) async {
     if (request.method != method) {
       return shelf.Response(405, headers: <String, String>{'allow': method});
     }
-    if (method == 'POST' && !_admitAccountRequest(_clientIp(request))) {
+    if (method != 'GET' && !_admitAccountRequest(_clientIp(request))) {
       _logAccount(route, 'rate_limited');
       return _accountError(429, 'RATE_LIMITED');
     }
     if (!_signInOn) {
       _logAccount(route, 'sign_in_off');
       return _accountError(503, 'SIGN_IN_OFF');
+    }
+    if (photos && !_accountStore!.photosOn) {
+      _logAccount(route, 'photo_off');
+      return _accountError(503, 'PHOTO_OFF');
     }
     final String? account = _accountOf(request);
     if (account == null) {
@@ -1195,10 +1249,13 @@ class WireServer {
     if (doc == null) {
       return null;
     }
+    final String photo = (doc['photo'] as String?) ?? '';
     return <String, Object?>{
       'id': _accountStore.friendIdFor(viewer, friend),
       'name': doc['name'],
       'level': levelFor(doc['points']! as int),
+      // Section 51.1 item 6: only when the friend has a photo.
+      if (photo.isNotEmpty) 'photo': photo,
     };
   }
 
@@ -1222,7 +1279,142 @@ class WireServer {
       'losses': doc['losses'],
       'games': doc['games'],
       'history': doc['history'],
+      // Section 51.1 item 6: only when the account has a photo.
+      if (((doc['photo'] as String?) ?? '').isNotEmpty) 'photo': doc['photo'],
     });
+  }
+
+  // --- section 51: photos and the weekly league ----------------------------
+
+  /// Records one upload attempt for [account] and says whether it is inside
+  /// the per-account window. A refused attempt is not recorded.
+  bool _admitPhotoUpload(String account) {
+    final DateTime now = clock.now;
+    final List<DateTime> hits =
+        _photoUploads.putIfAbsent(account, () => <DateTime>[]);
+    hits.removeWhere((DateTime t) => now.difference(t) >= _photoUploadWindow);
+    if (hits.length >= _photoUploadLimit) {
+      return false;
+    }
+    hits.add(now);
+    return true;
+  }
+
+  void _prunePhotoUploads() {
+    final DateTime now = clock.now;
+    _photoUploads.removeWhere((String _, List<DateTime> hits) {
+      hits.removeWhere((DateTime t) => now.difference(t) >= _photoUploadWindow);
+      return hits.isEmpty;
+    });
+  }
+
+  /// The upload body, or null when it is over [maxPhotoBytes]. Same shape as
+  /// [_readCapped] with the photo cap.
+  Future<List<int>?> _readPhoto(shelf.Request request) async {
+    final int? declared = request.contentLength;
+    if (declared != null && declared > maxPhotoBytes) {
+      return null;
+    }
+    final BytesBuilder bytes = BytesBuilder(copy: false);
+    await for (final List<int> chunk in request.read()) {
+      bytes.add(chunk);
+      if (bytes.length > maxPhotoBytes) {
+        return null;
+      }
+    }
+    return bytes.takeBytes();
+  }
+
+  /// `PUT /account/photo`: the WebP bytes as the body.
+  Future<shelf.Response> _photoPut(
+    shelf.Request request,
+    String account,
+  ) async {
+    const String route = 'photo_put';
+    if (!_admitPhotoUpload(account)) {
+      _logAccount(route, 'rate_limited');
+      return _accountError(429, 'RATE_LIMITED');
+    }
+    final String type =
+        (request.headers['content-type'] ?? '').trim().toLowerCase();
+    if (type != 'image/webp') {
+      _logAccount(route, 'bad_photo_type');
+      return _accountError(400, 'BAD_PHOTO');
+    }
+    final List<int>? bytes = await _readPhoto(request);
+    if (bytes == null) {
+      _logAccount(route, 'refused_413');
+      return _accountError(413, 'TOO_LARGE');
+    }
+    final WebpCheck check = checkWebp(bytes);
+    if (!check.ok) {
+      _logAccount(route, 'bad_photo_${check.verdict.name}');
+      return _accountError(400, 'BAD_PHOTO');
+    }
+    final String id = _accountStore!.setPhoto(account, bytes);
+    _logAccount(route, 'ok');
+    return _accountJson(200, <String, Object?>{'photo': id});
+  }
+
+  /// `DELETE /account/photo`.
+  Future<shelf.Response> _photoDelete(
+    shelf.Request request,
+    String account,
+  ) async {
+    final bool removed = _accountStore!.clearPhoto(account);
+    _logAccount('photo_delete', removed ? 'removed' : 'none');
+    return _accountJson(200, <String, Object?>{'removed': removed});
+  }
+
+  /// `GET /account/league`.
+  Future<shelf.Response> _leagueTable(
+    shelf.Request request,
+    String account,
+  ) async {
+    final Map<String, Object?> answer = _league!.answerFor(account);
+    _logAccount('league', 'ok');
+    return _accountJson(200, answer);
+  }
+
+  static const Map<String, String> _photoMissHeaders = <String, String>{
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+  };
+
+  /// `GET /photo/<id>.webp`: the stored bytes, or 404 for anything else,
+  /// photos off included. The id is matched against 32 lowercase hex before
+  /// any path is built, so no other file can be named.
+  shelf.Response _handlePhoto(shelf.Request request, String path) {
+    if (request.method != 'GET' && request.method != 'HEAD') {
+      return shelf.Response(405, headers: const <String, String>{
+        'allow': 'GET, HEAD',
+      });
+    }
+    final RegExpMatch? match = _photoPathPattern.firstMatch(path);
+    final AccountStore? store = _signInOn ? _accountStore : null;
+    if (match == null || store == null || !store.photosOn) {
+      return shelf.Response.notFound('', headers: _photoMissHeaders);
+    }
+    final List<int>? bytes;
+    try {
+      bytes = store.photoBytes(match.group(1)!);
+    } on FileSystemException catch (error) {
+      _logAccount('photo_get', 'read_failed', error: '${error.runtimeType}');
+      return shelf.Response.notFound('', headers: _photoMissHeaders);
+    }
+    if (bytes == null) {
+      return shelf.Response.notFound('', headers: _photoMissHeaders);
+    }
+    return shelf.Response.ok(
+      request.method == 'HEAD' ? null : bytes,
+      headers: <String, String>{
+        'content-type': 'image/webp',
+        'content-length': '${bytes.length}',
+        'cache-control': 'public, max-age=31536000, immutable',
+        'x-content-type-options': 'nosniff',
+        'content-security-policy': "default-src 'none'; sandbox",
+      },
+    );
   }
 
   /// `GET /account/friends`.
@@ -2248,6 +2440,27 @@ class _WireAdminHost implements AdminHost {
 
   @override
   set announcement(AdminAnnouncement? value) => _server._announcement = value;
+
+  @override
+  QuickCatalog get quick => _server.registry.quick;
+
+  @override
+  ({bool owner, bool file})? removePhoto(String id) {
+    final AccountStore? store = _server._accountStore;
+    if (store == null || !store.photosOn) {
+      return null;
+    }
+    final ({bool owner, bool file}) done = store.removePhotoById(id);
+    _server._league?.invalidate();
+    return done;
+  }
+
+  @override
+  QuickSuggestions? get suggestions => _server.registry.suggestions;
+
+  @override
+  set suggestions(QuickSuggestions? value) =>
+      _server.registry.suggestions = value;
 
   @override
   bool get voiceOn => _server.registry.voiceEnabled;

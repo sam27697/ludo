@@ -3637,3 +3637,416 @@ rule 5 only.
    `RATE_LIMITED` with `retry_ms` 1; one at 25 000 ms is admitted; a line at +1 000 ms carries
    `retry_ms` 24 000. On the client: after an admit the send button rests about 25 s with a live
    countdown and is ready after it.
+
+## 50. Admin quick messages per audience, and player suggestions, 2026-12-21 (X305)
+
+Sam's order X305, server half. An admin adds quick messages of their own on top of the seventeen
+built-in ids (sections 25 and 41), chooses who sees each one, can switch a built-in line off, and
+reads the lines players suggest. The built-in ids, their words (owned by the client) and every old
+client keep working unchanged. The client half is its own order and implements against this text.
+
+### 50.1 Fairness
+
+1. Everything in this section is words on a chip. No route, frame or file here reads or changes a
+   seed, a roll, a move, turn timing, a room's phase or a result; section 47.1 holds whole. A quick
+   message, custom or built-in, changes no room state, carries no `seq` and is not in the snapshot,
+   the `game_log` answer or the verify record (section 25 rule 5).
+2. `adminRoutes` gains the ten rows of 50.9, after the seven of 47.3. No path contains `seed`,
+   `roll`, `dice`, `move`, `result`, `winner` or `score` (47.1 item 2 still holds and is tested).
+
+### 50.2 A custom quick message
+
+1. **Id.** `c_` and 8 characters of `a-z0-9`, drawn from the server's secure random when the
+   message is added. The prefix keeps every custom id apart from every built-in id. A custom
+   message is never deleted, only disabled, so an id is never reused for a different line; a new
+   draw that meets an existing id draws again.
+2. **English and Arabic text.** Both are required. Arabic is a first-class language here, so a
+   line in one language only is refused.
+3. **Text rule.** Trimmed, runs of whitespace collapsed to one space, then 1 to 40 Unicode code
+   points, with the character bans of section 42 rule 1 checked on the raw text (a line break is
+   refused, not folded), and not refused by the chat filter of section 42 rule 6. Forty code
+   points keeps a line to the size of a chip.
+4. **Sound.** Optional: none, or one of the seventeen clip ids the app already ships for the
+   built-in lines: `qc_hi`, `qc_good_luck`, `qc_your_move`, `qc_nice`, `qc_lucky`, `qc_oops`,
+   `qc_ha_ha`, `qc_revenge`, `qc_coming`, `qc_back_home`, `qc_no_way`, `qc_good_game`,
+   `qc_race_me`, `qc_sparrow`, `qc_sakhnoo`, `qc_qalo`, `qc_whose_are_you`. The `fb_*` clips are
+   not offered: they are game cues (your turn, a capture, a win) that players, TalkBack users
+   above all, rely on, and a chat line must not sound like one. A client that does not have a
+   named clip plays nothing.
+5. **Audience.** One of `all`, `signed_in` or `group:<name>`.
+   - `all`: every seat.
+   - `signed_in`: every seat whose socket presented a known `account_key` (section 44.6), so a
+     seat with an account. There are no subscriptions in the product yet; this is their stand in
+     and the value a later subscription order replaces or narrows. While sign-in is off nobody is
+     signed in.
+   - `group:<name>`: the seats whose account hash is in that group (50.3). A guest is never in a
+     group.
+6. **Enabled.** `on` or `off`. Only an enabled message is shown or admitted.
+7. **Limits.** At most 1000 custom messages exist, enabled or not, and at most 40 are enabled at
+   once. The catalog frame (50.4) is therefore at most about 10 KB.
+8. **Editing.** An admin may change the texts, the sound, the audience and the enabled flag of an
+   existing id. The id and the time it was added never change. Every push of a custom line carries
+   its current words (50.6 item 3), so an edit reaches every receiver at once.
+
+### 50.3 Groups
+
+1. A group is a name of 1 to 32 characters of `a-z`, `0-9`, `_` and `-`, and a list of account
+   hashes, each the 64 lowercase hex characters of `AccountStore.hashOf(sub)` (section 44, the
+   form of `LUDO_ADMIN_SUBS`).
+2. At most 50 groups, at most 1000 members each. A group may be empty.
+3. A group that is the audience of any custom message, enabled or not, cannot be deleted; the
+   admin changes those messages first. So no stored message ever names a group that does not
+   exist.
+4. Being in a group never makes anyone an admin (section 47.2 item 4 holds).
+
+### 50.4 The catalog on the wire
+
+1. **Request.** `quick_catalog` `{ }` with an `id`. Any socket may send it, seated or not; any key
+   in `d` is `BAD_FIELD`. It is checked by the blanket per-message limit of section 7 and nothing
+   else. The answer is the push of item 2 with `re` set to the request's `id`. From then on the
+   socket is **subscribed** until it closes.
+2. **The view.** `quick_catalog`
+   `{ "v": 1, "messages": [ { "id": string, "en": string, "ar": string, "sound": string|null } ],
+   "off": [ string ] }`. `messages` holds every enabled custom message whose audience contains
+   the seat this socket holds, in the order the admin added them. A socket with no seat is
+   treated as a guest: it sees only `all` messages. `off` lists the built-in ids switched off
+   (50.5), in the sheet order of section 41 rule 1. The audience itself and the groups are never
+   sent. `v` is this frame's own shape version: a client that reads a `v` it does not know keeps
+   only the built-in lines.
+3. **A client's starting point.** Until it has a view, a client shows the built-in lines only, all
+   on. A client that never sends `quick_catalog` (every build before this section) never receives
+   the frame.
+4. **Pushes.** A subscribed socket is sent the view again, without `re`, whenever it differs from
+   the last view that socket was sent: after an admin write to the catalog (messages, groups or
+   built-in switches), and right after the `room` that seats the socket (`create_room`,
+   `join_room`, `resume`, `play_computer`, `find_game` seated at once, an accepted knock, the
+   waiting line). A socket that leaves its room keeps its last view until the next of those; it
+   holds no seat and so cannot send an `emote` anyway. A client asks once per socket, after it
+   opens; the pushes keep it current.
+5. **Not state.** `quick_catalog` carries no `seq`, changes nothing in the room, is not in the
+   snapshot or the `game_log` answer and is not replayed on `resume` (the pushes of item 4 cover a
+   resume).
+
+### 50.5 Built-in lines switched off
+
+An admin may switch any of the seventeen built-in ids off, for everyone at once; there is no
+per-audience switch for them. An `emote` naming a switched-off id is refused (50.6 item 2). A client
+that knows the view hides those chips. An older client still shows them and gets
+`EMOTE_UNAVAILABLE`, which it shows as its generic error; that is the cost of switching a line off
+while old builds are in use, and the panel says so.
+
+### 50.6 `emote` with a custom id
+
+Section 25 as amended by rule 9 and section 41 holds, with these changes.
+
+1. **Payload.** `emote` `{ "emote": string }` accepts a built-in id (section 41 rule 1) or a string
+   of the custom id shape `^c_[a-z0-9]{8}$`. Anything else, a non-string, a missing key or any other
+   key is still `BAD_FIELD`. A string of the custom shape is never `BAD_FIELD` for being unknown: a
+   catalog can change between a client's view and its send, which is a race, not a malformed
+   message.
+2. **Available.** Right after the payload step and before the cadence: a built-in id switched off,
+   or a custom id that does not exist, is disabled, or whose audience does not contain the
+   sender's seat (judged by the seat's account at that moment) is `EMOTE_UNAVAILABLE` (new error,
+   connection stays open). Like every refusal before it, it counts toward neither cadence bound.
+3. **Answer.** A built-in id is pushed exactly as before, `{ "seat", "emote" }`. A custom id is
+   pushed as `{ "seat": int, "emote": string, "custom": { "en": string, "ar": string, "sound":
+   string|null } }`, to the sender with `re` and to every other socket of the room without it,
+   with the words and sound current at that moment. **Every receiver gets the words**, whether or
+   not the line is in its own view: a player outside a line's audience still sees what was said
+   to them, and a line edited or disabled after it was sent still renders. Audience decides who
+   may send a line, not who may read it.
+4. **Cadence** (section 25 rule 3): unchanged, one budget for built-in and custom lines together.
+5. **Old clients.** An app built before this section receives an `emote` whose id it does not know
+   and ignores it (section 25 rule 6, section 41 item 3); the `custom` key is new and ignored with
+   it.
+
+### 50.7 Storage and audit
+
+1. **The catalog** is the file `LUDO_ADMIN_DIR/quick.json`, written whole to a temporary file and
+   renamed, read once at start: `{ "v": 1, "messages": [ { "id", "en", "ar", "sound", "enabled",
+   "audience", "created_ms" } ], "groups": { name: [ hash, ... ] }, "builtins_off": [ id, ... ] }`.
+   A file that breaks any rule of 50.2, 50.3 or 50.5 is set aside as `quick.json.bad-<epoch>`, one
+   line `admin_quick result=bad_file` is logged, and the server starts with an empty catalog and
+   every built-in on (as 47.5 item 3 does for the settings).
+2. **The panel off** (section 47.2 item 3): the catalog is empty, every built-in is on, nothing is
+   read or written, and every suggestion is `SUGGEST_UNAVAILABLE`.
+3. **Audit.** Every accepted write appends to `audit.jsonl` (47.5 item 4) one line per changed
+   thing, `{ "at", "admin", "key", "before", "after" }`:
+   - a custom message: `key` `quick:<id>`, `before` null when added, else the stored entry of item
+     1 before the write, `after` the stored entry after it;
+   - a built-in switch: `key` `quick_builtin:<id>`, `before`/`after` `on` or `off`;
+   - a group: `key` `group:<name>`, `before` null when created else `{ "count": int }`, `after`
+     null when deleted else `{ "count": int, "added": [12 hex], "removed": [12 hex] }` (first 12
+     hex characters of each hash, as the trail names admins);
+   - a suggestion: `key` `suggestion:<sid>`, `before` `pending`, `after` `accepted` or `dismissed`.
+4. **Order of a write.** The catalog file, then the suggestion mark when there is one, then the
+   audit lines, and only then the live catalog, which is what pushes the change (50.4 item 4). If
+   any step fails, the earlier ones are undone, the page says so (500) and no socket is pushed
+   anything.
+
+### 50.8 Player suggestions
+
+1. **Request.** `suggest_quick` `{ "text": string }` with an `id`.
+2. **Ladder**, after the blanket limit: no identity on the socket `BAD_SEAT_TOKEN`, room gone
+   `NO_SUCH_ROOM`, a seat token not in the room `BAD_SEAT_TOKEN` (so only a seated socket may
+   suggest, in any room state); then the payload: exactly the key `text`, a string, trimmed with
+   whitespace runs collapsed, 1 to 40 code points, with the character bans of section 42 rule 1,
+   else `BAD_FIELD`; then **availability**: the panel off, or the `chat` setting of section 48.1
+   off, is `SUGGEST_UNAVAILABLE` (new error; a server that stores nothing takes nothing, and the
+   switch that stops typed text stops this typed text too); then **the mute**: a seat whose install
+   is under a section 42 mute or chat-off gets `CHAT_MUTED` with the same `d` as section 42 rule 4;
+   then **the count** of item 4; then **the filter**: text refused by section 42 rule 6 is
+   `SUGGEST_REFUSED` (new error). A refused suggestion does not move the section 42 mute ladder.
+3. **Answer.** `suggest_quick` `{ }` with `re`, to the sender only. Nothing is broadcast.
+4. **The count.** At most 3 suggestions per 24 hours (rolling), counted separately per socket, per
+   account (when the seat has one) and per install (when the seat has one); all that apply must
+   have room. Every request that reaches this step and has room counts, whether the filter then
+   takes it or not, so the filter cannot be probed for free. Over the count, or with 500
+   suggestions already pending, the answer is `SUGGEST_LIMIT` (new error) with `d.retry_ms`: the
+   milliseconds until the oldest counted request leaves the window, or null when the pending list
+   is full. The per-account count is rebuilt from the file at start; the other two are kept in
+   memory only.
+5. **What is kept.** One line appended to `LUDO_ADMIN_DIR/suggestions.jsonl`:
+   `{ "id": "s_" + 10 of a-z0-9, "at": epoch ms, "text": string, "account": 12 hex | null }`, where
+   `account` is the first 12 hex characters of the seat's account hash. No name, install, IP,
+   room, seat or country is written. Accepting or dismissing appends
+   `{ "id", "at", "status": "accepted" | "dismissed" }` (and `"pending"` when an undone write puts it
+   back); the file is only appended to. The text never reaches a log line. A failure to append is
+   `SUGGEST_UNAVAILABLE`, logged with the error type only.
+6. **Old clients** never send `suggest_quick`.
+
+### 50.9 The panel pages
+
+Routes added to the 47.3 table. Section 47.3 items 1 to 3 and 47.4 (session, write token `t`,
+the 10 minute fresh window, 404 without a session, 405 for a wrong method) apply to each.
+
+| Method | Path | Answer |
+|---|---|---|
+| GET | `/admin/quick` | the custom messages (id, both texts, sound, audience, enabled) and a form of the seventeen built-in switches |
+| GET | `/admin/quick/new` | the add form; `?from=<sid>` of a pending suggestion prefills its text into the Arabic field when it holds an Arabic letter, else the English field, and carries `from` |
+| POST | `/admin/quick/new` | fields `t`, `en`, `ar`, `audience`, optional `sound` (empty for none), `enabled` (`on` by default), `from`; 303 to `/admin/quick` |
+| GET | `/admin/quick/edit` | `?id=<custom id>`, the edit form; an unknown id is a 400 page |
+| POST | `/admin/quick/edit` | fields `t`, `id`, `en`, `ar`, `audience`, optional `sound`, `enabled` (kept when absent); 303 to `/admin/quick`; nothing changed is a 303 with no write |
+| POST | `/admin/quick/builtins` | `t` and any of the seventeen ids as `on`/`off`; 303 to `/admin/quick` |
+| GET | `/admin/groups` | every group with its members in a textarea, what uses it, and a new group form |
+| POST | `/admin/groups` | `t`, `name`, `members` (hashes separated by whitespace or commas; replaces the list; creates the group when new), or `t`, `name`, `drop=yes` to delete; 303 to `/admin/groups` |
+| GET | `/admin/suggestions` | pending suggestions, newest first, at most 200: time (UTC), text, signed in or guest, a Use link to `/admin/quick/new?from=<sid>` and a Dismiss button |
+| POST | `/admin/suggestions` | `t`, `dismiss=<sid>` of a pending suggestion; 303 to `/admin/suggestions` |
+
+1. An unknown form key, a missing required field, or a value outside its rule is a 400 page and
+   nothing changes. The Arabic text field has `dir="rtl"` and `lang="ar"`; a suggestion's text is
+   shown with `dir="auto"`. Every value reaching markup is escaped.
+2. A `from` that is not a pending suggestion when the form is saved adds the message and marks
+   nothing.
+3. Every page's navigation gains links to Quick messages, Groups and Suggestions.
+
+### 50.10 Errors
+
+New rows for the error table of section 7. Every one leaves the connection open.
+
+| Code | Meaning |
+|---|---|
+| `EMOTE_UNAVAILABLE` | an `emote` naming a built-in line switched off, or a custom id that is unknown, disabled or not for the sender's audience. Section 50.6. |
+| `SUGGEST_UNAVAILABLE` | suggestions are not taken: the panel is off, typed chat is switched off, or the store failed. Section 50.8. |
+| `SUGGEST_LIMIT` | the sender's 3 suggestions per 24 hours are spent (`d.retry_ms`), or 500 are pending (`d.retry_ms` null). Section 50.8. |
+| `SUGGEST_REFUSED` | the chat filter refused the suggested text. Section 50.8. |
+
+The section 5 tables gain: client to server `quick_catalog` `{ }` and `suggest_quick`
+`{ "text": string }`; server to client `quick_catalog` (50.4 item 2) and `suggest_quick` `{ }`, and
+`emote` gains the optional `custom` object (50.6 item 3).
+
+### 50.11 What does not change
+
+The seventeen built-in ids, their words and sounds (client owned), the section 25 cadence, the
+states that admit an `emote`, typed chat (`say`), the verify record, the snapshot, `game_log`,
+`/app-notice`, every existing route, frame, field and error, and the settings of 47 and 48.
+
+## 51. Profile photo and the weekly league, 2026-12-21 (X308)
+
+Sam's order X308, server half. A signed-in player can set a small profile photo, and every
+signed-in player who finishes a game this week is ranked in a weekly league of players of a similar
+level. Guests are unchanged: they have no account, so a guest keeps any photo on the device (the
+client's job) and is in no league. The client half is its own order and implements against this
+text.
+
+### 51.0 Fairness
+
+Nothing in this section reads or changes a seed, a roll, a move, turn timing, a room's phase or a
+result. The league reads only the points section 44.5 already awards, after `game_over`, through the
+same `recordGame` call; it awards nothing of its own and gives no reward that touches play. The game
+socket and every game frame are unchanged: seats do not carry photos (decision 51.7 item 3).
+
+### 51.1 The photo
+
+1. **On or off.** Photos are on only when sign-in is on (section 36.2) and `LUDO_PHOTO_DIR` names a
+   directory. The server creates it if missing, sets it to mode 0700 and probes it with a write at
+   start; a directory that cannot be used stops the server before the port opens, the stderr line
+   naming `LUDO_ACCOUNT_DIR or LUDO_PHOTO_DIR`, never a value. The start log prints `photos: on` or
+   `photos: off`.
+2. **The id** is 16 bytes from the CSPRNG as 32 lowercase hex characters, new on every upload. The
+   account file keeps it in the field `photo`. The file is `LUDO_PHOTO_DIR/<id>.webp`, mode 0600,
+   written whole to a temporary file and renamed. No name, hash or account appears in the file name.
+3. **`PUT /account/photo`**: bearer (44.4.1 item 2), header `content-type: image/webp` exactly
+   (case and surrounding spaces ignored), the body is the WebP bytes, at most 65536. The server checks
+   the bytes (51.2), writes the new file, points the account at it, then deletes the previous file.
+   If writing the account fails, the new file is removed and the old photo stays. Answer 200
+   `{ "photo": "<id>" }`.
+4. **Limits.** Uploads count against the shared per-IP window of 36.4 (10 writes per 60 seconds over
+   every POST, PUT and DELETE account route) and, separately, 6 upload attempts per account per
+   rolling hour, accepted or refused. Either is 429 `RATE_LIMITED`. The per-account count is kept in
+   memory only.
+5. **`DELETE /account/photo`**: bearer, no body. Clears `photo` and deletes the file. Answer 200
+   `{ "removed": bool }` (false when there was no photo).
+6. **Where the id is shown.** `GET /account/profile` gains `"photo": "<id>"`, and each entry of
+   `GET /account/friends` and of the 44.4 `friend` answer gains `"photo": "<id>"`, both only when a
+   photo is set: an account with no photo answers exactly the 44.4 key sets, so old clients see
+   nothing new. The league rows (51.3) carry it the same way.
+7. **Account deletion** (36.4, 36.5 and the 44.1 web page) deletes the photo file in the same call
+   that deletes the account file.
+8. **Order of checks** on `/account/photo`: the method (`PUT` or `DELETE`, else 405 with
+   `allow: PUT, DELETE`), the per-IP 429 window, `SIGN_IN_OFF`, `PHOTO_OFF`, the bearer (401
+   `NO_ACCOUNT`); then for PUT the per-account 429, the content type (400 `BAD_PHOTO`), the size (413
+   `TOO_LARGE`, the declared length checked first and reading stopped at the cap), the WebP check
+   (400 `BAD_PHOTO`). A store failure is 500 `STORE_FAILED`. Log lines carry the route and the outcome
+   (for a refused photo, the check's reason word) and never a key, a hash, a name or a photo id.
+
+### 51.2 What a photo must be
+
+The server never decodes the picture. It reads only the container and the header bytes that carry
+the size, bounds-checked, and refuses everything else with 400 `BAD_PHOTO`:
+
+1. `RIFF`, a little-endian size equal to the byte count minus 8, `WEBP`; then chunks (four letters,
+   a little-endian length, the data, a pad byte after an odd length) that end exactly at the end.
+2. Only these layouts: one `VP8 ` chunk; one `VP8L` chunk; `VP8X` then one `VP8 ` or `VP8L`; `VP8X`
+   then `ALPH` then `VP8 ` with the VP8X alpha flag set. Nothing else, in particular no `ANIM`/`ANMF`
+   or animation flag (no animated photos) and no `EXIF`, `XMP ` or `ICCP` chunk or flag (an EXIF
+   block can carry a location; the client strips metadata when it encodes). VP8X reserved bits and
+   bytes must be zero and its length exactly 10.
+3. `VP8 `: a key frame (frame tag bit 0 is 0), version 0 to 3, show-frame bit set, first partition
+   length within the chunk, start code `9d 01 2a`, 14-bit width and height not zero. `VP8L`: signature
+   `0x2f`, version bits 0. With VP8X, its canvas must equal the image's width and height.
+4. Each side 64 to 512 pixels, and the longer side at most 5/4 of the shorter (the client sends a
+   square crop; a little slack is allowed for encoders).
+
+### 51.3 The weekly league
+
+1. **The week** is the ISO week in UTC: Monday 00:00:00.000 UTC to the next Monday, keyed
+   `YYYY-Www` with the ISO week-numbering year (`2026-W53` runs from 2026-12-28; 2027-01-04 is
+   `2027-W01`). A game counts in the week its `at_ms` (44.6 item 4, the server clock) falls in.
+   Nothing runs at the turn of the week: totals are kept under their week key and a new key starts
+   from zero.
+2. **What is kept.** `recordGame` (44.6) adds to the account file, beside the 44.2 fields: `week`
+   (key), `week_points` (the sum of the `place_points` of this week's games), `week_games`,
+   `week_ms` (the `at_ms` of the last game that added points, or of the first game of the week while
+   it has none) and `week_league` (51.3 item 3, fixed at the first game of the week from the level
+   before that game). When a game opens a new week and the stored week is the week right before it,
+   the stored values move to `prev_week`, `prev_points`, `prev_games`, `prev_ms`, `prev_league`;
+   otherwise the `prev_*` values are cleared. Points, wins, losses, levels and history are exactly
+   as section 44 computes them.
+3. **Leagues** are bands of level, the simplest model that is fair without hidden grouping: league 1
+   is levels 1 and 2, league 2 levels 3 and 4, league 3 levels 5 and 6, league 4 levels 7 to 9,
+   league 5 level 10 and up. A player's league for a week is fixed at their first game of the week,
+   so a table never loses a player mid-week when they level up. There is no promotion or relegation
+   step: the league follows the level, which only rises. The client shows a move between leagues by
+   comparing `last_week.league` with `league`.
+4. **Who is in a table.** Every signed-in account with at least one recorded game in the week, in
+   its league for that week, a loss-only week included (0 points).
+5. **Ranking.** Most `week_points` first; equal points, the smaller `week_ms` first (who got there
+   first); still equal, the account hash in byte order. Ranks are 1, 2, 3, ... with no shared rank.
+6. **`GET /account/league`**: bearer. Same ladder as the 44.4 GET routes (405 with `allow: GET`,
+   `SIGN_IN_OFF`, 401 `NO_ACCOUNT`; not counted by the 429 window). Answer 200:
+
+   ```
+   { "week": "2026-W52", "ends_ms": int, "seconds_left": int,
+     "league": int,            // the caller's league this week, or the league of their level
+     "players": int,           // accounts in that table
+     "rows": [ { "rank": int, "name": string, "level": int, "points": int,
+                 "photo"?: string, "me"?: true } ],   // best first, at most 30
+     "me": { "rank": int, "points": int } | null,       // null: no game this week yet
+     "last_week": { "week": string, "league": int, "rank": int, "players": int,
+                    "points": int } | null }            // null: no game last week
+   ```
+
+   `name` is the account's name as profiles and friend lists already show it; `level` is the
+   current level; `points` are week points; `photo` and `me` appear only when true. `ends_ms` is the
+   next Monday 00:00 UTC and `seconds_left` the whole seconds to it from the server clock.
+   `last_week` is the final standing of the week before the current one, kept until that week is
+   two weeks old.
+7. **Cost.** Tables are built by reading every account file (the same walk 44.3 item 3 accepts) and
+   reused for 60 seconds, so a new result can take up to a minute to show; the build happens again
+   at once when the week key changes and after a deletion through the server or the panel.
+
+### 51.4 Moderation
+
+1. `adminRoutes` gains, after the 50.9 rows: `GET /admin/photos` (a form with one field, `photo`,
+   the 32 characters of the photo's address) and `POST /admin/photos` (`t`, `photo`). Session, write
+   token, fresh window and unknown-field rules are those of 47.3, 47.4 and 50.9. The navigation
+   gains Photos. No path names a game secret.
+2. A `photo` that is not 32 hex characters (case-insensitive) is 400. Otherwise the audit line
+   `{ "key": "photo:<id>", "before": "present", "after": "removed" }` is appended first; when it
+   cannot be, nothing is removed (500). Then every account holding that id is cleared and the file
+   deleted, and the page says whether anything was there. Photos off answers 400.
+
+### 51.5 Privacy
+
+The privacy page (both languages, date 2026-12-21) gains one paragraph under the game record: the
+server keeps one small photo if set, shows it beside the name to other players and deletes it on
+removal or account deletion; and it keeps this week's and last week's points so the players of the
+weekly league see name, level, photo and weekly points. A player who adds you now sees the photo
+too. Under "What you type" it gains the sentence on quick message suggestions (50.8 item 5): the
+text, the time and, when signed in, the first 12 characters of the coded account number; no name,
+IP address or room. Data safety: "Photos" (user-provided, optional, linked, not shared, deletable)
+is new collected data; Sam updates the Play form before the client half ships.
+
+### 51.6 Files and old clients
+
+The `photo`, `week*` and `prev_*` fields are written only when they hold something (a set photo, a
+recorded week), so an account that uses neither keeps exactly the 44.2 key set, and
+`AccountStore.read` returns the file as stored. A file written before this section needs no
+migration: a missing field reads as its default. Old clients never call the new routes and see no
+new key while no photo is set. `LUDO_PHOTO_DIR` is a new, optional environment variable; the deploy
+files do not set it yet, so photos stay off in production until a deploy change mounts a volume for
+it.
+
+### 51.7 Decisions
+
+1. Upload over HTTP `PUT`, raw bytes, not JSON or multipart: smallest body, no base64 growth, no
+   parser. Reason: the client already holds a compressed WebP.
+2. Header-only validation with a strict whitelist of chunk layouts, metadata refused rather than
+   stripped: the server never rewrites a user's bytes and never runs an image decoder.
+3. Seats in a game do not carry the photo: game frames stay as they are and a guest seat could not
+   have one anyway. A later order can add it.
+4. Leagues by level band, not by rolling groups of 30: membership is stable and explainable, and no
+   group assignment has to be stored. If a band grows large, a later order can split it.
+5. Tie-break by who reached the points first, then by hash: deterministic and does not reward
+   grinding losses.
+6. Long cache on photos (`cache-control: public, max-age=31536000, immutable`): the id changes on
+   every upload. A removed photo may still show from a cache that already holds it.
+
+### 51.8 The photo address
+
+`GET /photo/<id>.webp` and `HEAD`: 200 with the stored bytes, `content-type: image/webp`,
+`cache-control: public, max-age=31536000, immutable`, `x-content-type-options: nosniff`,
+`content-security-policy: default-src 'none'; sandbox`. Any other method under `/photo/` is 405
+with `allow: GET, HEAD`. Anything that is not exactly `/photo/` + 32 lowercase hex + `.webp`, an
+unknown id, photos off or sign-in off is 404 with an empty body and `cache-control: no-store`; the id
+is matched before any path is built, so no other file can be named. No auth: an id is unguessable,
+and a photo is shown to other players by design.
+
+### 51.9 Errors
+
+New HTTP `code` values, beside those of 36.4 and 44.4:
+
+| Status | `code` | When |
+|---|---|---|
+| 503 | `PHOTO_OFF` | `PUT` or `DELETE /account/photo` while photos are off (51.1 item 1) |
+| 400 | `BAD_PHOTO` | the content type is not `image/webp`, or the bytes fail 51.2 |
+
+Reused: 413 `TOO_LARGE` (over 65536 bytes), 429 `RATE_LIMITED` (51.1 item 4), 401 `NO_ACCOUNT`, 503
+`SIGN_IN_OFF`, 500 `STORE_FAILED`.
+
+### 51.10 What does not change
+
+The game socket, every game frame, the snapshot, the verify record, how points, levels, wins and
+losses are computed (44.5), the friend rules, every existing route and its key sets while no photo
+is set, and guests.

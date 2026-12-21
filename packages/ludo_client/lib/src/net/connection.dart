@@ -603,6 +603,20 @@ class RoomConnection {
     return request('emote', <String, Object?>{'emote': id});
   }
 
+  /// docs/PROTOCOL.md section 50.4 item 1: asks for the quick message
+  /// catalog, without waiting. The answer and every later push arrive on
+  /// [frames] as `quick_catalog`. Returns the request id.
+  String askQuickCatalog() {
+    return sendOnly('quick_catalog', const <String, Object?>{});
+  }
+
+  /// docs/PROTOCOL.md section 50.8: suggests one quick message. The answer is
+  /// an empty `suggest_quick` with `re` set. The text is sent as given and is
+  /// never logged or kept here.
+  Future<Frame> suggestQuick(String text) {
+    return request('suggest_quick', <String, Object?>{'text': text});
+  }
+
   /// docs/PROTOCOL.md section 42 rule 1: one typed line. The answer is the
   /// sender's own `say` copy, `re` set. The text is sent as given and is
   /// never logged or kept here.

@@ -26,7 +26,7 @@ import 'dart:convert';
 
 /// `YYYY-MM-DD`, matching the "Last updated" line in the rendered page.
 /// Bump this string, and only this string, the day the policy text changes.
-const String privacyLastUpdated = '2026-12-16';
+const String privacyLastUpdated = '2026-12-21';
 
 const HtmlEscape _escaper = HtmlEscape();
 
@@ -144,10 +144,19 @@ StringBuffer _englishBody(String? trimmedEmail) {
       'check its rolls, and the display names the other players used in '
       'it), your points and level, a friend code, and the list of up to '
       '200 players you added as friends. A player who adds you sees only '
-      'your name and your level. The record holds no room code and no IP '
+      'your name, your level and your photo if you set one. The record '
+      'holds no room code and no IP '
       'address. If you play without signing in, there is no record. '
       'Deleting your account deletes the record, the friend code and the '
       'friends list at the same moment.</p>',
+    )
+    ..writeln(
+      '<p>If you set a profile photo, the server keeps that one small '
+      'picture, shows it beside your name to other players, and deletes it '
+      'when you remove it or delete your account. The server also keeps '
+      'the points you won this week and last week, so the players of your '
+      'weekly league see your name, level, photo and weekly points in its '
+      'table.</p>',
     )
     ..writeln('<h2>Talking by voice (optional).</h2>')
     ..writeln(
@@ -180,6 +189,12 @@ StringBuffer _englishBody(String? trimmedEmail) {
       'temporary: the room and everything in it, '
       'including any display name, is deleted from the server when the '
       'room ends or expires.</p>',
+    )
+    ..writeln(
+      '<p>If you suggest a quick message, the server keeps its text and '
+      'the time and, if you are signed in, the first 12 characters of '
+      'the coded form of your account number, so we can review it; no '
+      'name, IP address or room is kept with it.</p>',
     )
     ..writeln('<h2>What the server records automatically.</h2>')
     ..writeln(
@@ -315,10 +330,18 @@ StringBuffer _arabicBody(String? trimmedEmail) {
       'انتهت (وقت انتهائها، وعدد مقاعدها، وهل فزت، والنقاط التي '
       'أعطتك إياها، ورابط التحقق من رمياتها، والأسماء التي استخدمها '
       'باقي اللاعبين فيها)، ونقاطك ومستواك، ورمز صداقة، وقائمة تصل إلى '
-      '200 لاعب أضفتهم أصدقاء. من يضيفك يرى اسمك ومستواك فقط. لا يحتوي '
+      '200 لاعب أضفتهم أصدقاء. من يضيفك يرى اسمك ومستواك وصورتك إن '
+      'وضعت صورة، فقط. لا يحتوي '
       'السجل على رمز غرفة ولا على عنوان IP. إذا لعبت من دون تسجيل دخول، '
       'فلا يوجد سجل. حذف حسابك يحذف السجل ورمز الصداقة وقائمة الأصدقاء '
       'في اللحظة نفسها.</p>',
+    )
+    ..writeln(
+      '<p>إذا وضعت صورة لملفك، يحتفظ الخادم بهذه الصورة الصغيرة الواحدة، '
+      'ويعرضها بجانب اسمك لباقي اللاعبين، ويحذفها عندما تزيلها أو تحذف '
+      'حسابك. ويحتفظ الخادم أيضًا بالنقاط التي ربحتها هذا الأسبوع '
+      'والأسبوع الماضي، حتى يرى لاعبو دوريك الأسبوعي اسمك ومستواك '
+      'وصورتك ونقاطك الأسبوعية في جدوله.</p>',
     )
     ..writeln(
       '<h2>التحدث بالصوت (اختياري).</h2>',
@@ -354,6 +377,11 @@ StringBuffer _arabicBody(String? trimmedEmail) {
       'أن يراه الغرباء. '
       'الغرف مؤقتة: تُحذف الغرفة وكل ما فيها، بما في ذلك أي '
       'اسم، من الخادم عندما تنتهي الغرفة أو تنقضي مدتها.</p>',
+    )
+    ..writeln(
+      '<p>إذا اقترحت رسالة سريعة، يحتفظ الخادم بنصّها ووقتها، وإذا كنت '
+      'مسجّل الدخول بأول 12 حرفًا من الصيغة المرمّزة لرقم حسابك، حتى '
+      'نراجعها؛ ولا يُحفظ معها أي اسم ولا عنوان IP ولا غرفة.</p>',
     )
     ..writeln(
       '<h2>ما يسجّله الخادم تلقائيًا.</h2>',
