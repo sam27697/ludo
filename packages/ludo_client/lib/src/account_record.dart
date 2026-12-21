@@ -7,11 +7,15 @@
 // arithmetic it does, the progress to the next level, uses the level start of
 // section 44.5 (`50 * (level - 1)^2`) and the server's own
 // `next_level_points`.
+//
+// Section 51 adds an optional `photo` id to the profile and to each friend,
+// and the weekly league table of `GET /account/league`.
 
 import 'dart:async';
 import 'dart:convert';
 
 import 'account.dart';
+import 'profile_photo.dart' show isPhotoId;
 import 'room_code.dart';
 
 /// Why a record call did not give its answer.
@@ -95,6 +99,7 @@ class AccountProfile {
     required this.losses,
     required this.games,
     required this.history,
+    this.photo,
   });
 
   final String name;
@@ -108,6 +113,23 @@ class AccountProfile {
 
   /// Newest first.
   final List<GameRecordEntry> history;
+
+  /// The photo id of section 51.1, null when no photo is set.
+  final String? photo;
+
+  /// This profile with [photo] in place of its photo.
+  AccountProfile withPhoto(String? photo) => AccountProfile(
+    name: name,
+    friendCode: friendCode,
+    level: level,
+    points: points,
+    nextLevelPoints: nextLevelPoints,
+    wins: wins,
+    losses: losses,
+    games: games,
+    history: history,
+    photo: photo,
+  );
 
   /// The total at which [level] began: `50 * (level - 1)^2` (section 44.5).
   int get levelStartPoints => 50 * (level - 1) * (level - 1);
@@ -131,12 +153,123 @@ class FriendEntry {
     required this.id,
     required this.name,
     required this.level,
+    this.photo,
   });
 
   final String id;
   final String name;
   final int level;
+
+  /// The friend's photo id (section 51.1 item 6), null when none is set.
+  final String? photo;
 }
+
+/// One row of the weekly league table (section 51.3 item 6).
+class LeagueRow {
+  const LeagueRow({
+    required this.rank,
+    required this.name,
+    required this.level,
+    required this.points,
+    this.photo,
+    this.me = false,
+  });
+
+  final int rank;
+  final String name;
+  final int level;
+
+  /// Points this week.
+  final int points;
+  final String? photo;
+
+  /// True on the caller's own row.
+  final bool me;
+}
+
+/// The caller's place this week.
+class LeagueStanding {
+  const LeagueStanding({required this.rank, required this.points});
+
+  final int rank;
+  final int points;
+}
+
+/// The final standing of the week before the current one.
+class LeagueLastWeek {
+  const LeagueLastWeek({
+    required this.week,
+    required this.league,
+    required this.rank,
+    required this.players,
+    required this.points,
+  });
+
+  final String week;
+  final int league;
+  final int rank;
+  final int players;
+  final int points;
+}
+
+/// How the caller's league changed since last week.
+enum LeagueMove {
+  /// No game last week: nothing to compare.
+  none,
+  up,
+  down,
+  same,
+}
+
+/// The answer of `GET /account/league`.
+class LeagueTable {
+  const LeagueTable({
+    required this.week,
+    required this.endsMs,
+    required this.secondsLeft,
+    required this.league,
+    required this.players,
+    required this.rows,
+    required this.me,
+    required this.lastWeek,
+  });
+
+  /// `YYYY-Www`.
+  final String week;
+  final int endsMs;
+  final int secondsLeft;
+
+  /// 1 to 5 (section 51.3 item 3).
+  final int league;
+  final int players;
+
+  /// Best first, at most 30.
+  final List<LeagueRow> rows;
+
+  /// Null: no game this week yet.
+  final LeagueStanding? me;
+
+  /// Null: no game last week.
+  final LeagueLastWeek? lastWeek;
+
+  /// [league] against last week's, the client's comparison of 51.3 item 3.
+  LeagueMove get move {
+    final LeagueLastWeek? last = lastWeek;
+    if (last == null) {
+      return LeagueMove.none;
+    }
+    if (league > last.league) {
+      return LeagueMove.up;
+    }
+    if (league < last.league) {
+      return LeagueMove.down;
+    }
+    return LeagueMove.same;
+  }
+}
+
+/// The most rows the league answer carries (section 51.3 item 6).
+const int kLeagueMaxRows = 30;
 
 /// The length of a friend code (section 44.3 item 1).
 const int kFriendCodeLength = 8;
@@ -204,6 +337,22 @@ class AccountRecordApi {
       out.add(friend);
     }
     return RecordResult<List<FriendEntry>>.ok(out);
+  }
+
+  /// The weekly league (section 51.3 item 6).
+  Future<RecordResult<LeagueTable>> league() async {
+    final RecordResult<Map<String, Object?>> answer = await _call(
+      'GET',
+      '/account/league',
+    );
+    final Map<String, Object?>? json = answer.value;
+    if (json == null) {
+      return RecordResult<LeagueTable>.problem(answer.problem!);
+    }
+    final LeagueTable? table = readLeagueTable(json);
+    return table == null
+        ? const RecordResult<LeagueTable>.problem(RecordProblem.failed)
+        : RecordResult<LeagueTable>.ok(table);
   }
 
   /// Adds by a typed code. A code of the wrong shape is refused here as
@@ -320,6 +469,101 @@ String? _string(Map<String, Object?> json, String key) {
   return v is String ? v : null;
 }
 
+/// The optional `photo` of section 51.1 item 6: an id, or null when it is
+/// missing or not a photo id (an address is never built from anything else).
+String? _photo(Map<String, Object?> json) {
+  final String? v = _string(json, 'photo');
+  return v != null && isPhotoId(v) ? v : null;
+}
+
+/// Reads a `GET /account/league` answer; null when it is not one.
+LeagueTable? readLeagueTable(Map<String, Object?> json) {
+  final String? week = _string(json, 'week');
+  final int? ends = _int(json, 'ends_ms');
+  final int? left = _int(json, 'seconds_left');
+  final int? league = _int(json, 'league');
+  final int? players = _int(json, 'players');
+  final Object? rawRows = json['rows'];
+  if (week == null ||
+      ends == null ||
+      left == null ||
+      league == null ||
+      players == null ||
+      rawRows is! List<Object?>) {
+    return null;
+  }
+  final List<LeagueRow> rows = <LeagueRow>[];
+  for (final Object? item in rawRows.take(kLeagueMaxRows)) {
+    if (item is! Map<String, Object?>) {
+      return null;
+    }
+    final int? rank = _int(item, 'rank');
+    final String? name = _string(item, 'name');
+    final int? level = _int(item, 'level');
+    final int? points = _int(item, 'points');
+    if (rank == null || name == null || level == null || points == null) {
+      return null;
+    }
+    rows.add(
+      LeagueRow(
+        rank: rank,
+        name: name,
+        level: level,
+        points: points,
+        photo: _photo(item),
+        me: item['me'] == true,
+      ),
+    );
+  }
+  LeagueStanding? me;
+  final Object? rawMe = json['me'];
+  if (rawMe is Map<String, Object?>) {
+    final int? rank = _int(rawMe, 'rank');
+    final int? points = _int(rawMe, 'points');
+    if (rank == null || points == null) {
+      return null;
+    }
+    me = LeagueStanding(rank: rank, points: points);
+  } else if (rawMe != null) {
+    return null;
+  }
+  LeagueLastWeek? last;
+  final Object? rawLast = json['last_week'];
+  if (rawLast is Map<String, Object?>) {
+    final String? lastWeek = _string(rawLast, 'week');
+    final int? lastLeague = _int(rawLast, 'league');
+    final int? rank = _int(rawLast, 'rank');
+    final int? lastPlayers = _int(rawLast, 'players');
+    final int? points = _int(rawLast, 'points');
+    if (lastWeek == null ||
+        lastLeague == null ||
+        rank == null ||
+        lastPlayers == null ||
+        points == null) {
+      return null;
+    }
+    last = LeagueLastWeek(
+      week: lastWeek,
+      league: lastLeague,
+      rank: rank,
+      players: lastPlayers,
+      points: points,
+    );
+  } else if (rawLast != null) {
+    return null;
+  }
+  return LeagueTable(
+    week: week,
+    endsMs: ends,
+    secondsLeft: left < 0 ? 0 : left,
+    league: league,
+    players: players,
+    rows: rows,
+    me: me,
+    lastWeek: last,
+  );
+}
+
 FriendEntry? _readFriend(Object? item) {
   if (item is! Map<String, Object?>) {
     return null;
@@ -330,7 +574,7 @@ FriendEntry? _readFriend(Object? item) {
   if (id == null || name == null || level == null) {
     return null;
   }
-  return FriendEntry(id: id, name: name, level: level);
+  return FriendEntry(id: id, name: name, level: level, photo: _photo(item));
 }
 
 AccountProfile? _readProfile(Map<String, Object?> json) {
@@ -406,5 +650,6 @@ AccountProfile? _readProfile(Map<String, Object?> json) {
     losses: losses,
     games: games,
     history: entries,
+    photo: _photo(json),
   );
 }

@@ -2549,5 +2549,315 @@
         "example": "7"
       }
     }
+  },
+  "photoAdd": "Add photo",
+  "@photoAdd": {
+    "description": "Button under the player's avatar on the profile screen and in the name dialog: pick a profile photo when none is set."
+  },
+  "photoChange": "Change photo",
+  "@photoChange": {
+    "description": "Button under the player's avatar: pick a new profile photo in place of the one set."
+  },
+  "photoRemove": "Remove photo",
+  "@photoRemove": {
+    "description": "Button under the player's avatar: remove the profile photo."
+  },
+  "photoSourceTitle": "Your photo",
+  "@photoSourceTitle": {
+    "description": "Title of the small sheet that asks where the profile photo comes from."
+  },
+  "photoFromGallery": "Choose from your photos",
+  "@photoFromGallery": {
+    "description": "Sheet option: pick the profile photo from the phone's photos."
+  },
+  "photoFromCamera": "Take a photo",
+  "@photoFromCamera": {
+    "description": "Sheet option: take a new photo with the camera for the profile photo."
+  },
+  "photoPreparing": "Preparing your photo…",
+  "@photoPreparing": {
+    "description": "Status line while the picked picture is cut square and made small. Read aloud by TalkBack."
+  },
+  "photoUploading": "Sending your photo…",
+  "@photoUploading": {
+    "description": "Status line while the profile photo is being sent to the server."
+  },
+  "photoRemoving": "Removing your photo…",
+  "@photoRemoving": {
+    "description": "Status line while the server removes the profile photo."
+  },
+  "photoSaved": "Photo saved. Other players see it beside your name.",
+  "@photoSaved": {
+    "description": "Line after the profile photo was saved on the server."
+  },
+  "photoRemoved": "Photo removed.",
+  "@photoRemoved": {
+    "description": "Line after the profile photo was removed."
+  },
+  "photoSavedOnDevice": "Photo saved on this phone.",
+  "@photoSavedOnDevice": {
+    "description": "Line after a guest's photo was saved on the phone only."
+  },
+  "photoGuestNote": "Your photo stays on this phone only and is never sent. Sign in to show it to other players.",
+  "@photoGuestNote": {
+    "description": "Note under the photo buttons in the name dialog for a player who is not signed in."
+  },
+  "photoSignedInNote": "Your friends and the players of your weekly league see your photo beside your name.",
+  "@photoSignedInNote": {
+    "description": "Note under the photo buttons on the profile screen: who sees the photo."
+  },
+  "photoErrorOff": "Photos are switched off on the server right now.",
+  "@photoErrorOff": {
+    "description": "Error: the server has profile photos switched off (PHOTO_OFF)."
+  },
+  "photoErrorBad": "That picture could not be used. Try a different photo.",
+  "@photoErrorBad": {
+    "description": "Error: the server or the app refused the photo (BAD_PHOTO)."
+  },
+  "photoErrorTooLarge": "That photo is too large. Try a different one.",
+  "@photoErrorTooLarge": {
+    "description": "Error: the photo is over the size limit (TOO_LARGE)."
+  },
+  "photoErrorRateLimited": "Too many photo changes. Try again in an hour.",
+  "@photoErrorRateLimited": {
+    "description": "Error: too many photo uploads in a short time (RATE_LIMITED)."
+  },
+  "photoErrorStore": "The server could not save your photo. Try again later.",
+  "@photoErrorStore": {
+    "description": "Error: the server failed to store the photo (STORE_FAILED)."
+  },
+  "photoErrorUnreadable": "That picture could not be opened. Try a JPEG or PNG photo.",
+  "@photoErrorUnreadable": {
+    "description": "Error: the picked file could not be decoded as a picture on the phone."
+  },
+  "photoErrorPick": "Could not open your photos. Try again.",
+  "@photoErrorPick": {
+    "description": "Error: the photo picker or the camera could not be opened."
+  },
+  "leagueOpen": "Weekly league",
+  "@leagueOpen": {
+    "description": "Button on the profile screen that opens the weekly league table."
+  },
+  "leagueTitle": "Weekly league",
+  "@leagueTitle": {
+    "description": "Title of the weekly league screen."
+  },
+  "leagueName": "{league, select, 1{Rookie league} 2{Bronze league} 3{Silver league} 4{Gold league} other{Jewel league}}",
+  "@leagueName": {
+    "description": "Name of a weekly league. Leagues are level bands: 1 is levels 1 and 2, 2 levels 3 and 4, 3 levels 5 and 6, 4 levels 7 to 9, 5 (other) level 10 and up.",
+    "placeholders": {
+      "league": {
+        "type": "String",
+        "example": "2"
+      }
+    }
+  },
+  "leagueLevels": "{league, select, 1{Levels 1 and 2} 2{Levels 3 and 4} 3{Levels 5 and 6} 4{Levels 7 to 9} other{Level 10 and up}}",
+  "@leagueLevels": {
+    "description": "The levels a weekly league holds, under its name.",
+    "placeholders": {
+      "league": {
+        "type": "String",
+        "example": "2"
+      }
+    }
+  },
+  "leagueDaysLeft": "{count, plural, =1{1 day left} other{{count} days left}}",
+  "@leagueDaysLeft": {
+    "description": "Time left in the league week, when two days or more remain.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "leagueHoursLeft": "{count, plural, =1{1 hour left} other{{count} hours left}}",
+  "@leagueHoursLeft": {
+    "description": "Time left in the league week, when under two days but an hour or more remain.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "leagueMinutesLeft": "{count, plural, =1{1 minute left} other{{count} minutes left}}",
+  "@leagueMinutesLeft": {
+    "description": "Time left in the league week, when under an hour remains.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "20"
+      }
+    }
+  },
+  "leaguePlayers": "{count, plural, =1{1 player} other{{count} players}}",
+  "@leaguePlayers": {
+    "description": "How many players are in this week's league table.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "leagueHowItWorks": "Points you win this week rank the table. It starts again when the time runs out.",
+  "@leagueHowItWorks": {
+    "description": "Short explanation under the league name."
+  },
+  "leagueYou": "You",
+  "@leagueYou": {
+    "description": "Small tag on the player's own row of the league table."
+  },
+  "leagueRowSpoken": "Place {rank}, {name}, level {level}, points this week: {points}",
+  "@leagueRowSpoken": {
+    "description": "Read aloud by TalkBack for one row of the league table.",
+    "placeholders": {
+      "rank": {
+        "type": "int",
+        "example": "3"
+      },
+      "name": {
+        "type": "String",
+        "example": "Karim"
+      },
+      "level": {
+        "type": "int",
+        "example": "5"
+      },
+      "points": {
+        "type": "int",
+        "example": "40"
+      }
+    }
+  },
+  "leagueRowSpokenMe": "Place {rank}, {name}, that is you, level {level}, points this week: {points}",
+  "@leagueRowSpokenMe": {
+    "description": "Read aloud by TalkBack for the player's own row of the league table.",
+    "placeholders": {
+      "rank": {
+        "type": "int",
+        "example": "3"
+      },
+      "name": {
+        "type": "String",
+        "example": "Layla"
+      },
+      "level": {
+        "type": "int",
+        "example": "5"
+      },
+      "points": {
+        "type": "int",
+        "example": "40"
+      }
+    }
+  },
+  "leagueYourPlace": "You are in place {rank} of {players}",
+  "@leagueYourPlace": {
+    "description": "The player's own place in this week's league table.",
+    "placeholders": {
+      "rank": {
+        "type": "int",
+        "example": "3"
+      },
+      "players": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "leagueYourPoints": "{count, plural, =1{1 point this week} other{{count} points this week}}",
+  "@leagueYourPoints": {
+    "description": "The player's points this week, under their place.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "40"
+      }
+    }
+  },
+  "leagueEmptyTitle": "You are not in this week's table yet",
+  "@leagueEmptyTitle": {
+    "description": "Shown when the player has not finished a game this week."
+  },
+  "leagueEmptyBody": "Finish a game while signed in and you join the {league} table.",
+  "@leagueEmptyBody": {
+    "description": "Under the empty title: how to join, with the league's name.",
+    "placeholders": {
+      "league": {
+        "type": "String",
+        "example": "Bronze league"
+      }
+    }
+  },
+  "leagueNoRows": "Nobody has finished a game in this league this week yet.",
+  "@leagueNoRows": {
+    "description": "Shown in place of the table when this week's table has no players."
+  },
+  "leagueTableTitle": "This week",
+  "@leagueTableTitle": {
+    "description": "Heading above the league table."
+  },
+  "leagueLastWeekTitle": "Last week",
+  "@leagueLastWeekTitle": {
+    "description": "Heading of the card with last week's result."
+  },
+  "leagueLastWeekResult": "Place {rank} of {players} in the {league}",
+  "@leagueLastWeekResult": {
+    "description": "Last week's final place, with that week's league name.",
+    "placeholders": {
+      "rank": {
+        "type": "int",
+        "example": "2"
+      },
+      "players": {
+        "type": "int",
+        "example": "9"
+      },
+      "league": {
+        "type": "String",
+        "example": "Rookie league"
+      }
+    }
+  },
+  "leagueMovedUp": "Moved up to the {league}",
+  "@leagueMovedUp": {
+    "description": "Last week's card: the player's league this week is higher than last week's.",
+    "placeholders": {
+      "league": {
+        "type": "String",
+        "example": "Bronze league"
+      }
+    }
+  },
+  "leagueMovedDown": "Moved down to the {league}",
+  "@leagueMovedDown": {
+    "description": "Last week's card: the player's league this week is lower than last week's.",
+    "placeholders": {
+      "league": {
+        "type": "String",
+        "example": "Rookie league"
+      }
+    }
+  },
+  "leagueStayed": "Stayed in the {league}",
+  "@leagueStayed": {
+    "description": "Last week's card: the player's league is the same as last week's.",
+    "placeholders": {
+      "league": {
+        "type": "String",
+        "example": "Bronze league"
+      }
+    }
+  },
+  "leagueNoLastWeek": "No games last week.",
+  "@leagueNoLastWeek": {
+    "description": "Last week's card when the player finished no game last week."
+  },
+  "leagueLoading": "Loading the weekly league",
+  "@leagueLoading": {
+    "description": "Read aloud by TalkBack while the league loads."
   }
 }

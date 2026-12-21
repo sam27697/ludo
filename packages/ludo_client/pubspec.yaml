@@ -92,6 +92,23 @@ dependencies:
   # minSdk 24, the same as this app's floor. Collects nothing itself.
   flutter_secure_storage: ^11.2.0
 
+  # Profile photo (docs/PROTOCOL.md section 51, lib/src/profile_photo.dart).
+  # image_picker is the Flutter team's own picker: the gallery through the
+  # Android photo picker (no storage permission; image_picker_android and
+  # its platform interface are named only to switch that picker on in
+  # main.dart) and the camera through the camera app (no camera permission
+  # of this app's own; CAMERA stays removed in AndroidManifest.xml).
+  image_picker: ^1.2.4
+  image_picker_android: ^0.8.13
+  image_picker_platform_interface: ^2.11.2
+  # Android's own WebP encoder (Bitmap.compress), which Flutter and Dart
+  # do not offer: dart:ui encodes only PNG and raw pixels. Used with
+  # keepExif false on a PNG already at its final size; the container it
+  # writes is rebuilt and checked in Dart before anything is kept or sent.
+  flutter_image_compress: ^2.5.1
+  # The app documents folder, where a guest's photo stays on the device.
+  path_provider: ^2.1.7
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

@@ -6,6 +6,9 @@
 //
 // It wears home's sky and cards. Every refusal is a line with a mark and
 // words, never colour alone, and a pull from the top loads it all again.
+//
+// Section 51: the avatar shows the player's photo, with buttons to set or
+// remove it, friends show theirs, and one button opens the weekly league.
 
 import 'dart:async';
 
@@ -23,7 +26,11 @@ import 'feedback.dart';
 import 'google_mark.dart';
 import 'home_brand.dart';
 import 'home_style.dart';
+import 'league_screen.dart';
 import 'level_frame.dart';
+import 'photo_avatar.dart';
+import 'photo_controls.dart';
+import 'profile_photo.dart';
 import 'system_bars.dart';
 import 'theme.dart';
 import 'verify_link.dart';
@@ -48,6 +55,7 @@ class ProfileScreen extends StatefulWidget {
     super.key,
     required this.account,
     this.api,
+    this.photoApi,
     this.shareText,
     this.openUrl,
   });
@@ -56,6 +64,9 @@ class ProfileScreen extends StatefulWidget {
 
   /// The record routes; null builds one over [account].
   final AccountRecordApi? api;
+
+  /// The photo routes; null builds one over [account].
+  final PhotoApi? photoApi;
 
   /// Stands in for the share sheet (tests); null uses `SharePlus`.
   final Future<void> Function(String text)? shareText;
@@ -78,6 +89,7 @@ class _FriendLine {
 class _ProfileScreenState extends State<ProfileScreen> {
   late final AccountRecordApi _api =
       widget.api ?? AccountRecordApi(widget.account);
+  late final PhotoApi _photoApi = widget.photoApi ?? PhotoApi(widget.account);
   final TextEditingController _code = TextEditingController();
 
   bool _loading = true;
@@ -90,6 +102,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final Set<String> _removing = <String>{};
   _FriendLine? _friendLine;
   int _loadRun = 0;
+
+  /// What the photo buttons are doing: null when idle.
+  String? _photoBusy;
+
+  /// What the last photo change did.
+  _FriendLine? _photoLine;
 
   @override
   void initState() {
@@ -257,6 +275,114 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (!answer.ok) {
       FeedbackScope.of(context).play(FeedbackCue.invalidTap);
     }
+  }
+
+  /// Picks a picture, makes it the photo of section 51.2 and sends it.
+  Future<void> _changePhoto() async {
+    if (_photoBusy != null) {
+      FeedbackScope.of(context).play(FeedbackCue.invalidTap);
+      return;
+    }
+    FeedbackScope.of(context).play(FeedbackCue.tap);
+    final AppLocalizations loc = AppLocalizations.of(context);
+    final PhotoSource? source = await showPhotoSourceSheet(context);
+    if (source == null || !mounted) {
+      return;
+    }
+    final ({Uint8List? bytes, bool failed}) picked = await pickPhotoBytes(
+      source,
+    );
+    if (!mounted) {
+      return;
+    }
+    final Uint8List? bytes = picked.bytes;
+    if (bytes == null) {
+      if (picked.failed) {
+        _photoRefused(loc.photoErrorPick);
+      }
+      return;
+    }
+    setState(() {
+      _photoBusy = loc.photoPreparing;
+      _photoLine = null;
+    });
+    final PreparedPhoto prepared = await preparePhoto(bytes);
+    if (!mounted) {
+      return;
+    }
+    final Uint8List? photo = prepared.bytes;
+    if (photo == null) {
+      _photoRefused(photoPrepareText(loc, prepared.problem!));
+      return;
+    }
+    setState(() => _photoBusy = loc.photoUploading);
+    final PhotoResult<String> answer = await _photoApi.upload(photo);
+    if (!mounted) {
+      return;
+    }
+    final String? id = answer.value;
+    if (id == null) {
+      _photoProblem(loc, answer.problem!);
+      return;
+    }
+    // The device keeps a copy for home's name chip.
+    unawaited(devicePhotoStore.save(photo));
+    setState(() {
+      _photoBusy = null;
+      _profile = _profile?.withPhoto(id);
+      _photoLine = _FriendLine(loc.photoSaved, refusal: false);
+    });
+  }
+
+  /// Removes the photo on the server and its copy on this phone.
+  Future<void> _removePhoto() async {
+    if (_photoBusy != null) {
+      FeedbackScope.of(context).play(FeedbackCue.invalidTap);
+      return;
+    }
+    FeedbackScope.of(context).play(FeedbackCue.tap);
+    final AppLocalizations loc = AppLocalizations.of(context);
+    setState(() {
+      _photoBusy = loc.photoRemoving;
+      _photoLine = null;
+    });
+    final PhotoResult<bool> answer = await _photoApi.remove();
+    if (!mounted) {
+      return;
+    }
+    if (!answer.ok) {
+      _photoProblem(loc, answer.problem!);
+      return;
+    }
+    unawaited(devicePhotoStore.clear());
+    setState(() {
+      _photoBusy = null;
+      _profile = _profile?.withPhoto(null);
+      _photoLine = _FriendLine(loc.photoRemoved, refusal: false);
+    });
+  }
+
+  void _photoRefused(String text) {
+    FeedbackScope.of(context).play(FeedbackCue.invalidTap);
+    setState(() {
+      _photoBusy = null;
+      _photoLine = _FriendLine(text, refusal: true);
+    });
+  }
+
+  void _photoProblem(AppLocalizations loc, PhotoProblem problem) {
+    _photoRefused(photoProblemText(loc, problem));
+    if (problem == PhotoProblem.signInAgain) {
+      setState(() {
+        _problem = RecordProblem.signInAgain;
+        _profile = null;
+      });
+    }
+  }
+
+  void _openLeague() {
+    FeedbackScope.of(context).play(FeedbackCue.tap);
+    unawaited(openLeagueScreen(context, account: widget.account, api: _api));
   }
 
   Future<void> _shareCode(String code) async {
@@ -568,9 +694,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
               level: profile.level,
               avatarSize: 64,
               excludeSemantics: true,
-              child: _initialAvatar(profile.name, kTypeTitle),
+              child: PhotoAvatar(
+                name: profile.name,
+                size: 64,
+                origin: widget.account.origin,
+                photo: profile.photo,
+                letterSize: kTypeTitle,
+              ),
             ),
           ),
+          const SizedBox(height: kSpace2),
+          _photoControls(loc, profile),
           const SizedBox(height: kSpace3),
           if (profile.name.isNotEmpty)
             Text(
@@ -655,8 +789,83 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
           ),
+          const SizedBox(height: kSpace4),
+          // The one way into the weekly league (section 51.3).
+          HomeGoldFrame(
+            strong: true,
+            child: TextButton.icon(
+              key: const Key('profile-league'),
+              onPressed: _openLeague,
+              style: homeGoldButtonStyle(minimumSize: const Size(48, 52)),
+              icon: const Icon(Icons.leaderboard_rounded),
+              label: Text(loc.leagueOpen),
+            ),
+          ),
         ],
       ),
+    );
+  }
+
+  /// The photo buttons under the avatar, who sees the photo, and what the
+  /// last change did.
+  Widget _photoControls(AppLocalizations loc, AccountProfile profile) {
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final bool has = profile.photo != null;
+    final bool busy = _photoBusy != null;
+    final _FriendLine? line = _photoLine;
+    final ButtonStyle style = TextButton.styleFrom(
+      foregroundColor: HomeColors.violet,
+      minimumSize: const Size(48, 48),
+    );
+    return Column(
+      key: const Key('profile-photo'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: kSpace2,
+          children: <Widget>[
+            TextButton.icon(
+              key: const Key('profile-photo-change'),
+              onPressed: busy ? null : _changePhoto,
+              style: style,
+              icon: const Icon(Icons.add_a_photo_rounded, size: 20),
+              label: Text(has ? loc.photoChange : loc.photoAdd),
+            ),
+            if (has)
+              TextButton.icon(
+                key: const Key('profile-photo-remove'),
+                onPressed: busy ? null : _removePhoto,
+                style: style,
+                icon: const Icon(Icons.delete_outline, size: 20),
+                label: Text(loc.photoRemove),
+              ),
+          ],
+        ),
+        Text(
+          loc.photoSignedInNote,
+          textAlign: TextAlign.center,
+          style: textTheme.bodySmall?.copyWith(
+            color: HomeColors.night.withValues(alpha: 0.8),
+          ),
+        ),
+        if (busy) ...<Widget>[
+          const SizedBox(height: kSpace2),
+          PhotoStatusLine(
+            key: const Key('profile-photo-busy'),
+            text: _photoBusy!,
+            busy: true,
+          ),
+        ] else if (line != null) ...<Widget>[
+          const SizedBox(height: kSpace2),
+          PhotoStatusLine(
+            key: const Key('profile-photo-line'),
+            text: line.text,
+            refusal: line.refusal,
+          ),
+        ],
+      ],
     );
   }
 
@@ -889,7 +1098,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
             level: friend.level,
             avatarSize: 40,
             excludeSemantics: true,
-            child: _initialAvatar(friend.name, null),
+            child: PhotoAvatar(
+              name: friend.name,
+              size: 40,
+              origin: widget.account.origin,
+              photo: friend.photo,
+            ),
           ),
           const SizedBox(width: kSpace3),
           Expanded(
@@ -933,30 +1147,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
           ),
         ],
-      ),
-    );
-  }
-
-  /// A violet disc with the first letter of [name], or a person when there
-  /// is no name. [fontSize] null keeps the theme's size.
-  Widget _initialAvatar(String name, double? fontSize) {
-    final String trimmed = name.trim();
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        shape: BoxShape.circle,
-        color: HomeColors.violet,
-      ),
-      child: Center(
-        child: trimmed.isEmpty
-            ? const Icon(Icons.person, color: Colors.white)
-            : Text(
-                trimmed.characters.first.toUpperCase(),
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: fontSize,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
       ),
     );
   }

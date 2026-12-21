@@ -305,8 +305,11 @@ void main() {
         200,
         jsonEncode(profileBody(wins: 5)),
       );
+      // Pulled from the player's name: a pull that starts on a button is
+      // taken as a press by the test pointer, and the list's centre now
+      // falls on one.
       await tester.fling(
-        find.byKey(const Key('profile-list')),
+        find.byKey(const Key('profile-name')),
         const Offset(0, 400),
         1000,
       );

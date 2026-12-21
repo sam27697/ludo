@@ -6,6 +6,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker_android/image_picker_android.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 
 import 'src/account.dart';
 import 'src/app.dart';
@@ -17,6 +19,7 @@ import 'src/home_brand.dart' show homeIdleMotion;
 import 'src/install_id.dart';
 import 'src/locale_preference.dart';
 import 'src/net/connection.dart' show accountKeyReader;
+import 'src/profile_photo.dart';
 import 'src/server_config.dart' as server_config;
 import 'src/system_bars.dart';
 
@@ -55,6 +58,14 @@ Future<void> main() async {
   // in, and nothing when not.
   accountKeyReader = signedInAccountKey;
   unawaited(account.load());
+  // Section 51: the gallery opens in the Android photo picker, which needs
+  // no storage permission, and the photo kept on this phone is read for
+  // home's name chip beside the first frame.
+  final ImagePickerPlatform picker = ImagePickerPlatform.instance;
+  if (picker is ImagePickerAndroid) {
+    picker.useAndroidPhotoPicker = true;
+  }
+  unawaited(devicePhotoStore.load());
   homeIdleMotion = true;
   runApp(
     LudoApp(

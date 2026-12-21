@@ -27,6 +27,9 @@ import 'lobby_screen.dart' show LobbyAction;
 import 'net/connection.dart' show RoomToggles;
 import 'net/room_controller.dart';
 import 'net/snapshot.dart';
+import 'photo_avatar.dart';
+import 'photo_controls.dart';
+import 'profile_photo.dart' show devicePhotoStore;
 import 'profile_screen.dart';
 import 'queue_sheet.dart';
 import 'join_sheet.dart';
@@ -476,6 +479,11 @@ class _HomeScreenState extends State<HomeScreen>
           child: _NameDialog(
             initial: _nameController.text,
             continues: then != null || _linkWaitingForName != null,
+            // Section 51: a guest who opened the dialog from the name chip
+            // can also set a photo, kept on this phone only. A play button
+            // that asked for a name keeps the dialog to the name.
+            guestPhoto:
+                then == null && _linkWaitingForName == null && !googleSignedIn,
           ),
         ),
       );
@@ -2449,23 +2457,39 @@ class _HomeScreenState extends State<HomeScreen>
                 builder: (BuildContext context, BoxConstraints box) => Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    CircleAvatar(
-                      radius: 18,
-                      backgroundColor: HomeColors.violet,
-                      foregroundColor: LudoColors.actionOn,
-                      child: empty
-                          ? const Icon(
-                              Icons.person,
-                              size: 22,
-                              color: LudoColors.actionOn,
-                            )
-                          : Text(
-                              name.characters.first.toUpperCase(),
-                              style: const TextStyle(
-                                color: LudoColors.actionOn,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
+                    // The photo kept on this phone (section 51), else the
+                    // first letter of the name, else a person.
+                    ListenableBuilder(
+                      listenable: devicePhotoStore,
+                      builder: (BuildContext context, Widget? _) {
+                        final Uint8List? photo = devicePhotoStore.bytes;
+                        if (photo != null) {
+                          return PhotoAvatar(
+                            key: const Key('home-name-chip-photo'),
+                            name: name,
+                            size: 36,
+                            bytes: photo,
+                          );
+                        }
+                        return CircleAvatar(
+                          radius: 18,
+                          backgroundColor: HomeColors.violet,
+                          foregroundColor: LudoColors.actionOn,
+                          child: empty
+                              ? const Icon(
+                                  Icons.person,
+                                  size: 22,
+                                  color: LudoColors.actionOn,
+                                )
+                              : Text(
+                                  name.characters.first.toUpperCase(),
+                                  style: const TextStyle(
+                                    color: LudoColors.actionOn,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                        );
+                      },
                     ),
                     const SizedBox(width: kSpace2),
                     Flexible(
@@ -3388,10 +3412,17 @@ class _NameInputFormatter extends TextInputFormatter {
 /// null. [continues] words Save as Save and play, for a dialog a play button
 /// opened. The keyboard's done action saves.
 class _NameDialog extends StatefulWidget {
-  const _NameDialog({required this.initial, required this.continues});
+  const _NameDialog({
+    required this.initial,
+    required this.continues,
+    this.guestPhoto = false,
+  });
 
   final String initial;
   final bool continues;
+
+  /// Shows the guest's photo row (photo_controls.dart) under the field.
+  final bool guestPhoto;
 
   @override
   State<_NameDialog> createState() => _NameDialogState();
@@ -3522,6 +3553,17 @@ class _NameDialogState extends State<_NameDialog>
               },
               child: field,
             ),
+            if (widget.guestPhoto) ...<Widget>[
+              const SizedBox(height: kSpace3),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _controller,
+                builder: (
+                  BuildContext context,
+                  TextEditingValue value,
+                  Widget? _,
+                ) => DevicePhotoRow(name: value.text),
+              ),
+            ],
             if (_required)
               Padding(
                 padding: const EdgeInsets.only(top: kSpace2),
