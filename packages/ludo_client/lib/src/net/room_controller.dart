@@ -30,6 +30,7 @@ import '../fair_check.dart' show FairSeedPin;
 import 'client_seed.dart';
 import 'connection.dart';
 import 'frame.dart';
+import 'quick_catalog.dart';
 import 'snapshot.dart';
 import 'transport.dart';
 import 'voice_state.dart';
@@ -45,7 +46,11 @@ enum RoomPhase { idle, connecting, connected, closed, failed }
 /// admitted: the server's copy came back. refused: the server answered with
 /// an error frame ([ProtocolErrorException]). failed: anything else (not
 /// connected, disposed, closed, timeout).
-enum EmoteOutcome { admitted, refused, failed }
+///
+/// X305, docs/PROTOCOL.md section 50.6 item 2: unavailable is the one
+/// refusal `EMOTE_UNAVAILABLE`: the line was switched off or is not for this
+/// seat. It costs no rest; the catalog push that follows updates the sheet.
+enum EmoteOutcome { admitted, refused, unavailable, failed }
 
 /// Section 38 item 2 and 3: how an `ask_start` ended. [accepted] is true only
 /// for `ask_start_ok`; [delivered] says whether the host's socket was up.
@@ -2142,10 +2147,103 @@ class RoomController extends ChangeNotifier {
     try {
       await connection.emote(id);
       return EmoteOutcome.admitted;
-    } on ProtocolErrorException {
-      return EmoteOutcome.refused;
+    } on ProtocolErrorException catch (error) {
+      return error.code == 'EMOTE_UNAVAILABLE'
+          ? EmoteOutcome.unavailable
+          : EmoteOutcome.refused;
     } catch (_) {
       return EmoteOutcome.failed;
+    }
+  }
+
+  // == Quick message catalog (docs/PROTOCOL.md section 50, X305) ==========
+
+  /// Section 50.4: the last catalog view this phone was sent, or
+  /// [QuickCatalog.builtinsOnly] before one. Kept across a reconnect until
+  /// the new socket's answer replaces it.
+  ValueListenable<QuickCatalog> get quickCatalogListenable => _quickCatalog;
+  QuickCatalog get quickCatalog => _quickCatalog.value;
+  final ValueNotifier<QuickCatalog> _quickCatalog = ValueNotifier<QuickCatalog>(
+    QuickCatalog.builtinsOnly,
+  );
+
+  /// The connection `quick_catalog` was last asked on: once per socket.
+  RoomConnection? _quickAskedOn;
+
+  /// The newest words seen for each custom id, from the catalog and from
+  /// `emote` pushes (section 50.6 item 3: every receiver gets the words,
+  /// whether or not the line is in its own view).
+  final Map<String, QuickCustomMessage> _quickWords =
+      <String, QuickCustomMessage>{};
+
+  /// The words of the custom quick message [id], or null when this phone has
+  /// never been told them.
+  QuickCustomMessage? quickCustom(String id) => _quickWords[id];
+
+  /// Section 50.4 item 1 and 4: asks once per socket, as soon as the socket
+  /// holds a seat; from then on the server pushes every change.
+  void _askQuickCatalogOnce() {
+    final RoomConnection? connection = _connection;
+    if (connection == null ||
+        _cachedSeat == null ||
+        identical(_quickAskedOn, connection)) {
+      return;
+    }
+    _quickAskedOn = connection;
+    try {
+      connection.askQuickCatalog();
+    } on ConnectionClosedException {
+      _quickAskedOn = null;
+    }
+  }
+
+  /// A `quick_catalog` answer or push, or the `custom` words of an `emote`.
+  /// Chatter only: no phase, no seq, no state.
+  void _noteQuickFrame(Frame frame) {
+    if (_disposed) {
+      return;
+    }
+    if (frame.type == 'quick_catalog') {
+      final QuickCatalog next = QuickCatalog.parse(frame.data);
+      for (final QuickCustomMessage m in next.messages) {
+        _quickWords[m.id] = m;
+      }
+      _quickCatalog.value = next;
+      return;
+    }
+    if (frame.type == 'emote') {
+      final QuickCustomMessage? words = QuickCustomMessage.fromEmote(
+        frame.data,
+      );
+      if (words != null) {
+        _quickWords[words.id] = words;
+      }
+    }
+  }
+
+  /// Section 50.8. Suggests one quick message. Text that is empty, over
+  /// [kSuggestMaxCodePoints] or holds a forbidden character after the same
+  /// trim and collapse the server does is [SuggestKind.invalid] and nothing
+  /// is sent. Only a seated, connected phone sends.
+  Future<SuggestOutcome> sendSuggestion(String text) async {
+    final String? line = normalizeSuggestText(text);
+    if (line == null) {
+      return const SuggestOutcome(kind: SuggestKind.invalid);
+    }
+    final RoomConnection? connection = _connection;
+    if (_disposed ||
+        _phase != RoomPhase.connected ||
+        connection == null ||
+        _cachedSeat == null) {
+      return const SuggestOutcome(kind: SuggestKind.failed);
+    }
+    try {
+      await connection.suggestQuick(line);
+      return const SuggestOutcome(kind: SuggestKind.sent);
+    } on ProtocolErrorException catch (error) {
+      return suggestOutcomeFromError(error.code, error.frame.data);
+    } catch (_) {
+      return const SuggestOutcome(kind: SuggestKind.failed);
     }
   }
 
@@ -2266,6 +2364,7 @@ class RoomController extends ChangeNotifier {
     if (!_framesController.isClosed) {
       unawaited(_framesController.close());
     }
+    _quickCatalog.dispose();
     super.dispose();
   }
 
@@ -2454,14 +2553,22 @@ class RoomController extends ChangeNotifier {
       if (frame.type != 'game_log' &&
           frame.type != 'emote' &&
           frame.type != 'say' &&
+          frame.type != 'quick_catalog' &&
+          frame.type != 'suggest_quick' &&
           !frame.type.startsWith('voice_')) {
         _gameTranscript.add(frame);
       }
+    }
+    if (frame.type == 'quick_catalog' || frame.type == 'emote') {
+      _noteQuickFrame(frame);
     }
     if (!_framesController.isClosed) {
       _framesController.add(frame);
     }
     _syncSeatCache();
+    if (frame.type == 'room') {
+      _askQuickCatalogOnce();
+    }
     if (_noteSeedRefusal(frame)) {
       return;
     }

@@ -62,6 +62,7 @@ import 'lobby_screen.dart'
 import 'move_hint.dart';
 import 'net/connection.dart';
 import 'net/frame.dart';
+import 'net/quick_catalog.dart' show isCustomQuickId;
 import 'net/room_controller.dart';
 import 'net/snapshot.dart';
 import 'no_move_reason.dart';
@@ -2813,7 +2814,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                   (SeatState s) => s.seat == seat,
                 ) ??
                 false));
-    if (!known || !kQuickChatIds.contains(id)) {
+    // X305: a custom line shows when its push carried the words.
+    final bool line =
+        kQuickChatIds.contains(id) ||
+        (isCustomQuickId(id) && widget.controller.quickCustom(id) != null);
+    if (!known || !line) {
       return;
     }
     if (_chatMuted.value && seat != widget.controller.seat) {
@@ -3366,7 +3371,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _chatDwell = Timer(kChatMinDwell, _onChatDwellOver);
     if (text == null) {
       final FeedbackService feedback = FeedbackScope.of(context);
-      final String? bite = pickPhraseSound(id, _random);
+      final String? bite =
+          pickPhraseSound(id, _random) ??
+          customQuickSound(widget.controller.quickCustom(id));
       if (feedback is PhraseSoundPlayer && bite != null) {
         (feedback as PhraseSoundPlayer).playPhrase(bite);
       }
@@ -3490,7 +3497,13 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (entry == null) {
       return null;
     }
-    final String? line = entry.text ?? quickChatLine(loc, entry.id);
+    final String? line =
+        entry.text ??
+        quickChatLineOrCustom(
+          loc,
+          entry.id,
+          widget.controller.quickCustom(entry.id),
+        );
     if (line == null) {
       return null;
     }
@@ -3591,6 +3604,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       voiceReportSeats: _voiceReportSeats(),
       onVoiceReport: _onVoiceReport,
       voiceReported: _voiceReported,
+      catalog: widget.controller.quickCatalogListenable,
+      onSuggest: widget.controller.seat == null
+          ? null
+          : widget.controller.sendSuggestion,
       onRoute: (Route<void> route) => _chatSheetRoute = route,
     ).whenComplete(() {
       if (_chatSheetRoute?.isActive != true) {
@@ -3704,6 +3721,18 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       return;
     }
     if (outcome != EmoteOutcome.admitted) {
+      // X305: the line was switched off or is not for this seat. It costs
+      // no rest; the catalog push that follows takes the chip away.
+      if (outcome == EmoteOutcome.unavailable) {
+        FeedbackScope.of(context).play(FeedbackCue.invalidTap);
+        _refuseChatButton();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context).quickChatUnavailable),
+          ),
+        );
+        return;
+      }
       // C-520 A3: only an error frame from the server is a refusal.
       if (outcome == EmoteOutcome.refused) {
         FeedbackScope.of(context).play(FeedbackCue.invalidTap);
@@ -7047,7 +7076,13 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       for (final ({String id, String? text, int seat}) e in _logEntries)
         if (names[e.seat] != null &&
             (e.seat == controller.seat || !_typed.isHidden(e.seat)))
-          if ((e.text ?? quickChatLine(loc, e.id)) case final String line)
+          if ((e.text ??
+                  quickChatLineOrCustom(
+                    loc,
+                    e.id,
+                    controller.quickCustom(e.id),
+                  ))
+              case final String line)
             MessageLogLine(
               seat: e.seat,
               name: names[e.seat]!,

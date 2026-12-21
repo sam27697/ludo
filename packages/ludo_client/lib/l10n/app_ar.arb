@@ -491,5 +491,21 @@
   "endAddFriend": "ضيف {name} صاحب",
   "endFriendAdded": "{name} صار من أصحابك",
   "endFriendGone": "ما عاد فيك تضيف {name}",
-  "endFriendFailed": "ما قدرنا نضيف {name}. اكبس لتجرب مرة تانية."
+  "endFriendFailed": "ما قدرنا نضيف {name}. اكبس لتجرب مرة تانية.",
+  "quickChatUnavailable": "هالرسالة ما عادت موجودة.",
+  "quickSuggestChip": "اقترح رسالة",
+  "quickSuggestChipHint": "بيفتح نموذج قصير",
+  "quickSuggestTitle": "اقترح رسالة سريعة",
+  "quickSuggestIntro": "فريق اللعبة بيقرا كل اقتراح. لحد 3 باليوم.",
+  "quickSuggestHint": "رسالتك",
+  "quickSuggestSend": "ابعت",
+  "quickSuggestClose": "سكّر",
+  "quickSuggestSent": "شكراً. انبعت اقتراحك.",
+  "quickSuggestLimitWait": "بعتت 3 اقتراحات اليوم. فيك تبعت غيره بعد {wait}.",
+  "quickSuggestLimitFull": "في اقتراحات كتير ناطرة تنقرا. جرّب بعدين.",
+  "quickSuggestRefused": "ما فيك تقترح هالرسالة. خلّيها لطيفة.",
+  "quickSuggestUnavailable": "الاقتراحات موقفة هلق.",
+  "quickSuggestMuted": "الكتابة موقفة عندك، والاقتراحات كمان.",
+  "quickSuggestWaitHoursMinutes": "{hours} س {minutes} د",
+  "quickSuggestWaitMinutes": "{minutes} د"
 }

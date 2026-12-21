@@ -2353,5 +2353,91 @@
         "example": "Karim"
       }
     }
+  },
+  "quickChatUnavailable": "That message is not available any more.",
+  "@quickChatUnavailable": {
+    "description": "Snackbar after the server said a quick message the player tapped is switched off or not for them. The sheet updates itself."
+  },
+  "quickSuggestChip": "Suggest a message",
+  "@quickSuggestChip": {
+    "description": "Last chip in the quick messages sheet. Opens a small form where a seated player suggests a new quick message to the game's team."
+  },
+  "quickSuggestChipHint": "Opens a short form",
+  "@quickSuggestChipHint": {
+    "description": "Screen reader hint of the Suggest a message chip."
+  },
+  "quickSuggestTitle": "Suggest a quick message",
+  "@quickSuggestTitle": {
+    "description": "Title of the small form for suggesting a quick message."
+  },
+  "quickSuggestIntro": "The game's team reads every suggestion. Up to 3 a day.",
+  "@quickSuggestIntro": {
+    "description": "Line under the title of the suggestion form."
+  },
+  "quickSuggestHint": "Your message",
+  "@quickSuggestHint": {
+    "description": "Hint inside the text field of the suggestion form."
+  },
+  "quickSuggestSend": "Send",
+  "@quickSuggestSend": {
+    "description": "Button that sends the suggestion."
+  },
+  "quickSuggestClose": "Close",
+  "@quickSuggestClose": {
+    "description": "Button that closes the suggestion form."
+  },
+  "quickSuggestSent": "Thanks. Your suggestion was sent.",
+  "@quickSuggestSent": {
+    "description": "Shown in the form after the server took the suggestion."
+  },
+  "quickSuggestLimitWait": "You have sent 3 suggestions today. You can send another in {wait}.",
+  "@quickSuggestLimitWait": {
+    "description": "Shown when the 3 suggestions per 24 hours are spent and the server said how long to wait.",
+    "placeholders": {
+      "wait": {
+        "type": "String",
+        "example": "2 h 5 min"
+      }
+    }
+  },
+  "quickSuggestLimitFull": "Plenty of suggestions are waiting to be read. Try again later.",
+  "@quickSuggestLimitFull": {
+    "description": "Shown when the server's list of suggestions to read is full."
+  },
+  "quickSuggestRefused": "That message can't be suggested. Keep it friendly.",
+  "@quickSuggestRefused": {
+    "description": "Shown when the chat filter refused the suggested text. The refused word is never named."
+  },
+  "quickSuggestUnavailable": "Suggestions are not being taken right now.",
+  "@quickSuggestUnavailable": {
+    "description": "Shown when the server does not take suggestions at the moment."
+  },
+  "quickSuggestMuted": "Typing is paused for you, and so are suggestions.",
+  "@quickSuggestMuted": {
+    "description": "Shown when the player's typing is muted, which stops suggestions too."
+  },
+  "quickSuggestWaitHoursMinutes": "{hours} h {minutes} min",
+  "@quickSuggestWaitHoursMinutes": {
+    "description": "How long until another suggestion can be sent, in hours and minutes.",
+    "placeholders": {
+      "hours": {
+        "type": "int",
+        "example": "2"
+      },
+      "minutes": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "quickSuggestWaitMinutes": "{minutes} min",
+  "@quickSuggestWaitMinutes": {
+    "description": "How long until another suggestion can be sent, under an hour.",
+    "placeholders": {
+      "minutes": {
+        "type": "int",
+        "example": "5"
+      }
+    }
   }
 }
