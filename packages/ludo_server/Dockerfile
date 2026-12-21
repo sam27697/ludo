@@ -110,6 +110,12 @@ RUN mkdir -p /data/accounts && chown 10001:10001 /data/accounts && chmod 0700 /d
 # write to it.
 RUN mkdir -p /data/admin && chown 10001:10001 /data/admin && chmod 0700 /data/admin
 
+# /data/photos holds the profile photos (order X308d, docs/PROTOCOL.md section
+# 51; LUDO_PHOTO_DIR). Same reasoning as /data/accounts above: created here,
+# owned by 10001:10001 and 0700, so a fresh named volume (photo-data) inherits
+# that ownership and the process can write to it.
+RUN mkdir -p /data/photos && chown 10001:10001 /data/photos && chmod 0700 /data/photos
+
 # Rootless Docker on the deploy host already maps this container's root to
 # an unprivileged host uid, so this is defence in depth rather than the only
 # defence. A fixed, unused numeric uid:gid; no /etc/passwd entry is needed

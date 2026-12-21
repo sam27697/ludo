@@ -3,6 +3,8 @@
 # Dockerfile creates /data/admin owned by the server user, and the compose
 # file points LUDO_ADMIN_DIR at it, mounts a named volume there and declares
 # that volume. Written from the order, not from the files it checks.
+# Order X308d adds the profile photo directory: /data/photos, created the
+# same way, with LUDO_PHOTO_DIR and the named volume photo-data.
 #
 # Usage:
 #   bash deploy/ludo/test/admin_volume_test.sh [repo-root]
@@ -55,7 +57,10 @@ dockerfile_lines() {
   ' "$1"
 }
 
+# check_dockerfile <dir>: one RUN line before the first USER creates <dir>
+# with mkdir, chown 10001:10001 and chmod 0700.
 check_dockerfile() {
+  local dir="$1"
   if [[ ! -f "$DOCKERFILE" ]]; then
     fail "Dockerfile: missing file $DOCKERFILE"
     return
@@ -71,9 +76,9 @@ check_dockerfile() {
   done <<< "$lines"
 
   local has_mkdir=0 has_chown=0 has_chmod=0 has_run=0 best_n=""
-  local re_mkdir='mkdir([[:space:]]+-[A-Za-z]+)*[[:space:]]+(-[A-Za-z]+[[:space:]]+)*/data/admin([[:space:]]|$|;|&)'
-  local re_chown='chown[[:space:]]+10001:10001[[:space:]]+/data/admin([[:space:]]|$|;|&)'
-  local re_chmod='chmod[[:space:]]+0700[[:space:]]+/data/admin([[:space:]]|$|;|&)'
+  local re_mkdir="mkdir([[:space:]]+-[A-Za-z]+)*[[:space:]]+(-[A-Za-z]+[[:space:]]+)*${dir}([[:space:]]|\$|;|&)"
+  local re_chown="chown[[:space:]]+10001:10001[[:space:]]+${dir}([[:space:]]|\$|;|&)"
+  local re_chmod="chmod[[:space:]]+0700[[:space:]]+${dir}([[:space:]]|\$|;|&)"
   local re_run='^[[:space:]]*RUN[[:space:]]'
   while IFS=$'\t' read -r n text; do
     [[ -n "$n" ]] || continue
@@ -82,7 +87,7 @@ check_dockerfile() {
       break
     fi
     # Track partial matches only to name what is missing.
-    if [[ "$text" == *"/data/admin"* && "$text" =~ $re_run ]]; then
+    if [[ "$text" == *"$dir"* && "$text" =~ $re_run ]]; then
       best_n="$n"
       [[ "$text" =~ $re_mkdir ]] && has_mkdir=1
       [[ "$text" =~ $re_chown ]] && has_chown=1
@@ -92,20 +97,20 @@ check_dockerfile() {
 
   if [[ -z "$create_line" ]]; then
     if [[ -z "$best_n" ]]; then
-      fail "Dockerfile: no RUN line creates /data/admin (expected mkdir, chown 10001:10001 /data/admin and chmod 0700 /data/admin on one RUN line)"
+      fail "Dockerfile: no RUN line creates $dir (expected mkdir, chown 10001:10001 $dir and chmod 0700 $dir on one RUN line)"
     else
       local missing=""
       [[ "$has_mkdir" -eq 1 ]] || missing+=" mkdir"
       [[ "$has_chown" -eq 1 ]] || missing+=" chown-10001:10001"
       [[ "$has_chmod" -eq 1 ]] || missing+=" chmod-0700"
-      fail "Dockerfile: RUN line $best_n mentions /data/admin but lacks:$missing"
+      fail "Dockerfile: RUN line $best_n mentions $dir but lacks:$missing"
     fi
     return
   fi
   if [[ -z "$first_user" ]]; then
-    fail "Dockerfile: no USER line found, cannot show /data/admin is created before it"
+    fail "Dockerfile: no USER line found, cannot show $dir is created before it"
   elif [[ "$create_line" -ge "$first_user" ]]; then
-    fail "Dockerfile: /data/admin is created at line $create_line, not before the first USER line ($first_user)"
+    fail "Dockerfile: $dir is created at line $create_line, not before the first USER line ($first_user)"
   fi
 }
 
@@ -199,9 +204,9 @@ check_compose() {
   grep -qx 'admin-data' <<< "$top" \
     || fail "compose: top-level volumes: has no 'admin-data:' key"
 
-  # The three existing volumes must survive any rewrite.
+  # The other volumes must be there too (photo-data since order X308d).
   local pair vol path
-  for pair in verify-data:/data/verify strike-data:/data/strikes account-data:/data/accounts; do
+  for pair in verify-data:/data/verify strike-data:/data/strikes account-data:/data/accounts photo-data:/data/photos; do
     vol="${pair%%:*}"
     path="${pair#*:}"
     grep -qx "$vol" <<< "$top" \
@@ -214,9 +219,9 @@ check_compose() {
       || fail "compose: service volumes: lost the existing '$pair' mount"
   done
 
-  # The three existing env names must also survive.
+  # The other env names must be there too (LUDO_PHOTO_DIR since X308d).
   local name want
-  for pair in LUDO_VERIFY_DIR:/data/verify LUDO_STRIKE_DIR:/data/strikes LUDO_ACCOUNT_DIR:/data/accounts; do
+  for pair in LUDO_VERIFY_DIR:/data/verify LUDO_STRIKE_DIR:/data/strikes LUDO_ACCOUNT_DIR:/data/accounts LUDO_PHOTO_DIR:/data/photos; do
     name="${pair%%:*}"
     want="${pair#*:}"
     local hit=0
@@ -227,7 +232,8 @@ check_compose() {
   done
 }
 
-check_dockerfile
+check_dockerfile /data/admin
+check_dockerfile /data/photos
 check_compose
 
 if [[ "${#FAILURES[@]}" -eq 0 ]]; then

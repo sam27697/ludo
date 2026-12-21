@@ -71,6 +71,12 @@ services:
       # sign-in is off and the server starts and plays as before; with a
       # client id set and a salt under 32 characters it stops at start.
       LUDO_ACCOUNT_DIR: /data/accounts
+      # docs/PROTOCOL.md section 51: profile photos, one WebP file of at most
+      # 64 KB per signed-in player who set one, always this container path
+      # for the same reason as LUDO_VERIFY_DIR. Photos are on only with
+      # sign-in on (LUDO_GOOGLE_CLIENT_ID in .env); with sign-in off this
+      # changes nothing.
+      LUDO_PHOTO_DIR: /data/photos
       # docs/PROTOCOL.md section 47: the admin panel's settings.json and
       # audit.jsonl, always this container path for the same reason as
       # LUDO_VERIFY_DIR. The panel stays off until LUDO_ADMIN_SUBS is set in
@@ -112,6 +118,10 @@ services:
       # for the same reason as strike-data: an account has to outlive a
       # redeploy, or every player would be forgotten with the container.
       - account-data:/data/accounts
+      # The profile photos (section 51). A named volume for the same reason
+      # as account-data: a photo has to outlive a redeploy, or every player
+      # would lose theirs with the container.
+      - photo-data:/data/photos
       # The admin panel's settings and its append-only audit trail (section
       # 47). A named volume for the same reason as account-data: both have to
       # outlive a redeploy, or every setting and the whole audit trail would
@@ -164,4 +174,5 @@ volumes:
   verify-data:
   strike-data:
   account-data:
+  photo-data:
   admin-data:
