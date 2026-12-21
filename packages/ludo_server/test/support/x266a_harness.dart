@@ -288,6 +288,7 @@ class AdminRig {
     Directory? adminDir,
     String? settingsJson,
     FakeClock? clock,
+    bool photos = false,
   }) async {
     final FakeClock fake = clock ?? FakeClock(testNow);
     final Directory root = Directory.systemTemp.createTempSync('x266a-');
@@ -300,8 +301,15 @@ class AdminRig {
     }
     final FakeJwks jwks = FakeJwks(jwkSetJson(<TestKey>[keyA, keyB]));
     final List<String> printed = <String>[];
-    final AccountStore? store =
-        signIn ? AccountStore(dir: accounts, salt: rigSalt, clock: fake) : null;
+    final AccountStore? store = signIn
+        ? AccountStore(
+            dir: accounts,
+            salt: rigSalt,
+            clock: fake,
+            // X308: section 51.1, photos beside the accounts.
+            photoDir: photos ? Directory('${root.path}/photos') : null,
+          )
+        : null;
     final GoogleTokenVerifier? verifier = signIn
         ? GoogleTokenVerifier(
             clientId: testClientId,

@@ -20,6 +20,7 @@ import 'dart:math';
 import 'package:crypto/crypto.dart' show Hmac, sha256;
 
 import 'clock.dart';
+import 'league.dart' show leagueForLevel, previousWeekKeyOf, weekKeyOf;
 import 'points.dart';
 import 'room_code.dart' show roomCodeAlphabet;
 
@@ -38,6 +39,39 @@ const int maxHistory = 100;
 /// Section 44.3.1: the length of a friend code.
 const int friendCodeLength = 8;
 
+/// Section 51.1: a photo id, 32 lowercase hex characters.
+final RegExp photoIdPattern = RegExp(r'^[0-9a-f]{32}$');
+
+/// One week of one account (section 51.3): its league, the section 44.5
+/// points it won that week, its games that week, and when it reached those
+/// points.
+class AccountWeek {
+  const AccountWeek({
+    required this.league,
+    required this.points,
+    required this.games,
+    required this.reachedMs,
+  });
+
+  final int league;
+  final int points;
+  final int games;
+  final int reachedMs;
+}
+
+/// The two weeks an account file can hold: the week of its last game and the
+/// week before that one, each under its key.
+class AccountWeeks {
+  const AccountWeeks(this.hash, this._weeks);
+
+  final String hash;
+  final Map<String, AccountWeek> _weeks;
+
+  /// The account's standing in week [key], or null when it played no game
+  /// that week (or the file no longer holds that week).
+  AccountWeek? weekOf(String key) => _weeks[key];
+}
+
 /// The outcome of [AccountStore.addFriend].
 enum FriendAdd { added, already, self, full, noSuchAccount }
 
@@ -49,13 +83,21 @@ class AccountStore {
     required Directory dir,
     required String salt,
     required Clock clock,
+    Directory? photoDir,
   })  : _dir = dir,
+        _photoDir = photoDir,
         _hmac = Hmac(sha256, utf8.encode(salt)),
         _clock = clock {
     _prepare();
   }
 
   final Directory _dir;
+
+  /// Section 51.1: where photos are kept, or null when photos are off.
+  final Directory? _photoDir;
+
+  /// True when profile photos are on (a photo directory was configured).
+  bool get photosOn => _photoDir != null;
   final Hmac _hmac;
   final Clock _clock;
   final Random _random = Random.secure();
@@ -77,6 +119,16 @@ class AccountStore {
     final File probe = File('${_dir.path}/.probe-${_token()}');
     probe.writeAsStringSync('', flush: true);
     probe.deleteSync();
+    final Directory? photos = _photoDir;
+    if (photos != null) {
+      if (!photos.existsSync()) {
+        photos.createSync(recursive: true);
+      }
+      _chmod('700', photos.path);
+      final File photoProbe = File('${photos.path}/.probe-${_token()}');
+      photoProbe.writeAsStringSync('', flush: true);
+      photoProbe.deleteSync();
+    }
   }
 
   String _token() => _random.nextInt(1 << 32).toRadixString(16);
@@ -126,6 +178,11 @@ class AccountStore {
       final Object? code = account['friend_code'];
       if (code is String && _isCode(code)) {
         _deleteIfExists(File('${_codesDir.path}/$code'));
+      }
+      // Section 51.1 item 7: the photo goes with the account.
+      final File? photo = _photoFile(account['photo']);
+      if (photo != null) {
+        _deleteIfExists(photo);
       }
     }
     target.deleteSync();
@@ -200,7 +257,12 @@ class AccountStore {
 
   /// The version 2 map of section 44.2, or null when there is no file. A
   /// version 1 file is migrated and written back as version 2 by this call.
-  Map<String, Object?>? read(String hash) => _load(hash);
+  /// Section 51.6: the fields of section 51 appear only when they hold
+  /// something, exactly as the file has them.
+  Map<String, Object?>? read(String hash) {
+    final Map<String, Object?>? account = _load(hash);
+    return account == null ? null : _sparse(account);
+  }
 
   /// The account hash a friend code belongs to. Case-insensitive; null when
   /// the text is not 8 characters of the room-code alphabet, or unknown.
@@ -291,6 +353,8 @@ class AccountStore {
       account['losses'] = (account['losses']! as int) + 1;
     }
     account['games'] = (account['games']! as int) + 1;
+    _addToWeek(account,
+        atMs: atMs, levelBefore: levelFor(points), placePoints: placePoints);
     final List<Object?> history = _list(account['history']);
     history.insert(0, <String, Object?>{
       'at_ms': atMs,
@@ -309,6 +373,190 @@ class AccountStore {
     account['history'] = history;
     _writeAccount(hash, account);
     return placePoints;
+  }
+
+  /// Section 51.3 item 1: moves the account's week forward to the week of
+  /// [atMs] when it is a new one (keeping the week before it as `prev_*` only
+  /// when it is the week right before), then counts the game and its points.
+  /// The league is fixed by the level before the first game of the week.
+  void _addToWeek(
+    Map<String, Object?> account, {
+    required int atMs,
+    required int levelBefore,
+    required int placePoints,
+  }) {
+    final DateTime at = DateTime.fromMillisecondsSinceEpoch(atMs, isUtc: true);
+    final String key = weekKeyOf(at);
+    if (account['week'] != key) {
+      if (account['week'] == previousWeekKeyOf(at)) {
+        account['prev_week'] = account['week'];
+        account['prev_points'] = account['week_points'];
+        account['prev_ms'] = account['week_ms'];
+        account['prev_league'] = account['week_league'];
+        account['prev_games'] = account['week_games'];
+      } else {
+        account['prev_week'] = '';
+        account['prev_points'] = 0;
+        account['prev_ms'] = 0;
+        account['prev_league'] = 0;
+        account['prev_games'] = 0;
+      }
+      account['week'] = key;
+      account['week_points'] = 0;
+      account['week_games'] = 0;
+      account['week_ms'] = atMs;
+      account['week_league'] = leagueForLevel(levelBefore);
+    }
+    account['week_games'] = (account['week_games']! as int) + 1;
+    if (placePoints > 0) {
+      account['week_points'] = (account['week_points']! as int) + placePoints;
+      account['week_ms'] = atMs;
+    }
+  }
+
+  /// Section 51.3: calls [visit] once for every account file with the weeks
+  /// it holds. Reads without writing back. Files that are not accounts are
+  /// skipped.
+  void forEachWeek(void Function(AccountWeeks weeks) visit) {
+    for (final FileSystemEntity entry in _dir.listSync(followLinks: false)) {
+      if (entry is! File) {
+        continue;
+      }
+      final String name = entry.uri.pathSegments.last;
+      if (!_hashPattern.hasMatch(name)) {
+        continue;
+      }
+      final Map<String, Object?>? account = _load(name, migrate: false);
+      if (account == null) {
+        continue;
+      }
+      final Map<String, AccountWeek> weeks = <String, AccountWeek>{};
+      for (final String prefix in <String>['week', 'prev']) {
+        final String key =
+            account[prefix == 'week' ? 'week' : 'prev_week']! as String;
+        final int league = account['${prefix}_league']! as int;
+        if (key.isEmpty || league < 1) {
+          continue;
+        }
+        weeks[key] = AccountWeek(
+          league: league,
+          points: account['${prefix}_points']! as int,
+          games: account['${prefix}_games']! as int,
+          reachedMs: account['${prefix}_ms']! as int,
+        );
+      }
+      if (weeks.isNotEmpty) {
+        visit(AccountWeeks(name, weeks));
+      }
+    }
+  }
+
+  // --- section 51.1: profile photos ---------------------------------------
+
+  /// The file of photo [id], or null when [id] is not a photo id or photos
+  /// are off. The only place a photo path is built.
+  File? _photoFile(Object? id) {
+    final Directory? photos = _photoDir;
+    if (photos == null || id is! String || !photoIdPattern.hasMatch(id)) {
+      return null;
+    }
+    return File('${photos.path}/$id.webp');
+  }
+
+  /// The bytes of photo [id], or null when there is none.
+  List<int>? photoBytes(String id) {
+    final File? file = _photoFile(id);
+    if (file == null || !file.existsSync()) {
+      return null;
+    }
+    return file.readAsBytesSync();
+  }
+
+  /// Section 51.1 item 3: stores [bytes] (already checked) as a new photo of
+  /// [hash] under a fresh random id, points the account at it, then removes
+  /// the old photo. Returns the new id. Throws [StateError] when photos are
+  /// off or the account does not exist, and the I/O exception on failure, in
+  /// which case the account still points at its old photo.
+  String setPhoto(String hash, List<int> bytes) {
+    final Directory? photos = _photoDir;
+    if (photos == null) {
+      throw StateError('photos are off');
+    }
+    final Map<String, Object?>? account = _load(hash);
+    if (account == null) {
+      throw StateError('no such account');
+    }
+    String id;
+    do {
+      id = <String>[
+        for (int i = 0; i < 16; i++)
+          _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+      ].join();
+    } while (File('${photos.path}/$id.webp').existsSync());
+    _writeAtomicBytes(photos, '$id.webp', bytes);
+    final Object? old = account['photo'];
+    account['photo'] = id;
+    try {
+      _writeAccount(hash, account);
+    } on Object {
+      _deleteIfExists(File('${photos.path}/$id.webp'));
+      rethrow;
+    }
+    final File? oldFile = _photoFile(old);
+    if (oldFile != null && old != id) {
+      _deleteIfExists(oldFile);
+    }
+    return id;
+  }
+
+  /// Section 51.1 item 5: takes the account's photo away. True when it had
+  /// one.
+  bool clearPhoto(String hash) {
+    final Map<String, Object?>? account = _load(hash);
+    if (account == null) {
+      throw StateError('no such account');
+    }
+    final Object? old = account['photo'];
+    if (old is! String || old.isEmpty) {
+      return false;
+    }
+    account['photo'] = '';
+    _writeAccount(hash, account);
+    final File? oldFile = _photoFile(old);
+    if (oldFile != null) {
+      _deleteIfExists(oldFile);
+    }
+    return true;
+  }
+
+  /// Section 51.4: the moderation removal. Clears photo [id] from the account
+  /// that holds it (a walk of the account directory) and deletes the file.
+  /// Returns whether an account held it and whether a file was there.
+  ({bool owner, bool file}) removePhotoById(String id) {
+    final File? file = _photoFile(id);
+    if (file == null) {
+      return (owner: false, file: false);
+    }
+    bool owner = false;
+    for (final FileSystemEntity entry in _dir.listSync(followLinks: false)) {
+      if (entry is! File) {
+        continue;
+      }
+      final String name = entry.uri.pathSegments.last;
+      if (!_hashPattern.hasMatch(name)) {
+        continue;
+      }
+      final Map<String, Object?>? account = _load(name, migrate: false);
+      if (account == null || account['photo'] != id) {
+        continue;
+      }
+      account['photo'] = '';
+      _writeAccount(name, account);
+      owner = true;
+    }
+    final bool existed = file.existsSync();
+    _deleteIfExists(file);
+    return (owner: owner, file: existed);
   }
 
   Directory get _keysDir => Directory('${_dir.path}/keys');
@@ -339,6 +587,18 @@ class AccountStore {
         'losses': 0,
         'games': 0,
         'history': <Object?>[],
+        // Section 51.1 and 51.3.
+        'photo': '',
+        'week': '',
+        'week_points': 0,
+        'week_games': 0,
+        'week_ms': 0,
+        'week_league': 0,
+        'prev_week': '',
+        'prev_points': 0,
+        'prev_games': 0,
+        'prev_ms': 0,
+        'prev_league': 0,
       };
 
   /// A mutable copy of a list field, empty when absent or of another type.
@@ -410,8 +670,33 @@ class AccountStore {
     }
   }
 
+  /// Section 51.6: the fields section 51 adds are written only when they
+  /// hold something, so an account that never set a photo or played since
+  /// X308 keeps exactly the 44.2 key set.
+  static const Map<String, Object> _x308Defaults = <String, Object>{
+    'photo': '',
+    'week': '',
+    'week_points': 0,
+    'week_games': 0,
+    'week_ms': 0,
+    'week_league': 0,
+    'prev_week': '',
+    'prev_points': 0,
+    'prev_games': 0,
+    'prev_ms': 0,
+    'prev_league': 0,
+  };
+
+  static Map<String, Object?> _sparse(Map<String, Object?> account) =>
+      <String, Object?>{
+        for (final MapEntry<String, Object?> e in account.entries)
+          if (!_x308Defaults.containsKey(e.key) ||
+              _x308Defaults[e.key] != e.value)
+            e.key: e.value,
+      };
+
   void _writeAccount(String hash, Map<String, Object?> account) {
-    _writeAtomic(_dir, hash, jsonEncode(account));
+    _writeAtomic(_dir, hash, jsonEncode(_sparse(account)));
   }
 
   void _writeSmall(Directory dir, String name, String content) {
@@ -434,12 +719,15 @@ class AccountStore {
 
   /// Empty and mode 0600 before any content exists, so the content is never
   /// readable by others; then renamed over the target.
-  void _writeAtomic(Directory dir, String name, String body) {
+  void _writeAtomic(Directory dir, String name, String body) =>
+      _writeAtomicBytes(dir, name, utf8.encode(body));
+
+  void _writeAtomicBytes(Directory dir, String name, List<int> body) {
     final File temporary = File('${dir.path}/.tmp-${_token()}');
     try {
       temporary.createSync(exclusive: true);
       _chmod('600', temporary.path);
-      temporary.writeAsStringSync(body, flush: true);
+      temporary.writeAsBytesSync(body, flush: true);
       temporary.renameSync('${dir.path}/$name');
     } on Object {
       if (temporary.existsSync()) {

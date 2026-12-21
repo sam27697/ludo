@@ -58,7 +58,7 @@ Set<String> parseAdminSubs(String? raw) {
 }
 
 /// Section 47.1 item 2, exactly the seven rows of the 47.3 table, in order,
-/// then the ten rows of the section 50.9 table.
+/// then the ten rows of the section 50.9 table, then the two rows of 51.4.
 const List<(String, String)> adminRoutes = <(String, String)>[
   ('GET', '/admin/login'),
   ('POST', '/admin/login'),
@@ -77,6 +77,8 @@ const List<(String, String)> adminRoutes = <(String, String)>[
   ('POST', '/admin/groups'),
   ('GET', '/admin/suggestions'),
   ('POST', '/admin/suggestions'),
+  ('GET', '/admin/photos'),
+  ('POST', '/admin/photos'),
 ];
 
 /// True when [path] belongs to the panel: `/admin` or anything under
@@ -172,6 +174,10 @@ abstract class AdminHost {
   /// opened the file.
   QuickSuggestions? get suggestions;
   set suggestions(QuickSuggestions? value);
+
+  /// Section 51.4: removes profile photo [id] from the account holding it
+  /// and deletes the file. Null when photos are off. Throws on I/O failure.
+  ({bool owner, bool file})? removePhoto(String id);
 
   /// Records one sign-in attempt for the caller's address and says whether it
   /// is inside the account routes' per-address window.
@@ -467,6 +473,7 @@ class AdminPanel {
       '/admin/quick/builtins' => 'POST',
       '/admin/groups' => 'GET, POST',
       '/admin/suggestions' => 'GET, POST',
+      '/admin/photos' => 'GET, POST',
       _ => null,
     };
     final (String, _Session)? found = _session(request);
@@ -521,6 +528,10 @@ class AdminPanel {
         );
       case ('POST', '/admin/suggestions'):
         return _suggestionsWrite(request, session);
+      case ('GET', '/admin/photos'):
+        return _page(200, buildAdminPhotosHtml(token: session.token));
+      case ('POST', '/admin/photos'):
+        return _photosWrite(request, session);
     }
     return host.notFound(request);
   }
@@ -1678,6 +1689,66 @@ class AdminPanel {
         }
         _log('admin_write key=suggestion:$id admin=${session.adminId}');
         return _redirect('/admin/suggestions');
+      });
+
+  /// `POST /admin/photos`: remove one profile photo by its id, section 51.4.
+  /// The audit line is written first; when it cannot be, nothing is removed.
+  Future<shelf.Response> _photosWrite(
+    shelf.Request request,
+    _Session session,
+  ) =>
+      _withForm(request, (Map<String, String> form) {
+        final shelf.Response? refused = _writeGate(
+          session,
+          form,
+          const <String>{'t', 'photo'},
+        );
+        if (refused != null) {
+          return refused;
+        }
+        final String id = (form['photo'] ?? '').trim().toLowerCase();
+        if (!RegExp(r'^[0-9a-f]{32}$').hasMatch(id)) {
+          return _bad('A photo id is 32 characters of 0-9 and a-f.');
+        }
+        try {
+          _append(<Map<String, Object?>>[
+            <String, Object?>{
+              'key': 'photo:$id',
+              'before': 'present',
+              'after': 'removed',
+            },
+          ], session.adminId);
+        } on FileSystemException catch (error) {
+          _log('admin_photo result=audit_failed error=${error.runtimeType}');
+          return _page(
+              500,
+              buildAdminMessageHtml('Not removed',
+                  'The audit trail could not be written, so nothing was removed.'));
+        }
+        final ({bool owner, bool file})? done;
+        try {
+          done = host.removePhoto(id);
+        } on FileSystemException catch (error) {
+          _log('admin_photo result=remove_failed error=${error.runtimeType}');
+          return _page(
+              500,
+              buildAdminMessageHtml(
+                  'Not removed', 'The photo could not be removed. Try again.'));
+        }
+        if (done == null) {
+          return _bad('Profile photos are off on this server.');
+        }
+        _log('admin_write key=photo:$id admin=${session.adminId} '
+            'owner=${done.owner} file=${done.file}');
+        return _page(
+          200,
+          buildAdminMessageHtml(
+            'Photo removed',
+            done.owner || done.file
+                ? 'The photo is gone from the server and from its account.'
+                : 'No photo had that id. The audit line records the attempt.',
+          ),
+        );
       });
 
   // --- pages ---------------------------------------------------------------

@@ -106,7 +106,8 @@ const String _arPRecord =
     'انتهت (وقت انتهائها، وعدد مقاعدها، وهل فزت، والنقاط التي '
     'أعطتك إياها، ورابط التحقق من رمياتها، والأسماء التي استخدمها '
     'باقي اللاعبين فيها)، ونقاطك ومستواك، ورمز صداقة، وقائمة تصل إلى '
-    '200 لاعب أضفتهم أصدقاء. من يضيفك يرى اسمك ومستواك فقط. لا يحتوي '
+    '200 لاعب أضفتهم أصدقاء. من يضيفك يرى اسمك ومستواك وصورتك إن '
+    'وضعت صورة، فقط. لا يحتوي '
     'السجل على رمز غرفة ولا على عنوان IP. إذا لعبت من دون تسجيل دخول، '
     'فلا يوجد سجل. حذف حسابك يحذف السجل ورمز الصداقة وقائمة الأصدقاء '
     'في اللحظة نفسها.';
@@ -233,10 +234,35 @@ const String _enPRecord =
     'check its rolls, and the display names the other players used in '
     'it), your points and level, a friend code, and the list of up to '
     '200 players you added as friends. A player who adds you sees only '
-    'your name and your level. The record holds no room code and no IP '
+    'your name, your level and your photo if you set one. The record '
+    'holds no room code and no IP '
     'address. If you play without signing in, there is no record. '
     'Deleting your account deletes the record, the friend code and the '
     'friends list at the same moment.';
+// X308, 2026-12-21: the photo and weekly league paragraph, and the quick
+// message suggestion paragraph (PROTOCOL section 51.5).
+const String _enPPhoto =
+    'If you set a profile photo, the server keeps that one small '
+    'picture, shows it beside your name to other players, and deletes it '
+    'when you remove it or delete your account. The server also keeps '
+    'the points you won this week and last week, so the players of your '
+    'weekly league see your name, level, photo and weekly points in its '
+    'table.';
+const String _enPSuggest =
+    'If you suggest a quick message, the server keeps its text and '
+    'the time and, if you are signed in, the first 12 characters of '
+    'the coded form of your account number, so we can review it; no '
+    'name, IP address or room is kept with it.';
+const String _arPPhoto =
+    'إذا وضعت صورة لملفك، يحتفظ الخادم بهذه الصورة الصغيرة الواحدة، '
+    'ويعرضها بجانب اسمك لباقي اللاعبين، ويحذفها عندما تزيلها أو تحذف '
+    'حسابك. ويحتفظ الخادم أيضًا بالنقاط التي ربحتها هذا الأسبوع '
+    'والأسبوع الماضي، حتى يرى لاعبو دوريك الأسبوعي اسمك ومستواك '
+    'وصورتك ونقاطك الأسبوعية في جدوله.';
+const String _arPSuggest =
+    'إذا اقترحت رسالة سريعة، يحتفظ الخادم بنصّها ووقتها، وإذا كنت '
+    'مسجّل الدخول بأول 12 حرفًا من الصيغة المرمّزة لرقم حسابك، حتى '
+    'نراجعها؛ ولا يُحفظ معها أي اسم ولا عنوان IP ولا غرفة.';
 const String _enH2Voice = 'Talking by voice (optional).';
 const String _enPVoice =
     'Voice stays off until you tap the microphone, and another player '
@@ -344,12 +370,14 @@ List<String> _expectedEnglish({String? escapedEmail}) => <String>[
       '<p>$_enPGoogle</p>',
       '<h2>$_enH2Record</h2>',
       '<p>$_enPRecord</p>',
+      '<p>$_enPPhoto</p>',
       '<h2>$_enH2Voice</h2>',
       '<p>$_enPVoice</p>',
       '<h2>$_enH2Ads</h2>',
       '<p>$_enPAds</p>',
       '<h2>$_enH2Typed</h2>',
       '<p>$_enPTyped</p>',
+      '<p>$_enPSuggest</p>',
       '<h2>$_enH2Logs</h2>',
       '<p>$_enPLogs</p>',
       '<h2>$_enH2Flag</h2>',
@@ -383,12 +411,14 @@ List<String> _expectedArabic({String? escapedEmail}) => <String>[
       '<p>$_arPGoogle</p>',
       '<h2>$_arH2Record</h2>',
       '<p>$_arPRecord</p>',
+      '<p>$_arPPhoto</p>',
       '<h2>$_arH2Voice</h2>',
       '<p>$_arPVoice</p>',
       '<h2>$_arH2Ads</h2>',
       '<p>$_arPAds</p>',
       '<h2>$_arH2Typed</h2>',
       '<p>$_arPTyped</p>',
+      '<p>$_arPSuggest</p>',
       '<h2>$_arH2Logs</h2>',
       '<p>$_arPLogs</p>',
       '<h2>$_arH2Flag</h2>',
