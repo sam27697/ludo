@@ -1019,9 +1019,37 @@
       }
     }
   },
-  "soundToggleLabel": "Sound and vibration",
+  "soundToggleLabel": "Sound, music and vibration",
   "@soundToggleLabel": {
-    "description": "Tooltip and spoken label of the one sound button in the home, lobby and game headers; one tap mutes or unmutes both sound and vibration."
+    "description": "Tooltip and spoken label of the speaker button in the home, lobby and game headers. A tap opens the sound menu with Music, Sound effects and Vibration switches and a Mute all row."
+  },
+  "soundMenuMusic": "Music",
+  "@soundMenuMusic": {
+    "description": "Sound menu switch for the quiet background music on home, lobby and game."
+  },
+  "soundMenuEffects": "Sound effects",
+  "@soundMenuEffects": {
+    "description": "Sound menu switch for the short game sounds (dice, moves, captures, chat sounds)."
+  },
+  "soundMenuVibration": "Vibration",
+  "@soundMenuVibration": {
+    "description": "Sound menu switch for the game vibrations."
+  },
+  "soundMenuMuteAll": "Mute all",
+  "@soundMenuMuteAll": {
+    "description": "Last row of the sound menu while anything is on: turns music, sound effects and vibration off together."
+  },
+  "soundMenuUnmuteAll": "Turn all on",
+  "@soundMenuUnmuteAll": {
+    "description": "Last row of the sound menu while everything is off: turns music, sound effects and vibration back on together."
+  },
+  "soundMenuStateOn": "On",
+  "@soundMenuStateOn": {
+    "description": "Spoken state of the speaker button while at least one of music, sound effects or vibration is on."
+  },
+  "soundMenuStateOff": "All off",
+  "@soundMenuStateOff": {
+    "description": "Spoken state of the speaker button while music, sound effects and vibration are all off."
   },
   "gameYouAreNextAfter": "You're next, after {name}",
   "@gameYouAreNextAfter": {
@@ -2437,6 +2465,70 @@
       "minutes": {
         "type": "int",
         "example": "5"
+      }
+    }
+  },
+  "captureStickerMockLabel": "{name} laughs at the capture",
+  "@captureStickerMockLabel": {
+    "description": "Screen-reader label of the small cheeky sticker drawn on the yard of the seat that just captured a token. Names that seat.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Sam"
+      }
+    }
+  },
+  "captureStickerSadLabel": "{name} is sad about the capture",
+  "@captureStickerSadLabel": {
+    "description": "Screen-reader label of the small sad sticker drawn on the yard of a seat whose token was just captured. Names that seat.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Sam"
+      }
+    }
+  },
+  "stuckHomeLabel": "{name} is stuck at home, {count, plural, =1{1 turn} other{{count} turns}}",
+  "@stuckHomeLabel": {
+    "description": "Screen-reader label of the sad sticker shown on a seat whose tokens have all been stuck at home (the yard) for several turns in a row. Names the seat and the number of turns.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Sam"
+      },
+      "count": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "stuckHomeLine1": "{count, plural, =1{Once stuck inside, bored of you playing alone} other{{count} times stuck inside, bored of you playing alone}}",
+  "@stuckHomeLine1": {
+    "description": "Playful first-person line on the stuck-at-home sticker: the player has rolled no six for this many turns in a row with every token in the yard, and is bored of watching the others play. Spoken by the stuck player. Keep it short and casual.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "stuckHomeLine2": "{count, plural, =1{One turn waiting for a six. Where is it?} other{{count} turns waiting for a six. Where is it?}}",
+  "@stuckHomeLine2": {
+    "description": "Playful first-person line on the stuck-at-home sticker: the player has waited this many turns in a row for the six that lets a token leave the yard. Spoken by the stuck player.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "stuckHomeLine3": "{count, plural, =1{Once without a six. Someone open the door!} other{{count} times without a six. Someone open the door!}}",
+  "@stuckHomeLine3": {
+    "description": "Playful first-person line on the stuck-at-home sticker: this many turns in a row without the six needed to bring a token out of the yard (the door). Spoken by the stuck player.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "7"
       }
     }
   }

@@ -380,6 +380,9 @@ String _readText(File file) {
   return file.readAsStringSync();
 }
 
+/// X301: the ambient music loop written by tool/build_ambient_music.py.
+const String _musicFile = 'music_ambient.ogg';
+
 void main() {
   late Directory packageRoot;
   late Directory rawDir;
@@ -413,12 +416,14 @@ void main() {
 
       final others = allNames.where((n) => !n.startsWith('fb_')).toList()
         ..sort();
+      // X301: the one generated ambient loop sits beside the clips.
       expect(
-        others.where((n) => !n.startsWith('qc_')),
+        others.where((n) => !n.startsWith('qc_') && n != _musicFile),
         isEmpty,
         reason:
             'expected every file in ${rawDir.path} other than fb_ clips to '
-            'start with qc_ (phrase bites, order 754), got $others',
+            'start with qc_ (phrase bites, order 754) or be $_musicFile '
+            '(X301), got $others',
       );
 
       expect(
@@ -789,6 +794,9 @@ void main() {
       for (final entity in dir.listSync(recursive: true)) {
         if (entity is! File) continue;
         final lower = entity.path.toLowerCase();
+        // X301: the ambient loop is built here by
+        // tool/build_ambient_music.py, not downloaded.
+        if (p.basename(entity.path) == _musicFile) continue;
         if (lower.endsWith('.zip') || lower.endsWith('.ogg')) {
           offenders.add(entity.path);
         }

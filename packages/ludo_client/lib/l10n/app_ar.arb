@@ -253,7 +253,14 @@
   "chatMuteOthers": "خبّي رسايل الباقين",
   "chatSaid": "{name}: {line}",
   "messageLogLabel": "آخر الرسايل: {lines}",
-  "soundToggleLabel": "الصوت والاهتزاز",
+  "soundToggleLabel": "الصوت والموسيقى والاهتزاز",
+  "soundMenuMusic": "الموسيقى",
+  "soundMenuEffects": "المؤثرات الصوتية",
+  "soundMenuVibration": "الاهتزاز",
+  "soundMenuMuteAll": "كتم الكل",
+  "soundMenuUnmuteAll": "تشغيل الكل",
+  "soundMenuStateOn": "مفعّل",
+  "soundMenuStateOff": "الكل مطفأ",
   "gameYouAreNextAfter": "إنت الجاي بعد {name}",
   "gameYouAreNextGoesAgain": "إنت الجاي. دور {name} كمان مرة",
   "gameYouAreNextAnnounce": "إنت الجاي",
@@ -507,5 +514,69 @@
   "quickSuggestUnavailable": "الاقتراحات موقفة هلق.",
   "quickSuggestMuted": "الكتابة موقفة عندك، والاقتراحات كمان.",
   "quickSuggestWaitHoursMinutes": "{hours} س {minutes} د",
-  "quickSuggestWaitMinutes": "{minutes} د"
+  "quickSuggestWaitMinutes": "{minutes} د",
+  "captureStickerMockLabel": "ضحكة {name} عالضربة",
+  "@captureStickerMockLabel": {
+    "description": "Screen-reader label of the small cheeky sticker drawn on the yard of the seat that just captured a token. Names that seat.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Sam"
+      }
+    }
+  },
+  "captureStickerSadLabel": "زعلة {name} من الضربة",
+  "@captureStickerSadLabel": {
+    "description": "Screen-reader label of the small sad sticker drawn on the yard of a seat whose token was just captured. Names that seat.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Sam"
+      }
+    }
+  },
+  "stuckHomeLabel": "{name} لسّا جوّا البيت، {count, plural, =1{دور واحد} =2{دورين} few{{count} أدوار} other{{count} دور}}",
+  "@stuckHomeLabel": {
+    "description": "Screen-reader label of the sad sticker shown on a seat whose tokens have all been stuck at home (the yard) for several turns in a row. Names the seat and the number of turns.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Sam"
+      },
+      "count": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "stuckHomeLine1": "{count, plural, =1{مرة وحدة وأنا جوّا، مليت لحالكم عم تلعبوا} =2{مرتين وأنا جوّا، مليت لحالكم عم تلعبوا} few{{count} مرات وأنا جوّا، مليت لحالكم عم تلعبوا} other{{count} مرة وأنا جوّا، مليت لحالكم عم تلعبوا}}",
+  "@stuckHomeLine1": {
+    "description": "Playful first-person line on the stuck-at-home sticker: the player has rolled no six for this many turns in a row with every token in the yard, and is bored of watching the others play. Spoken by the stuck player. Keep it short and casual.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "stuckHomeLine2": "{count, plural, =1{صرلي دور عم استنّى الستة، وينها؟} =2{صرلي دورين عم استنّى الستة، وينها؟} few{صرلي {count} أدوار عم استنّى الستة، وينها؟} other{صرلي {count} دور عم استنّى الستة، وينها؟}}",
+  "@stuckHomeLine2": {
+    "description": "Playful first-person line on the stuck-at-home sticker: the player has waited this many turns in a row for the six that lets a token leave the yard. Spoken by the stuck player.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "stuckHomeLine3": "{count, plural, =1{مرة بلا ستة، حدا يفتحلي الباب!} =2{مرتين بلا ستة، حدا يفتحلي الباب!} few{{count} مرات بلا ستة، حدا يفتحلي الباب!} other{{count} مرة بلا ستة، حدا يفتحلي الباب!}}",
+  "@stuckHomeLine3": {
+    "description": "Playful first-person line on the stuck-at-home sticker: this many turns in a row without the six needed to bring a token out of the yard (the door). Spoken by the stuck player.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  }
 }

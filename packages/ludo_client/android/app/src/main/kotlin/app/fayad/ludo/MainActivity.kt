@@ -28,6 +28,7 @@ import io.flutter.plugin.common.MethodChannel
  * to make one named cue felt on a real device, and how to stay quiet when
  * the system says to: the haptic system switch, an unvibrating device, and
  * a ringer that is not in normal mode are all read here, not in Dart.
+ * X301 adds `music` with one argument, `on`, handed to [AmbientMusic].
  *
  * Edge-to-edge: targetSdk 35 and above makes Android 15+ draw the app under
  * the status bar, the navigation bar and any display cutout whether the app
@@ -46,6 +47,8 @@ class MainActivity : FlutterFragmentActivity() {
     private val appChannelName = "app.fayad.ludo/app"
     private var soundPool: SoundPool? = null
     private var micGuard: MicGuard? = null
+    private var music: AmbientMusic? = null
+    private var onScreen = false
     private val soundIds = HashMap<String, Int>()
 
     // C-225's starting shapes: ms segments (an initial delay, then
@@ -184,6 +187,9 @@ class MainActivity : FlutterFragmentActivity() {
             soundIds[id] = pool.load(this, resId, 1)
         }
 
+        // X301: the ambient track; Dart says only whether it is wanted.
+        music = AmbientMusic(this).also { it.setForeground(onScreen) }
+
         // The in-room mic gives way to another app's call (MicGuard.kt).
         micGuard = MicGuard(this, flutterEngine.dartExecutor.binaryMessenger)
 
@@ -201,6 +207,12 @@ class MainActivity : FlutterFragmentActivity() {
                         if (id != null) {
                             playSound(id)
                         }
+                        result.success(null)
+                    }
+                    // X301: `on` is the player's Music switch (and the
+                    // build's kill switch); AmbientMusic.kt decides the rest.
+                    "music" -> {
+                        music?.setWanted(call.argument<Boolean>("on") == true)
                         result.success(null)
                     }
                     else -> result.notImplemented()
@@ -263,7 +275,22 @@ class MainActivity : FlutterFragmentActivity() {
         return info.versionCode.toLong()
     }
 
+    // X301: the ambient track plays only while the app is on screen.
+    override fun onStart() {
+        super.onStart()
+        onScreen = true
+        music?.setForeground(true)
+    }
+
+    override fun onStop() {
+        onScreen = false
+        music?.setForeground(false)
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        music?.release()
+        music = null
         micGuard?.dispose()
         micGuard = null
         soundPool?.release()

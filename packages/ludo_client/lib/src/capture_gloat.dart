@@ -25,16 +25,34 @@ const Duration kCaptureGloatSoundDelay = Duration(milliseconds: 250);
 ///
 /// [yielding] is true once the screen has started the face's exit ahead of
 /// its schedule, because its seat rolled. C-579 D2.
+///
+/// [captured] and [stickerSeed] carry what the capture stickers drawn with
+/// this gloat need (capture_sticker.dart): the seats whose tokens went home,
+/// and a number read off the server's own `moved` frame that picks each
+/// sticker's design. Neither changes the face itself.
 class BoardGloat {
   const BoardGloat({
     required this.seat,
     required this.serial,
     this.yielding = false,
+    this.captured = const <int>[],
+    this.stickerSeed = 0,
   });
 
   final int seat;
   final int serial;
   final bool yielding;
+  final List<int> captured;
+  final int stickerSeed;
+
+  /// The same gloat, its exit started early. C-579 D2.
+  BoardGloat yielded() => BoardGloat(
+    seat: seat,
+    serial: serial,
+    yielding: true,
+    captured: captured,
+    stickerSeed: stickerSeed,
+  );
 }
 
 /// The eight lines, in the order of `gloatLine1` to `gloatLine8`. C-662 T1.
@@ -256,7 +274,7 @@ class _CaptureGloatState extends State<CaptureGloat>
                 child: AnimatedBuilder(
                   animation: _clock,
                   builder: (BuildContext context, Widget? child) {
-                    final _GloatPose pose = _poseFor(
+                    final GloatPose pose = _poseFor(
                       kCaptureGloatLife * _clock.value,
                       reduced: reduced,
                       cellSize: widget.cellSize,
@@ -292,7 +310,7 @@ class _CaptureGloatState extends State<CaptureGloat>
                 animation: _clock,
                 builder: (BuildContext context, Widget? pill) {
                   // Opacity and rise follow the face; no pop, no wobble.
-                  final _GloatPose pose = _poseFor(
+                  final GloatPose pose = _poseFor(
                     kCaptureGloatLife * _clock.value,
                     reduced: reduced,
                     cellSize: widget.cellSize,
@@ -598,8 +616,10 @@ class _LineLayout extends SingleChildLayoutDelegate {
       oldDelegate.maxHeight != maxHeight;
 }
 
-class _GloatPose {
-  const _GloatPose({
+/// Scale, wobble angle, rise (logical px, zero or negative) and opacity of
+/// a face or sticker at one moment of its life.
+class GloatPose {
+  const GloatPose({
     required this.scale,
     required this.radians,
     required this.rise,
@@ -614,20 +634,40 @@ class _GloatPose {
 
 /// Pop, two wobbles, hold, then rise and fade. Reduced motion holds the
 /// full face still until the screen takes it down. C-468 D5.
-_GloatPose _poseFor(
+GloatPose _poseFor(
   Duration elapsed, {
+  required bool reduced,
+  required double cellSize,
+}) => gloatPoseAt(
+  elapsed,
+  life: kCaptureGloatLife,
+  exit: kCaptureGloatExit,
+  reduced: reduced,
+  cellSize: cellSize,
+);
+
+/// The face's motion for any [life] that ends in an [exit]: pop, two
+/// wobbles, hold, then rise and fade over the last [exit]. Reduced motion
+/// holds the full pose still. The capture and stuck stickers share it, so
+/// every sticker moves the way the face does.
+GloatPose gloatPoseAt(
+  Duration elapsed, {
+  required Duration life,
+  required Duration exit,
   required bool reduced,
   required double cellSize,
 }) {
   if (reduced) {
-    return const _GloatPose(scale: 1, radians: 0, rise: 0, opacity: 1);
+    return const GloatPose(scale: 1, radians: 0, rise: 0, opacity: 1);
   }
   final double t = elapsed.inMicroseconds / 1000.0;
-  return _GloatPose(
+  final double exitMs = exit.inMicroseconds / 1000.0;
+  final double exitStartMs = (life - exit).inMicroseconds / 1000.0;
+  return GloatPose(
     scale: _scaleAt(t),
     radians: _wobbleAt(t),
-    rise: _riseAt(t, cellSize),
-    opacity: _opacityAt(t),
+    rise: _riseAt(t, cellSize, exitStartMs, exitMs),
+    opacity: _opacityAt(t, exitStartMs, exitMs),
   );
 }
 
@@ -656,24 +696,20 @@ double _wobbleAt(double t) {
   return 8 * math.pi / 180 * math.sin(u * 2 * math.pi * 2);
 }
 
-final double _exitMs = kCaptureGloatExit.inMicroseconds / 1000.0;
-final double _exitStartMs =
-    (kCaptureGloatLife - kCaptureGloatExit).inMicroseconds / 1000.0;
-
-/// Half a cell upward over the last 250 ms. C-468 D5.
-double _riseAt(double t, double cellSize) {
-  if (t < _exitStartMs) {
+/// Half a cell upward over the exit, the last 250 ms of the face. C-468 D5.
+double _riseAt(double t, double cellSize, double exitStartMs, double exitMs) {
+  if (t < exitStartMs) {
     return 0;
   }
-  final double u = ((t - _exitStartMs) / _exitMs).clamp(0.0, 1.0);
+  final double u = ((t - exitStartMs) / exitMs).clamp(0.0, 1.0);
   return -_exitRiseCells * cellSize * u;
 }
 
-double _opacityAt(double t) {
-  if (t < _exitStartMs) {
+double _opacityAt(double t, double exitStartMs, double exitMs) {
+  if (t < exitStartMs) {
     return 1;
   }
-  final double u = ((t - _exitStartMs) / _exitMs).clamp(0.0, 1.0);
+  final double u = ((t - exitStartMs) / exitMs).clamp(0.0, 1.0);
   return 1 - u;
 }
 
