@@ -77,6 +77,11 @@ String? _collapse(String raw) {
   return trimmed.replaceAll(_spaceRun, ' ');
 }
 
+/// The trimmed text with every run of spaces folded to one space, or null
+/// when it holds a forbidden character (section 42 rule 1). No length
+/// judgement. Section 50.8 suggestions use the same rule.
+String? collapseChatText(String raw) => _collapse(raw);
+
 /// Section 42 rule 1. The collapsed text the server would relay, or null when
 /// it is empty after trim, holds a forbidden character, or is over
 /// [kSayMaxCodePoints] code points. An emoji is one code point.

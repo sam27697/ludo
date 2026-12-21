@@ -5,11 +5,15 @@
 
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/gen/app_localizations.dart';
 import 'chat_bubble.dart';
 import 'feedback.dart' show FeedbackService;
+import 'net/quick_catalog.dart';
+import 'phrase_sounds.dart' show kPhraseSoundPools;
+import 'quick_suggest.dart';
 import 'theme.dart';
 import 'typed_chat.dart';
 import 'voice_consent.dart' show VoiceListener, VoiceReportRows;
@@ -114,6 +118,36 @@ String? quickChatLine(AppLocalizations loc, String id) {
   };
 }
 
+/// X305, section 50: the line for [id] in [loc]'s language: a built-in line,
+/// else the custom words in [custom] (Arabic in Arabic, English otherwise),
+/// else null.
+String? quickChatLineOrCustom(
+  AppLocalizations loc,
+  String id,
+  QuickCustomMessage? custom,
+) {
+  final String? builtIn = quickChatLine(loc, id);
+  if (builtIn != null) {
+    return builtIn;
+  }
+  if (custom == null || !isCustomQuickId(id)) {
+    return null;
+  }
+  return custom.textFor(loc.localeName.split('_').first);
+}
+
+/// Every `qc_*` clip this app ships, from the built-in pools.
+final Set<String> kQuickChatClipIds = <String>{
+  for (final List<String> pool in kPhraseSoundPools.values) ...pool,
+};
+
+/// X305, section 50.2 item 4: the clip a custom line names, when this app
+/// has it; null plays nothing.
+String? customQuickSound(QuickCustomMessage? custom) {
+  final String? sound = custom?.sound;
+  return sound != null && kQuickChatClipIds.contains(sound) ? sound : null;
+}
+
 /// Opens the sheet over [context]. A chip tap pops the sheet, then calls
 /// [onPick] once with the id. The switch is bound to [muted] both ways: the
 /// screen reads it to hide the others' bubbles, the sheet writes it.
@@ -125,6 +159,11 @@ String? quickChatLine(AppLocalizations loc, String id) {
 /// under the chips. An admitted line closes the sheet like a chip does.
 /// [seatName] names a seat for the hide and report rows; [ownSeat] is left
 /// out of them.
+///
+/// X305: [catalog] hides the built-in lines switched off and adds the custom
+/// lines after the built-ins; the chips follow it while the sheet is open.
+/// [onSuggest], given only while seated, adds a last "Suggest a message"
+/// chip that closes the sheet and opens the suggestion form over [context].
 Future<void> showQuickChatSheet(
   BuildContext context, {
   required void Function(String id) onPick,
@@ -138,7 +177,10 @@ Future<void> showQuickChatSheet(
   List<VoiceListener> voiceReportSeats = const <VoiceListener>[],
   void Function(int seat)? onVoiceReport,
   Set<int> voiceReported = const <int>{},
+  ValueListenable<QuickCatalog>? catalog,
+  Future<SuggestOutcome> Function(String text)? onSuggest,
 }) {
+  final Future<SuggestOutcome> Function(String text)? suggest = onSuggest;
   return showModalBottomSheet<void>(
     context: context,
     backgroundColor: Colors.transparent,
@@ -159,6 +201,19 @@ Future<void> showQuickChatSheet(
         onVoiceReport: onVoiceReport,
         voiceReported: voiceReported,
         onAdmitted: () => Navigator.of(sheetContext).pop(),
+        catalog: catalog,
+        onSuggest: suggest == null
+            ? null
+            : () {
+                Navigator.of(sheetContext).pop();
+                if (context.mounted) {
+                  showQuickSuggestDialog(
+                    context,
+                    onSuggest: suggest,
+                    feedback: feedback,
+                  );
+                }
+              },
         onPick: (String id) {
           Navigator.of(sheetContext).pop();
           onPick(id);
@@ -227,7 +282,15 @@ class _QuickChatSheet extends StatelessWidget {
     this.voiceReportSeats = const <VoiceListener>[],
     this.onVoiceReport,
     this.voiceReported = const <int>{},
+    this.catalog,
+    this.onSuggest,
   });
+
+  /// X305: the server's view, or null for the built-in lines only.
+  final ValueListenable<QuickCatalog>? catalog;
+
+  /// X305: opens the suggestion form; null shows no suggestion chip.
+  final VoidCallback? onSuggest;
 
   final ValueNotifier<bool> muted;
   final TypedChatState? typed;
@@ -243,6 +306,48 @@ class _QuickChatSheet extends StatelessWidget {
   final List<VoiceListener> voiceReportSeats;
   final void Function(int seat)? onVoiceReport;
   final Set<int> voiceReported;
+
+  /// The built-in chips not switched off, then the custom lines in the
+  /// admin's order, then the suggestion chip. Rebuilt when the catalog
+  /// changes while the sheet is open.
+  Widget _chips(AppLocalizations loc) {
+    Widget wrap(QuickCatalog view) {
+      final String language = loc.localeName.split('_').first;
+      return Wrap(
+        spacing: kSpace2,
+        runSpacing: kSpace1,
+        children: [
+          for (final String id in kQuickChatIds)
+            if (view.builtinOn(id))
+              _QuickChatChip(
+                id: id,
+                line: quickChatLine(loc, id) ?? '',
+                emoji: quickChatEmoji(id),
+                onTap: () => onPick(id),
+              ),
+          for (final QuickCustomMessage m in view.messages)
+            _QuickChatChip(
+              id: m.id,
+              line: m.textFor(language),
+              emoji: null,
+              onTap: () => onPick(m.id),
+            ),
+          if (onSuggest != null)
+            _SuggestChip(label: loc.quickSuggestChip, onTap: onSuggest!),
+        ],
+      );
+    }
+
+    final ValueListenable<QuickCatalog>? source = catalog;
+    if (source == null) {
+      return wrap(QuickCatalog.builtinsOnly);
+    }
+    return ValueListenableBuilder<QuickCatalog>(
+      valueListenable: source,
+      builder: (BuildContext context, QuickCatalog view, Widget? _) =>
+          wrap(view),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -319,19 +424,7 @@ class _QuickChatSheet extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Wrap(
-                            spacing: kSpace2,
-                            runSpacing: kSpace1,
-                            children: [
-                              for (final String id in kQuickChatIds)
-                                _QuickChatChip(
-                                  id: id,
-                                  line: quickChatLine(loc, id) ?? '',
-                                  emoji: quickChatEmoji(id),
-                                  onTap: () => onPick(id),
-                                ),
-                            ],
-                          ),
+                          _chips(loc),
                           if (muteInScroll) ...[
                             const SizedBox(height: kSpace3),
                             _MuteRow(muted: muted, label: loc.chatMuteOthers),
@@ -377,6 +470,63 @@ class _QuickChatSheet extends StatelessWidget {
                     _MuteRow(muted: muted, label: loc.chatMuteOthers),
                   ],
                 ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// X305: the last chip, "Suggest a message". Drawn as an outlined pill with
+/// a pen so it does not read as a line that would be sent.
+class _SuggestChip extends StatelessWidget {
+  const _SuggestChip({required this.label, required this.onTap})
+    : super(key: const Key('quick-suggest-chip'));
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations loc = AppLocalizations.of(context);
+    final TextStyle? style = Theme.of(context).textTheme.labelLarge
+        ?.copyWith(color: LudoColors.action);
+    return Semantics(
+      button: true,
+      container: true,
+      label: label,
+      hint: loc.quickSuggestChipHint,
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: Material(
+          color: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(kRadiusControl * 2),
+            side: const BorderSide(color: LudoColors.action, width: 1.5),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(kRadiusControl * 2),
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: kSpace3,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    const Icon(
+                      Icons.edit_outlined,
+                      size: 18,
+                      color: LudoColors.action,
+                    ),
+                    const SizedBox(width: kSpace2),
+                    Flexible(child: Text(label, style: style)),
+                  ],
+                ),
               ),
             ),
           ),
