@@ -2603,6 +2603,21 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  /// Whether the announcement card is up. The soft update notice outranks it
+  /// (order 783), so the two never stack and push Create and Join down.
+  bool get _announcementShown {
+    final AppNoticeAnnouncement? announcement =
+        currentAppNotice.value.announcement;
+    return announcement != null &&
+        !(_softUpdateDue && !_maintenanceOn) &&
+        _announcementMemoryLoaded &&
+        _dismissedAnnouncement != '${announcement.en}\n${announcement.ar}';
+  }
+
+  /// Maintenance banner and announcement card together: both tighten so the
+  /// pair leaves Create and Join on a short screen.
+  bool get _noticePair => _maintenanceOn && _announcementShown;
+
   /// The slot at the top of the home content. The banner grows into it and
   /// folds away again, so the wordmark below moves rather than jumps.
   Widget _updateBannerSlot(
@@ -2633,11 +2648,14 @@ class _HomeScreenState extends State<HomeScreen>
             trigger: _floorBannerPulse,
             pulse: true,
             child: Padding(
-              padding: EdgeInsets.only(bottom: compact ? kSpace3 : kSpace4),
+              padding: EdgeInsets.only(
+                bottom: _noticePair ? kSpace2 : (compact ? kSpace3 : kSpace4),
+              ),
               child: _HomeMaintenanceBanner(
                 key: const Key('home-maintenance-banner'),
                 title: loc.noticeMaintenanceTitle,
                 body: loc.noticeMaintenanceBody,
+                dense: _noticePair,
               ),
             ),
           )
@@ -2673,19 +2691,16 @@ class _HomeScreenState extends State<HomeScreen>
   Widget _announcementSlot(AppLocalizations loc, bool compact) {
     final AppNoticeAnnouncement? announcement =
         currentAppNotice.value.announcement;
-    final bool shown =
-        announcement != null &&
-        // Order 783: the soft update notice outranks the announcement, so
-        // the two never stack and push Create and Join down.
-        !(_softUpdateDue && !_maintenanceOn) &&
-        _announcementMemoryLoaded &&
-        _dismissedAnnouncement != '${announcement.en}\n${announcement.ar}';
-    final Widget content = shown
+    final bool shown = _announcementShown;
+    final Widget content = shown && announcement != null
         ? Padding(
-            padding: EdgeInsets.only(bottom: compact ? kSpace3 : kSpace4),
+            padding: EdgeInsets.only(
+              bottom: _noticePair ? kSpace2 : (compact ? kSpace3 : kSpace4),
+            ),
             child: _HomeAnnouncement(
               key: const Key('home-announcement'),
               announcement: announcement,
+              dense: _noticePair,
               closeLabel: loc.homeAnnouncementClose,
               onClose: () => _dismissAnnouncement(announcement),
             ),
@@ -3559,10 +3574,129 @@ class _HomeUpdateBannerState extends State<_HomeUpdateBanner> {
     }
   }
 
+  /// The optional notice: a compact row in the same gold frame. Icon, one
+  /// short title, one line of body, the Update action under them and the 48 dp
+  /// close at the end edge. It is news, so it stays small enough that Create
+  /// and Join keep their place on a short screen.
+  Widget _compactCard(BuildContext context) {
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    return HomeGoldFrame(
+      tone: HomeTone.card,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          kSpace3,
+          kSpace1,
+          kSpace1,
+          kSpace1,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Padding(
+              padding: EdgeInsets.only(top: kSpace3),
+              child: ExcludeSemantics(
+                child: Icon(
+                  Icons.system_update_rounded,
+                  color: LudoColors.ink,
+                  size: 24,
+                ),
+              ),
+            ),
+            const SizedBox(width: kSpace3),
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
+                container: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    const SizedBox(height: kSpace2),
+                    MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: _kBannerLabelMaxScale,
+                      child: Text(
+                        widget.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.start,
+                        style: textTheme.titleSmall?.copyWith(
+                          color: LudoColors.ink,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      widget.body,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.start,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: LudoColors.ink,
+                        height: 1.3,
+                      ),
+                    ),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: _kBannerLabelMaxScale,
+                        child: ElevatedButton(
+                          key: widget.buttonKey,
+                          style: ElevatedButton.styleFrom(
+                            minimumSize: const Size(0, 48),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: kSpace4,
+                            ),
+                          ),
+                          onPressed: widget.onUpdate,
+                          child: Text(
+                            widget.buttonLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            IconButton(
+              key: const Key('home-soft-update-banner-close'),
+              tooltip: widget.dismissLabel,
+              onPressed: widget.onDismiss,
+              color: LudoColors.ink,
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              padding: EdgeInsets.zero,
+              icon: const Icon(Icons.close_rounded, size: 22),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final Widget card = HomeGoldFrame(
+    final Widget card = widget.onDismiss != null
+        ? _compactCard(context)
+        : _fullCard(textTheme);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return card;
+    }
+    // Fades in; it never pops. The slot above grows to hold it.
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+      builder: (context, value, child) => Opacity(opacity: value, child: child),
+      child: card,
+    );
+  }
+
+  /// The required notice, the hard floor: full size, no close.
+  Widget _fullCard(TextTheme textTheme) {
+    return HomeGoldFrame(
       tone: HomeTone.card,
       child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(
@@ -3649,17 +3783,6 @@ class _HomeUpdateBannerState extends State<_HomeUpdateBanner> {
         ),
       ),
     );
-    if (MediaQuery.disableAnimationsOf(context)) {
-      return card;
-    }
-    // Fades in; it never pops. The slot above grows to hold it.
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOut,
-      builder: (context, value, child) => Opacity(opacity: value, child: child),
-      child: card,
-    );
   }
 }
 
@@ -3673,10 +3796,15 @@ class _HomeMaintenanceBanner extends StatefulWidget {
     super.key,
     required this.title,
     required this.body,
+    this.dense = false,
   });
 
   final String title;
   final String body;
+
+  /// Set while the announcement card is also up: tighter padding and a
+  /// smaller body, same words.
+  final bool dense;
 
   @override
   State<_HomeMaintenanceBanner> createState() => _HomeMaintenanceBannerState();
@@ -3706,11 +3834,11 @@ class _HomeMaintenanceBannerState extends State<_HomeMaintenanceBanner> {
     final Widget card = HomeGoldFrame(
       tone: HomeTone.card,
       child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(
+        padding: EdgeInsetsDirectional.fromSTEB(
           kSpace4,
-          kSpace3,
+          widget.dense ? kSpace2 : kSpace3,
           kSpace4,
-          kSpace3,
+          widget.dense ? kSpace2 : kSpace3,
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -3745,15 +3873,16 @@ class _HomeMaintenanceBannerState extends State<_HomeMaintenanceBanner> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: kSpace1),
+                    SizedBox(height: widget.dense ? 0 : kSpace1),
                     Text(
                       widget.body,
                       key: const Key('home-maintenance-body'),
                       textAlign: TextAlign.start,
-                      style: textTheme.bodyMedium?.copyWith(
-                        color: LudoColors.ink,
-                        height: 1.3,
-                      ),
+                      style:
+                          (widget.dense
+                                  ? textTheme.bodySmall
+                                  : textTheme.bodyMedium)
+                              ?.copyWith(color: LudoColors.ink, height: 1.3),
                     ),
                   ],
                 ),
@@ -3786,8 +3915,12 @@ class _HomeAnnouncement extends StatelessWidget {
     required this.announcement,
     required this.closeLabel,
     required this.onClose,
+    this.dense = false,
   });
 
+  /// Set while the maintenance banner is also up: no vertical padding around
+  /// the 48 dp close, so the pair is as short as its targets allow.
+  final bool dense;
   final AppNoticeAnnouncement announcement;
   final String closeLabel;
   final VoidCallback onClose;
@@ -3800,11 +3933,11 @@ class _HomeAnnouncement extends StatelessWidget {
     final Widget card = HomeGoldFrame(
       tone: HomeTone.card,
       child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(
+        padding: EdgeInsetsDirectional.fromSTEB(
           kSpace4,
+          dense ? 0 : kSpace1,
           kSpace1,
-          kSpace1,
-          kSpace1,
+          dense ? 0 : kSpace1,
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
