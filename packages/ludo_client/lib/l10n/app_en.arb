@@ -1019,9 +1019,37 @@
       }
     }
   },
-  "soundToggleLabel": "Sound and vibration",
+  "soundToggleLabel": "Sound, music and vibration",
   "@soundToggleLabel": {
-    "description": "Tooltip and spoken label of the one sound button in the home, lobby and game headers; one tap mutes or unmutes both sound and vibration."
+    "description": "Tooltip and spoken label of the speaker button in the home, lobby and game headers. A tap opens the sound menu with Music, Sound effects and Vibration switches and a Mute all row."
+  },
+  "soundMenuMusic": "Music",
+  "@soundMenuMusic": {
+    "description": "Sound menu switch for the quiet background music on home, lobby and game."
+  },
+  "soundMenuEffects": "Sound effects",
+  "@soundMenuEffects": {
+    "description": "Sound menu switch for the short game sounds (dice, moves, captures, chat sounds)."
+  },
+  "soundMenuVibration": "Vibration",
+  "@soundMenuVibration": {
+    "description": "Sound menu switch for the game vibrations."
+  },
+  "soundMenuMuteAll": "Mute all",
+  "@soundMenuMuteAll": {
+    "description": "Last row of the sound menu while anything is on: turns music, sound effects and vibration off together."
+  },
+  "soundMenuUnmuteAll": "Turn all on",
+  "@soundMenuUnmuteAll": {
+    "description": "Last row of the sound menu while everything is off: turns music, sound effects and vibration back on together."
+  },
+  "soundMenuStateOn": "On",
+  "@soundMenuStateOn": {
+    "description": "Spoken state of the speaker button while at least one of music, sound effects or vibration is on."
+  },
+  "soundMenuStateOff": "All off",
+  "@soundMenuStateOff": {
+    "description": "Spoken state of the speaker button while music, sound effects and vibration are all off."
   },
   "gameYouAreNextAfter": "You're next, after {name}",
   "@gameYouAreNextAfter": {

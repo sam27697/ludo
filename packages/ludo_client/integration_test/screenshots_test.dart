@@ -19799,9 +19799,16 @@ Future<void> _shootGameMuted(
     );
     final int cuesBefore = cues.played.length;
 
+    // X301: the tap opens the sound menu; its last row mutes everything and
+    // the back gesture closes the menu before the capture.
     await tester.tap(toggle);
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const Key('sound-menu-mute-all')));
     await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await _pumpRealDurationFrames(tester);
 
     expect(

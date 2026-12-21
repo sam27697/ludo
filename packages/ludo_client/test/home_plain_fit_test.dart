@@ -217,14 +217,21 @@ void main() {
             'expected home-sound-toggle at least 48 x 48 dp at scale 2.0; '
             'got ${toggleRect.size}. $repro',
       );
+      // X301: the tap opens the sound menu; its Mute all row must be
+      // reachable at scale 2.0 too.
       await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      final Finder muteAll = find.byKey(const Key('sound-menu-mute-all'));
+      await tester.ensureVisible(muteAll);
+      await tester.pumpAndSettle();
+      await tester.tap(muteAll);
       await tester.pump();
       expect(
         settings.muted,
         isTrue,
         reason:
-            'expected a tap on home-sound-toggle at scale 2.0 to mute; '
-            'settings.muted is ${settings.muted}. $repro',
+            'expected Mute all in the menu from home-sound-toggle at scale '
+            '2.0 to mute; settings.muted is ${settings.muted}. $repro',
       );
       expect(
         tester.takeException(),

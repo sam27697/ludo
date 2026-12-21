@@ -56,8 +56,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'net/fake_transport.dart';
 
-const String _labelEn = 'Sound and vibration';
-const String _labelAr = 'الصوت والاهتزاز';
+// X301: the button now opens the sound menu, and its label names music too.
+const String _labelEn = 'Sound, music and vibration';
+const String _labelAr = 'الصوت والموسيقى والاهتزاز';
 
 const Size _surface = Size(390, 844);
 const String _testUrl = 'wss://sound-toggle-test.invalid/ws';
@@ -408,10 +409,17 @@ void _usePhone(WidgetTester tester) {
   addTearDown(tester.view.resetDevicePixelRatio);
 }
 
-/// One tap on the toggle, then a bounded pump long enough for any icon swap.
+/// X301: what one tap on the toggle used to do. The tap opens the sound
+/// menu, its last row mutes everything (or turns everything on when all is
+/// off), and the back gesture closes the menu. Bounded pumps only.
 Future<void> _tapToggle(WidgetTester tester, Key key) async {
   await tester.ensureVisible(find.byKey(key));
   await tester.tap(find.byKey(key));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.tap(find.byKey(soundMenuMuteAllKey));
+  await tester.pump();
+  await tester.binding.handlePopRoute();
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
 }
@@ -450,11 +458,21 @@ void _expectIcon(
   );
 }
 
-bool? _toggledFlag(WidgetTester tester, Key key) => tester
-    .getSemantics(find.byKey(key))
-    .flagsCollection
-    .isToggled
-    .toBoolOrNull();
+/// X301: the button is no longer a switch; its spoken value says whether
+/// anything is on. True for "On", false for "All off", null otherwise.
+bool? _toggledFlag(WidgetTester tester, Key key) {
+  final AppLocalizations loc = AppLocalizations.of(
+    tester.element(find.byKey(key)),
+  );
+  final String value = tester.getSemantics(find.byKey(key)).value;
+  if (value == loc.soundMenuStateOn) {
+    return true;
+  }
+  if (value == loc.soundMenuStateOff) {
+    return false;
+  }
+  return null;
+}
 
 // --- pixels (copied from home_plain_test.dart's idiom) ----------------------
 
@@ -937,11 +955,11 @@ void main() {
             reason: 'expected the toggle to be a semantics button. $repro',
           );
           expect(
-            node.flagsCollection.isToggled.toBoolOrNull(),
+            _toggledFlag(tester, rig.toggleKey),
             isTrue,
             reason:
-                'expected semantics toggled == true with sound on '
-                '(toggled: !muted). $repro',
+                'expected the spoken value "On" with sound on (X301). '
+                '$repro',
           );
           expect(
             node.label.trim(),

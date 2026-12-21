@@ -70,10 +70,25 @@ const Key _settingsButtonKey = Key('lobby-sound-toggle');
 const Key _leaveKey = Key('lobby-leave-button');
 const Key _pipStripKey = Key('game-seat-pip-strip');
 const Key _staleRoomKey = Key('lobby-stale-room');
-const String _tooltipEn = 'Sound and vibration';
-const String _tooltipAr = 'الصوت والاهتزاز';
+// X301: the label names music too.
+const String _tooltipEn = 'Sound, music and vibration';
+const String _tooltipAr = 'الصوت والموسيقى والاهتزاز';
 
 const String _testUrl = 'wss://lobby-sound-toggle-test.invalid/ws';
+
+/// X301: what one tap on the speaker used to do. The tap opens the sound
+/// menu, its last row mutes everything (or turns everything on when all is
+/// off), and the back gesture closes the menu. Bounded pumps only.
+Future<void> _flipAll(WidgetTester tester, Finder toggle) async {
+  await tester.tap(toggle);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.tap(find.byKey(const Key('sound-menu-mute-all')));
+  await tester.pump();
+  await tester.binding.handlePopRoute();
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+}
 
 // --- wire helpers, copied by hand from the sibling lobby suites' own
 // --- idiom, per this project's standing instruction never to import
@@ -344,7 +359,7 @@ void main() {
   // ==========================================================================
   group('rule 1: lobby-sound-toggle, connected lobby', () {
     testWidgets(
-      'host, en: exists, >=48x48, tooltip "Sound and vibration", sits '
+      'host, en: exists, >=48x48, tooltip "Sound, music and vibration", sits '
       'right of lobby-leave-button, same centre y, pip strip stays centred',
       // Catches: the button missing entirely; a tap target under 48dp
       // (P9); the wrong tooltip; the button placed with a literal "left"
@@ -434,7 +449,7 @@ void main() {
     );
 
     testWidgets(
-      'host, ar: tooltip "الصوت والاهتزاز", sits left of lobby-leave-button',
+      'host, ar: tooltip "الصوت والموسيقى والاهتزاز", sits left of lobby-leave-button',
       // Catches: the button's side never mirroring under RTL (a layout
       // built with left/right rather than start/end, or a literal
       // PositionedDirectional(start:) on the settings button instead of
@@ -641,8 +656,7 @@ void main() {
           settings: settings,
         );
         try {
-          await tester.tap(find.byKey(_settingsButtonKey));
-          await tester.pump();
+          await _flipAll(tester, find.byKey(_settingsButtonKey));
 
           expect(
             settings.sound,
@@ -718,8 +732,7 @@ void main() {
           service: service,
         );
         try {
-          await tester.tap(find.byKey(_settingsButtonKey));
-          await tester.pump();
+          await _flipAll(tester, find.byKey(_settingsButtonKey));
           expect(
             settings.muted,
             isTrue,
