@@ -2666,7 +2666,7 @@ class _HomeScreenState extends State<HomeScreen>
               key: const Key('home-soft-update-banner'),
               title: loc.homeSoftUpdateBannerTitle,
               body: loc.homeSoftUpdateBannerBody,
-              buttonLabel: loc.updateRequiredStoreButton,
+              buttonLabel: loc.homeSoftUpdateBannerButton,
               buttonKey: const Key('home-soft-update-banner-button'),
               onUpdate: _openUpdateStore,
               dismissLabel: loc.homeSoftUpdateBannerDismiss,
