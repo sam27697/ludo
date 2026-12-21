@@ -165,6 +165,9 @@ class MainActivity : FlutterFragmentActivity() {
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // X307: an uncaught JVM exception is one E line under LudoDiag
+        // before Android's own crash handling runs (Diag.kt).
+        Diag.installCrashHandler()
         // Before super.onCreate, so the window is edge-to-edge from the
         // first frame, splash included.
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -192,6 +195,27 @@ class MainActivity : FlutterFragmentActivity() {
 
         // The in-room mic gives way to another app's call (MicGuard.kt).
         micGuard = MicGuard(this, flutterEngine.dartExecutor.binaryMessenger)
+
+        // X307: Dart's diagnostic lines, written to logcat under LudoDiag,
+        // and the verbose switch for this side's own D lines (Diag.kt).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, Diag.CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "log" -> {
+                        Diag.fromDart(
+                            call.argument<String>("level"),
+                            call.argument<String>("line"),
+                        )
+                        result.success(null)
+                    }
+                    "verbose" -> {
+                        Diag.verbose = call.argument<Boolean>("on") == true
+                        Diag.d("app", "native_diag_on")
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->

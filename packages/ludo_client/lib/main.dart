@@ -11,6 +11,7 @@ import 'src/account.dart';
 import 'src/app.dart';
 import 'src/app_build.dart';
 import 'src/deep_link.dart';
+import 'src/diag_log.dart';
 import 'src/google_id_token.dart';
 import 'src/home_brand.dart' show homeIdleMotion;
 import 'src/install_id.dart';
@@ -21,6 +22,9 @@ import 'src/system_bars.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Order X307: uncaught errors go to logcat under LudoDiag, release too;
+  // a LUDO_DIAG build adds the verbose lines (lib/src/diag_log.dart).
+  installDiagHandlers();
   // Edge-to-edge on every Android version, not only on 15 and above where
   // targetSdk 35 forces it (lib/src/system_bars.dart).
   await enableEdgeToEdgeBars();

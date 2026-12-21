@@ -11,6 +11,7 @@
 
 import 'dart:async';
 
+import '../diag_core.dart';
 import 'frame.dart';
 import 'snapshot.dart';
 import 'transport.dart';
@@ -333,7 +334,10 @@ class RoomConnection {
     final WireTransport transport;
     try {
       transport = await _connect(url);
-    } catch (_) {
+    } catch (error) {
+      diagD('net', 'socket_open_failed', <String, Object?>{
+        'err': error.runtimeType.toString(),
+      });
       if (_state == _ConnState.connecting) {
         _state = _ConnState.idle;
       }
@@ -348,6 +352,7 @@ class RoomConnection {
     _transport = transport;
     _state = _ConnState.open;
     _opened = true;
+    diagD('net', 'socket_open');
     _incomingSubscription = transport.incoming.listen(
       _handleIncomingText,
       onError: (Object _, StackTrace _) {},
@@ -370,6 +375,9 @@ class RoomConnection {
       return;
     }
     _state = _ConnState.closed;
+    diagD('net', 'socket_closed', <String, Object?>{
+      'pending': _pending.length,
+    });
     unawaited(_incomingSubscription?.cancel());
     final List<_PendingEntry> outstanding = _pending.values.toList();
     _pending.clear();
@@ -391,12 +399,21 @@ class RoomConnection {
     } on FrameFormatException {
       // Rule: a malformed inbound frame is dropped and the connection
       // survives it. It never reaches `frames` and is never acted on.
+      diagW('net', 'frame_malformed', <String, Object?>{'len': text.length});
       return;
     }
 
     final int? seq = frame.seq;
     if (seq != null && (_lastSeq == null || seq > _lastSeq!)) {
       _lastSeq = seq;
+    }
+
+    if (frame.type == 'error') {
+      // Order X307: the code only, never the message or the data.
+      final Object? codeValue = frame.data['code'];
+      diagD('net', 'protocol_error', <String, Object?>{
+        'code': codeValue is String ? codeValue : '',
+      });
     }
 
     if (frame.type == 'seat_assigned') {

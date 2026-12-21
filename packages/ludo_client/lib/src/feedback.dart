@@ -23,6 +23,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'diag_log.dart';
 import 'net/frame.dart';
 import 'phrase_sounds.dart';
 
@@ -486,8 +487,8 @@ class FeedbackSettings extends ChangeNotifier {
 /// invocation (a device with no vibrator, a stub engine under test, a
 /// channel with nothing listening) is caught here and never reaches the
 /// player: every occurrence counts in [failedCalls], and the first one
-/// per instance is named once with [debugPrint] so a developer sees it
-/// without a logcat flooded by every later cue on the same unsupported
+/// per instance is named once as a W line of the diagnostic log
+/// (lib/src/diag_log.dart) so a developer sees it without a logcat flooded by every later cue on the same unsupported
 /// device.
 class PlatformFeedbackService implements FeedbackService, PhraseSoundPlayer {
   PlatformFeedbackService(this.settings, [MethodChannel? channel])
@@ -631,6 +632,7 @@ class PlatformFeedbackService implements FeedbackService, PhraseSoundPlayer {
       return;
     }
     _musicSent = wanted;
+    diagD('music', 'wanted', <String, Object?>{'on': wanted});
     unawaited(_invokeMusic(wanted));
   }
 
@@ -660,7 +662,10 @@ class PlatformFeedbackService implements FeedbackService, PhraseSoundPlayer {
     failedCalls++;
     if (!_reportedFailure) {
       _reportedFailure = true;
-      debugPrint('FeedbackService.$method failed once: $error');
+      diagW('feedback', 'call_failed_once', <String, Object?>{
+        'method': method,
+        ...diagError(error),
+      });
     }
   }
 }

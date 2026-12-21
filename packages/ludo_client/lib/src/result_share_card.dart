@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 
 import '../l10n/gen/app_localizations.dart';
+import 'diag_log.dart';
 import 'rematch_series.dart';
 import 'seat_mark.dart';
 import 'theme.dart';
@@ -479,7 +480,7 @@ Future<Uint8List?> captureResultShareCardPng(
       image.dispose();
     }
   } catch (error, stackTrace) {
-    debugPrint('result share card capture failed: $error\n$stackTrace');
+    diagW('share', 'card_capture_failed', diagError(error, stackTrace));
     return null;
   } finally {
     entry.remove();
