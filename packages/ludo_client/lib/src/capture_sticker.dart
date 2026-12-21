@@ -637,14 +637,14 @@ class _StuckFace extends StatelessWidget {
                   padding: EdgeInsets.all(badge * 0.14),
                   child: FittedBox(
                     child: Text(
-                      '$count',
+                      count.toString(),
                       textScaler: TextScaler.noScaling,
                       style: const TextStyle(
                         color: LudoColors.paperElevated,
                         fontFamily: kLudoFontFamily,
                         fontFamilyFallback: kLudoFontFallbacks,
                         fontWeight: FontWeight.w800,
-                        fontSize: 14,
+                        fontSize: kGloatLineFontSize,
                         height: 1,
                         decoration: TextDecoration.none,
                       ),
@@ -725,13 +725,13 @@ class _StuckLine extends StatelessWidget {
 }
 
 /// Fill of a tear or a sweat drop.
-const Color _dropColor = Color(0xFF9FD3F5);
+const Color _dropColor = Color(0xFF4DF0E0);
 
 /// Fill of a tongue.
-const Color _tongueColor = Color(0xFFF2A0AC);
+const Color _tongueColor = Color(0xFFFF4FA0);
 
 /// Fill of the little rain cloud.
-const Color _cloudColor = Color(0xFFB8C4CC);
+const Color _cloudColor = LudoColorsDark.inkMuted;
 
 /// One sticker: a pale die-cut rim around a disc in the seat colour, and a
 /// face drawn in ink. [variant] picks the face within its [mood]. Painted,
