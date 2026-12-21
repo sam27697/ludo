@@ -1,0 +1,152 @@
+name: diag-device-test
+
+# Builds the app with the verbose diagnostic log (LUDO_DIAG=true) and drives
+# the release build on an emulator, English and then Arabic, so the log it
+# writes can be read next to what was done to the app. Nothing here signs with
+# the upload key and no secret is used: the release build falls back to the
+# debug key when android/key.properties is absent (android/app/build.gradle.kts).
+#
+# Triggers: workflow_dispatch, and a pull_request filter on this file and the
+# driver script, so the PR that edits either measures itself. Not push and not
+# schedule: an emulator boot has no place in the per-push loop (device-matrix.yml
+# spells the same argument out).
+#
+# The app has no setting for its server (lib/src/server_config.dart pins
+# kDefaultServerUrl), so the driven build talks to that server.
+on:
+  workflow_dispatch: {}
+  pull_request:
+    paths:
+      - ".github/workflows/diag-device-test.yml"
+      - "packages/ludo_client/tool/diag_drive.sh"
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: packages/ludo_client
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: "3.47.1"
+          channel: "stable"
+
+      - run: flutter pub get
+
+      # Same version code as verify.yml: the commit count, which needs the
+      # full history fetched above. Without --build-number the app reports
+      # build 3 and the server's /app-floor check refuses it.
+      - name: compute version code from commit count
+        id: versioncode
+        run: |
+          set -euo pipefail
+          code="$(git rev-list --count HEAD)"
+          echo "version_code=$code" >> "$GITHUB_OUTPUT"
+          echo "$code"
+
+      - name: build the diagnostic release apk
+        run: flutter build apk --release --build-number=${{ steps.versioncode.outputs.version_code }} --dart-define=LUDO_DIAG=true
+
+      - name: write the checksum and the build info
+        run: |
+          set -euo pipefail
+          cd build/app/outputs/flutter-apk
+          test -s app-release.apk
+          sha256sum app-release.apk > app-release.apk.sha256
+          sha256sum -c app-release.apk.sha256
+          {
+            echo "commit: ${{ github.sha }}"
+            echo "ref: ${{ github.ref }}"
+            echo "built: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "version code: ${{ steps.versioncode.outputs.version_code }}"
+            echo "flutter build apk --release --build-number=${{ steps.versioncode.outputs.version_code }} --dart-define=LUDO_DIAG=true"
+            echo "size: $(stat -c %s app-release.apk) bytes"
+          } > build-info.txt
+          cat build-info.txt app-release.apk.sha256
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ludo-diag-apk
+          path: |
+            packages/ludo_client/build/app/outputs/flutter-apk/app-release.apk
+            packages/ludo_client/build/app/outputs/flutter-apk/app-release.apk.sha256
+            packages/ludo_client/build/app/outputs/flutter-apk/build-info.txt
+          retention-days: 14
+          if-no-files-found: error
+
+  drive:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Job env, not an assignment inside `script:`: android-emulator-runner
+    # hands each script line to its own `sh -c`, which would drop an inline
+    # assignment before diag_drive.sh starts.
+    env:
+      DIAG_APK: ${{ github.workspace }}/apk/app-release.apk
+      DIAG_OUT: ${{ github.workspace }}/diag-out
+      GAME_SECS: "360"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ludo-diag-apk
+          path: apk
+
+      - name: confirm the apk matches its checksum and the driver parses
+        run: |
+          set -euo pipefail
+          cd apk
+          sha256sum -c app-release.apk.sha256
+          cat build-info.txt
+          cd ..
+          bash -n packages/ludo_client/tool/diag_drive.sh
+
+      # Same KVM boilerplate as screenshots.yml.
+      - name: enable KVM group perms
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Same emulator as screenshots.yml: API 34, google_apis, x86_64, the
+      # Nexus 5 profile, animations off. The driver installs the apk, starts
+      # the logcat captures itself (a process started on one `script:` line
+      # is not guaranteed to outlive it) and writes everything into DIAG_OUT.
+      # It exits nonzero only when the apk will not install or the app never
+      # reaches home; a step that cannot find its control is a FAIL line in
+      # drive-steps.txt and the job stays green.
+      - name: boot the emulator and drive the app
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: "Nexus 5"
+          disable-animations: true
+          script: bash packages/ludo_client/tool/diag_drive.sh
+
+      - name: print the step lines
+        if: always()
+        run: cat "$DIAG_OUT/drive-steps.txt" || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ludo-diag-run
+          path: |
+            diag-out/emulator-logcat.txt
+            diag-out/logcat-all.txt
+            diag-out/drive-steps.txt
+            diag-out/*.png
+            diag-out/ui-*.xml
+          if-no-files-found: warn
