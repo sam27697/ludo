@@ -939,38 +939,39 @@ void main() {
 
   // -------------------------------------------------------------------
   group('rule 5: the cadence', () {
-    _scenario('59999 ms is RATE_LIMITED with retry_ms 1, 60000 ms is admitted',
-        (_Rig r) async {
+    _scenario(
+        '24999 ms is RATE_LIMITED with retry_ms 1, 25000 ms is admitted '
+        '(section 49)', (_Rig r) async {
       final (_Seat h, _Seat g) = await r.pair();
       await admit(r, h, <_Seat>[g], _ok, because: 'first line at t=0');
       r.advance(const Duration(milliseconds: 1000));
       final Map<String, Object?> early = await r.say(h, _ok);
       expectErr(early, 'RATE_LIMITED', because: 'a second line at +1000 ms');
-      expect(_d(early)['retry_ms'], 59000,
+      expect(_d(early)['retry_ms'], 24000,
           reason: 'rule 5: retry_ms is the ms until admit, measured from '
               'the last ADMITTED line; got ${_d(early)}');
-      r.advance(const Duration(milliseconds: 58999));
+      r.advance(const Duration(milliseconds: 23999));
       final Map<String, Object?> almost = await r.say(h, _ok);
-      expectErr(almost, 'RATE_LIMITED', because: 'at +59999 ms');
+      expectErr(almost, 'RATE_LIMITED', because: 'at +24999 ms');
       expect(_d(almost)['retry_ms'], 1,
-          reason: 'rule 5: 59 999 ms after the last admitted line is '
+          reason: 'section 49: 24 999 ms after the last admitted line is '
               'RATE_LIMITED with retry_ms 1; got ${_d(almost)}');
       await expectNoSay(g, because: 'a refused line is not relayed');
       r.advance(const Duration(milliseconds: 1));
-      await admit(r, h, <_Seat>[g], _ok, because: 'at +60000 ms exactly');
+      await admit(r, h, <_Seat>[g], _ok, because: 'at +25000 ms exactly');
     });
 
     _scenario('a RATE_LIMITED line does not move the clock', (_Rig r) async {
       final (_Seat h, _Seat g) = await r.pair();
       await admit(r, h, <_Seat>[g], _ok, because: 'first');
-      for (int i = 0; i < 5; i++) {
-        r.advance(const Duration(seconds: 10));
+      for (int i = 0; i < 4; i++) {
+        r.advance(const Duration(seconds: 5));
         expectErr(await r.say(h, _ok), 'RATE_LIMITED',
-            because: 'refusal $i at +${(i + 1) * 10} s');
+            because: 'refusal $i at +${(i + 1) * 5} s');
       }
-      r.advance(const Duration(seconds: 10));
+      r.advance(const Duration(seconds: 5));
       await admit(r, h, <_Seat>[g], _ok,
-          because: '60 s after the ADMITTED line, not after the refusals');
+          because: '25 s after the ADMITTED line, not after the refusals');
     });
 
     _scenario('the cadence is per seat: the other seat speaks at once',
@@ -990,7 +991,7 @@ void main() {
       final Map<String, Object?> f = await r.say(g, _ok);
       expectErr(f, 'RATE_LIMITED',
           because: 'rule 5: kept per seat token, so a resume does not reset');
-      expect(_d(f)['retry_ms'], 55000, reason: 'got ${_d(f)}');
+      expect(_d(f)['retry_ms'], 20000, reason: 'got ${_d(f)}');
       await h.c.sync();
     });
 

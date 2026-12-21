@@ -155,6 +155,8 @@
 //   227-230-home-{maintenance,announcement}-{en,ar}.png  order 782, home
 //                             with the maintenance banner, then with an
 //                             announcement card, each in English and Arabic
+//   231-232-home-soft-update-{en,ar}.png  order 783, home with the closable
+//                             soft update notice, English and Arabic
 //   (114 stays unused: dropped in run 124, a 360 x 640 surface hung the
 //   emulator. 117, the lobby closed card with no room held, is not built:
 //   the controller cannot be left in that state by any frame sequence.)
@@ -181,6 +183,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:ludo_client/l10n/gen/app_localizations.dart';
 import 'package:ludo_client/src/account.dart';
+import 'package:ludo_client/src/app_floor.dart';
 import 'package:ludo_client/src/app_notice.dart';
 import 'package:ludo_client/src/app.dart'
     show appSupportedLocales, buildAppTheme;
@@ -7905,6 +7908,94 @@ void main() {
           'announcement before capture 230-home-announcement-ar',
     );
     await _capture(binding, tester, '230-home-announcement-ar', frames: 0);
+  });
+
+  // ==========================================================================
+  // 231-232: order 783, the soft update notice on home, English then Arabic.
+  // Like 227-230 the state is the answer appFloorInfoFetcherOverride gives
+  // HomeScreen's own floor fetch (floor 668, latest 671) with the build set to
+  // 668, so the notice is due. Both overrides and the build are put back at the
+  // end, and the closed-notice memory is cleared before the mount so the shown
+  // state comes from the fetch alone.
+  // ==========================================================================
+  testWidgets('capture 231-home-soft-update-en, 232-home-soft-update-ar', (
+    tester,
+  ) async {
+    binding.testTextInput.register();
+    _stubScreenshotChannel(tester);
+    await binding.convertFlutterSurfaceToImage();
+
+    final AppFloorInfoFetcher? previousInfoFetcher =
+        appFloorInfoFetcherOverride;
+    final AppNoticeFetcher? previousNoticeFetcher = appNoticeFetcherOverride;
+    final AppNotice previousNotice = currentAppNotice.value;
+    final int? previousBuild = clientBuild;
+    addTearDown(() async {
+      appFloorInfoFetcherOverride = previousInfoFetcher;
+      appNoticeFetcherOverride = previousNoticeFetcher;
+      currentAppNotice.value = previousNotice;
+      clientBuild = previousBuild;
+      await (await SharedPreferences.getInstance()).remove(
+        PrefsSoftUpdateDismissals.key,
+      );
+    });
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await (await SharedPreferences.getInstance()).remove(
+      PrefsSoftUpdateDismissals.key,
+    );
+    currentAppNotice.value = AppNotice.defaults;
+    appNoticeFetcherOverride = () async => AppNotice.defaults;
+    appFloorInfoFetcherOverride = () async =>
+        AppFloorInfo(floor: 668, latest: 671);
+    clientBuild = 668;
+    final factory = _ScreenshotControllerFactory();
+    await tester.pumpWidget(
+      _ScreenshotHarness(controllerFactory: factory.call),
+    );
+    await tester.pumpAndSettle();
+
+    await _settleForScreenshot(
+      tester,
+      find.byKey(const Key('home-soft-update-banner')),
+      'the English home-soft-update-banner laid out on home after its own '
+      'floor fetch answered floor 668 latest 671 for build 668, before '
+      'capture 231-home-soft-update-en',
+    );
+    await _expectHomeScreen(tester, localeName: 'en');
+    expect(
+      find.byKey(const Key('home-soft-update-banner')),
+      findsOneWidget,
+      reason:
+          'expected home-soft-update-banner on screen before capture '
+          '231-home-soft-update-en; floor 668, latest 671, build 668',
+    );
+    expect(
+      find.byKey(const Key('home-update-banner')),
+      findsNothing,
+      reason:
+          'the build is at the floor, the required banner must not show in '
+          'capture 231-home-soft-update-en',
+    );
+    await _capture(binding, tester, '231-home-soft-update-en', frames: 0);
+
+    await tester.tap(find.byKey(const Key('locale-toggle-button')));
+    await tester.pumpAndSettle();
+    await _settleForScreenshot(
+      tester,
+      find.byKey(const Key('home-soft-update-banner')),
+      'home-soft-update-banner still laid out after the locale toggle, '
+      'before capture 232-home-soft-update-ar',
+    );
+    await _expectHomeScreen(tester, localeName: 'ar');
+    expect(
+      find.byKey(const Key('home-soft-update-banner')),
+      findsOneWidget,
+      reason:
+          'expected home-soft-update-banner still on screen after the '
+          'locale toggle, before capture 232-home-soft-update-ar',
+    );
+    await _capture(binding, tester, '232-home-soft-update-ar', frames: 0);
   });
 }
 

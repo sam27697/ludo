@@ -1607,6 +1607,8 @@ update, so it ships before the closed test's clock starts.
    file is `/floor/min_client_build`, mounted read-only from the environment's
    own `floor/` directory beside its `.env`. Write it by replacing it (write a
    temporary file in the same directory, then rename), never in place.
+   The same directory carries `latest_client_build` (section 40 rule 8), the
+   newest live build, which feeds only the home screen's soft notice.
 
 4. **Refusing.** When the minimum is above `0` and the build is below it,
    the server completes the upgrade, sends exactly one frame,
@@ -2720,10 +2722,12 @@ what the socket does.
 1. **The route.** `GET /app-floor` (and `HEAD /app-floor`) answers `200` with
    `content-type: application/json`, `cache-control: no-store` and the body
 
-       {"min_build":<N>}
+       {"min_build":<N>,"latest_build":<L>}
 
-   exactly one key, where `<N>` is the `MIN_CLIENT_BUILD` the server is running with
-   (section 27 rule 3), `0` when the check is off. `HEAD` carries the same status and headers
+   where `<N>` is the `MIN_CLIENT_BUILD` the server is running with
+   (section 27 rule 3), `0` when the check is off, and `<L>` (since 2026-12-18) is the newest
+   build live on the store as rule 8 gives it, never below `<N>`. A client reads the keys it
+   knows and ignores the rest, so a build that knows only `min_build` behaves as before. `HEAD` carries the same status and headers
    and no body. Any other method is `405` with `allow: GET, HEAD`. The path is exact (no
    trailing-slash form, no query handling: a query string is ignored). Like `/health`, it is
    matched before the WebSocket upgrade path, so a request carrying upgrade headers still gets
@@ -2769,6 +2773,33 @@ what the socket does.
    page that has no update for them. Since 2026-12-16 it is raised by writing the floor file of
    section 27 rule 3a, with no restart; editing `MIN_CLIENT_BUILD` in `.env` and redeploying
    still works and sets the lowest the floor can be.
+
+8. **The newest live build, 2026-12-18.** Sam, on the decision card of 2026-12-18: the home
+   screen should also say when a newer version exists, not only when one is required. When the
+   server's environment carries `LATEST_CLIENT_BUILD_FILE`, the path of a file, the server reads
+   it at start and every 30 seconds by the same rules as the floor file of section 27 rule 3a
+   (one number, missing or empty means none, an unusable file keeps the value already in force
+   and logs `latest_build file unusable, keeping latest_build=<N>: <reason>` once, each change
+   logged as `latest_build=<N>`). `latest_build` on the route is the larger of that number and
+   the floor. In the deployed container the file is `/floor/latest_client_build`, in the same
+   `floor/` directory as the floor file. The release lane writes it when a build is live on the
+   production track of Google Play and the public store page serves it, and never lowers it.
+   It changes no socket and refuses nobody.
+
+9. **The soft notice.** The app reads `latest_build` when it is an integer `>= 0`; when it is
+   absent or anything else, the latest is taken to be the floor. When the app is not below the
+   floor (rule 4), its own build is known, and that build is lower than the latest, the home
+   screen shows a soft banner (key `home-soft-update-banner`) in the place and look of rule 5's
+   banner, with the same store action (key `home-soft-update-banner-button`) and a close button
+   (key `home-soft-update-banner-close`). Creating, joining and rejoining stay enabled. Closing
+   it stores the latest build it was shown for, on the device, and it is not shown again until
+   a higher `latest_build` is announced. Below the floor, rule 5's banner alone is shown. The
+   soft banner is a live region and is announced once when it appears. When several notices
+   apply the home screen speaks in this order (order 783, after section 48): the required banner
+   of rule 5, then the maintenance banner of section 48, then the soft banner, then the
+   announcement. The soft banner takes the banner slot only when neither of the first two is
+   shown, and while it is shown the announcement card waits, so the notices never stack past
+   one soft banner and Create and Join stay in view.
 
 ## 41. Five more quick messages, 2026-12-05 (X248)
 
@@ -3585,3 +3616,24 @@ panel is on or off; with the panel off every value is its default. Nothing in it
 
 Every existing frame, field, close code and route. `/app-floor` keeps its single key. `/health`
 gains nothing. No setting here can see or change a seed, a roll, a move or a result.
+
+## 49. Typed chat waits 25 seconds, not 60, 2026-12-20
+
+Players found a minute between typed lines too long in a live game. This section amends section 42
+rule 5 only.
+
+1. **The cadence.** One admitted `say` per seat token per 25 000 ms, measured from the last ADMITTED
+   one, in place of 60 000 ms. Everything else in section 42 rule 5 holds as written: a
+   `CHAT_BLOCKED` or `RATE_LIMITED` line does not move the clock, too soon is `RATE_LIMITED` with
+   `d.retry_ms` (ms until admit), and the check sits before the filter.
+2. **Old and new together.** An app built before this section keeps its own 60 s rest on the device
+   clock and so sends no sooner than it did; the server admits it. An app built after it rests 25 s;
+   against a server that still waits 60 s it is answered `RATE_LIMITED` with `retry_ms` and rests for
+   that, as rule 5 already provides. No version check is needed. The server ships first.
+3. **What does not change.** Quick messages (`emote`, section 25 rule 3: 3 000 ms apart, at most 10 in
+   60 000 ms), the 80 code point limit, the filter, the mute ladder, the `chat` setting of section
+   48, and every other frame, field and error.
+4. **Tests this section requires.** A second line 24 999 ms after the last admitted one is
+   `RATE_LIMITED` with `retry_ms` 1; one at 25 000 ms is admitted; a line at +1 000 ms carries
+   `retry_ms` 24 000. On the client: after an admit the send button rests about 25 s with a live
+   countdown and is ready after it.

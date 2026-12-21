@@ -34,6 +34,8 @@ If you are invited to contribute code:
 2. You work on a branch the maintainer agrees to, and open a pull request using
    the template.
 3. Every check in CI must pass, including `bin/ludo-verify.sh`.
+4. Read `docs/DEVELOPMENT.md` first: the rules every change keeps, the
+   toolchain, and how to check your work.
 
 Taking part in issues or discussions does not give anyone a licence to the
 code beyond what `LICENSE` grants.

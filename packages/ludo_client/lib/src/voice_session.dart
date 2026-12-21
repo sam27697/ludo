@@ -301,6 +301,22 @@ class VoiceSession extends ChangeNotifier {
     ];
   }
 
+  /// Whether [seat]'s phone is in the room now. A seat the server reports
+  /// gone (`presence` with `connected: false`) has no phone to hear on: its
+  /// link goes, and the seat starts fresh when it comes back.
+  bool _present(int seat) {
+    final RoomSnapshot? room = controller.room;
+    if (room == null) {
+      return false;
+    }
+    for (final SeatState s in room.seats) {
+      if (s.seat == seat) {
+        return s.connected;
+      }
+    }
+    return false;
+  }
+
   void _reconcile() {
     if (_disposed) {
       return;
@@ -338,7 +354,9 @@ class VoiceSession extends ChangeNotifier {
 
     for (final VoiceLink link in engine.links.toList()) {
       final bool keep = link.sending
-          ? _micOn && state.pair(me, link.remote) == VoicePairState.accepted
+          ? _micOn &&
+                state.pair(me, link.remote) == VoicePairState.accepted &&
+                _present(link.remote)
           : state.pair(link.remote, me) == VoicePairState.accepted &&
                 state.micOn.contains(link.remote) &&
                 !isMuted(link.remote);
@@ -352,9 +370,11 @@ class VoiceSession extends ChangeNotifier {
     }
     final Set<VoiceLink> open = engine.links;
     for (final int listener in _humanOthers()) {
-      if (state.pair(me, listener) != VoicePairState.accepted) {
+      if (state.pair(me, listener) != VoicePairState.accepted ||
+          !_present(listener)) {
         // A listener who is no longer accepted may be asked again later and
-        // accept: they start fresh.
+        // accept, and one whose phone dropped may come back: either way
+        // they start fresh, never left behind by an earlier give-up.
         _gaveUp.remove(listener);
         _restarted.remove(listener);
         continue;
@@ -391,7 +411,8 @@ class VoiceSession extends ChangeNotifier {
         !_paused &&
         state != null &&
         me != null &&
-        state.pair(me, listener) == VoicePairState.accepted;
+        state.pair(me, listener) == VoicePairState.accepted &&
+        _present(listener);
   }
 
   Future<void> _offer(int listener, {bool restart = false}) async {
@@ -613,7 +634,9 @@ class VoiceSession extends ChangeNotifier {
     }
     final bool anyLeft = _humanOthers().any(
       (int l) =>
-          state.pair(me, l) == VoicePairState.accepted && !_gaveUp.contains(l),
+          state.pair(me, l) == VoicePairState.accepted &&
+          _present(l) &&
+          !_gaveUp.contains(l),
     );
     if (!anyLeft) {
       unawaited(_micOff(sendWire: true, cue: true, notice: VoiceMicLine.lost));
