@@ -23,6 +23,7 @@ import 'feedback.dart';
 import 'google_mark.dart';
 import 'home_brand.dart';
 import 'home_style.dart';
+import 'level_frame.dart';
 import 'system_bars.dart';
 import 'theme.dart';
 import 'verify_link.dart';
@@ -558,6 +559,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
+          // The player's avatar in the frame for their level. The level and
+          // the way to the next one are spoken by the ring below, so the
+          // frame stays quiet for TalkBack.
+          Center(
+            child: LevelAvatarFrame(
+              key: const Key('profile-avatar'),
+              level: profile.level,
+              avatarSize: 64,
+              excludeSemantics: true,
+              child: _initialAvatar(profile.name, kTypeTitle),
+            ),
+          ),
+          const SizedBox(height: kSpace3),
           if (profile.name.isNotEmpty)
             Text(
               profile.name,
@@ -863,22 +877,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _friendRow(AppLocalizations loc, FriendEntry friend) {
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final String initial = friend.name.trim().isEmpty
-        ? '?'
-        : friend.name.trim().characters.first.toUpperCase();
     final bool busy = _removing.contains(friend.id);
     return Padding(
       key: Key('profile-friend-${friend.id}'),
       padding: const EdgeInsets.only(top: kSpace2),
       child: Row(
         children: <Widget>[
-          ExcludeSemantics(
-            child: CircleAvatar(
-              radius: 20,
-              backgroundColor: HomeColors.violet,
-              foregroundColor: Colors.white,
-              child: Text(initial),
-            ),
+          // The row's words already say the level, so the frame is quiet.
+          LevelAvatarFrame(
+            key: Key('profile-friend-frame-${friend.id}'),
+            level: friend.level,
+            avatarSize: 40,
+            excludeSemantics: true,
+            child: _initialAvatar(friend.name, null),
           ),
           const SizedBox(width: kSpace3),
           Expanded(
@@ -922,6 +933,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// A violet disc with the first letter of [name], or a person when there
+  /// is no name. [fontSize] null keeps the theme's size.
+  Widget _initialAvatar(String name, double? fontSize) {
+    final String trimmed = name.trim();
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        color: HomeColors.violet,
+      ),
+      child: Center(
+        child: trimmed.isEmpty
+            ? const Icon(Icons.person, color: Colors.white)
+            : Text(
+                trimmed.characters.first.toUpperCase(),
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: fontSize,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
       ),
     );
   }
