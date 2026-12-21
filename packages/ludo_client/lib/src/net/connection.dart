@@ -11,7 +11,7 @@
 
 import 'dart:async';
 
-import '../diag_log.dart';
+import '../diag_core.dart';
 import 'frame.dart';
 import 'snapshot.dart';
 import 'transport.dart';

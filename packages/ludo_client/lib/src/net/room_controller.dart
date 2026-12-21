@@ -22,7 +22,7 @@ import 'dart:convert' show utf8;
 import 'package:flutter/foundation.dart';
 
 import '../code_ban_notice.dart';
-import '../diag_log.dart';
+import '../diag_core.dart';
 import '../install_id.dart';
 import '../rematch_series.dart';
 import '../session_memory.dart';
