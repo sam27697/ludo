@@ -12,9 +12,10 @@
 // [FeedbackScope.of] hands back to a widget tree that never wired one in,
 // so existing screen tests that build a bare `GameScreen` keep working.
 //
-// Wiring this service into the screens (order 236) and the one sound switch
-// (C-523, lib/src/sound_toggle.dart) both build on the instrument this file
-// provides.
+// Wiring this service into the screens (order 236) and the sound menu
+// (C-523, X301, lib/src/sound_toggle.dart) both build on the instrument this
+// file provides. X301 adds the background music switch and the `music` call
+// on the same channel.
 
 import 'dart:async';
 
@@ -307,39 +308,80 @@ class NoopFeedbackService implements FeedbackService {
   void play(FeedbackCue cue) {}
 }
 
+/// X301: the compile-time kill switch for background music. A build made
+/// with `--dart-define=LUDO_MUSIC=false` never asks the platform to play
+/// music and hides the Music row of the sound menu; every other build has
+/// music available. A compile-time constant rather than a server flag: it
+/// needs no network, cannot flip mid-game, and a store build that must ship
+/// silent is one build argument away.
+const bool kMusicAvailable = bool.fromEnvironment(
+  'LUDO_MUSIC',
+  defaultValue: true,
+);
+
 /// The in-app switches, one per channel (doctrine P9: "haptics and sound
-/// each have an in-app toggle and follow the system settings"). The system
-/// settings themselves are honoured on the Android side, in `haptic` and
-/// `sound`; this class only carries the player's own two switches. The UI
-/// flips them together through [muted] (C-523 D7, D8).
+/// each have an in-app toggle and follow the system settings"), plus X301's
+/// background music. The system settings themselves are honoured on the
+/// Android side, in `haptic`, `sound` and `music`; this class only carries
+/// the player's own switches. The sound menu (lib/src/sound_toggle.dart)
+/// flips each one alone or all of them together through [muted].
 ///
 /// [load] reads the persisted value and future writes through the setters
 /// persist back; [forTest] never touches a platform channel, so a widget
 /// test can build one synchronously.
 class FeedbackSettings extends ChangeNotifier {
-  FeedbackSettings._(this._haptics, this._sound, this._persist);
+  FeedbackSettings._(
+    this._haptics,
+    this._sound,
+    this._music,
+    this._persist, {
+    required this.musicAvailable,
+  });
 
   /// A settings object that never reads or writes SharedPreferences, for
-  /// widget and unit tests.
-  factory FeedbackSettings.forTest({bool haptics = true, bool sound = true}) {
-    return FeedbackSettings._(haptics, sound, false);
+  /// widget and unit tests. Music starts off here, so the placeholder the
+  /// app shows before [load] returns never starts the track, and a test that
+  /// never names music keeps the two-channel meaning of [muted].
+  factory FeedbackSettings.forTest({
+    bool haptics = true,
+    bool sound = true,
+    bool music = false,
+    bool musicAvailable = true,
+  }) {
+    return FeedbackSettings._(
+      haptics,
+      sound,
+      music,
+      false,
+      musicAvailable: musicAvailable,
+    );
   }
 
   static const String _hapticsKey = 'feedback.haptics';
   static const String _soundKey = 'feedback.sound';
+  static const String _musicKey = 'feedback.music';
+
+  /// X301: written with every change made on a loaded instance. Its presence
+  /// tells [load] that each key was set on purpose by the sound menu, so a
+  /// half-on store is read as it stands instead of through the C-523 D8
+  /// migration meant for stores the old settings sheet left behind.
+  static const String _splitKey = 'feedback.split';
 
   bool _haptics;
   bool _sound;
+  bool _music;
   final bool _persist;
+
+  /// False in a build made with the music kill switch ([kMusicAvailable]):
+  /// [musicPlays] is then always false and the sound menu has no Music row.
+  final bool musicAvailable;
 
   bool get haptics => _haptics;
 
   set haptics(bool value) {
     _haptics = value;
     notifyListeners();
-    if (_persist) {
-      unawaited(_write(_hapticsKey, value));
-    }
+    _persistAll();
   }
 
   bool get sound => _sound;
@@ -347,41 +389,85 @@ class FeedbackSettings extends ChangeNotifier {
   set sound(bool value) {
     _sound = value;
     notifyListeners();
-    if (_persist) {
-      unawaited(_write(_soundKey, value));
-    }
+    _persistAll();
   }
 
-  /// C-523 D8: true when both channels are off, the one state the sound
-  /// switch shows as muted.
-  bool get muted => !_haptics && !_sound;
+  /// The player's Music switch, as stored. [musicPlays] is what the platform
+  /// is asked for.
+  bool get music => _music;
 
-  /// C-523 D8: both channels together, one notification, both keys written.
+  set music(bool value) {
+    _music = value;
+    notifyListeners();
+    _persistAll();
+  }
+
+  /// True when the player wants music and this build allows it.
+  bool get musicPlays => musicAvailable && _music;
+
+  /// True when every channel the player can hear or feel is off, the one
+  /// state the speaker button shows crossed out (C-523 D8, X301).
+  bool get muted => !_haptics && !_sound && !musicPlays;
+
+  /// Every channel together, one notification, every key written.
   set muted(bool value) {
     _haptics = !value;
     _sound = !value;
+    _music = !value;
     notifyListeners();
-    if (_persist) {
-      unawaited(_write(_hapticsKey, !value));
-      unawaited(_write(_soundKey, !value));
+    _persistAll();
+  }
+
+  void _persistAll() {
+    if (!_persist) {
+      return;
+    }
+    unawaited(
+      _writeAll(<String, bool>{
+        _hapticsKey: _haptics,
+        _soundKey: _sound,
+        _musicKey: _music,
+        _splitKey: true,
+      }),
+    );
+  }
+
+  static Future<void> _writeAll(Map<String, bool> values) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    for (final MapEntry<String, bool> entry in values.entries) {
+      await prefs.setBool(entry.key, entry.value);
     }
   }
 
-  static Future<void> _write(String key, bool value) async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(key, value);
-  }
-
-  /// Reads `feedback.haptics` and `feedback.sound`; either absent reads as
-  /// on, matching the "on by default" the doctrine's toggles start from.
-  /// C-523 D8: both stored false starts muted; one stored false and the
-  /// other not starts with both on. Nothing is written back here.
+  /// Reads `feedback.haptics`, `feedback.sound` and `feedback.music`; an
+  /// absent key reads as on, matching the "on by default" the doctrine's
+  /// toggles start from. Nothing is written back here.
+  ///
+  /// A store the sound menu wrote (`feedback.split` set) is read key by key.
+  /// An older store keeps the C-523 D8 migration: both stored false starts
+  /// muted, music included; one stored false and the other not starts with
+  /// every channel on.
   static Future<FeedbackSettings> load() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_splitKey) ?? false) {
+      return FeedbackSettings._(
+        prefs.getBool(_hapticsKey) ?? true,
+        prefs.getBool(_soundKey) ?? true,
+        prefs.getBool(_musicKey) ?? true,
+        true,
+        musicAvailable: kMusicAvailable,
+      );
+    }
     final bool muted =
         prefs.getBool(_hapticsKey) == false &&
         prefs.getBool(_soundKey) == false;
-    return FeedbackSettings._(!muted, !muted, true);
+    return FeedbackSettings._(
+      !muted,
+      !muted,
+      !muted,
+      true,
+      musicAvailable: kMusicAvailable,
+    );
   }
 }
 
@@ -405,7 +491,26 @@ class FeedbackSettings extends ChangeNotifier {
 /// device.
 class PlatformFeedbackService implements FeedbackService, PhraseSoundPlayer {
   PlatformFeedbackService(this.settings, [MethodChannel? channel])
-    : _channel = channel ?? const MethodChannel('app.fayad.ludo/feedback');
+    : _channel = channel ?? const MethodChannel('app.fayad.ludo/feedback') {
+    // Picks up where the previous owner left the platform, so a newer
+    // service that wants music off still stops a track the older one began.
+    _musicSent = _musicOwner?._musicSent;
+    _musicOwner = this;
+    settings.addListener(_syncMusic);
+    _syncMusic();
+  }
+
+  /// X301: the one service allowed to tell the platform about music. The app
+  /// builds a placeholder service, then a second one once the stored
+  /// settings load, and disposes the first after the second exists; only
+  /// the newest may start or stop the track, so the old one's dispose never
+  /// silences the new one's music.
+  static PlatformFeedbackService? _musicOwner;
+
+  /// What this service last asked the platform for; null before the first
+  /// ask. The platform starts with music off, so nothing is sent until the
+  /// settings want it on.
+  bool? _musicSent;
 
   static const Duration _stepThrottle = Duration(milliseconds: 60);
 
@@ -499,6 +604,44 @@ class PlatformFeedbackService implements FeedbackService, PhraseSoundPlayer {
   void dispose() {
     _stepHapticTimer?.cancel();
     _stepSoundTimer?.cancel();
+    settings.removeListener(_syncMusic);
+    if (identical(_musicOwner, this)) {
+      _musicOwner = null;
+      if (_musicSent ?? false) {
+        _musicSent = false;
+        unawaited(_invokeMusic(false));
+      }
+    }
+  }
+
+  /// X301: asks the platform to play or stop the ambient track whenever
+  /// [FeedbackSettings.musicPlays] changes. The platform side adds what Dart
+  /// cannot see: the app in the background, the ringer on silent or
+  /// vibrate, another app already playing music, and this app's microphone
+  /// open (MainActivity.kt, AmbientMusic.kt).
+  void _syncMusic() {
+    if (!identical(_musicOwner, this)) {
+      return;
+    }
+    final bool wanted = settings.musicPlays;
+    if (_musicSent == null && !wanted) {
+      return;
+    }
+    if (_musicSent == wanted) {
+      return;
+    }
+    _musicSent = wanted;
+    unawaited(_invokeMusic(wanted));
+  }
+
+  Future<void> _invokeMusic(bool on) async {
+    try {
+      await _channel.invokeMethod<void>('music', <String, Object?>{'on': on});
+    } on PlatformException catch (error) {
+      _recordFailure('music', error);
+    } on MissingPluginException catch (error) {
+      _recordFailure('music', error);
+    }
   }
 
   Future<void> _invoke(String method, FeedbackCue cue) async {

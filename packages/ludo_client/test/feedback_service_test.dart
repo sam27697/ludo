@@ -481,40 +481,39 @@ void main() {
       expect(settings.haptics, isTrue);
     });
 
-    test(
-      'setting sound=false notifies listeners exactly once, and a second '
-      'load() reads both on because only one key is false (C-523 D8)',
-      () async {
-        final settings = await FeedbackSettings.load();
-        var notifications = 0;
-        settings.addListener(() => notifications += 1);
+    // X301: the sound menu sets each switch on its own, so a single switch
+    // turned off now survives a relaunch; the C-523 D8 "half-on reads on"
+    // migration only applies to stores written before the menu.
+    test('setting sound=false notifies listeners exactly once, and a second '
+        'load() keeps sound off and haptics on (X301)', () async {
+      final settings = await FeedbackSettings.load();
+      var notifications = 0;
+      settings.addListener(() => notifications += 1);
 
-        settings.sound = false;
-        expect(
-          notifications,
-          1,
-          reason:
-              'assigning settings.sound must notify listeners exactly '
-              'once; got $notifications',
-        );
+      settings.sound = false;
+      expect(
+        notifications,
+        1,
+        reason:
+            'assigning settings.sound must notify listeners exactly '
+            'once; got $notifications',
+      );
 
-        await pumpEventQueue();
+      await pumpEventQueue();
 
-        final relaunched = await FeedbackSettings.load();
-        expect(
-          relaunched.sound,
-          isTrue,
-          reason:
-              'a later FeedbackSettings.load() sees only feedback.sound=false '
-              'stored, which D8 reads as not muted, so sound starts on',
-        );
-        expect(relaunched.haptics, isTrue);
-      },
-    );
+      final relaunched = await FeedbackSettings.load();
+      expect(
+        relaunched.sound,
+        isFalse,
+        reason:
+            'a later FeedbackSettings.load() reads the switch the sound menu '
+            'stored, so sound stays off',
+      );
+      expect(relaunched.haptics, isTrue);
+    });
 
     test('setting haptics=false notifies listeners exactly once, and a '
-        'second load() reads both on because only one key is false '
-        '(C-523 D8)', () async {
+        'second load() keeps haptics off and sound on (X301)', () async {
       final settings = await FeedbackSettings.load();
       var notifications = 0;
       settings.addListener(() => notifications += 1);
@@ -525,7 +524,7 @@ void main() {
       await pumpEventQueue();
 
       final relaunched = await FeedbackSettings.load();
-      expect(relaunched.haptics, isTrue);
+      expect(relaunched.haptics, isFalse);
       expect(relaunched.sound, isTrue);
     });
   });
