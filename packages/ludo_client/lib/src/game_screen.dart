@@ -34,6 +34,7 @@ import 'account.dart' show accountService;
 import 'board.dart';
 import 'board_effects.dart';
 import 'capture_gloat.dart';
+import 'capture_sticker.dart';
 import 'chat_bubble.dart'
     show EndCardChatBubble, EndCardChatLine, kChatMinDwell;
 import 'dead_mark.dart' show deadBadgeRect;
@@ -78,6 +79,7 @@ import 'seat_mark.dart';
 import 'session_memory.dart';
 import 'sound_toggle.dart';
 import 'spoken_line.dart';
+import 'stuck_home_tracker.dart';
 import 'system_bars.dart';
 import 'table_entrance.dart';
 import 'theme.dart';
@@ -742,6 +744,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   Timer? _gloatExitTimer;
   bool _gloatExiting = false;
 
+  // Stuck at home: the count of passed turns per seat with every token in
+  // the yard, and the sticker that shows it. Decoration only.
+  late final StuckHomeTracker _stuckHome = StuckHomeTracker(
+    onChanged: _scheduleGloatRebuild,
+  );
+
   // C-579 D5: the turn banner's text on the last build whose turn was not
   // the controller's settling placeholder.
   String? _heldBannerText;
@@ -1014,6 +1022,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     widget.controller.removeListener(_onControllerChanged);
     // C-468 D5: disposing before the 250 ms cancels the captured seat's sound.
     _removeGloat();
+    _stuckHome.dispose();
     _chatCoolTimer?.cancel();
     _chatRefusalTimer?.cancel();
     _clearChatBubbles();
@@ -1304,6 +1313,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       // the end card takes the board, so nothing pending may start later.
       _removeGloat(pending: _travelCount == 0);
     }
+    _stuckHome.onFrame(
+      type: frame.type,
+      data: frame.data,
+      room: widget.controller.room,
+      desynced: widget.controller.hasDesynced,
+    );
     // C-377 D5: a move or a passed turn while a throw is travelling
     // shortens that throw. It does not play a cue of its own (D9).
     if (frame.type == 'moved' || frame.type == 'turn_passed') {
@@ -2608,14 +2623,31 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         }
       }
     }
-    _holdGloat(seat, token, capturedSeats);
+    _holdGloat(
+      seat,
+      token,
+      capturedSeats,
+      stickerSeed: captureStickerSeed(
+        seat: seat,
+        token: token,
+        from: _intAt(frame.data, 'from'),
+        to: _intAt(frame.data, 'to'),
+        capturedSeats: capturedSeats,
+      ),
+    );
   }
 
-  void _holdGloat(int seat, int token, List<int> capturedSeats) {
+  void _holdGloat(
+    int seat,
+    int token,
+    List<int> capturedSeats, {
+    required int stickerSeed,
+  }) {
     final _PendingGloat pending = _PendingGloat(
       seat: seat,
       token: token,
       capturedSeats: capturedSeats,
+      stickerSeed: stickerSeed,
     );
     pending.fallbackTimer = Timer(kLandingCueFallback, () {
       if (!_pendingGloats.remove(pending)) {
@@ -2675,7 +2707,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _gloatSerial++;
     final int serial = _gloatSerial;
     final int seat = pending.seat;
-    _gloat = BoardGloat(seat: seat, serial: serial);
+    _gloat = BoardGloat(
+      seat: seat,
+      serial: serial,
+      captured: pending.capturedSeats,
+      stickerSeed: pending.stickerSeed,
+    );
     _scheduleGloatRebuild();
     final int? mySeat = widget.controller.seat;
     if (mySeat != null &&
@@ -2732,7 +2769,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _gloatExitTimer = null;
     _gloatLifeTimer?.cancel();
     final int serial = up.serial;
-    _gloat = BoardGloat(seat: up.seat, serial: serial, yielding: true);
+    _gloat = up.yielded();
     _gloatLifeTimer = Timer(kCaptureGloatExit, () {
       _gloatLifeTimer = null;
       if (_gloat?.serial != serial) {
@@ -3941,6 +3978,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   /// first.
   void _resetForNewGame() {
     _closeGate();
+    _stuckHome.reset();
     _captureLegs.clear();
     _cancelFlights();
     _lastTurnSeat = null;
@@ -8222,7 +8260,13 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     });
                   }
                 },
-                overlay: _thrownDieOverlay(seat),
+                overlay: BoardStickerOverlay(
+                  mySeat: seat,
+                  names: seatLabelsFor(context, room.seats),
+                  gloat: _gloat,
+                  stuck: lost ? null : _stuckHome.shown,
+                  child: _thrownDieOverlay(seat),
+                ),
                 seatDice: _seatDiceOf(room),
                 seatRecord: boardRecord,
                 gloat: _gloat,
@@ -11542,11 +11586,13 @@ class _PendingGloat {
     required this.seat,
     required this.token,
     required this.capturedSeats,
+    required this.stickerSeed,
   });
 
   final int seat;
   final int token;
   final List<int> capturedSeats;
+  final int stickerSeed;
   Timer? fallbackTimer;
 }
 
