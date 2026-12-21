@@ -479,6 +479,21 @@ names the variable. The image must create `/data/accounts` owned by
 write there. Deleting the volume forgets every account; changing the salt
 makes the existing ones unfindable.
 
+## Profile photos
+
+Profile photos (docs/PROTOCOL.md section 51) are kept at `/data/photos` on
+the named volume `photo-data` (`ludo-staging_photo-data` and
+`ludo-production_photo-data`), and compose sets `LUDO_PHOTO_DIR=/data/photos`.
+Each signed-in player who sets a photo has one WebP file of at most 64 KB
+(65536 bytes), named `<random id>.webp`; the file name carries no account,
+name or hash, and the account file holds only the id. Photos are on only when
+sign-in is on (`LUDO_GOOGLE_CLIENT_ID` in `.env`); the start log prints
+`photos: on` or `photos: off`. A directory the server cannot write stops the
+container at start, the log naming `LUDO_ACCOUNT_DIR or LUDO_PHOTO_DIR`. The
+image must create `/data/photos` owned by `10001:10001` and mode 0700, as it
+does `/data/accounts`, or the server cannot write there. Deleting the volume
+deletes every photo; the accounts themselves stay.
+
 ## Admin panel files
 
 The admin panel (docs/PROTOCOL.md section 47) keeps `settings.json` and the
