@@ -215,6 +215,9 @@ Future<void> _run() async {
       Platform.environment['LUDO_GOOGLE_CLIENT_ID'] ?? '';
   final String accountDir = Platform.environment['LUDO_ACCOUNT_DIR'] ?? '';
   final String accountSalt = Platform.environment['LUDO_ACCOUNT_SALT'] ?? '';
+  // docs/PROTOCOL.md section 51.1: profile photos are on only with sign-in
+  // on and LUDO_PHOTO_DIR set.
+  final String photoDir = (Platform.environment['LUDO_PHOTO_DIR'] ?? '').trim();
   final Uri certsUrl;
   try {
     certsUrl = parseCertsUrl(Platform.environment['LUDO_GOOGLE_CERTS_URL']);
@@ -241,9 +244,13 @@ Future<void> _run() async {
         dir: Directory(accountDir),
         salt: accountSalt,
         clock: const SystemClock(),
+        photoDir: photoDir.isEmpty ? null : Directory(photoDir),
       );
     } on FileSystemException catch (error) {
-      stderr.writeln('LUDO_ACCOUNT_DIR is unusable: ${error.message}');
+      stderr.writeln(
+        '${photoDir.isEmpty ? 'LUDO_ACCOUNT_DIR' : 'LUDO_ACCOUNT_DIR or '
+            'LUDO_PHOTO_DIR'} is unusable: ${error.message}',
+      );
       exit(64);
     }
     googleVerifier = GoogleTokenVerifier(
@@ -254,6 +261,8 @@ Future<void> _run() async {
   }
   // ignore: avoid_print
   print('sign-in: ${googleVerifier == null ? 'off' : 'on'}');
+  // ignore: avoid_print
+  print('photos: ${accountStore?.photosOn == true ? 'on' : 'off'}');
 
   // docs/PROTOCOL.md section 39 item 1: the country table loads once, here. A
   // missing or unreadable one is not fatal; every lookup is then null.

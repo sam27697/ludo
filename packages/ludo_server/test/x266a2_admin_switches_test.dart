@@ -1828,6 +1828,9 @@ void main() {
         ('POST', '/admin/groups'),
         ('GET', '/admin/suggestions'),
         ('POST', '/admin/suggestions'),
+        // X308: section 51.4, photo moderation.
+        ('GET', '/admin/photos'),
+        ('POST', '/admin/photos'),
       ],
       reason: '[$name12] adminRoutes must stay the seven rows of 47.3 in '
           'order (48 adds no path), then the ten rows of 50.9. Reproduce: cd packages/ludo_server && '

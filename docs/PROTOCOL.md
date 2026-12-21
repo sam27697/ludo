@@ -3860,3 +3860,193 @@ The section 5 tables gain: client to server `quick_catalog` `{ }` and `suggest_q
 The seventeen built-in ids, their words and sounds (client owned), the section 25 cadence, the
 states that admit an `emote`, typed chat (`say`), the verify record, the snapshot, `game_log`,
 `/app-notice`, every existing route, frame, field and error, and the settings of 47 and 48.
+
+## 51. Profile photo and the weekly league, 2026-12-21 (X308)
+
+Sam's order X308, server half. A signed-in player can set a small profile photo, and every
+signed-in player who finishes a game this week is ranked in a weekly league of players of a similar
+level. Guests are unchanged: they have no account, so a guest keeps any photo on the device (the
+client's job) and is in no league. The client half is its own order and implements against this
+text.
+
+### 51.0 Fairness
+
+Nothing in this section reads or changes a seed, a roll, a move, turn timing, a room's phase or a
+result. The league reads only the points section 44.5 already awards, after `game_over`, through the
+same `recordGame` call; it awards nothing of its own and gives no reward that touches play. The game
+socket and every game frame are unchanged: seats do not carry photos (decision 51.7 item 3).
+
+### 51.1 The photo
+
+1. **On or off.** Photos are on only when sign-in is on (section 36.2) and `LUDO_PHOTO_DIR` names a
+   directory. The server creates it if missing, sets it to mode 0700 and probes it with a write at
+   start; a directory that cannot be used stops the server before the port opens, the stderr line
+   naming `LUDO_ACCOUNT_DIR or LUDO_PHOTO_DIR`, never a value. The start log prints `photos: on` or
+   `photos: off`.
+2. **The id** is 16 bytes from the CSPRNG as 32 lowercase hex characters, new on every upload. The
+   account file keeps it in the field `photo`. The file is `LUDO_PHOTO_DIR/<id>.webp`, mode 0600,
+   written whole to a temporary file and renamed. No name, hash or account appears in the file name.
+3. **`PUT /account/photo`**: bearer (44.4.1 item 2), header `content-type: image/webp` exactly
+   (case and surrounding spaces ignored), the body is the WebP bytes, at most 65536. The server checks
+   the bytes (51.2), writes the new file, points the account at it, then deletes the previous file.
+   If writing the account fails, the new file is removed and the old photo stays. Answer 200
+   `{ "photo": "<id>" }`.
+4. **Limits.** Uploads count against the shared per-IP window of 36.4 (10 writes per 60 seconds over
+   every POST, PUT and DELETE account route) and, separately, 6 upload attempts per account per
+   rolling hour, accepted or refused. Either is 429 `RATE_LIMITED`. The per-account count is kept in
+   memory only.
+5. **`DELETE /account/photo`**: bearer, no body. Clears `photo` and deletes the file. Answer 200
+   `{ "removed": bool }` (false when there was no photo).
+6. **Where the id is shown.** `GET /account/profile` gains `"photo": "<id>"`, and each entry of
+   `GET /account/friends` and of the 44.4 `friend` answer gains `"photo": "<id>"`, both only when a
+   photo is set: an account with no photo answers exactly the 44.4 key sets, so old clients see
+   nothing new. The league rows (51.3) carry it the same way.
+7. **Account deletion** (36.4, 36.5 and the 44.1 web page) deletes the photo file in the same call
+   that deletes the account file.
+8. **Order of checks** on `/account/photo`: the method (`PUT` or `DELETE`, else 405 with
+   `allow: PUT, DELETE`), the per-IP 429 window, `SIGN_IN_OFF`, `PHOTO_OFF`, the bearer (401
+   `NO_ACCOUNT`); then for PUT the per-account 429, the content type (400 `BAD_PHOTO`), the size (413
+   `TOO_LARGE`, the declared length checked first and reading stopped at the cap), the WebP check
+   (400 `BAD_PHOTO`). A store failure is 500 `STORE_FAILED`. Log lines carry the route and the outcome
+   (for a refused photo, the check's reason word) and never a key, a hash, a name or a photo id.
+
+### 51.2 What a photo must be
+
+The server never decodes the picture. It reads only the container and the header bytes that carry
+the size, bounds-checked, and refuses everything else with 400 `BAD_PHOTO`:
+
+1. `RIFF`, a little-endian size equal to the byte count minus 8, `WEBP`; then chunks (four letters,
+   a little-endian length, the data, a pad byte after an odd length) that end exactly at the end.
+2. Only these layouts: one `VP8 ` chunk; one `VP8L` chunk; `VP8X` then one `VP8 ` or `VP8L`; `VP8X`
+   then `ALPH` then `VP8 ` with the VP8X alpha flag set. Nothing else, in particular no `ANIM`/`ANMF`
+   or animation flag (no animated photos) and no `EXIF`, `XMP ` or `ICCP` chunk or flag (an EXIF
+   block can carry a location; the client strips metadata when it encodes). VP8X reserved bits and
+   bytes must be zero and its length exactly 10.
+3. `VP8 `: a key frame (frame tag bit 0 is 0), version 0 to 3, show-frame bit set, first partition
+   length within the chunk, start code `9d 01 2a`, 14-bit width and height not zero. `VP8L`: signature
+   `0x2f`, version bits 0. With VP8X, its canvas must equal the image's width and height.
+4. Each side 64 to 512 pixels, and the longer side at most 5/4 of the shorter (the client sends a
+   square crop; a little slack is allowed for encoders).
+
+### 51.3 The weekly league
+
+1. **The week** is the ISO week in UTC: Monday 00:00:00.000 UTC to the next Monday, keyed
+   `YYYY-Www` with the ISO week-numbering year (`2026-W53` runs from 2026-12-28; 2027-01-04 is
+   `2027-W01`). A game counts in the week its `at_ms` (44.6 item 4, the server clock) falls in.
+   Nothing runs at the turn of the week: totals are kept under their week key and a new key starts
+   from zero.
+2. **What is kept.** `recordGame` (44.6) adds to the account file, beside the 44.2 fields: `week`
+   (key), `week_points` (the sum of the `place_points` of this week's games), `week_games`,
+   `week_ms` (the `at_ms` of the last game that added points, or of the first game of the week while
+   it has none) and `week_league` (51.3 item 3, fixed at the first game of the week from the level
+   before that game). When a game opens a new week and the stored week is the week right before it,
+   the stored values move to `prev_week`, `prev_points`, `prev_games`, `prev_ms`, `prev_league`;
+   otherwise the `prev_*` values are cleared. Points, wins, losses, levels and history are exactly
+   as section 44 computes them.
+3. **Leagues** are bands of level, the simplest model that is fair without hidden grouping: league 1
+   is levels 1 and 2, league 2 levels 3 and 4, league 3 levels 5 and 6, league 4 levels 7 to 9,
+   league 5 level 10 and up. A player's league for a week is fixed at their first game of the week,
+   so a table never loses a player mid-week when they level up. There is no promotion or relegation
+   step: the league follows the level, which only rises. The client shows a move between leagues by
+   comparing `last_week.league` with `league`.
+4. **Who is in a table.** Every signed-in account with at least one recorded game in the week, in
+   its league for that week, a loss-only week included (0 points).
+5. **Ranking.** Most `week_points` first; equal points, the smaller `week_ms` first (who got there
+   first); still equal, the account hash in byte order. Ranks are 1, 2, 3, ... with no shared rank.
+6. **`GET /account/league`**: bearer. Same ladder as the 44.4 GET routes (405 with `allow: GET`,
+   `SIGN_IN_OFF`, 401 `NO_ACCOUNT`; not counted by the 429 window). Answer 200:
+
+   ```
+   { "week": "2026-W52", "ends_ms": int, "seconds_left": int,
+     "league": int,            // the caller's league this week, or the league of their level
+     "players": int,           // accounts in that table
+     "rows": [ { "rank": int, "name": string, "level": int, "points": int,
+                 "photo"?: string, "me"?: true } ],   // best first, at most 30
+     "me": { "rank": int, "points": int } | null,       // null: no game this week yet
+     "last_week": { "week": string, "league": int, "rank": int, "players": int,
+                    "points": int } | null }            // null: no game last week
+   ```
+
+   `name` is the account's name as profiles and friend lists already show it; `level` is the
+   current level; `points` are week points; `photo` and `me` appear only when true. `ends_ms` is the
+   next Monday 00:00 UTC and `seconds_left` the whole seconds to it from the server clock.
+   `last_week` is the final standing of the week before the current one, kept until that week is
+   two weeks old.
+7. **Cost.** Tables are built by reading every account file (the same walk 44.3 item 3 accepts) and
+   reused for 60 seconds, so a new result can take up to a minute to show; the build happens again
+   at once when the week key changes and after a deletion through the server or the panel.
+
+### 51.4 Moderation
+
+1. `adminRoutes` gains, after the 50.9 rows: `GET /admin/photos` (a form with one field, `photo`,
+   the 32 characters of the photo's address) and `POST /admin/photos` (`t`, `photo`). Session, write
+   token, fresh window and unknown-field rules are those of 47.3, 47.4 and 50.9. The navigation
+   gains Photos. No path names a game secret.
+2. A `photo` that is not 32 hex characters (case-insensitive) is 400. Otherwise the audit line
+   `{ "key": "photo:<id>", "before": "present", "after": "removed" }` is appended first; when it
+   cannot be, nothing is removed (500). Then every account holding that id is cleared and the file
+   deleted, and the page says whether anything was there. Photos off answers 400.
+
+### 51.5 Privacy
+
+The privacy page (both languages, date 2026-12-21) gains one paragraph under the game record: the
+server keeps one small photo if set, shows it beside the name to other players and deletes it on
+removal or account deletion; and it keeps this week's and last week's points so the players of the
+weekly league see name, level, photo and weekly points. A player who adds you now sees the photo
+too. Under "What you type" it gains the sentence on quick message suggestions (50.8 item 5): the
+text, the time and, when signed in, the first 12 characters of the coded account number; no name,
+IP address or room. Data safety: "Photos" (user-provided, optional, linked, not shared, deletable)
+is new collected data; Sam updates the Play form before the client half ships.
+
+### 51.6 Files and old clients
+
+The `photo`, `week*` and `prev_*` fields are written only when they hold something (a set photo, a
+recorded week), so an account that uses neither keeps exactly the 44.2 key set, and
+`AccountStore.read` returns the file as stored. A file written before this section needs no
+migration: a missing field reads as its default. Old clients never call the new routes and see no
+new key while no photo is set. `LUDO_PHOTO_DIR` is a new, optional environment variable; the deploy
+files do not set it yet, so photos stay off in production until a deploy change mounts a volume for
+it.
+
+### 51.7 Decisions
+
+1. Upload over HTTP `PUT`, raw bytes, not JSON or multipart: smallest body, no base64 growth, no
+   parser. Reason: the client already holds a compressed WebP.
+2. Header-only validation with a strict whitelist of chunk layouts, metadata refused rather than
+   stripped: the server never rewrites a user's bytes and never runs an image decoder.
+3. Seats in a game do not carry the photo: game frames stay as they are and a guest seat could not
+   have one anyway. A later order can add it.
+4. Leagues by level band, not by rolling groups of 30: membership is stable and explainable, and no
+   group assignment has to be stored. If a band grows large, a later order can split it.
+5. Tie-break by who reached the points first, then by hash: deterministic and does not reward
+   grinding losses.
+6. Long cache on photos (`cache-control: public, max-age=31536000, immutable`): the id changes on
+   every upload. A removed photo may still show from a cache that already holds it.
+
+### 51.8 The photo address
+
+`GET /photo/<id>.webp` and `HEAD`: 200 with the stored bytes, `content-type: image/webp`,
+`cache-control: public, max-age=31536000, immutable`, `x-content-type-options: nosniff`,
+`content-security-policy: default-src 'none'; sandbox`. Any other method under `/photo/` is 405
+with `allow: GET, HEAD`. Anything that is not exactly `/photo/` + 32 lowercase hex + `.webp`, an
+unknown id, photos off or sign-in off is 404 with an empty body and `cache-control: no-store`; the id
+is matched before any path is built, so no other file can be named. No auth: an id is unguessable,
+and a photo is shown to other players by design.
+
+### 51.9 Errors
+
+New HTTP `code` values, beside those of 36.4 and 44.4:
+
+| Status | `code` | When |
+|---|---|---|
+| 503 | `PHOTO_OFF` | `PUT` or `DELETE /account/photo` while photos are off (51.1 item 1) |
+| 400 | `BAD_PHOTO` | the content type is not `image/webp`, or the bytes fail 51.2 |
+
+Reused: 413 `TOO_LARGE` (over 65536 bytes), 429 `RATE_LIMITED` (51.1 item 4), 401 `NO_ACCOUNT`, 503
+`SIGN_IN_OFF`, 500 `STORE_FAILED`.
+
+### 51.10 What does not change
+
+The game socket, every game frame, the snapshot, the verify record, how points, levels, wins and
+losses are computed (44.5), the friend rules, every existing route and its key sets while no photo
+is set, and guests.

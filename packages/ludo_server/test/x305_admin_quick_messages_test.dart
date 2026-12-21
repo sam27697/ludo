@@ -58,6 +58,9 @@ void main() {
         ('POST', '/admin/groups'),
         ('GET', '/admin/suggestions'),
         ('POST', '/admin/suggestions'),
+        // X308: section 51.4, photo moderation.
+        ('GET', '/admin/photos'),
+        ('POST', '/admin/photos'),
       ],
       reason: x305Repro(_file, routesName),
     );

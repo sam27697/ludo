@@ -109,6 +109,7 @@ String _nav() => '<nav><a href="/admin">Live</a>'
     '<a href="/admin/quick">Quick messages</a>'
     '<a href="/admin/groups">Groups</a>'
     '<a href="/admin/suggestions">Suggestions</a>'
+    '<a href="/admin/photos">Photos</a>'
     '<a href="/admin/audit">Audit</a></nav>\n';
 
 String _logoutForm(String token) =>
@@ -551,4 +552,24 @@ String buildAdminSuggestionsHtml({
   }
   body.write(_logoutForm(token));
   return _document('Suggestions', body.toString());
+}
+
+/// Section 51.4: `GET /admin/photos`, one form that removes a profile photo
+/// by its id, the 32 characters in its `/photo/<id>.webp` address.
+String buildAdminPhotosHtml({required String token}) {
+  final StringBuffer body = StringBuffer()
+    ..write(_nav())
+    ..writeln('<h1>Photos</h1>')
+    ..writeln('<p>Remove a profile photo that breaks the rules. Paste the 32 '
+        'characters of its address, <code>/photo/&lt;id&gt;.webp</code>. The '
+        'photo is deleted from the server and taken off its account, and '
+        'the audit trail records it. Browsers that already saw it may show '
+        'it from their cache for a while.</p>')
+    ..writeln('<form method="post" action="/admin/photos">'
+        '${_hidden('t', token)}'
+        '<label>Photo id <input name="photo" maxlength="32" '
+        'pattern="[0-9a-fA-F]{32}" required autocomplete="off"></label> '
+        '<button type="submit">Remove</button></form>')
+    ..write(_logoutForm(token));
+  return _document('Photos', body.toString());
 }

@@ -975,6 +975,9 @@ void main() {
         ('POST', '/admin/groups'),
         ('GET', '/admin/suggestions'),
         ('POST', '/admin/suggestions'),
+        // X308: section 51.4, photo moderation.
+        ('GET', '/admin/photos'),
+        ('POST', '/admin/photos'),
       ],
       reason: '[$name11] adminRoutes must be the seven rows of the 47.3 '
           'table and the ten rows of the 50.9 table, in order. Reproduce: cd packages/ludo_server && flock '
