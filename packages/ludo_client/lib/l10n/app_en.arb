@@ -996,6 +996,16 @@
     "description": "Label of the switch in the quick messages sheet that hides other players' lines in the header band. The player's own are never hidden (C-478 D5.2)."
   },
   "chatSaid": "{name}: {line}",
+  "messageLogLabel": "Last messages: {lines}",
+  "@messageLogLabel": {
+    "description": "Semantics label of the small read-only log of the last three messages at the top of the table: the lines, each one who said it then the line, joined in order oldest first.",
+    "placeholders": {
+      "lines": {
+        "type": "String",
+        "example": "Bob: Good luck. Dana: Nice"
+      }
+    }
+  },
   "@chatSaid": {
     "description": "Semantics label of the quick message line in the header band: who said it, then the line (C-478 D5.4).",
     "placeholders": {
