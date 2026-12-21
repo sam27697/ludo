@@ -1804,7 +1804,8 @@ void main() {
   // 12. Fairness
   // ---------------------------------------------------------------------
 
-  const String name12 = '12 fairness: adminRoutes is still exactly the 47.3 '
+  const String name12 =
+      '12 fairness: adminRoutes is still exactly the 47.3 and 50.9 '
       'table';
   test(name12, () {
     expect(
@@ -1817,9 +1818,19 @@ void main() {
         ('POST', '/admin/settings'),
         ('GET', '/admin/audit'),
         ('POST', '/admin/logout'),
+        ('GET', '/admin/quick'),
+        ('GET', '/admin/quick/new'),
+        ('POST', '/admin/quick/new'),
+        ('GET', '/admin/quick/edit'),
+        ('POST', '/admin/quick/edit'),
+        ('POST', '/admin/quick/builtins'),
+        ('GET', '/admin/groups'),
+        ('POST', '/admin/groups'),
+        ('GET', '/admin/suggestions'),
+        ('POST', '/admin/suggestions'),
       ],
       reason: '[$name12] adminRoutes must stay the seven rows of 47.3 in '
-          'order (48 adds no path). Reproduce: cd packages/ludo_server && '
+          'order (48 adds no path), then the ten rows of 50.9. Reproduce: cd packages/ludo_server && '
           'flock /tmp/ludo-suite.lock dart test '
           'test/x266a2_admin_switches_test.dart -n "$name12"',
     );

@@ -3637,3 +3637,226 @@ rule 5 only.
    `RATE_LIMITED` with `retry_ms` 1; one at 25 000 ms is admitted; a line at +1 000 ms carries
    `retry_ms` 24 000. On the client: after an admit the send button rests about 25 s with a live
    countdown and is ready after it.
+
+## 50. Admin quick messages per audience, and player suggestions, 2026-12-21 (X305)
+
+Sam's order X305, server half. An admin adds quick messages of their own on top of the seventeen
+built-in ids (sections 25 and 41), chooses who sees each one, can switch a built-in line off, and
+reads the lines players suggest. The built-in ids, their words (owned by the client) and every old
+client keep working unchanged. The client half is its own order and implements against this text.
+
+### 50.1 Fairness
+
+1. Everything in this section is words on a chip. No route, frame or file here reads or changes a
+   seed, a roll, a move, turn timing, a room's phase or a result; section 47.1 holds whole. A quick
+   message, custom or built-in, changes no room state, carries no `seq` and is not in the snapshot,
+   the `game_log` answer or the verify record (section 25 rule 5).
+2. `adminRoutes` gains the ten rows of 50.9, after the seven of 47.3. No path contains `seed`,
+   `roll`, `dice`, `move`, `result`, `winner` or `score` (47.1 item 2 still holds and is tested).
+
+### 50.2 A custom quick message
+
+1. **Id.** `c_` and 8 characters of `a-z0-9`, drawn from the server's secure random when the
+   message is added. The prefix keeps every custom id apart from every built-in id. A custom
+   message is never deleted, only disabled, so an id is never reused for a different line; a new
+   draw that meets an existing id draws again.
+2. **English and Arabic text.** Both are required. Arabic is a first-class language here, so a
+   line in one language only is refused.
+3. **Text rule.** Trimmed, runs of whitespace collapsed to one space, then 1 to 40 Unicode code
+   points, with the character bans of section 42 rule 1 checked on the raw text (a line break is
+   refused, not folded), and not refused by the chat filter of section 42 rule 6. Forty code
+   points keeps a line to the size of a chip.
+4. **Sound.** Optional: none, or one of the seventeen clip ids the app already ships for the
+   built-in lines: `qc_hi`, `qc_good_luck`, `qc_your_move`, `qc_nice`, `qc_lucky`, `qc_oops`,
+   `qc_ha_ha`, `qc_revenge`, `qc_coming`, `qc_back_home`, `qc_no_way`, `qc_good_game`,
+   `qc_race_me`, `qc_sparrow`, `qc_sakhnoo`, `qc_qalo`, `qc_whose_are_you`. The `fb_*` clips are
+   not offered: they are game cues (your turn, a capture, a win) that players, TalkBack users
+   above all, rely on, and a chat line must not sound like one. A client that does not have a
+   named clip plays nothing.
+5. **Audience.** One of `all`, `signed_in` or `group:<name>`.
+   - `all`: every seat.
+   - `signed_in`: every seat whose socket presented a known `account_key` (section 44.6), so a
+     seat with an account. There are no subscriptions in the product yet; this is their stand in
+     and the value a later subscription order replaces or narrows. While sign-in is off nobody is
+     signed in.
+   - `group:<name>`: the seats whose account hash is in that group (50.3). A guest is never in a
+     group.
+6. **Enabled.** `on` or `off`. Only an enabled message is shown or admitted.
+7. **Limits.** At most 1000 custom messages exist, enabled or not, and at most 40 are enabled at
+   once. The catalog frame (50.4) is therefore at most about 10 KB.
+8. **Editing.** An admin may change the texts, the sound, the audience and the enabled flag of an
+   existing id. The id and the time it was added never change. Every push of a custom line carries
+   its current words (50.6 item 3), so an edit reaches every receiver at once.
+
+### 50.3 Groups
+
+1. A group is a name of 1 to 32 characters of `a-z`, `0-9`, `_` and `-`, and a list of account
+   hashes, each the 64 lowercase hex characters of `AccountStore.hashOf(sub)` (section 44, the
+   form of `LUDO_ADMIN_SUBS`).
+2. At most 50 groups, at most 1000 members each. A group may be empty.
+3. A group that is the audience of any custom message, enabled or not, cannot be deleted; the
+   admin changes those messages first. So no stored message ever names a group that does not
+   exist.
+4. Being in a group never makes anyone an admin (section 47.2 item 4 holds).
+
+### 50.4 The catalog on the wire
+
+1. **Request.** `quick_catalog` `{ }` with an `id`. Any socket may send it, seated or not; any key
+   in `d` is `BAD_FIELD`. It is checked by the blanket per-message limit of section 7 and nothing
+   else. The answer is the push of item 2 with `re` set to the request's `id`. From then on the
+   socket is **subscribed** until it closes.
+2. **The view.** `quick_catalog`
+   `{ "v": 1, "messages": [ { "id": string, "en": string, "ar": string, "sound": string|null } ],
+   "off": [ string ] }`. `messages` holds every enabled custom message whose audience contains
+   the seat this socket holds, in the order the admin added them. A socket with no seat is
+   treated as a guest: it sees only `all` messages. `off` lists the built-in ids switched off
+   (50.5), in the sheet order of section 41 rule 1. The audience itself and the groups are never
+   sent. `v` is this frame's own shape version: a client that reads a `v` it does not know keeps
+   only the built-in lines.
+3. **A client's starting point.** Until it has a view, a client shows the built-in lines only, all
+   on. A client that never sends `quick_catalog` (every build before this section) never receives
+   the frame.
+4. **Pushes.** A subscribed socket is sent the view again, without `re`, whenever it differs from
+   the last view that socket was sent: after an admin write to the catalog (messages, groups or
+   built-in switches), and right after the `room` that seats the socket (`create_room`,
+   `join_room`, `resume`, `play_computer`, `find_game` seated at once, an accepted knock, the
+   waiting line). A socket that leaves its room keeps its last view until the next of those; it
+   holds no seat and so cannot send an `emote` anyway. A client asks once per socket, after it
+   opens; the pushes keep it current.
+5. **Not state.** `quick_catalog` carries no `seq`, changes nothing in the room, is not in the
+   snapshot or the `game_log` answer and is not replayed on `resume` (the pushes of item 4 cover a
+   resume).
+
+### 50.5 Built-in lines switched off
+
+An admin may switch any of the seventeen built-in ids off, for everyone at once; there is no
+per-audience switch for them. An `emote` naming a switched-off id is refused (50.6 item 2). A client
+that knows the view hides those chips. An older client still shows them and gets
+`EMOTE_UNAVAILABLE`, which it shows as its generic error; that is the cost of switching a line off
+while old builds are in use, and the panel says so.
+
+### 50.6 `emote` with a custom id
+
+Section 25 as amended by rule 9 and section 41 holds, with these changes.
+
+1. **Payload.** `emote` `{ "emote": string }` accepts a built-in id (section 41 rule 1) or a string
+   of the custom id shape `^c_[a-z0-9]{8}$`. Anything else, a non-string, a missing key or any other
+   key is still `BAD_FIELD`. A string of the custom shape is never `BAD_FIELD` for being unknown: a
+   catalog can change between a client's view and its send, which is a race, not a malformed
+   message.
+2. **Available.** Right after the payload step and before the cadence: a built-in id switched off,
+   or a custom id that does not exist, is disabled, or whose audience does not contain the
+   sender's seat (judged by the seat's account at that moment) is `EMOTE_UNAVAILABLE` (new error,
+   connection stays open). Like every refusal before it, it counts toward neither cadence bound.
+3. **Answer.** A built-in id is pushed exactly as before, `{ "seat", "emote" }`. A custom id is
+   pushed as `{ "seat": int, "emote": string, "custom": { "en": string, "ar": string, "sound":
+   string|null } }`, to the sender with `re` and to every other socket of the room without it,
+   with the words and sound current at that moment. **Every receiver gets the words**, whether or
+   not the line is in its own view: a player outside a line's audience still sees what was said
+   to them, and a line edited or disabled after it was sent still renders. Audience decides who
+   may send a line, not who may read it.
+4. **Cadence** (section 25 rule 3): unchanged, one budget for built-in and custom lines together.
+5. **Old clients.** An app built before this section receives an `emote` whose id it does not know
+   and ignores it (section 25 rule 6, section 41 item 3); the `custom` key is new and ignored with
+   it.
+
+### 50.7 Storage and audit
+
+1. **The catalog** is the file `LUDO_ADMIN_DIR/quick.json`, written whole to a temporary file and
+   renamed, read once at start: `{ "v": 1, "messages": [ { "id", "en", "ar", "sound", "enabled",
+   "audience", "created_ms" } ], "groups": { name: [ hash, ... ] }, "builtins_off": [ id, ... ] }`.
+   A file that breaks any rule of 50.2, 50.3 or 50.5 is set aside as `quick.json.bad-<epoch>`, one
+   line `admin_quick result=bad_file` is logged, and the server starts with an empty catalog and
+   every built-in on (as 47.5 item 3 does for the settings).
+2. **The panel off** (section 47.2 item 3): the catalog is empty, every built-in is on, nothing is
+   read or written, and every suggestion is `SUGGEST_UNAVAILABLE`.
+3. **Audit.** Every accepted write appends to `audit.jsonl` (47.5 item 4) one line per changed
+   thing, `{ "at", "admin", "key", "before", "after" }`:
+   - a custom message: `key` `quick:<id>`, `before` null when added, else the stored entry of item
+     1 before the write, `after` the stored entry after it;
+   - a built-in switch: `key` `quick_builtin:<id>`, `before`/`after` `on` or `off`;
+   - a group: `key` `group:<name>`, `before` null when created else `{ "count": int }`, `after`
+     null when deleted else `{ "count": int, "added": [12 hex], "removed": [12 hex] }` (first 12
+     hex characters of each hash, as the trail names admins);
+   - a suggestion: `key` `suggestion:<sid>`, `before` `pending`, `after` `accepted` or `dismissed`.
+4. **Order of a write.** The catalog file, then the suggestion mark when there is one, then the
+   audit lines, and only then the live catalog, which is what pushes the change (50.4 item 4). If
+   any step fails, the earlier ones are undone, the page says so (500) and no socket is pushed
+   anything.
+
+### 50.8 Player suggestions
+
+1. **Request.** `suggest_quick` `{ "text": string }` with an `id`.
+2. **Ladder**, after the blanket limit: no identity on the socket `BAD_SEAT_TOKEN`, room gone
+   `NO_SUCH_ROOM`, a seat token not in the room `BAD_SEAT_TOKEN` (so only a seated socket may
+   suggest, in any room state); then the payload: exactly the key `text`, a string, trimmed with
+   whitespace runs collapsed, 1 to 40 code points, with the character bans of section 42 rule 1,
+   else `BAD_FIELD`; then **availability**: the panel off, or the `chat` setting of section 48.1
+   off, is `SUGGEST_UNAVAILABLE` (new error; a server that stores nothing takes nothing, and the
+   switch that stops typed text stops this typed text too); then **the mute**: a seat whose install
+   is under a section 42 mute or chat-off gets `CHAT_MUTED` with the same `d` as section 42 rule 4;
+   then **the count** of item 4; then **the filter**: text refused by section 42 rule 6 is
+   `SUGGEST_REFUSED` (new error). A refused suggestion does not move the section 42 mute ladder.
+3. **Answer.** `suggest_quick` `{ }` with `re`, to the sender only. Nothing is broadcast.
+4. **The count.** At most 3 suggestions per 24 hours (rolling), counted separately per socket, per
+   account (when the seat has one) and per install (when the seat has one); all that apply must
+   have room. Every request that reaches this step and has room counts, whether the filter then
+   takes it or not, so the filter cannot be probed for free. Over the count, or with 500
+   suggestions already pending, the answer is `SUGGEST_LIMIT` (new error) with `d.retry_ms`: the
+   milliseconds until the oldest counted request leaves the window, or null when the pending list
+   is full. The per-account count is rebuilt from the file at start; the other two are kept in
+   memory only.
+5. **What is kept.** One line appended to `LUDO_ADMIN_DIR/suggestions.jsonl`:
+   `{ "id": "s_" + 10 of a-z0-9, "at": epoch ms, "text": string, "account": 12 hex | null }`, where
+   `account` is the first 12 hex characters of the seat's account hash. No name, install, IP,
+   room, seat or country is written. Accepting or dismissing appends
+   `{ "id", "at", "status": "accepted" | "dismissed" }` (and `"pending"` when an undone write puts it
+   back); the file is only appended to. The text never reaches a log line. A failure to append is
+   `SUGGEST_UNAVAILABLE`, logged with the error type only.
+6. **Old clients** never send `suggest_quick`.
+
+### 50.9 The panel pages
+
+Routes added to the 47.3 table. Section 47.3 items 1 to 3 and 47.4 (session, write token `t`,
+the 10 minute fresh window, 404 without a session, 405 for a wrong method) apply to each.
+
+| Method | Path | Answer |
+|---|---|---|
+| GET | `/admin/quick` | the custom messages (id, both texts, sound, audience, enabled) and a form of the seventeen built-in switches |
+| GET | `/admin/quick/new` | the add form; `?from=<sid>` of a pending suggestion prefills its text into the Arabic field when it holds an Arabic letter, else the English field, and carries `from` |
+| POST | `/admin/quick/new` | fields `t`, `en`, `ar`, `audience`, optional `sound` (empty for none), `enabled` (`on` by default), `from`; 303 to `/admin/quick` |
+| GET | `/admin/quick/edit` | `?id=<custom id>`, the edit form; an unknown id is a 400 page |
+| POST | `/admin/quick/edit` | fields `t`, `id`, `en`, `ar`, `audience`, optional `sound`, `enabled` (kept when absent); 303 to `/admin/quick`; nothing changed is a 303 with no write |
+| POST | `/admin/quick/builtins` | `t` and any of the seventeen ids as `on`/`off`; 303 to `/admin/quick` |
+| GET | `/admin/groups` | every group with its members in a textarea, what uses it, and a new group form |
+| POST | `/admin/groups` | `t`, `name`, `members` (hashes separated by whitespace or commas; replaces the list; creates the group when new), or `t`, `name`, `drop=yes` to delete; 303 to `/admin/groups` |
+| GET | `/admin/suggestions` | pending suggestions, newest first, at most 200: time (UTC), text, signed in or guest, a Use link to `/admin/quick/new?from=<sid>` and a Dismiss button |
+| POST | `/admin/suggestions` | `t`, `dismiss=<sid>` of a pending suggestion; 303 to `/admin/suggestions` |
+
+1. An unknown form key, a missing required field, or a value outside its rule is a 400 page and
+   nothing changes. The Arabic text field has `dir="rtl"` and `lang="ar"`; a suggestion's text is
+   shown with `dir="auto"`. Every value reaching markup is escaped.
+2. A `from` that is not a pending suggestion when the form is saved adds the message and marks
+   nothing.
+3. Every page's navigation gains links to Quick messages, Groups and Suggestions.
+
+### 50.10 Errors
+
+New rows for the error table of section 7. Every one leaves the connection open.
+
+| Code | Meaning |
+|---|---|
+| `EMOTE_UNAVAILABLE` | an `emote` naming a built-in line switched off, or a custom id that is unknown, disabled or not for the sender's audience. Section 50.6. |
+| `SUGGEST_UNAVAILABLE` | suggestions are not taken: the panel is off, typed chat is switched off, or the store failed. Section 50.8. |
+| `SUGGEST_LIMIT` | the sender's 3 suggestions per 24 hours are spent (`d.retry_ms`), or 500 are pending (`d.retry_ms` null). Section 50.8. |
+| `SUGGEST_REFUSED` | the chat filter refused the suggested text. Section 50.8. |
+
+The section 5 tables gain: client to server `quick_catalog` `{ }` and `suggest_quick`
+`{ "text": string }`; server to client `quick_catalog` (50.4 item 2) and `suggest_quick` `{ }`, and
+`emote` gains the optional `custom` object (50.6 item 3).
+
+### 50.11 What does not change
+
+The seventeen built-in ids, their words and sounds (client owned), the section 25 cadence, the
+states that admit an `emote`, typed chat (`say`), the verify record, the snapshot, `game_log`,
+`/app-notice`, every existing route, frame, field and error, and the settings of 47 and 48.

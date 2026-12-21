@@ -62,6 +62,8 @@ import 'rate_limit.dart';
 import 'registry.dart';
 import 'room.dart';
 import 'room_code.dart';
+import 'quick_messages.dart';
+import 'quick_suggestions.dart' show QuickSuggestions, SuggestAdmit;
 import 'ruleset.dart';
 import 'snapshot.dart';
 import 'strike_store.dart' show BanInfo;
@@ -402,6 +404,7 @@ void publishKnockEvents(
             re: event.knock.requestId.isEmpty ? null : event.knock.requestId,
           );
           owner._replayLobbyClosing();
+          owner.quickChanged();
           hub.broadcast(
             code: code,
             type: 'player_joined',
@@ -452,6 +455,7 @@ void serveWaitingLine(RoomRegistry registry, RoomHub hub) {
       );
       conn._send(type: 'room', data: event.snapshot, re: null);
       conn._replayLobbyClosing();
+      conn.quickChanged();
     }
     switch (event) {
       case LineSeated():
@@ -489,7 +493,7 @@ void serveWaitingLine(RoomRegistry registry, RoomHub hub) {
 /// One WebSocket connection and the seat it may or may not currently hold.
 /// A seat survives its socket (`docs/PROTOCOL.md` section 8): closing this
 /// connection never calls `leaveRoom`, only `setConnected(..., false)`.
-class Connection {
+class Connection implements QuickListener {
   Connection({
     required this.channel,
     required this.ip,
@@ -722,6 +726,10 @@ class Connection {
         _handleEmote(envelope);
       case 'say':
         _handleSay(envelope);
+      case 'quick_catalog':
+        _handleQuickCatalog(envelope);
+      case 'suggest_quick':
+        _handleSuggestQuick(envelope);
       case 'kick':
         _handleKick(envelope);
       case 'answer_knock':
@@ -892,6 +900,7 @@ class Connection {
       data: buildRoomSnapshot(ok.room, now: clock.now),
       re: envelope.id,
     );
+    quickChanged();
     _log(
       type: envelope.type,
       id: envelope.id,
@@ -1043,6 +1052,7 @@ class Connection {
       re: envelope.id,
     );
     _replayLobbyClosing();
+    quickChanged();
     hub.broadcast(
       code: ok.room.code,
       type: 'player_joined',
@@ -1214,6 +1224,7 @@ class Connection {
         );
         _send(type: 'room', data: _snapshotFor(result.room), re: envelope.id);
         _replayLobbyClosing();
+        quickChanged();
         hub.broadcast(
           code: result.room.code,
           type: 'player_joined',
@@ -1373,6 +1384,7 @@ class Connection {
     hub.attach(code: ok.room.code, conn: this);
     _send(type: 'seat_assigned', data: buildSeatAssigned(ok.seat), re: null);
     _send(type: 'room', data: ok.snapshot, re: envelope.id);
+    quickChanged();
     for (final SeededSeat seeded in ok.seeds) {
       hub.broadcast(
         code: ok.room.code,
@@ -1677,6 +1689,7 @@ class Connection {
       re: envelope.id,
     );
     _replayLobbyClosing();
+    quickChanged();
     // A takeover -- this socket resuming a seat that was already connected,
     // handled below via `displaced` -- flips nothing on the seat itself, and
     // the registry only moves `seq` on a real flip (registry.dart's own
@@ -2679,9 +2692,26 @@ class Connection {
     final Object? emote = envelope.data['emote'];
     if (envelope.data.length != 1 ||
         emote is! String ||
-        !emoteIds.contains(emote)) {
+        !(emoteIds.contains(emote) || customEmotePattern.hasMatch(emote))) {
       _reject(envelope, ProtocolError.badField, room: liveRoom.code);
       return;
+    }
+    // Section 50.6 item 2: a built-in switched off, or a custom id the
+    // sender may not send now. Runs before the cadence, so it counts for
+    // nothing.
+    final QuickState quick = registry.quick.state;
+    QuickMessage? custom;
+    if (emoteIds.contains(emote)) {
+      if (quick.builtinsOff.contains(emote)) {
+        _reject(envelope, ProtocolError.emoteUnavailable, room: liveRoom.code);
+        return;
+      }
+    } else {
+      custom = quick.sendable(emote, seat.accountHash);
+      if (custom == null) {
+        _reject(envelope, ProtocolError.emoteUnavailable, room: liveRoom.code);
+        return;
+      }
     }
     final List<DateTime> admitted =
         liveRoom.emoteAdmits.putIfAbsent(seat.seatToken, () => <DateTime>[]);
@@ -2690,12 +2720,188 @@ class Connection {
       return;
     }
 
+    // Section 50.6 item 3: a custom line carries its words and sound, so a
+    // receiver outside its audience can still show it.
     final Map<String, Object?> data = <String, Object?>{
       'seat': seat.seat,
       'emote': emote,
+      if (custom != null)
+        'custom': <String, Object?>{
+          'en': custom.en,
+          'ar': custom.ar,
+          'sound': custom.sound,
+        },
     };
     _sendAndBroadcast(
         room: liveRoom.code, type: 'emote', data: data, re: envelope.id);
+    _log(
+      type: envelope.type,
+      id: envelope.id,
+      outcome: 'ok',
+      room: liveRoom.code,
+    );
+  }
+
+  // --- section 50: the quick message catalog ------------------------------
+
+  /// True once this socket asked for the catalog (section 50.4 item 1): from
+  /// then on it is pushed every change of its view.
+  bool _quickSubscribed = false;
+
+  /// The encoded view this socket was last sent, to push only a change.
+  String? _quickLastSent;
+
+  /// The account of the seat this socket holds, or null for a guest, a
+  /// socket with no seat, or a seat that has gone.
+  String? _seatAccount() {
+    final String? code = roomCode;
+    final String? token = seatToken;
+    if (code == null || token == null) {
+      return null;
+    }
+    final Room? room = registry.lookup(code);
+    if (room == null) {
+      return null;
+    }
+    for (final Seat s in room.seats) {
+      if (s.seatToken == token) {
+        return s.accountHash;
+      }
+    }
+    return null;
+  }
+
+  /// Section 50.4 item 4: a subscribed socket is pushed its view when it
+  /// differs from the one it was last sent. Called on a catalog change and
+  /// after every answer that seats this socket.
+  @override
+  void quickChanged() {
+    if (!_quickSubscribed || _closed || _refused) {
+      return;
+    }
+    final Map<String, Object?> view =
+        registry.quick.state.viewFor(_seatAccount());
+    final String encoded = QuickCatalog.encodeView(view);
+    if (encoded == _quickLastSent) {
+      return;
+    }
+    _quickLastSent = encoded;
+    _send(type: 'quick_catalog', data: view, re: null);
+  }
+
+  /// `quick_catalog`, section 50.4 item 1. Any socket, seated or not; the
+  /// view follows the seat it holds. Answers the view with `re` and
+  /// subscribes the socket to later changes.
+  void _handleQuickCatalog(ParsedEnvelope envelope) {
+    if (envelope.data.isNotEmpty) {
+      _reject(envelope, ProtocolError.badField, room: roomCode);
+      return;
+    }
+    if (!_quickSubscribed) {
+      _quickSubscribed = true;
+      registry.quick.listen(this);
+    }
+    final Map<String, Object?> view =
+        registry.quick.state.viewFor(_seatAccount());
+    _quickLastSent = QuickCatalog.encodeView(view);
+    _send(type: 'quick_catalog', data: view, re: envelope.id);
+    _log(type: envelope.type, id: envelope.id, outcome: 'ok', room: roomCode);
+  }
+
+  /// `suggest_quick`, section 50.8. Ladder after the blanket limit:
+  /// identity, room, seat, payload, availability, mute, the daily count, the
+  /// filter. The text is never logged.
+  void _handleSuggestQuick(ParsedEnvelope envelope) {
+    if (!_hasIdentity) {
+      _reject(envelope, ProtocolError.badSeatToken);
+      return;
+    }
+    final Room? liveRoom = registry.lookup(roomCode!);
+    if (liveRoom == null) {
+      _reject(envelope, ProtocolError.noSuchRoom, room: roomCode);
+      return;
+    }
+    Seat? seat;
+    for (final Seat candidate in liveRoom.seats) {
+      if (candidate.seatToken == seatToken) {
+        seat = candidate;
+        break;
+      }
+    }
+    if (seat == null) {
+      _reject(envelope, ProtocolError.badSeatToken, room: liveRoom.code);
+      return;
+    }
+    final Object? raw = envelope.data['text'];
+    String? text;
+    if (envelope.data.length == 1 && raw is String) {
+      if (!hasBannedChatCharacter(raw)) {
+        final String collapsed = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+        final int count = collapsed.runes.length;
+        if (count >= 1 && count <= quickTextMaxCodePoints) {
+          text = collapsed;
+        }
+      }
+    }
+    if (text == null) {
+      _reject(envelope, ProtocolError.badField, room: liveRoom.code);
+      return;
+    }
+    final QuickSuggestions? store = registry.suggestions;
+    if (store == null || !registry.chatEnabled) {
+      _reject(envelope, ProtocolError.suggestUnavailable, room: liveRoom.code);
+      return;
+    }
+    final String? install = registry.chatInstallOf(liveRoom, seat.seatToken);
+    if (install != null) {
+      final ChatMute? muted = registry.chats.muteFor(install);
+      if (muted != null) {
+        _reject(
+          envelope,
+          ProtocolError.chatMuted,
+          room: liveRoom.code,
+          extra: <String, Object?>{
+            'state': muted.state,
+            'until': muted.untilMs
+          },
+        );
+        return;
+      }
+    }
+    final String? account = seat.accountHash?.substring(0, 12);
+    final SuggestAdmit admit = store.admit(
+      connection: this,
+      account: account,
+      install: install,
+    );
+    if (!admit.ok) {
+      _reject(
+        envelope,
+        ProtocolError.suggestLimit,
+        room: liveRoom.code,
+        extra: <String, Object?>{'retry_ms': admit.retryMs},
+      );
+      return;
+    }
+    if (containsBlocked(text)) {
+      _reject(envelope, ProtocolError.suggestRefused, room: liveRoom.code);
+      return;
+    }
+    try {
+      store.add(text, account);
+    } on Exception catch (error) {
+      _reject(
+        envelope,
+        ProtocolError.suggestUnavailable,
+        room: liveRoom.code,
+        logNote: 'store_failed error=${error.runtimeType}',
+      );
+      return;
+    }
+    _send(
+        type: 'suggest_quick',
+        data: const <String, Object?>{},
+        re: envelope.id);
     _log(
       type: envelope.type,
       id: envelope.id,
@@ -3864,6 +4070,7 @@ class Connection {
     final String closeNote = _closeNote();
     hub.detach(this);
     rateLimiter.forget(this);
+    registry.quick.forget(this);
     if (roomCode != null && seatToken != null) {
       // A takeover already cleared this connection's identity before
       // closing it (`_handleResume`), so a socket that reaches here with a
