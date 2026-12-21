@@ -585,7 +585,9 @@ step_profile() {
   back
 }
 
-# play_game: tap the token the board marks, else any token, else the die,
+# play_game: tap a legal token (board.dart exposes one as an enabled button,
+# the others stay in the tree with enabled="false"), preferring the one carrying
+# the suggested move hint; else the die when its node is enabled; else wait,
 # until the game ends or GAME_SECS pass. Runs the mid-game steps at roll
 # counts 4, 7, 10 and 13.
 play_game() {
@@ -616,10 +618,10 @@ play_game() {
     if find_in_dump gameRollAgainCapture; then
       capt=1
     fi
-    if python3 -I -c "$PYUI" find "$UI" "$tokpats" "prefix" > /dev/null; then
-      line="$(python3 -I -c "$PYUI" all "$UI" "$tokpats" "prefix" | grep -F -e "$h1" -e "$h2" | head -n 1)"
+    if python3 -I -c "$PYUI" find "$UI" "$tokpats" "prefix enabled" > /dev/null; then
+      line="$(python3 -I -c "$PYUI" all "$UI" "$tokpats" "prefix enabled" | grep -F -e "$h1" -e "$h2" | head -n 1)"
       if [ -z "$line" ]; then
-        line="$(python3 -I -c "$PYUI" all "$UI" "$tokpats" "prefix" | head -n 1)"
+        line="$(python3 -I -c "$PYUI" all "$UI" "$tokpats" "prefix enabled" | head -n 1)"
       fi
       pick="${line%% *}"
       tap_xy "$pick" "$(printf '%s' "$line" | cut -d' ' -f2)"
