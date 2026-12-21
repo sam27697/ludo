@@ -24479,7 +24479,11 @@ Future<void> _shootNextSeat(
   final String where =
       '${entry.where}; turn of seat $turnSeat in await_roll at view index '
       '$turnIndex (extra roll cause: $cause)';
-  final List<String> lobbyRequests = <String>['join_room', 'quick_catalog', 'set_seed'];
+  final List<String> lobbyRequests = <String>[
+    'join_room',
+    'quick_catalog',
+    'set_seed',
+  ];
   int seqOf(int index) =>
       (entry.view[index]['d']! as Map<String, Object?>)['seq']! as int;
 
