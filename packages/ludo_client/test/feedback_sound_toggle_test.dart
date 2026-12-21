@@ -49,12 +49,27 @@ const Key _localeToggleKey = Key('locale-toggle-button');
 const Key _leaveKey = Key('game-screen-appbar-leave');
 const Key _pipStripKey = Key('game-seat-pip-strip');
 
-const String _tooltipEn = 'Sound and vibration';
-const String _tooltipAr = 'الصوت والاهتزاز';
+// X301: the label names music too.
+const String _tooltipEn = 'Sound, music and vibration';
+const String _tooltipAr = 'الصوت والموسيقى والاهتزاز';
 
 // --- wire helpers, copied from the sibling suites' own idiom -----------
 
 const String _testUrl = 'wss://feedback-settings-sheet-test.invalid/ws';
+
+/// X301: what one tap on the speaker used to do. The tap opens the sound
+/// menu, its last row mutes everything (or turns everything on when all is
+/// off), and the back gesture closes the menu. Bounded pumps only.
+Future<void> _flipAll(WidgetTester tester, Finder toggle) async {
+  await tester.tap(toggle);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.tap(find.byKey(const Key('sound-menu-mute-all')));
+  await tester.pump();
+  await tester.binding.handlePopRoute();
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+}
 
 int _serverIdSeq = 0;
 String _nextServerId() {
@@ -287,7 +302,7 @@ void main() {
   group('home-sound-toggle', () {
     testWidgets(
       'exists, is at least 48x48, shows Icons.volume_up_rounded, and carries '
-      'the English tooltip "Sound and vibration"',
+      'the English tooltip "Sound, music and vibration"',
       // Catches: the control missing entirely; a tap target smaller than
       // 48dp (P9); the wrong icon reused from elsewhere (e.g. the locale
       // toggle's own glyph); a tooltip string other than soundToggleLabel.
@@ -330,7 +345,7 @@ void main() {
     );
 
     testWidgets(
-      'carries the Arabic tooltip "الصوت والاهتزاز" under Locale(ar)',
+      'carries the Arabic tooltip "الصوت والموسيقى والاهتزاز" under Locale(ar)',
       // Catches: soundToggleLabel's Arabic translation missing or wrong, or
       // the tooltip never re-reading AppLocalizations under ar.
       (tester) async {
@@ -438,8 +453,7 @@ void main() {
               'also be present',
         );
 
-        await tester.tap(button);
-        await tester.pump();
+        await _flipAll(tester, button);
 
         expect(
           find.descendant(
@@ -847,8 +861,7 @@ void main() {
           service: service,
         );
 
-        await tester.tap(find.byKey(_gameSoundToggleKey));
-        await tester.pump();
+        await _flipAll(tester, find.byKey(_gameSoundToggleKey));
         expect(
           settings.muted,
           isTrue,
@@ -874,8 +887,7 @@ void main() {
               'platform call at all; got $calls',
         );
 
-        await tester.tap(find.byKey(_gameSoundToggleKey));
-        await tester.pump();
+        await _flipAll(tester, find.byKey(_gameSoundToggleKey));
         await tester.runAsync(() => pumpEventQueue());
         expect(
           settings.muted,
