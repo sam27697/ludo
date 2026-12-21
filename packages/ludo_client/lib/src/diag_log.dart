@@ -30,8 +30,60 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'diag_core.dart';
+import 'diag_core.dart' as core show diagD, diagE, diagI, diagW;
 
-export 'diag_core.dart';
+export 'diag_core.dart' hide diagD, diagE, diagI, diagW;
+
+// The level calls the app's Flutter code uses. Each first points the core's
+// default sink at logcat (and debugPrint outside release), so a line from
+// Flutter code goes where it did before the core was split out, even before
+// [installDiagHandlers] runs (in a widget test, say). The wire code calls
+// the core's own versions and stays free of Flutter.
+void _useLogcat() {
+  if (identical(DiagLog.platformSink, DiagLog.consoleSink)) {
+    DiagLog.platformSink = diagLogcatSink;
+  }
+}
+
+/// An always-on error line.
+void diagE(
+  String area,
+  String event, [
+  Map<String, Object?> fields = const <String, Object?>{},
+]) {
+  _useLogcat();
+  core.diagE(area, event, fields);
+}
+
+/// An always-on warning line.
+void diagW(
+  String area,
+  String event, [
+  Map<String, Object?> fields = const <String, Object?>{},
+]) {
+  _useLogcat();
+  core.diagW(area, event, fields);
+}
+
+/// A verbose information line.
+void diagI(
+  String area,
+  String event, [
+  Map<String, Object?> fields = const <String, Object?>{},
+]) {
+  _useLogcat();
+  core.diagI(area, event, fields);
+}
+
+/// A verbose debug line.
+void diagD(
+  String area,
+  String event, [
+  Map<String, Object?> fields = const <String, Object?>{},
+]) {
+  _useLogcat();
+  core.diagD(area, event, fields);
+}
 
 /// The channel MainActivity.kt answers with `log` and `verbose`.
 const MethodChannel diagChannel = MethodChannel('app.fayad.ludo/diag');

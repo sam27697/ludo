@@ -274,7 +274,7 @@ void diagD(
 Map<String, Object?> diagError(Object error, [StackTrace? stack]) {
   final Map<String, Object?> out = <String, Object?>{
     'err': error.runtimeType.toString(),
-    'msg': _errorMessage(error),
+    'msg': _describeError(error),
   };
   final String? at = stack == null ? null : diagTopFrame(stack);
   if (at != null) {
@@ -285,7 +285,7 @@ Map<String, Object?> diagError(Object error, [StackTrace? stack]) {
 
 // A PlatformException (from flutter/services) carries its code and message;
 // read them without importing Flutter, so this file stays plain Dart.
-String _errorMessage(Object error) {
+String _describeError(Object error) {
   if (error.runtimeType.toString() == 'PlatformException') {
     final dynamic e = error;
     try {
