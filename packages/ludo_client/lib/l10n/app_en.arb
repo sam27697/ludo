@@ -125,6 +125,22 @@
   "@homeUpdateBannerBody": {
     "description": "The one line under the update banner's title: creating and joining are off until the app is updated."
   },
+  "homeSoftUpdateBannerTitle": "Update available",
+  "@homeSoftUpdateBannerTitle": {
+    "description": "Title of the soft banner at the top of home when a newer build is live on the store but this build may still play (section 40 rule 9). Spoken once when it appears."
+  },
+  "homeSoftUpdateBannerBody": "A newer version of ProveFair Ludo is on Google Play.",
+  "@homeSoftUpdateBannerBody": {
+    "description": "The one line under the soft update banner's title. Playing stays possible."
+  },
+  "homeSoftUpdateBannerButton": "Update",
+  "@homeSoftUpdateBannerButton": {
+    "description": "Short label of the action button on the compact soft update row. One word so it never truncates on a narrow screen; the required-update banner keeps its longer store label."
+  },
+  "homeSoftUpdateBannerDismiss": "Dismiss",
+  "@homeSoftUpdateBannerDismiss": {
+    "description": "Tooltip and TalkBack label of the close button on the soft update banner. Closing it hides the notice until a newer build is announced."
+  },
   "updateRequiredHomeButton": "Back to home",
   "@updateRequiredHomeButton": {
     "description": "The quiet action of the update card: leaves it for the home screen."
@@ -1765,7 +1781,7 @@
   },
   "typedChatNextIn": "Next message in {seconds} s",
   "@typedChatNextIn": {
-    "description": "Quiet line under the typed chat field while the 60 second pause between typed lines runs.",
+    "description": "Quiet line under the typed chat field while the 25 second pause between typed lines runs.",
     "placeholders": {
       "seconds": {
         "type": "int",

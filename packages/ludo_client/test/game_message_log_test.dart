@@ -11,6 +11,7 @@ import 'package:ludo_client/src/chat_bubble.dart';
 import 'package:ludo_client/src/feedback.dart';
 import 'package:ludo_client/src/game_screen.dart';
 import 'package:ludo_client/src/message_log.dart';
+import 'package:ludo_client/src/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/c468_harness.dart';
@@ -193,4 +194,26 @@ void main() {
     expect(lines.single, startsWith('Cara: '));
     await releaseGame(tester, drive);
   });
+
+  for (final Locale locale in const <Locale>[Locale('en'), Locale('ar')]) {
+    testWidgets('${locale.languageCode}: the log runs up to the sound button '
+        'and never under it', (tester) async {
+      final RollTrayDrive drive = await _open(tester, locale: locale);
+      await _say(tester, drive, 1, 'hi');
+      final Rect log = tester.getRect(
+        find.byKey(const Key('game-message-log-layer')),
+      );
+      final Rect sound = tester.getRect(
+        find.byKey(const Key('game-sound-toggle')),
+      );
+      // The sound button is the only header button at the end of the band on
+      // a live table: quick messages and the mic sit in the table's corner.
+      final double gap = locale.languageCode == 'ar'
+          ? log.left - sound.right
+          : sound.left - log.right;
+      expect(gap, greaterThanOrEqualTo(-0.5));
+      expect(gap, lessThanOrEqualTo(kSpace1 + 0.5));
+      await releaseGame(tester, drive);
+    });
+  }
 }

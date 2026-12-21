@@ -81,7 +81,9 @@ const double _chrome = 2 * (2 + 8);
 /// C-492 D6 and C-500 D4: the start inset, and the end inset while the row
 /// carries the chat button.
 const double _inset = kSpace2 + _rowDp + kSpace1;
-const double _insetWithChat = _inset + _rowDp + kSpace1;
+// The header row no longer carries the chat button: it stands in the
+// table's bottom corner, so the end inset is the plain one in every state.
+const double _insetWithChat = _inset;
 
 Finder anyLine() => find.byWidgetPredicate((Widget w) {
   final Key? key = w.key;
@@ -595,12 +597,18 @@ Future<Map<String, _Measured>> _measureAll(
 /// style as the difference between the width of `<emoji> <line>` and of the
 /// line; hi: 93.91 + 10.84 = 104.75, 138.47 + 10.64 = 149.11). Heights do not
 /// change: the emoji sits in the same 14 px line.
+///
+/// The corner controls change (the chat button left the header row): the
+/// line's span at 360 dp grew from 188 to 240 dp, so seat 2's name "Cara"
+/// now fits before seven lines it was dropped from (en your_move, coming,
+/// back_home, race_me, qalo, whose_are_you; ar qalo). Those seven rows were
+/// measured again the same way; every other row measured identical.
 const Map<String, Map<String, (double, double)>> _baseSizeAt1 =
     <String, Map<String, (double, double)>>{
       'en': <String, (double, double)>{
         'hi': (104.75, 32.00),
         'good_luck': (141.71, 32.00),
-        'your_move': (179.98, 32.00),
+        'your_move': (223.20, 32.00),
         'nice': (145.60, 32.00),
         'lucky': (133.56, 32.00),
         'oops': (107.33, 32.00),
@@ -609,19 +617,19 @@ const Map<String, Map<String, (double, double)>> _baseSizeAt1 =
         // Includes the X251 emoji. Name and line now need 172.40 dp of text,
         // over the 168 dp the 188 dp span leaves, so the name is dropped:
         // 118.35 + 10.84 + 16 = 145.19.
-        'coming': (145.19, 32.00),
-        'back_home': (159.62, 32.00),
+        'coming': (188.40, 32.00),
+        'back_home': (202.84, 32.00),
         'no_way': (127.11, 32.00),
         'good_game': (154.94, 32.00),
-        'race_me': (170.98, 32.00),
+        'race_me': (214.20, 32.00),
         'sparrow': (140.11, 32.00),
         'sakhnoo': (141.53, 32.00),
-        'qalo': (176.19, 32.00),
+        'qalo': (219.41, 32.00),
         // The line alone is 169.40 dp, the emoji and its space add 10.84
         // for 180.24, over the 168 dp the 188 dp span leaves. The emoji
         // yields first (order 760b), so the line is shown alone with no
         // emoji and no ellipsis: 169.40 + 16 = 185.40, the pre-emoji width.
-        'whose_are_you': (185.40, 32.00),
+        'whose_are_you': (239.46, 32.00),
       },
       'ar': <String, (double, double)>{
         'hi': (149.11, 32.00),
@@ -639,7 +647,7 @@ const Map<String, Map<String, (double, double)>> _baseSizeAt1 =
         'race_me': (152.76, 32.00),
         'sparrow': (115.12, 32.00),
         'sakhnoo': (113.68, 32.00),
-        'qalo': (170.77, 32.00),
+        'qalo': (213.99, 32.00),
         'whose_are_you': (176.09, 32.00),
       },
     };
@@ -1389,9 +1397,10 @@ void main() {
       '2.0 a name that fits at 1.3 is kept, one that does not is dropped', (
     tester,
   ) async {
-    // 'Marian' (was 'Marianne'): with the X251 emoji in the line, 'Marianne'
-    // needs 159.19 dp at 1.3, between the kept and the dropped bands.
-    const List<String> names = <String>['Jo', 'Marian', 'Alexandra Maria'];
+    // 'Marianne' again (it was 'Marian' while the header row carried the
+    // chat button): the span is 240 dp now, and 'Marianne' is the name that
+    // fits at the 1.3 clamp and would not at the raw 2.0 scale.
+    const List<String> names = <String>['Jo', 'Marianne', 'Alexandra Maria'];
     List<Map<String, Object?>> seatsOf() => <Map<String, Object?>>[
       seatJson(0, name: 'Sam'),
       for (int i = 0; i < names.length; i++) seatJson(i + 1, name: names[i]),
