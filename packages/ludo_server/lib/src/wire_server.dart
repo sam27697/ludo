@@ -35,6 +35,8 @@ import 'link_id.dart';
 import 'link_pages.dart';
 import 'points.dart';
 import 'privacy_page.dart';
+import 'quick_messages.dart' show QuickCatalog;
+import 'quick_suggestions.dart' show QuickSuggestions;
 import 'rate_limit.dart';
 import 'registry.dart';
 import 'room.dart';
@@ -2248,6 +2250,16 @@ class _WireAdminHost implements AdminHost {
 
   @override
   set announcement(AdminAnnouncement? value) => _server._announcement = value;
+
+  @override
+  QuickCatalog get quick => _server.registry.quick;
+
+  @override
+  QuickSuggestions? get suggestions => _server.registry.suggestions;
+
+  @override
+  set suggestions(QuickSuggestions? value) =>
+      _server.registry.suggestions = value;
 
   @override
   bool get voiceOn => _server.registry.voiceEnabled;

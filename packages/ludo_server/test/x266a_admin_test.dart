@@ -951,7 +951,8 @@ void main() {
   // 11. Fairness
   // ---------------------------------------------------------------------
 
-  const String name11 = '11 fairness: adminRoutes is exactly the 47.3 table '
+  const String name11 =
+      '11 fairness: adminRoutes is exactly the 47.3 and 50.9 tables '
       'and no path names a game secret';
   test(name11, () {
     expect(
@@ -964,9 +965,19 @@ void main() {
         ('POST', '/admin/settings'),
         ('GET', '/admin/audit'),
         ('POST', '/admin/logout'),
+        ('GET', '/admin/quick'),
+        ('GET', '/admin/quick/new'),
+        ('POST', '/admin/quick/new'),
+        ('GET', '/admin/quick/edit'),
+        ('POST', '/admin/quick/edit'),
+        ('POST', '/admin/quick/builtins'),
+        ('GET', '/admin/groups'),
+        ('POST', '/admin/groups'),
+        ('GET', '/admin/suggestions'),
+        ('POST', '/admin/suggestions'),
       ],
       reason: '[$name11] adminRoutes must be the seven rows of the 47.3 '
-          'table, in order. Reproduce: cd packages/ludo_server && flock '
+          'table and the ten rows of the 50.9 table, in order. Reproduce: cd packages/ludo_server && flock '
           '/tmp/ludo-suite.lock dart test test/x266a_admin_test.dart -n '
           '"$name11"',
     );

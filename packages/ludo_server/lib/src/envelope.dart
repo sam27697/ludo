@@ -105,6 +105,14 @@ String wireErrorCode(ProtocolError error) {
       return 'MATCHING_UNAVAILABLE';
     case ProtocolError.computerUnavailable:
       return 'COMPUTER_UNAVAILABLE';
+    case ProtocolError.emoteUnavailable:
+      return 'EMOTE_UNAVAILABLE';
+    case ProtocolError.suggestUnavailable:
+      return 'SUGGEST_UNAVAILABLE';
+    case ProtocolError.suggestLimit:
+      return 'SUGGEST_LIMIT';
+    case ProtocolError.suggestRefused:
+      return 'SUGGEST_REFUSED';
   }
 }
 
@@ -189,6 +197,9 @@ const Set<String> knownMessageTypes = <String>{
   'voice_mic',
   'voice_report',
   'voice_ice',
+  // Section 50: the quick message catalog and player suggestions.
+  'quick_catalog',
+  'suggest_quick',
 };
 
 /// `docs/PROTOCOL.md` section 28 rule 4: `kick` exists only on a server that
@@ -363,6 +374,14 @@ String defaultErrorMessage(ProtocolError error) {
       return 'matching strangers is switched off';
     case ProtocolError.computerUnavailable:
       return 'computer seats are switched off';
+    case ProtocolError.emoteUnavailable:
+      return 'that quick message is not available';
+    case ProtocolError.suggestUnavailable:
+      return 'suggestions are not taken now';
+    case ProtocolError.suggestLimit:
+      return 'too many suggestions for now';
+    case ProtocolError.suggestRefused:
+      return 'that suggestion was not taken';
   }
 }
 
