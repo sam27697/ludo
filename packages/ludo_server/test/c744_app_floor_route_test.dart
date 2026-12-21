@@ -138,9 +138,10 @@ void main() {
         );
         expect(
           jsonDecode(answer.body),
-          <String, Object?>{'min_build': minimum},
-          reason: '$scenario: expected the body to decode to exactly one key '
-              'min_build=$minimum, body was "${answer.body}"',
+          <String, Object?>{'min_build': minimum, 'latest_build': minimum},
+          reason: '$scenario: expected the body to decode to min_build and '
+              'latest_build (rule 8: never below the floor), both $minimum, '
+              'body was "${answer.body}"',
         );
       });
 
@@ -240,6 +241,7 @@ void main() {
         jsonDecode(answer.body),
         <String, Object?>{
           'min_build': 603,
+          'latest_build': 603,
         },
         reason: '$scenario: body was "${answer.body}"');
   });
@@ -271,6 +273,7 @@ void main() {
         jsonDecode(withQuery.body),
         <String, Object?>{
           'min_build': 603,
+          'latest_build': 603,
         },
         reason: '$scenario: body was "${withQuery.body}"');
   });
