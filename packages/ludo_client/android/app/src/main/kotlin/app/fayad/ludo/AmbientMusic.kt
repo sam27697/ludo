@@ -45,6 +45,11 @@ class AmbientMusic(private val context: Context) {
     private var micOpen = false
     private var released = false
 
+    // X307: the last state and duck written to the diagnostic log, so a
+    // line is written only when one of them changes.
+    private var loggedState: String? = null
+    private var loggedDucked: Boolean? = null
+
     private val apply = Runnable { applyNow() }
 
     private val recordingCallback = object : AudioManager.AudioRecordingCallback() {
@@ -86,6 +91,7 @@ class AmbientMusic(private val context: Context) {
             return
         }
         micOpen = open
+        Diag.d("music", "mic_recording", "open" to open)
         schedule(0L)
     }
 
@@ -105,7 +111,8 @@ class AmbientMusic(private val context: Context) {
             return
         }
         val playing = player?.isPlaying == true
-        val shouldPlay = wanted && foreground && !micOpen && ringerNormal()
+        val ringer = ringerNormal()
+        val shouldPlay = wanted && foreground && !micOpen && ringer
         if (!shouldPlay) {
             if (playing) {
                 player?.pause()
@@ -113,6 +120,7 @@ class AmbientMusic(private val context: Context) {
             if (!wanted) {
                 stopAndRelease()
             }
+            note(if (wanted) "paused" else "stopped", ringer)
             return
         }
         if (playing) {
@@ -123,11 +131,33 @@ class AmbientMusic(private val context: Context) {
         // mixing over it. isMusicActive also counts our own track, which is
         // not playing at this point.
         if (audioManager?.isMusicActive == true) {
+            note("other_app_playing", ringer)
             return
         }
-        val current = player ?: create() ?: return
+        val current = player ?: create()
+        if (current == null) {
+            Diag.w("music", "create_failed")
+            return
+        }
         applyVolume()
         current.start()
+        note("playing", ringer)
+    }
+
+    private fun note(state: String, ringer: Boolean) {
+        if (state == loggedState) {
+            return
+        }
+        loggedState = state
+        Diag.d(
+            "music",
+            "state",
+            "state" to state,
+            "wanted" to wanted,
+            "foreground" to foreground,
+            "mic_open" to micOpen,
+            "ringer_normal" to ringer,
+        )
     }
 
     private fun create(): MediaPlayer? {
@@ -149,6 +179,10 @@ class AmbientMusic(private val context: Context) {
         val inCall = audioManager?.mode == AudioManager.MODE_IN_COMMUNICATION
         val volume = if (inCall) DUCKED_VOLUME else VOLUME
         player?.setVolume(volume, volume)
+        if (player != null && loggedDucked != inCall) {
+            loggedDucked = inCall
+            Diag.d("music", "duck", "on" to inCall)
+        }
     }
 
     private fun stopAndRelease() {

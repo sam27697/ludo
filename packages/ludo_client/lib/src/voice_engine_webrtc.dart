@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import 'app_build.dart' show appBuildChannel;
+import 'diag_log.dart';
 import 'voice_engine.dart';
 import 'voice_sdp.dart';
 
@@ -80,7 +81,8 @@ class WebRtcVoiceEngine implements VoiceEngine {
         },
         'video': false,
       });
-    } on Object {
+    } on Object catch (error) {
+      diagD('voice', 'get_user_media_failed', diagError(error));
       if (!await micGranted()) {
         return await _rationale()
             ? VoiceMicResult.denied
@@ -265,7 +267,11 @@ class WebRtcVoiceEngine implements VoiceEngine {
       final String sdp = mungeOpusSdp(made.sdp ?? '');
       await pc.setLocalDescription(RTCSessionDescription(sdp, 'offer'));
       return sdp;
-    } on Object {
+    } on Object catch (error) {
+      diagD('voice', 'offer_error', <String, Object?>{
+        'to': listener,
+        ...diagError(error),
+      });
       await close(link);
       return null;
     }
@@ -281,7 +287,11 @@ class WebRtcVoiceEngine implements VoiceEngine {
     try {
       await pc.setRemoteDescription(RTCSessionDescription(sdp, 'answer'));
       return true;
-    } on Object {
+    } on Object catch (error) {
+      diagD('voice', 'answered_error', <String, Object?>{
+        'from': listener,
+        ...diagError(error),
+      });
       await close(VoiceLink(remote: listener, sending: true));
       return false;
     }
@@ -313,7 +323,11 @@ class WebRtcVoiceEngine implements VoiceEngine {
       final String out = mungeOpusSdp(made.sdp ?? '');
       await pc.setLocalDescription(RTCSessionDescription(out, 'answer'));
       return out;
-    } on Object {
+    } on Object catch (error) {
+      diagD('voice', 'answer_error', <String, Object?>{
+        'to': speaker,
+        ...diagError(error),
+      });
       await close(link);
       return null;
     }
@@ -332,7 +346,11 @@ class WebRtcVoiceEngine implements VoiceEngine {
     }
     try {
       await pc.addCandidate(RTCIceCandidate(candidate, mid, index));
-    } on Object {
+    } on Object catch (error) {
+      diagD('voice', 'candidate_error', <String, Object?>{
+        'seat': link.remote,
+        'err': error.runtimeType.toString(),
+      });
       // A candidate for a description that moved on: dropped.
     }
   }

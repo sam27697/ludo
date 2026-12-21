@@ -13,6 +13,7 @@ import 'package:share_plus/share_plus.dart';
 import '../l10n/gen/app_localizations.dart';
 import 'app_notice.dart';
 import 'code_ban_notice.dart' show RefusalNoticeMark;
+import 'diag_log.dart';
 import 'die_mark.dart';
 import 'feedback.dart';
 import 'game_screen.dart' show GameScreenResult, showKickSheet;
@@ -69,9 +70,8 @@ Future<void> shareRoomInvite(
       await SharePlus.instance.share(ShareParams(text: text));
     }
   } catch (error, stackTrace) {
-    debugPrint(
-      'room invite share failed, copying the link instead: $error\n$stackTrace',
-    );
+    // Copies the link instead.
+    diagW('share', 'invite_failed', diagError(error, stackTrace));
     if (!context.mounted) {
       return;
     }

@@ -29,6 +29,7 @@ import 'board.dart' show placeWord;
 import 'chat_bubble.dart';
 import 'code_ban_notice.dart' show RefusalNoticeMark;
 import 'country_flag.dart';
+import 'diag_log.dart';
 import 'fair_check.dart';
 import 'feedback.dart';
 import 'game_stats.dart';
@@ -508,7 +509,7 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
       frames = await source.loadFrames();
     } on Exception catch (error) {
       if (mounted && run == _fairRun) {
-        debugPrint('fair-check unavailable: $error');
+        diagW('fair', 'check_unavailable', diagError(error));
         setState(() => _fairLine = _FairLine.unavailable);
       }
       return;
@@ -539,9 +540,14 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
       mySeat: source.mySeat,
     );
     if (!result.isFair) {
+      // The plain line stays: end-card tests read it.
       debugPrint(
         'fair-check mismatch k=${result.badK} reason=${result.reason}',
       );
+      diagW('fair', 'check_mismatch', <String, Object?>{
+        'k': result.badK,
+        'reason': result.reason,
+      });
     }
     setState(() => _fairLine = result.isFair ? _FairLine.ok : _FairLine.failed);
   }
@@ -1437,9 +1443,8 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
         await SharePlus.instance.share(ShareParams(text: text));
       }
     } catch (error, stackTrace) {
-      debugPrint(
-        'end card share failed, copying the link instead: $error\n$stackTrace',
-      );
+      // Copies the link instead.
+      diagW('share', 'end_card_failed', diagError(error, stackTrace));
       if (!mounted) {
         return;
       }

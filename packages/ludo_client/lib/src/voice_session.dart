@@ -11,6 +11,8 @@ import 'dart:convert';
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 
+import 'diag_log.dart';
+
 import 'feedback.dart' show FeedbackCue;
 import 'net/room_controller.dart';
 import 'net/snapshot.dart';
@@ -175,6 +177,7 @@ class VoiceSession extends ChangeNotifier {
         _changed();
       }
       final VoiceMicResult result = await engine.openMic();
+      diagD('voice', 'mic_open', <String, Object?>{'result': result.name});
       if (_disposed) {
         return;
       }
@@ -225,6 +228,9 @@ class VoiceSession extends ChangeNotifier {
     _micOn = false;
     _micConfirmed = false;
     _notice = notice;
+    diagD('voice', 'mic_off', <String, Object?>{
+      'why': notice?.name ?? (cue ? 'tap' : 'quiet'),
+    });
     _offering.clear();
     _cancelRestartTimers();
     // Closing the microphone closes every sending link with it.
@@ -242,6 +248,7 @@ class VoiceSession extends ChangeNotifier {
   /// hears `voice_mic` off, and the line says why. Never reopened on its
   /// own; the player's next tap does that.
   void _onMicTaken() {
+    diagD('mic', 'taken', <String, Object?>{'mic_on': _micOn});
     if (_disposed || !_micOn) {
       return;
     }
@@ -255,6 +262,7 @@ class VoiceSession extends ChangeNotifier {
       return;
     }
     _paused = true;
+    diagD('voice', 'pause');
     _early.clear();
     await engine.closeAll();
     await _micOff(sendWire: true, cue: false);
@@ -266,6 +274,7 @@ class VoiceSession extends ChangeNotifier {
   void resume() {
     if (_paused) {
       _paused = false;
+      diagD('voice', 'resume');
       _reconcile();
     }
   }
@@ -425,6 +434,7 @@ class VoiceSession extends ChangeNotifier {
       }
       final String? sdp = await engine.offer(listener, ice, restart: restart);
       if (sdp == null) {
+        diagD('voice', 'offer_failed', <String, Object?>{'to': listener});
         return;
       }
       if (_disposed || !_stillSendingTo(listener)) {
@@ -435,6 +445,10 @@ class VoiceSession extends ChangeNotifier {
         await engine.close(link);
         return;
       }
+      diagD('voice', 'offer', <String, Object?>{
+        'to': listener,
+        'restart': restart,
+      });
       await _flushEarly(link);
     } finally {
       _offering.remove(listener);
@@ -483,9 +497,14 @@ class VoiceSession extends ChangeNotifier {
     final int me = controller.seat!;
     switch (signal.kind) {
       case 'offer':
+        diagD('voice', 'offer_in', <String, Object?>{'from': signal.from});
         await _onOffer(signal.from, me, signal.payload);
       case 'answer':
-        await engine.answered(signal.from, signal.payload);
+        final bool took = await engine.answered(signal.from, signal.payload);
+        diagD('voice', 'answer_in', <String, Object?>{
+          'from': signal.from,
+          'ok': took,
+        });
       case 'ice':
         await _onRemoteCandidate(signal.from, signal.payload);
     }
@@ -511,6 +530,7 @@ class VoiceSession extends ChangeNotifier {
     }
     final String? answer = await engine.answer(speaker, sdp, ice);
     if (answer == null) {
+      diagD('voice', 'answer_failed', <String, Object?>{'to': speaker});
       _early.remove(link);
       return;
     }
@@ -522,6 +542,7 @@ class VoiceSession extends ChangeNotifier {
       _dropLink(link);
       return;
     }
+    diagD('voice', 'answer', <String, Object?>{'to': speaker});
     await _flushEarly(link);
   }
 
@@ -575,6 +596,11 @@ class VoiceSession extends ChangeNotifier {
   }
 
   void _onLinkState(VoiceLink link, VoiceLinkState state) {
+    diagD('voice', 'link', <String, Object?>{
+      'seat': link.remote,
+      'dir': link.sending ? 'send' : 'recv',
+      'state': state.name,
+    });
     if (!link.sending) {
       // The speaker restarts or rebuilds; a dead receiving link only goes.
       if (state == VoiceLinkState.failed) {
@@ -622,10 +648,12 @@ class VoiceSession extends ChangeNotifier {
     }
     if (!_restarted.contains(listener)) {
       _restarted.add(listener);
+      diagD('voice', 'ice_restart', <String, Object?>{'to': listener});
       unawaited(_offer(listener, restart: true));
       return;
     }
     _gaveUp.add(listener);
+    diagD('voice', 'give_up', <String, Object?>{'to': listener});
     _dropLink(VoiceLink(remote: listener, sending: true));
     final VoiceState? state = controller.voiceState;
     final int? me = controller.seat;

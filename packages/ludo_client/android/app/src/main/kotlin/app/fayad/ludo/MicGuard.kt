@@ -42,6 +42,7 @@ class MicGuard(context: Context, messenger: BinaryMessenger) {
     private var focusRequest: AudioFocusRequest? = null
 
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        Diag.d("mic", "focus_change", "change" to change)
         when (change) {
             AudioManager.AUDIOFOCUS_LOSS,
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> taken("focus")
@@ -107,6 +108,7 @@ class MicGuard(context: Context, messenger: BinaryMessenger) {
             )
         }
         recordingCallback?.let { am.registerAudioRecordingCallback(it, main) }
+        Diag.d("mic", "watch", "focus_granted" to granted)
         // A phone call already ringing or running refuses the request.
         if (granted == AudioManager.AUDIOFOCUS_REQUEST_FAILED) {
             taken("focus")
@@ -119,6 +121,7 @@ class MicGuard(context: Context, messenger: BinaryMessenger) {
             return
         }
         watching = false
+        Diag.d("mic", "unwatch")
         recordingCallback?.let { am.unregisterAudioRecordingCallback(it) }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             focusRequest?.let { am.abandonAudioFocusRequest(it) }
@@ -134,6 +137,7 @@ class MicGuard(context: Context, messenger: BinaryMessenger) {
             return
         }
         told = true
+        Diag.d("mic", "taken", "reason" to reason)
         channel.invokeMethod("taken", reason)
     }
 

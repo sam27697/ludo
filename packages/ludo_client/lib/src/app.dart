@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../l10n/gen/app_localizations.dart';
 import 'deep_link.dart';
+import 'diag_log.dart';
 import 'feedback.dart';
 import 'home_screen.dart';
 import 'locale_preference.dart';
@@ -51,6 +52,7 @@ class LudoApp extends StatefulWidget {
 }
 
 class _LudoAppState extends State<LudoApp> {
+  final DiagRouteObserver _diagRoutes = DiagRouteObserver();
   late Locale _locale = widget.initialLocale;
 
   // C-236 rule 1: one FeedbackSettings and the PlatformFeedbackService built
@@ -129,6 +131,8 @@ class _LudoAppState extends State<LudoApp> {
       service: _feedbackService,
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
+        // Order X307: route changes, as D lines in a LUDO_DIAG build only.
+        navigatorObservers: <NavigatorObserver>[_diagRoutes],
         theme: buildAppTheme(),
         // Dark bar icons over the app's light surface on every route; the
         // app runs edge-to-edge, so the bars have no colour of their own.

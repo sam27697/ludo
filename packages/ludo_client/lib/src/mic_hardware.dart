@@ -6,6 +6,7 @@
 import 'package:flutter/services.dart';
 
 import 'app_build.dart';
+import 'diag_log.dart';
 
 /// Whether the device has a microphone, as the platform answers
 /// `hasMicrophone`. An answer that is not a bool, a platform error and a
@@ -16,8 +17,10 @@ Future<bool> readMicrophonePresent() async {
     final Object? value = await appBuildChannel.invokeMethod<Object>(
       'hasMicrophone',
     );
+    diagD('mic', 'present', <String, Object?>{'answer': value});
     return value is bool ? value : true;
-  } on PlatformException {
+  } on PlatformException catch (error) {
+    diagD('mic', 'present_unknown', diagError(error));
     return true;
   } on MissingPluginException {
     return true;

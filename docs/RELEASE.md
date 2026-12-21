@@ -200,3 +200,61 @@ links document and asserts, positively, that no application is associated
 with this domain -- a different and stronger claim than "not configured
 yet." This value is secret-adjacent and must never be committed to the
 repository.
+
+## Diagnostic log for device tests
+
+Order X307. The app writes a diagnostic log to logcat under one tag,
+`LudoDiag`, so a test run driven over adb can catch errors and misbehaviour
+that never reach the screen. Every line has the same shape:
+
+    <level> <area> <event> key=value key=value ...
+
+`<level>` is one of `E` (error), `W` (warning), `I` (information) and `D`
+(debug). A value with a space in it is in double quotes. No line ever holds a
+player name, chat text, an account key, a seat token, a seed, the install id,
+an email or an IP address; values are codes, counts, seat indexes and states,
+and every value is scrubbed and cut to 120 characters.
+
+Every build, release included, writes the `E` and `W` lines:
+
+- `E flutter error`: an uncaught Flutter framework error (build, layout,
+  paint), with its type, message and the first frame in the app's own code.
+- `E async uncaught`: an uncaught error from a future or a stream.
+- `E jvm uncaught`: an uncaught exception on the Android side, written just
+  before Android's own crash report.
+- `W ...`: a failure the app recovered from on its own, such as a share sheet
+  that failed (the link was copied instead), a feedback call the device
+  refused, a fair-check that could not run or did not match, or a malformed
+  frame from the server that was dropped.
+
+The `I` and `D` lines are written only by a build made with the verbose
+switch. They cover the app going to the background and back, screen and
+sheet changes, socket opens, closes and reconnect attempts with their error
+codes, protocol error codes from the server, voice links (offer, answer,
+connected, ICE restart, give-up, per seat index, never the SDP), the
+microphone being taken by another app, music starting, pausing and ducking,
+audio focus changes, and once a minute a count of frames slower than 32 ms.
+
+Build the verbose app (release mode, so timing matches what players get):
+
+    cd packages/ludo_client
+    flutter build apk --release --dart-define=LUDO_DIAG=true
+    adb install -r build/app/outputs/flutter-apk/app-release.apk
+
+The release builds in `.github/workflows/verify.yml` pass no other
+`--dart-define`; CI adds only `--build-number`, which a local test build does
+not need. Without `android/key.properties` the APK is signed with the debug
+key, which is fine for a device on your desk.
+
+Capture while the test runs:
+
+    adb logcat -c
+    adb logcat -v threadtime -s LudoDiag:V flutter:V AndroidRuntime:E ActivityManager:W
+
+`flutter:V` adds the engine's own console output, `AndroidRuntime:E` the
+system's crash report and `ActivityManager:W` process deaths and ANRs. To
+read the result, search for lines whose message starts with `E ` or `W `:
+any `E` line is a bug to report with the lines just before it, and a `W`
+line is worth a look when it repeats. A normal build of the app (no
+`LUDO_DIAG`) still writes every `E` and `W` line, so the same capture
+command works against what testers install from Play.

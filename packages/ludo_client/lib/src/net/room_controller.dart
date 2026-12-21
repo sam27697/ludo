@@ -22,6 +22,7 @@ import 'dart:convert' show utf8;
 import 'package:flutter/foundation.dart';
 
 import '../code_ban_notice.dart';
+import '../diag_log.dart';
 import '../install_id.dart';
 import '../rematch_series.dart';
 import '../session_memory.dart';
@@ -1451,6 +1452,10 @@ class RoomController extends ChangeNotifier {
     required RoomSnapshot room,
     required String token,
   }) async {
+    diagD('net', 'reconnect_attempt', <String, Object?>{
+      'auto': automatic,
+      'try': automatic ? _nextDelayIndex : 0,
+    });
     _phase = RoomPhase.connecting;
     notifyListeners();
 
@@ -1511,6 +1516,11 @@ class RoomController extends ChangeNotifier {
       return;
     }
     final bool retryable = _retryableErrorCodes.contains(_errorCode);
+    diagD('net', 'reconnect_failed', <String, Object?>{
+      'auto': automatic,
+      'code': _errorCode,
+      'retryable': retryable,
+    });
     if (!retryable) {
       _blocked = true;
       // Section 43 item 6: a refusal that is not retryable ends the seat as
@@ -1560,6 +1570,10 @@ class RoomController extends ChangeNotifier {
   /// follows is never an empty one under N2.
   void _scheduleNextAttempt() {
     final Duration delay = _delayForIndex(_nextDelayIndex)!;
+    diagD('net', 'reconnect_scheduled', <String, Object?>{
+      'try': _nextDelayIndex + 1,
+      'delay_ms': delay.inMilliseconds,
+    });
     _nextDelayIndex++;
     _sequenceScheduled += delay;
     _reconnectTimer = Timer(delay, _onReconnectTimerFired);
@@ -4304,6 +4318,8 @@ class RoomController extends ChangeNotifier {
       // inventing a sixth one.
       code = 'protocol';
       message = '';
+      // Order X307: the broken contract is worth seeing on a device.
+      diagW('net', 'request_unexpected_error', diagError(error));
     }
     _fail(code, message);
   }
@@ -4323,6 +4339,7 @@ class RoomController extends ChangeNotifier {
     _phase = RoomPhase.failed;
     _errorCode = code;
     _errorMessage = message;
+    diagD('net', 'room_failed', <String, Object?>{'code': code});
     notifyListeners();
   }
 }
