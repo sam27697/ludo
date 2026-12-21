@@ -352,6 +352,8 @@
   "homeNameChipEmpty": "حط اسمك",
   "homeNameChipLabel": "اسمك: {name}. اكبس لتغيّرو.",
   "homeNameChipEmptyLabel": "ما في اسم لسا. اكبس لتحط اسمك.",
+  "homeNameChipLevelLabel": "اسمك: {name}، المستوى {level}. اكبس لتغيّرو.",
+  "homeNameChipEmptyLevelLabel": "ما في اسم لسا، المستوى {level}. اكبس لتحط اسمك.",
   "homeRenameSave": "احفظ",
   "homeRenameSaveAndPlay": "احفظ والعب",
   "homeRenameCancel": "إلغاء",

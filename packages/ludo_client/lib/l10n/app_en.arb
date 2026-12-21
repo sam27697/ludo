@@ -1601,6 +1601,28 @@
   "@homeNameChipEmptyLabel": {
     "description": "Screen reader label of the name chip at the top of home when no name is set."
   },
+  "homeNameChipLevelLabel": "Your name: {name}, level {level}. Tap to change it.",
+  "@homeNameChipLevelLabel": {
+    "description": "Screen reader label of the name chip at the top of home when a name is set and the signed-in player's level is known.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Karim"
+      },
+      "level": {
+        "type": "int"
+      }
+    }
+  },
+  "homeNameChipEmptyLevelLabel": "No name yet, level {level}. Tap to add your name.",
+  "@homeNameChipEmptyLevelLabel": {
+    "description": "Screen reader label of the name chip at the top of home when no name is set but the signed-in player's level is known.",
+    "placeholders": {
+      "level": {
+        "type": "int"
+      }
+    }
+  },
   "homeRenameSave": "Save",
   "@homeRenameSave": {
     "description": "Name dialog, the button that keeps the typed name."

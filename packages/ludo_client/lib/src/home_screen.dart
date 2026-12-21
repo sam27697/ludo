@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/gen/app_localizations.dart';
 import 'account.dart';
+import 'account_record.dart';
 import 'account_sheet.dart';
 import 'app_floor.dart';
 import 'app_notice.dart';
@@ -23,6 +24,7 @@ import 'game_screen.dart' show GameScreenResult;
 import 'home_brand.dart';
 import 'home_logo_panel.dart';
 import 'home_style.dart';
+import 'level_frame.dart';
 import 'lobby_screen.dart' show LobbyAction;
 import 'net/connection.dart' show RoomToggles;
 import 'net/room_controller.dart';
@@ -47,6 +49,11 @@ import 'verify_link.dart';
 /// How long the name dialog's field shakes when it is saved with no name, the
 /// same small shake every refused tap in the app gets.
 const Duration kNameShakeDuration = Duration(milliseconds: 260);
+
+/// The name chip's avatar across, and across inside the level frame (X308e),
+/// small enough that the framed avatar stays within the chip's height.
+const double _kNameChipAvatar = 36;
+const double _kNameChipFramedAvatar = 30;
 
 /// Home screen: one branded composition (wordmark, tagline, die mark), the
 /// player's name on a chip at the top, and three play buttons: Random game
@@ -175,6 +182,16 @@ class _HomeScreenState extends State<HomeScreen>
   late final AccountService _account;
   bool _accountBusy = false;
   _AccountNotice? _accountNotice;
+  // X308e: the signed-in player's level on the name chip, read from the
+  // profile the server already serves (`GET /account/profile`, section
+  // 44.4). Null for a guest, before the answer comes, and after a failed
+  // read: the chip then shows no level at all, never a stand-in number.
+  int? _level;
+  // The account key [_level] was read under. A sign out or another account
+  // drops the level; an answer for a key no longer current is ignored.
+  String? _levelKey;
+  // Counts reads, so only the newest answer is kept.
+  int _levelRead = 0;
   // C-701: the ban a CODE_BANNED answer gave the code typed in the join
   // sheet. Shown in the sheet, where the code was typed, while it is up.
   final ValueNotifier<CodeBan?> _sheetCodeBan = ValueNotifier<CodeBan?>(null);
@@ -297,6 +314,7 @@ class _HomeScreenState extends State<HomeScreen>
     _codeController.addListener(_clearErrorOnEdit);
     _account = accountService;
     _account.addListener(_onAccountChanged);
+    _syncLevel();
     unawaited(_restoreSessionMemory());
     // Duration and reduced-motion short-circuit need Theme / MediaQuery, which
     // are not available until [didChangeDependencies].
@@ -1070,6 +1088,7 @@ class _HomeScreenState extends State<HomeScreen>
     if (state == AppLifecycleState.resumed) {
       _refreshFloor();
       _refreshNotice();
+      _syncLevel(refresh: true);
       _ownedController?.onAppResumed();
       // C-669 r2 D2: a phone back after more than the trust age shows no
       // Rejoin for a seat the server has long since played on.
@@ -1407,6 +1426,9 @@ class _HomeScreenState extends State<HomeScreen>
     if (!mounted) {
       return;
     }
+    // Every return from a room comes through here: a finished game may have
+    // moved the level on the name chip.
+    _syncLevel(refresh: true);
     switch (result) {
       case GameScreenResult.removed:
         setState(() {
@@ -2335,8 +2357,49 @@ class _HomeScreenState extends State<HomeScreen>
 
   void _onAccountChanged() {
     if (mounted) {
+      _syncLevel();
       setState(() {});
     }
+  }
+
+  /// X308e: keeps [_level] in step with the account. A guest, or a player
+  /// signed in with no account key, has no level. A new key drops the old
+  /// level and reads the profile; [refresh] reads it again for the same key
+  /// (after a game or the profile screen, when the level may have moved),
+  /// keeping the level shown until the answer comes.
+  void _syncLevel({bool refresh = false}) {
+    final String? key = _account.signedIn ? _account.accountKey : null;
+    if (key == null) {
+      _levelRead += 1;
+      _levelKey = null;
+      _level = null;
+      return;
+    }
+    if (key == _levelKey && !refresh) {
+      return;
+    }
+    if (key != _levelKey) {
+      _level = null;
+    }
+    _levelKey = key;
+    unawaited(_readLevel(key));
+  }
+
+  /// Reads the profile for [key] and keeps its level. A failed read leaves
+  /// the chip as it was; a 401 forgets the key in the record routes, which
+  /// comes back through [_onAccountChanged] as no level.
+  Future<void> _readLevel(String key) async {
+    final int read = ++_levelRead;
+    final RecordResult<AccountProfile> answer = await AccountRecordApi(_account)
+        .profile();
+    if (!mounted || read != _levelRead || key != _levelKey) {
+      return;
+    }
+    final AccountProfile? profile = answer.value;
+    if (profile == null || profile.level == _level) {
+      return;
+    }
+    setState(() => _level = profile.level);
   }
 
   /// The sign-in control. A backed-out Google screen says nothing; a failure
@@ -2422,17 +2485,31 @@ class _HomeScreenState extends State<HomeScreen>
   /// name's first letter, the name, and a pencil. A tap opens the name
   /// dialog. With no name yet it asks for one. At least 48 dp tall; a long
   /// name ends in an ellipsis rather than pushing the icons off the row.
+  ///
+  /// X308e: while signed in and once the profile has answered, the avatar
+  /// sits in the level frame (level_frame.dart) and the label says the
+  /// level. A guest, or a level not read yet, shows the chip as before.
   Widget _nameChip(AppLocalizations loc, TextTheme textTheme) {
+    final int? level = _account.signedIn ? _level : null;
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: _nameController,
       builder: (BuildContext context, TextEditingValue value, _) {
         final String name = value.text.trim();
         final bool empty = name.isEmpty;
-        return Semantics(
-          button: true,
-          label: empty
+        final String label;
+        if (level == null) {
+          label = empty
               ? loc.homeNameChipEmptyLabel
-              : loc.homeNameChipLabel(name),
+              : loc.homeNameChipLabel(name);
+        } else {
+          label = empty
+              ? loc.homeNameChipEmptyLevelLabel(level)
+              : loc.homeNameChipLevelLabel(name, level);
+        }
+        return Semantics(
+          key: const Key('home-name-chip-semantics'),
+          button: true,
+          label: label,
           excludeSemantics: true,
           onTap: _onNameChip,
           child: HomeGoldFrame(
@@ -2458,36 +2535,30 @@ class _HomeScreenState extends State<HomeScreen>
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     // The photo kept on this phone (section 51), else the
-                    // first letter of the name, else a person.
+                    // first letter of the name, else a person. With a level
+                    // it is drawn a little smaller inside the level frame,
+                    // so the chip keeps its height.
                     ListenableBuilder(
                       listenable: devicePhotoStore,
                       builder: (BuildContext context, Widget? _) {
-                        final Uint8List? photo = devicePhotoStore.bytes;
-                        if (photo != null) {
-                          return PhotoAvatar(
-                            key: const Key('home-name-chip-photo'),
-                            name: name,
-                            size: 36,
-                            bytes: photo,
-                          );
+                        final double size = level == null
+                            ? _kNameChipAvatar
+                            : _kNameChipFramedAvatar;
+                        final Widget avatar = _nameChipAvatar(
+                          name: name,
+                          empty: empty,
+                          size: size,
+                        );
+                        if (level == null) {
+                          return avatar;
                         }
-                        return CircleAvatar(
-                          radius: 18,
-                          backgroundColor: HomeColors.violet,
-                          foregroundColor: LudoColors.actionOn,
-                          child: empty
-                              ? const Icon(
-                                  Icons.person,
-                                  size: 22,
-                                  color: LudoColors.actionOn,
-                                )
-                              : Text(
-                                  name.characters.first.toUpperCase(),
-                                  style: const TextStyle(
-                                    color: LudoColors.actionOn,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
+                        // The chip's own label already says the level.
+                        return LevelAvatarFrame(
+                          key: const Key('home-name-chip-level'),
+                          level: level,
+                          avatarSize: size,
+                          excludeSemantics: true,
+                          child: avatar,
                         );
                       },
                     ),
@@ -2518,6 +2589,38 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  /// The name chip's avatar, [size] across: the photo kept on this phone
+  /// (section 51), else the first letter of the name, else a person.
+  Widget _nameChipAvatar({
+    required String name,
+    required bool empty,
+    required double size,
+  }) {
+    final Uint8List? photo = devicePhotoStore.bytes;
+    if (photo != null) {
+      return PhotoAvatar(
+        key: const Key('home-name-chip-photo'),
+        name: name,
+        size: size,
+        bytes: photo,
+      );
+    }
+    return CircleAvatar(
+      radius: size / 2,
+      backgroundColor: HomeColors.violet,
+      foregroundColor: LudoColors.actionOn,
+      child: empty
+          ? const Icon(Icons.person, size: 22, color: LudoColors.actionOn)
+          : Text(
+              name.characters.first.toUpperCase(),
+              style: const TextStyle(
+                color: LudoColors.actionOn,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+    );
+  }
+
   /// The round button to the player's record (profile_screen.dart), shown
   /// only while signed in.
   Widget _profileIcon(AppLocalizations loc) {
@@ -2528,7 +2631,13 @@ class _HomeScreenState extends State<HomeScreen>
         key: const Key('home-profile'),
         onPressed: () {
           FeedbackScope.of(context).play(FeedbackCue.tap);
-          unawaited(openProfileScreen(context, account: _account));
+          unawaited(
+            openProfileScreen(context, account: _account).then((_) {
+              if (mounted) {
+                _syncLevel(refresh: true);
+              }
+            }),
+          );
         },
         style: homeGoldIconStyle(),
         tooltip: loc.profileOpenLabel,
