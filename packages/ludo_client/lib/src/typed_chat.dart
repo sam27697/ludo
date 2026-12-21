@@ -28,8 +28,9 @@ const int kSayMaxCodePoints = 80;
 /// included.
 const Duration kTypedBubbleLife = Duration(milliseconds: 4500);
 
-/// Section 42 rule 5: one admitted line per 60 s, kept on the device clock.
-const Duration kSayCadence = Duration(milliseconds: 60000);
+/// Section 42 rule 5 as amended by section 49: one admitted line per 25 s,
+/// kept on the device clock.
+const Duration kSayCadence = Duration(milliseconds: 25000);
 
 /// The most the field takes at all, so a paste cannot grow without bound. The
 /// counter and the send button judge the real limit of [kSayMaxCodePoints].

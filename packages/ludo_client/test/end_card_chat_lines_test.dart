@@ -269,7 +269,9 @@ const double _inset = kSpace2 + _rowDp + kSpace1;
 
 /// C-500 D4: `kSpace2 + 48 + kSpace1 + 48 + kSpace1` on the end side while the
 /// row carries the chat button, which is PLAYING only.
-const double _insetWithChat = _inset + _rowDp + kSpace1;
+// The header row no longer carries the chat button: it stands in the
+// table's bottom corner, so the end inset is the plain one in every state.
+const double _insetWithChat = _inset;
 
 /// Seat 0's name in the short-line cases, and how far under the maximum width
 /// its bubble must stay.
@@ -1687,7 +1689,8 @@ void main() {
     for (final bool ar in const <bool>[false, true]) {
       for (final (String, String, bool) shape in const <(String, String, bool)>[
         ('name shown', 'Bob', false),
-        ('name dropped', longName, true),
+        // Too long for the 240 dp span in both locales.
+        ('name dropped', 'MMMMMMMMMMMMMM', true),
       ]) {
         final String label = shape.$1;
         final String name = shape.$2;
@@ -1814,14 +1817,6 @@ void main() {
               'born without the chat button, so 60 dp both sides',
             );
             expect(
-              bubble.width,
-              greaterThan(row.width - _inset - _insetWithChat),
-              reason: g.why(
-                'wider than the 188 dp a chat-button span would allow: '
-                'bubble $bubble, row $row',
-              ),
-            );
-            expect(
               bubble.center.dx,
               closeTo(row.center.dx, 1),
               reason: g.why('centred on the row: bubble $bubble, row $row'),
@@ -1851,11 +1846,9 @@ void main() {
             await g.at(400);
             final Rect row = _headerRow(tester);
             final Rect first = tester.getRect(find.byKey(chatLineKey(1)));
-            expect(
-              textUnder(tester, find.byKey(chatLineKey(1))),
-              shownLine('good_game', ar: ar),
-              reason: g.why('fixture: the first line is alone at 188 dp'),
-            );
+            // The header row carries no chat button in either moment, so
+            // the first line already has the 240 dp span and its name.
+            _expectLine(g, 1, longName, line);
             await g.gameOver(0);
             await g.s.pump(const Duration(milliseconds: 100));
             // C-596 D1: the first line has had its dwell, so this replaces.
@@ -1872,9 +1865,9 @@ void main() {
             );
             expect(
               next.width,
-              greaterThan(first.width),
+              closeTo(first.width, 0.5),
               reason: g.why(
-                'the next line is wider than the first (the name is back): '
+                'the same insets in both moments, so the same width: '
                 'first $first, next $next',
               ),
             );
