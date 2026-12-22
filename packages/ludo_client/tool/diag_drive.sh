@@ -18,6 +18,8 @@
 #   emulator-logcat.txt   LudoDiag, DiagDrive, flutter, AndroidRuntime:E, ActivityManager:W
 #   logcat-all.txt        the unfiltered main, system and crash buffers
 #   NN-<locale>-<step>.png  one screenshot per step (more for steps that have several frames)
+#   rec-<locale>-<NN>.mp4  screen recording of the game, in segments of up to 180 s
+#   rec-index.txt         device start time of each segment, and any recorder failure
 #   ui-NN-<locale>-<step>.xml  the last UI dump of a step that failed
 #
 # Each step also writes "<locale> <step> start|OK|FAIL" to logcat under the tag
@@ -28,10 +30,11 @@
 # the driver goes on.
 #
 # The steps run in this order: home, game, background, sound, chat,
-# leave-rejoin, profile. background, sound, chat and leave-rejoin need a game
-# in progress, so they run from inside the game loop at fixed roll counts (4,
-# 7, 10 and 13) rather than after it; their lines in drive-steps.txt come out
-# between the game step's start marker and its result line.
+# kill-rejoin, leave, profile. background, sound, chat and kill-rejoin need a
+# game in progress, so they run from inside the game loop at fixed roll counts
+# (4, 7, 10 and 13) rather than after it; their lines in drive-steps.txt come
+# out between the game step's start marker and its result line. leave runs once
+# after the loop, only when no game over was seen.
 #
 # The app has no setting for its server: lib/src/server_config.dart pins
 # kDefaultServerUrl. The build therefore talks to that server, whatever the
@@ -64,6 +67,10 @@ FT=""
 MISSING=""
 LC_PID=""
 LCALL_PID=""
+REC_PID=""
+REC_STOP="$OUT/.rec-stop"
+REC_INDEX="$OUT/rec-index.txt"
+: > "$REC_INDEX"
 
 # Every adb call is bound: a wedged emulator must cost a step, not the job.
 a() { timeout -k 5 60 adb "$@"; }
@@ -92,6 +99,8 @@ if text is None:
 if fill is not None:
     print(re.sub(r"\{[^{}]*\}", fill, text).strip())
 else:
+    # A plural or select block is not literal text: cut the label before it.
+    text = re.split(r"\{\s*\w+\s*,\s*(?:plural|select)\s*,", text)[0]
     # A label with placeholders is matched on its longest literal piece.
     print(max(re.split(r"\{[^{}]*\}", text), key=len).strip())
 PY
@@ -109,6 +118,41 @@ except Exception:
 box = re.compile(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]")
 rows = []
 seen = []
+# The last scrollable node is the list on top: the one a sheet shows.
+scrolls = []
+screen = None
+for node in root.iter("node"):
+    m = box.match(node.get("bounds", ""))
+    if m:
+        v = tuple(int(x) for x in m.groups())
+        if screen is None:
+            screen = v
+        if node.get("scrollable") == "true" and v[2] > v[0] and v[3] > v[1]:
+            scrolls.append(v)
+if mode == "swipe":
+    if not scrolls:
+        sys.exit(1)
+    l, t, r, b = scrolls[-1]
+    inset = (b - t) * 15 // 100
+    print((l + r) // 2, b - inset, (l + r) // 2, t + inset)
+    sys.exit(0)
+if mode == "yard":
+    # Drawn tokens carry the identifier cell-<col>-<row>. The yards are the
+    # four 6 by 6 corners of the 15 by 15 board.
+    count = [0, 0, 0, 0]
+    exposed = False
+    for node in root.iter("node"):
+        m = re.search(r"(?:^|/)cell-(\d+)-(\d+)$", node.get("resource-id", ""))
+        if not m:
+            continue
+        exposed = True
+        col, row = int(m.group(1)), int(m.group(2))
+        if (col < 6 or col > 8) and (row < 6 or row > 8):
+            count[(1 if col > 8 else 0) + (2 if row > 8 else 0)] += 1
+    if not exposed:
+        sys.exit(1)
+    print(",".join(str(c) for c in count))
+    sys.exit(0)
 for idx, node in enumerate(root.iter("node")):
     m = box.match(node.get("bounds", ""))
     if not m:
@@ -128,6 +172,8 @@ for idx, node in enumerate(root.iter("node")):
                 seen.append(s)
         continue
     if "enabled" in flags and node.get("enabled") != "true":
+        continue
+    if "notbutton" in flags and node.get("class", "").endswith("Button"):
         continue
     best = None
     for p in pats:
@@ -160,6 +206,11 @@ if mode == "all":
 low = min(r[0] for r in rows)
 pool = [r for r in rows if r[0] == low]
 pick = pool[-1] if "last" in flags else pool[0]
+if "onscreen" in flags:
+    # Inside the screen, and inside the scrolling list when there is one.
+    for area in [screen] + scrolls[-1:]:
+        if not (area[0] <= pick[2] < area[2] and area[1] <= pick[3] < area[3]):
+            sys.exit(1)
 print(pick[2], pick[3], pick[4])
 PY
 
@@ -331,8 +382,80 @@ stop_logcat() {
   LCALL_PID=""
 }
 
+# ---- screen recording -------------------------------------------------
+
+rec_note() { echo "$LOCALE $1" >> "$REC_INDEX"; }
+
+# rec_loop: back to back screenrecord segments until $REC_STOP appears. Runs in
+# the background. A failure is a line in rec-index.txt, never a failed run;
+# three short segments in a row end the recording.
+rec_loop() {
+  local n=0 bad=0 child="" rc t0 nn remote file
+  trap '[ -n "$child" ] && kill "$child" 2> /dev/null; exit 0' TERM
+  while [ ! -e "$REC_STOP" ]; do
+    n=$((n + 1))
+    nn="$(printf '%02d' "$n")"
+    remote="/sdcard/diag-rec-$LOCALE-$nn.mp4"
+    file="$OUT/rec-$LOCALE-$nn.mp4"
+    rec_note "$nn start $(a shell date -u +%Y-%m-%dT%H:%M:%SZ 2> /dev/null | tr -d '\r')"
+    t0=$(date +%s)
+    timeout -k 5 200 adb shell screenrecord --time-limit 180 --size 540x960 \
+      --bit-rate 1500000 "$remote" > /dev/null 2>&1 &
+    child=$!
+    wait "$child"
+    rc=$?
+    child=""
+    if [ ! -e "$REC_STOP" ] && { [ "$rc" -ne 0 ] || [ $(($(date +%s) - t0)) -lt 5 ]; }; then
+      bad=$((bad + 1))
+      rec_note "$nn FAIL screenrecord ended rc=$rc after $(($(date +%s) - t0)) s"
+    else
+      bad=0
+    fi
+    if a pull "$remote" "$file" > /dev/null 2>&1 && [ -s "$file" ]; then
+      a shell rm -f "$remote" > /dev/null 2>&1
+    else
+      rm -f "$file"
+      rec_note "$nn FAIL pull of $remote"
+    fi
+    if [ "$bad" -ge 3 ]; then
+      rec_note "$nn FAIL recording given up after $bad failures in a row"
+      break
+    fi
+    if [ "$bad" -gt 0 ]; then
+      sleep 2
+    fi
+  done
+}
+
+rec_start() {
+  rm -f "$REC_STOP"
+  rec_loop &
+  REC_PID=$!
+}
+
+# rec_stop: SIGINT the recorder on the device so the mp4 is finalised, then
+# wait for the pull. Asked again each second: a segment may be just starting.
+rec_stop() {
+  local i
+  [ -n "$REC_PID" ] || return 0
+  : > "$REC_STOP"
+  for i in $(seq 1 30); do
+    kill -0 "$REC_PID" 2> /dev/null || break
+    a shell pkill -INT screenrecord > /dev/null 2>&1
+    sleep 1
+  done
+  if kill -0 "$REC_PID" 2> /dev/null; then
+    rec_note "FAIL recorder did not stop in 30 tries, killed"
+    kill "$REC_PID" 2> /dev/null
+  fi
+  wait "$REC_PID" 2> /dev/null
+  REC_PID=""
+  rm -f "$REC_STOP"
+}
+
 finish() {
   local diag marks
+  rec_stop
   if [ -n "$LC_PID" ]; then
     stop_logcat
     diag="$(grep -c 'LudoDiag' "$OUT/emulator-logcat.txt" 2> /dev/null || true)"
@@ -468,6 +591,31 @@ step_sound() {
   fi
 }
 
+# sheet_open: the chat sheet's own title is in a fresh dump. The chat button
+# carries the same words and the table's last-messages line repeats the sent
+# line, so the title counts only exact and on a node that is not a button.
+sheet_open() {
+  local rc
+  FF="exact notbutton"
+  present chatSheetTitle
+  rc=$?
+  FF=""
+  return "$rc"
+}
+
+# wait_sheet <secs>: poll until the chat sheet is open.
+wait_sheet() {
+  local end
+  end=$(($(date +%s) + $1))
+  while [ "$(date +%s)" -lt "$end" ]; do
+    if sheet_open; then
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+
 step_chat() {
   step_start chat
   if ! tap_key chatButtonTooltip; then
@@ -475,24 +623,58 @@ step_chat() {
     rec chat FAIL "no control $MISSING; saw: $(seen_now)"
     return
   fi
-  if ! wait_for 8 chatHi; then
+  if ! wait_sheet 8; then
     shot chat-closed
-    rec chat FAIL "sheet did not show the first line, looked for $(patterns chatHi); saw: $(seen_now)"
-    back
+    rec chat FAIL "sheet did not open, looked for the title $(patterns chatSheetTitle); saw: $(seen_now)"
     return
   fi
   shot chat-sheet
+  FF="exact"
+  if ! find_in_dump chatHi; then
+    FF=""
+    rec chat FAIL "sheet open but no first line $(patterns chatHi); saw: $(seen_now)"
+    back
+    return
+  fi
+  FF=""
   tap_xy "$FX" "$FY"
   sleep 2
   shot chat-sent
   # The first line closes the sheet. Open it again for the suggestion chip.
-  if ! present quickSuggestChip; then
+  # The button may still be cooling down after the send: one more tap.
+  if ! sheet_open; then
     tap_key chatButtonTooltip
-    sleep 2
+    if ! wait_sheet 10; then
+      tap_key chatButtonTooltip
+      if ! wait_sheet 10; then
+        shot chat-noreopen
+        rec chat FAIL "line sent but the sheet did not reopen after two taps, looked for the title $(patterns chatSheetTitle); saw: $(seen_now)"
+        return
+      fi
+    fi
   fi
-  if ! tap_key quickSuggestChip; then
+  # The chip is the last child of a scrolling list: swipe until it is on screen.
+  local swipes=0 found=0 pts x1 y1 x2 y2
+  while :; do
+    FF="onscreen"
+    if present quickSuggestChip; then
+      found=1
+    fi
+    FF=""
+    if [ "$found" -eq 1 ] || [ "$swipes" -ge 5 ]; then
+      break
+    fi
+    pts="$(python3 -I -c "$PYUI" swipe "$UI")" || break
+    read -r x1 y1 x2 y2 <<< "$pts"
+    a shell input swipe "$x1" "$y1" "$x2" "$y2" 300 > /dev/null 2>&1
+    swipes=$((swipes + 1))
+    sleep 1
+  done
+  if [ "$found" -eq 1 ]; then
+    tap_xy "$FX" "$FY"
+  else
     shot chat-nosuggest
-    rec chat FAIL "line sent but no control $MISSING; saw: $(seen_now)"
+    rec chat FAIL "line sent but no control $(patterns quickSuggestChip) on screen after $swipes swipes; saw: $(seen_now)"
     back
     return
   fi
@@ -501,7 +683,7 @@ step_chat() {
     back
     sleep 1
     present quickSuggestTitle && back
-    present quickSuggestChip && back
+    sheet_open && back
     rec chat OK "first line sent, suggest form opened and left without sending"
   else
     shot chat-suggest-missing
@@ -510,16 +692,59 @@ step_chat() {
   fi
 }
 
-step_leave_rejoin() {
-  step_start leave-rejoin
+step_kill_rejoin() {
+  local started end home_seen=0 tapped=0 how
+  step_start kill-rejoin
+  if ! on_game; then
+    shot kill-nogame
+    rec kill-rejoin FAIL "no game on screen before the kill; saw: $(seen_now)"
+    return
+  fi
+  a shell am force-stop "$PKG" > /dev/null 2>&1
+  sleep 3
+  if app_alive; then
+    rec kill-rejoin FAIL "process $PKG still running 3 s after am force-stop"
+    return
+  fi
+  started=$(date +%s)
+  end=$((started + 90))
+  a shell am start -n "$ACT" > /dev/null 2>&1
+  while [ "$(date +%s)" -lt "$end" ]; do
+    if present gameLeaveButton gameRollButton; then
+      if [ "$tapped" -eq 1 ]; then how="home button tapped"; else how="resumed by itself"; fi
+      shot kill-rejoined
+      rec kill-rejoin OK "force-stop, am start; $how; game control after $(($(date +%s) - started)) s"
+      return
+    fi
+    # Two dumps in a row: home may show the button while the app is resuming.
+    if [ "$tapped" -eq 0 ] && find_in_dump homeRejoinButton; then
+      home_seen=$((home_seen + 1))
+      if [ "$home_seen" -ge 2 ]; then
+        shot kill-home
+        tap_xy "$FX" "$FY"
+        tapped=1
+      fi
+    else
+      home_seen=0
+    fi
+    sleep 1
+  done
+  shot kill-rejoin-fail
+  if [ "$tapped" -eq 1 ]; then how="home button tapped"; else how="no resume, no home button tapped"; fi
+  rec kill-rejoin FAIL "no game control 90 s after am start ($how); saw: $(seen_now)"
+}
+
+# step_leave: leaving is final, so home must not offer the game back.
+step_leave() {
+  step_start leave
   if ! tap_key gameLeaveButton; then
     shot leave-none
-    rec leave-rejoin FAIL "no control $MISSING; saw: $(seen_now)"
+    rec leave FAIL "no control $MISSING; saw: $(seen_now)"
     return
   fi
   if ! wait_for 8 gameLeaveConfirmTitle; then
     shot leave-noconfirm
-    rec leave-rejoin FAIL "no leave confirm, looked for $(patterns gameLeaveConfirmTitle); saw: $(seen_now)"
+    rec leave FAIL "no leave confirm, looked for $(patterns gameLeaveConfirmTitle); saw: $(seen_now)"
     return
   fi
   shot leave-confirm
@@ -530,21 +755,17 @@ step_leave_rejoin() {
   FF=""
   if ! wait_for 20 homeComputerButton; then
     shot leave-nohome
-    rec leave-rejoin FAIL "did not reach home after leaving; saw: $(seen_now)"
+    rec leave FAIL "did not reach home within 20 s of leaving; saw: $(seen_now)"
     return
   fi
   sleep 2
   shot leave-home
-  if ! tap_key homeRejoinButton; then
-    rec leave-rejoin FAIL "home offers no rejoin, looked for $MISSING; saw: $(seen_now)"
-    return
-  fi
-  if wait_for 40 gameRollButton gameLeaveButton; then
-    shot leave-rejoined
-    rec leave-rejoin OK "left, home offered rejoin, back in the game"
+  if ! dump; then
+    rec leave FAIL "reached home but no UI dump to check for $(patterns homeRejoinButton)"
+  elif find_in_dump homeRejoinButton; then
+    rec leave FAIL "home still offers $FT after leaving"
   else
-    shot leave-rejoin-fail
-    rec leave-rejoin FAIL "rejoin tapped but no game control; saw: $(seen_now)"
+    rec leave OK "left, home shows no rejoin button"
   fi
 }
 
@@ -585,16 +806,35 @@ step_profile() {
   back
 }
 
+# seen_in_dump <patterns>: is one of these labels in the current dump.
+seen_in_dump() {
+  [ -n "$1" ] && python3 -I -c "$PYUI" find "$UI" "$1" "" > /dev/null
+}
+
+# sticker <kind>: a screenshot and a logcat marker for a sticker on screen.
+sticker() {
+  shot "sticker-$1"
+  mark "sticker $1"
+}
+
 # play_game: tap a legal token (board.dart exposes one as an enabled button,
 # the others stay in the tree with enabled="false"), preferring the one carrying
 # the suggested move hint; else the die when its node is enabled; else wait,
 # until the game ends or GAME_SECS pass. Runs the mid-game steps at roll
-# counts 4, 7, 10 and 13.
+# counts 4, 7, 10 and 13, and leaves the game at the end if it is not over.
+# Every pass looks for the capture and stuck stickers and for a change in the
+# yards. A dump takes seconds, so a short sticker can fall between two passes.
 play_game() {
   local rolls=0 end started capt=0 ended=0 lost=0 line pick h1 h2 n
-  local done_bg=0 done_snd=0 done_chat=0 done_lv=0 tokpats k d
+  local done_bg=0 done_snd=0 done_chat=0 done_kill=0 tokpats k d
+  local n_mock=0 n_sad=0 n_stuck=0 p_mock p_sad p_stuck p_capt yard="" yard_prev="" yard_changes=0
   local ar_digits=(١ ٢ ٣ ٤)
   step_start game
+  rec_start
+  p_mock="$(patterns captureStickerMockLabel)"
+  p_sad="$(patterns captureStickerSadLabel)"
+  p_stuck="$(patterns stuckHomeLabel)"
+  p_capt="$(patterns gameRollAgainCapture)"
   started=$(date +%s)
   end=$((started + GAME_SECS))
   h1="$(L hintTokenSuffix)"
@@ -610,13 +850,21 @@ play_game() {
       sleep 2
       continue
     fi
+    if seen_in_dump "$p_mock"; then n_mock=$((n_mock + 1)); sticker mock; fi
+    if seen_in_dump "$p_sad"; then n_sad=$((n_sad + 1)); sticker sad; fi
+    if seen_in_dump "$p_stuck"; then n_stuck=$((n_stuck + 1)); sticker stuck; fi
+    if seen_in_dump "$p_capt"; then capt=1; sticker capture-banner; fi
+    if yard="$(python3 -I -c "$PYUI" yard "$UI")"; then
+      if [ -n "$yard_prev" ] && [ "$yard" != "$yard_prev" ]; then
+        yard_changes=$((yard_changes + 1))
+        mark "yard-change $yard_prev to $yard"
+      fi
+      yard_prev="$yard"
+    fi
     if find_in_dump gameOverYouWin gameOverEnded gameOverPlayerWins; then
       ended=1
       shot game-over
       break
-    fi
-    if find_in_dump gameRollAgainCapture; then
-      capt=1
     fi
     if python3 -I -c "$PYUI" find "$UI" "$tokpats" "prefix enabled" > /dev/null; then
       line="$(python3 -I -c "$PYUI" all "$UI" "$tokpats" "prefix enabled" | grep -F -e "$h1" -e "$h2" | head -n 1)"
@@ -639,7 +887,7 @@ play_game() {
       if [ "$rolls" -eq 4 ] && [ "$done_bg" -eq 0 ]; then done_bg=1; step_background; fi
       if [ "$rolls" -eq 7 ] && [ "$done_snd" -eq 0 ]; then done_snd=1; step_sound; fi
       if [ "$rolls" -eq 10 ] && [ "$done_chat" -eq 0 ]; then done_chat=1; step_chat; fi
-      if [ "$rolls" -eq 13 ] && [ "$done_lv" -eq 0 ]; then done_lv=1; step_leave_rejoin; fi
+      if [ "$rolls" -eq 13 ] && [ "$done_kill" -eq 0 ]; then done_kill=1; step_kill_rejoin; fi
       continue
     fi
     FF=""
@@ -657,7 +905,12 @@ play_game() {
   [ "$ended" -eq 0 ] && shot game-end
   local secs=$(($(date +%s) - started)) cl
   cl="$(grep -ci 'LudoDiag.*captur' "$OUT/emulator-logcat.txt" 2> /dev/null || true)"
-  local info="rolls=$rolls capture_banner_seen=$([ "$capt" -eq 1 ] && echo yes || echo no) capture_log_lines=${cl:-0} game_over_seen=$([ "$ended" -eq 1 ] && echo yes || echo no) secs=$secs"
+  local info="rolls=$rolls capture_banner_seen=$([ "$capt" -eq 1 ] && echo yes || echo no) capture_log_lines=${cl:-0} game_over_seen=$([ "$ended" -eq 1 ] && echo yes || echo no) secs=$secs stickers_mock=$n_mock stickers_sad=$n_sad stickers_stuck=$n_stuck"
+  if [ -n "$yard_prev" ]; then
+    info="$info yard_changes=$yard_changes"
+  else
+    info="$info yard_changes=not-exposed-by-dump"
+  fi
   if [ "$lost" -ge 20 ]; then
     info="$info (stopped: no game control on screen for 40 s, saw: $(seen_now))"
   fi
@@ -670,7 +923,11 @@ play_game() {
   [ "$done_bg" -eq 0 ] && step_background
   [ "$done_snd" -eq 0 ] && step_sound
   [ "$done_chat" -eq 0 ] && step_chat
-  [ "$done_lv" -eq 0 ] && step_leave_rejoin
+  [ "$done_kill" -eq 0 ] && step_kill_rejoin
+  if [ "$ended" -eq 0 ] && ! present gameOverYouWin gameOverEnded gameOverPlayerWins; then
+    step_leave
+  fi
+  rec_stop
   return 0
 }
 
@@ -682,7 +939,7 @@ run_steps() {
     step_background
     step_sound
     step_chat
-    step_leave_rejoin
+    step_kill_rejoin
   fi
   step_profile
 }

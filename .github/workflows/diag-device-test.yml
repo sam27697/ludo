@@ -14,7 +14,12 @@ name: diag-device-test
 # The app has no setting for its server (lib/src/server_config.dart pins
 # kDefaultServerUrl), so the driven build talks to that server.
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      game_secs:
+        description: "longest the game step plays, per locale, in seconds"
+        required: false
+        default: "720"
   pull_request:
     paths:
       - ".github/workflows/diag-device-test.yml"
@@ -86,14 +91,14 @@ jobs:
   drive:
     needs: apk
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     # Job env, not an assignment inside `script:`: android-emulator-runner
     # hands each script line to its own `sh -c`, which would drop an inline
     # assignment before diag_drive.sh starts.
     env:
       DIAG_APK: ${{ github.workspace }}/apk/app-release.apk
       DIAG_OUT: ${{ github.workspace }}/diag-out
-      GAME_SECS: "360"
+      GAME_SECS: ${{ inputs.game_secs || '720' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -149,4 +154,5 @@ jobs:
             diag-out/drive-steps.txt
             diag-out/*.png
             diag-out/ui-*.xml
+            diag-out/rec-*
           if-no-files-found: warn
