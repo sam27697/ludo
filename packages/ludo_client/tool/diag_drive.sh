@@ -173,6 +173,8 @@ for idx, node in enumerate(root.iter("node")):
         continue
     if "enabled" in flags and node.get("enabled") != "true":
         continue
+    if "notbutton" in flags and node.get("class", "").endswith("Button"):
+        continue
     best = None
     for p in pats:
         for s in strs:
@@ -589,6 +591,31 @@ step_sound() {
   fi
 }
 
+# sheet_open: the chat sheet's own title is in a fresh dump. The chat button
+# carries the same words and the table's last-messages line repeats the sent
+# line, so the title counts only exact and on a node that is not a button.
+sheet_open() {
+  local rc
+  FF="exact notbutton"
+  present chatSheetTitle
+  rc=$?
+  FF=""
+  return "$rc"
+}
+
+# wait_sheet <secs>: poll until the chat sheet is open.
+wait_sheet() {
+  local end
+  end=$(($(date +%s) + $1))
+  while [ "$(date +%s)" -lt "$end" ]; do
+    if sheet_open; then
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+
 step_chat() {
   step_start chat
   if ! tap_key chatButtonTooltip; then
@@ -596,20 +623,35 @@ step_chat() {
     rec chat FAIL "no control $MISSING; saw: $(seen_now)"
     return
   fi
-  if ! wait_for 8 chatHi; then
+  if ! wait_sheet 8; then
     shot chat-closed
-    rec chat FAIL "sheet did not show the first line, looked for $(patterns chatHi); saw: $(seen_now)"
-    back
+    rec chat FAIL "sheet did not open, looked for the title $(patterns chatSheetTitle); saw: $(seen_now)"
     return
   fi
   shot chat-sheet
+  FF="exact"
+  if ! find_in_dump chatHi; then
+    FF=""
+    rec chat FAIL "sheet open but no first line $(patterns chatHi); saw: $(seen_now)"
+    back
+    return
+  fi
+  FF=""
   tap_xy "$FX" "$FY"
   sleep 2
   shot chat-sent
   # The first line closes the sheet. Open it again for the suggestion chip.
-  if ! present quickSuggestChip chatHi; then
+  # The button may still be cooling down after the send: one more tap.
+  if ! sheet_open; then
     tap_key chatButtonTooltip
-    sleep 2
+    if ! wait_sheet 10; then
+      tap_key chatButtonTooltip
+      if ! wait_sheet 10; then
+        shot chat-noreopen
+        rec chat FAIL "line sent but the sheet did not reopen after two taps, looked for the title $(patterns chatSheetTitle); saw: $(seen_now)"
+        return
+      fi
+    fi
   fi
   # The chip is the last child of a scrolling list: swipe until it is on screen.
   local swipes=0 found=0 pts x1 y1 x2 y2
@@ -641,7 +683,7 @@ step_chat() {
     back
     sleep 1
     present quickSuggestTitle && back
-    present quickSuggestChip chatHi && back
+    sheet_open && back
     rec chat OK "first line sent, suggest form opened and left without sending"
   else
     shot chat-suggest-missing

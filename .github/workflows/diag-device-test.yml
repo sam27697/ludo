@@ -14,7 +14,12 @@ name: diag-device-test
 # The app has no setting for its server (lib/src/server_config.dart pins
 # kDefaultServerUrl), so the driven build talks to that server.
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      game_secs:
+        description: "longest the game step plays, per locale, in seconds"
+        required: false
+        default: "720"
   pull_request:
     paths:
       - ".github/workflows/diag-device-test.yml"
@@ -93,7 +98,7 @@ jobs:
     env:
       DIAG_APK: ${{ github.workspace }}/apk/app-release.apk
       DIAG_OUT: ${{ github.workspace }}/diag-out
-      GAME_SECS: "720"
+      GAME_SECS: ${{ inputs.game_secs || '720' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
