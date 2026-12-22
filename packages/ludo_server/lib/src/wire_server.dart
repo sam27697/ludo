@@ -128,6 +128,13 @@ const String _faviconPath = '/favicon.ico';
 const String _siteIconPath = '/icon-192.png';
 const String _siteSharePath = '/share.jpg';
 
+/// Files that prove to a directory that this site belongs to the developer,
+/// by path. The bodies are public by design.
+const Map<String, String> _ownershipFiles = <String, String>{
+  // appagg.com, the page of the Android app.
+  '/appagg-pbpp941.txt': 'bbcef69de1b68f2605b40f9e',
+};
+
 /// Section 36.4 and 36.5: the sign-in routes and the deletion page.
 const String _authConfigPath = '/auth/config';
 const String _authGooglePath = '/auth/google';
@@ -485,6 +492,11 @@ class WireServer {
       }
       if (path == _siteSharePath) {
         return _handleStaticImage(request, siteShareJpg, 'image/jpeg');
+      }
+      final String? ownershipFile = _ownershipFiles[path];
+      if (ownershipFile != null) {
+        return _handleStaticText(
+            request, ownershipFile, 'text/plain; charset=utf-8');
       }
       if (path == _faqPath || path == _faqPathWithSlash) {
         if (request.method != 'GET' && request.method != 'HEAD') {

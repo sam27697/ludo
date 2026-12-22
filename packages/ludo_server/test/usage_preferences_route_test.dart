@@ -133,6 +133,14 @@ void main() {
     }
   });
 
+  test('the appagg.com ownership file is served as issued', () async {
+    final HttpClientResponse response =
+        await send('GET', '/appagg-pbpp941.txt');
+    expect(response.statusCode, 200);
+    expect(response.headers.contentType?.mimeType, 'text/plain');
+    expect(await body(response), 'bbcef69de1b68f2605b40f9e');
+  });
+
   test('every other HTTP response carries the preference headers', () async {
     for (final String path in <String>['/health', '/nope', '/v/x', '/faqs']) {
       final HttpClientResponse response = await send('GET', path);
