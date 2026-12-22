@@ -42,6 +42,7 @@ import 'rate_limit.dart';
 import 'registry.dart';
 import 'room.dart';
 import 'room_code.dart' show roomCodeAlphabet;
+import 'site_images.dart';
 import 'site_pages.dart';
 import 'snapshot.dart';
 import 'usage_preferences.dart';
@@ -121,6 +122,11 @@ const String _faqPath = '/faq';
 const String _faqPathWithSlash = '/faq/';
 const String _sitemapPath = '/sitemap.xml';
 const String _llmsPath = '/llms.txt';
+
+/// The site icon and the link preview image (site_images.dart).
+const String _faviconPath = '/favicon.ico';
+const String _siteIconPath = '/icon-192.png';
+const String _siteSharePath = '/share.jpg';
 
 /// Section 36.4 and 36.5: the sign-in routes and the deletion page.
 const String _authConfigPath = '/auth/config';
@@ -470,6 +476,15 @@ class WireServer {
       if (path == _llmsPath) {
         return _withInfoHeaders(_handleStaticText(
             request, llmsTxt, 'text/markdown; charset=utf-8'));
+      }
+      if (path == _faviconPath) {
+        return _handleStaticImage(request, siteFaviconIco, 'image/x-icon');
+      }
+      if (path == _siteIconPath) {
+        return _handleStaticImage(request, siteIconPng, 'image/png');
+      }
+      if (path == _siteSharePath) {
+        return _handleStaticImage(request, siteShareJpg, 'image/jpeg');
       }
       if (path == _faqPath || path == _faqPathWithSlash) {
         if (request.method != 'GET' && request.method != 'HEAD') {
@@ -1777,6 +1792,30 @@ class WireServer {
       case 'HEAD':
         return shelf.Response.ok(
           request.method == 'HEAD' ? '' : body,
+          headers: <String, String>{
+            'content-type': contentType,
+            'cache-control': 'public, max-age=86400',
+          },
+        );
+      default:
+        return shelf.Response(405, headers: const <String, String>{
+          'allow': 'GET, HEAD',
+        });
+    }
+  }
+
+  /// `GET` and `HEAD` of an image compiled into the server, under the same
+  /// rules as [_handleStaticText].
+  shelf.Response _handleStaticImage(
+    shelf.Request request,
+    List<int> bytes,
+    String contentType,
+  ) {
+    switch (request.method) {
+      case 'GET':
+      case 'HEAD':
+        return shelf.Response.ok(
+          request.method == 'HEAD' ? null : bytes,
           headers: <String, String>{
             'content-type': contentType,
             'cache-control': 'public, max-age=86400',
