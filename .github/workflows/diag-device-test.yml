@@ -86,14 +86,14 @@ jobs:
   drive:
     needs: apk
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     # Job env, not an assignment inside `script:`: android-emulator-runner
     # hands each script line to its own `sh -c`, which would drop an inline
     # assignment before diag_drive.sh starts.
     env:
       DIAG_APK: ${{ github.workspace }}/apk/app-release.apk
       DIAG_OUT: ${{ github.workspace }}/diag-out
-      GAME_SECS: "360"
+      GAME_SECS: "720"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -149,4 +149,5 @@ jobs:
             diag-out/drive-steps.txt
             diag-out/*.png
             diag-out/ui-*.xml
+            diag-out/rec-*
           if-no-files-found: warn
