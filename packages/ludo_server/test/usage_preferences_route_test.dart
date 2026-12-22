@@ -106,6 +106,33 @@ void main() {
     }
   });
 
+  test('the site icon and share image are served as images', () async {
+    final Map<String, (String, List<int>)> images =
+        <String, (String, List<int>)>{
+      '/favicon.ico': ('image/x-icon', <int>[0, 0, 1, 0]),
+      '/icon-192.png': ('image/png', <int>[0x89, 0x50, 0x4E, 0x47]),
+      '/share.jpg': ('image/jpeg', <int>[0xFF, 0xD8, 0xFF]),
+    };
+    for (final MapEntry<String, (String, List<int>)> image in images.entries) {
+      final String path = image.key;
+      final (String type, List<int> magic) = image.value;
+      final HttpClientResponse response = await send('GET', path);
+      final List<int> bytes =
+          await response.expand((List<int> chunk) => chunk).toList();
+      expect(response.statusCode, 200, reason: path);
+      expect(response.headers.contentType?.mimeType, type, reason: path);
+      expect(bytes.take(magic.length), magic, reason: path);
+      expectPreferenceHeaders(response, path);
+
+      final HttpClientResponse head = await send('HEAD', path);
+      expect(await body(head), isEmpty, reason: path);
+      expect(head.statusCode, 200, reason: path);
+      final HttpClientResponse post = await send('POST', path);
+      await body(post);
+      expect(post.statusCode, 405, reason: path);
+    }
+  });
+
   test('every other HTTP response carries the preference headers', () async {
     for (final String path in <String>['/health', '/nope', '/v/x', '/faqs']) {
       final HttpClientResponse response = await send('GET', path);

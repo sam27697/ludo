@@ -493,6 +493,9 @@ $htmlOpen
 <link rel="alternate" hreflang="en" href="${siteUrl(path, 'en')}">
 <link rel="alternate" hreflang="ar" href="${siteUrl(path, 'ar')}">
 <link rel="alternate" hreflang="x-default" href="${siteUrl(path, 'en')}">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ProveFair Ludo">
 <meta property="og:title" content="$t">
@@ -500,6 +503,11 @@ $htmlOpen
 <meta property="og:url" content="$canonical">
 <meta property="og:locale" content="${isAr ? 'ar_AE' : 'en_US'}">
 <meta property="og:locale:alternate" content="${other == 'ar' ? 'ar_AE' : 'en_US'}">
+<meta property="og:image" content="$siteOrigin/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ProveFair Ludo">
+<meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">${_jsonLd(structuredData)}</script>
 <style>
 $_css</style>

@@ -31,6 +31,18 @@ void main() {
       final String home = buildSiteHomeHtml(language: lang);
       final String faq = buildSiteFaqHtml(language: lang);
 
+      test('both pages name the site icon and the share image', () {
+        for (final String html in <String>[home, faq]) {
+          expect(html, contains('<link rel="icon" href="/favicon.ico"'));
+          expect(html, contains('<link rel="icon" href="/icon-192.png"'));
+          expect(
+            html,
+            contains('<meta property="og:image" '
+                'content="https://provefair.app/share.jpg">'),
+          );
+        }
+      });
+
       test('home carries MobileApplication data linking Play and source', () {
         final Map<String, Object?> data =
             _structuredData(home)! as Map<String, Object?>;
