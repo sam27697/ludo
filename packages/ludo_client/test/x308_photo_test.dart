@@ -115,7 +115,11 @@ List<String> tagsOf(Uint8List b) {
 }
 
 Future<C721Parts> signedIn(WidgetTester tester) async {
-  SharedPreferences.setMockInitialValues(<String, Object>{});
+  // The photo rules of section 53 come before a first upload and have their
+  // own test (x312_photo_rules_test.dart); here they were agreed to earlier.
+  SharedPreferences.setMockInitialValues(<String, Object>{
+    'photo_rules_agreed': true,
+  });
   final C721Parts p = C721Parts();
   p.http.setRoute(
     '/auth/google',

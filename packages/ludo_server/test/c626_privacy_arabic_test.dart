@@ -118,7 +118,7 @@ const String _arPVoice =
     'تضغط عليه. يذهب صوتك مباشرة إلى هواتف باقي اللاعبين، أو عبر خادم '
     'الترحيل الخاص بنا عندما يتعذّر الاتصال المباشر، وهو يمرّره كما '
     'يصل. لا التطبيق ولا الخادم يسجّل الصوت أو يحفظه. إذا بلّغت عن '
-    'صوت لاعب، نسجّل مقعده والوقت فقط.';
+    'صوت لاعب، نسجّل رمز الغرفة وأرقام المقاعد والوقت فقط.';
 const String _arH2Ads = 'لا إعلانات، ولا تحليلات، ولا تتبّع.';
 const String _arPAds =
     'لا يحتوي التطبيق على أي شبكة إعلانات، ولا مكتبة تحليلات، '
@@ -248,6 +248,13 @@ const String _enPPhoto =
     'the points you won this week and last week, so the players of your '
     'weekly league see your name, level, photo and weekly points in its '
     'table.';
+// X312, 2026-12-23: the link to the player rules (PROTOCOL section 53).
+const String _enPRules =
+    'The rules for names, chat, voice and photos, and how to report a '
+    'player, are on the <a href="/rules?lang=en">Player rules</a> page.';
+const String _arPRules =
+    'قواعد الأسماء والدردشة والصوت والصور، وطريقة التبليغ عن لاعب، '
+    'موجودة في صفحة <a href="/rules?lang=ar">قواعد اللاعبين</a>.';
 const String _enPSuggest =
     'If you suggest a quick message, the server keeps its text and '
     'the time and, if you are signed in, the first 12 characters of '
@@ -271,8 +278,8 @@ const String _enPVoice =
     'the other players\' phones or, when a direct connection is not '
     'possible, through our relay server, which passes it on as it '
     'arrives. Neither the app nor the server records or stores voice. '
-    'If you report a player\'s voice, we log only their seat and the '
-    'time.';
+    'If you report a player\'s voice, we log the room code, the '
+    'seat numbers and the time.';
 const String _enH2Ads = 'No advertising, no analytics, no tracking.';
 const String _enPAds =
     'The app contains no advertising network, no analytics library '
@@ -371,6 +378,7 @@ List<String> _expectedEnglish({String? escapedEmail}) => <String>[
       '<h2>$_enH2Record</h2>',
       '<p>$_enPRecord</p>',
       '<p>$_enPPhoto</p>',
+      '<p>$_enPRules</p>',
       '<h2>$_enH2Voice</h2>',
       '<p>$_enPVoice</p>',
       '<h2>$_enH2Ads</h2>',
@@ -412,6 +420,7 @@ List<String> _expectedArabic({String? escapedEmail}) => <String>[
       '<h2>$_arH2Record</h2>',
       '<p>$_arPRecord</p>',
       '<p>$_arPPhoto</p>',
+      '<p>$_arPRules</p>',
       '<h2>$_arH2Voice</h2>',
       '<p>$_arPVoice</p>',
       '<h2>$_arH2Ads</h2>',

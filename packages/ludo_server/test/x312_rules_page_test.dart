@@ -99,10 +99,10 @@ Map<String, String> _comparable(_Answer a) => Map<String, String>.of(a.headers)
 String _htmlTag(String language) =>
     language == 'ar' ? '<html lang="ar" dir="rtl">' : '<html lang="en">';
 
-/// An anchor to [path], relative or on the site, keeping Arabic or not.
+/// An anchor to [path], relative or on the site, that keeps the language.
 RegExp _linkTo(String path, String language) => RegExp(
       '<a [^>]*href="(https://ludo\\.provefair\\.app)?$path'
-      '${language == 'ar' ? r'(\?lang=ar)?' : ''}"',
+      '\\?lang=$language"',
     );
 
 int _count(String body, String needle) => needle.allMatches(body).length;

@@ -171,8 +171,8 @@ StringBuffer _englishBody(String? trimmedEmail) {
       'the other players\' phones or, when a direct connection is not '
       'possible, through our relay server, which passes it on as it '
       'arrives. Neither the app nor the server records or stores voice. '
-      'If you report a player\'s voice, we log only their seat and the '
-      'time.</p>',
+      'If you report a player\'s voice, we log the room code, the '
+      'seat numbers and the time.</p>',
     )
     ..writeln('<h2>No advertising, no analytics, no tracking.</h2>')
     ..writeln(
@@ -361,7 +361,7 @@ StringBuffer _arabicBody(String? trimmedEmail) {
       'تضغط عليه. يذهب صوتك مباشرة إلى هواتف باقي اللاعبين، أو عبر خادم '
       'الترحيل الخاص بنا عندما يتعذّر الاتصال المباشر، وهو يمرّره كما '
       'يصل. لا التطبيق ولا الخادم يسجّل الصوت أو يحفظه. إذا بلّغت عن '
-      'صوت لاعب، نسجّل مقعده والوقت فقط.</p>',
+      'صوت لاعب، نسجّل رمز الغرفة وأرقام المقاعد والوقت فقط.</p>',
     )
     ..writeln(
       '<h2>لا إعلانات، ولا تحليلات، ولا تتبّع.</h2>',
