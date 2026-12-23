@@ -628,5 +628,22 @@
   "leagueMovedDown": "نزلت على {league}",
   "leagueStayed": "ضليت بـ{league}",
   "leagueNoLastWeek": "ما لعبت ولا لعبة الأسبوع الماضي.",
-  "leagueLoading": "عم نجيب الدوري الأسبوعي"
+  "leagueLoading": "عم نجيب الدوري الأسبوعي",
+  "playerOpenHint": "تفتح هاللاعب",
+  "hiddenPlayer": "لاعب مخبّى",
+  "playerHide": "خبّي هاللاعب",
+  "playerShow": "بيّنه من جديد",
+  "playerHideNote": "بس على هالموبايل. إذا غيّر صورته ممكن ترجع تشوفه.",
+  "playerReport": "بلّغ عن هاللاعب",
+  "playerReportBody": "اللاعب: {name}\nالصورة: {photo}\nالمكان: {place}\nالوقت: {time}",
+  "playerReportNoPhoto": "ما في صورة",
+  "playerReportLeague": "الدوري الأسبوعي",
+  "playerReportFriends": "قائمة الأصحاب",
+  "photoRulesTitle": "قبل أول صورة",
+  "photoRulesSeen": "أصحابك ولاعبين دوريك الأسبوعي بيشوفوا صورتك.",
+  "photoRulesNot": "ممنوع العري والكراهية والعنف، وممنوع صورة حدا غيرك.",
+  "photoRulesRemoved": "منشيل أي صورة بتخالف هالقواعد.",
+  "photoRulesRead": "اقرا القواعد",
+  "photoRulesAgree": "موافق",
+  "photoRulesOpenFailed": "ما قدرنا نفتح صفحة القواعد."
 }

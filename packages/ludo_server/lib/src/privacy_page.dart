@@ -26,7 +26,7 @@ import 'dart:convert';
 
 /// `YYYY-MM-DD`, matching the "Last updated" line in the rendered page.
 /// Bump this string, and only this string, the day the policy text changes.
-const String privacyLastUpdated = '2026-12-21';
+const String privacyLastUpdated = '2026-12-23';
 
 const HtmlEscape _escaper = HtmlEscape();
 
@@ -158,6 +158,11 @@ StringBuffer _englishBody(String? trimmedEmail) {
       'weekly league see your name, level, photo and weekly points in its '
       'table.</p>',
     )
+    ..writeln(
+      '<p>The rules for names, chat, voice and photos, and how to report a '
+      'player, are on the <a href="/rules?lang=en">Player rules</a> '
+      'page.</p>',
+    )
     ..writeln('<h2>Talking by voice (optional).</h2>')
     ..writeln(
       '<p>Voice stays off until you tap the microphone, and another player '
@@ -166,8 +171,8 @@ StringBuffer _englishBody(String? trimmedEmail) {
       'the other players\' phones or, when a direct connection is not '
       'possible, through our relay server, which passes it on as it '
       'arrives. Neither the app nor the server records or stores voice. '
-      'If you report a player\'s voice, we log only their seat and the '
-      'time.</p>',
+      'If you report a player\'s voice, we log the room code, the '
+      'seat numbers and the time.</p>',
     )
     ..writeln('<h2>No advertising, no analytics, no tracking.</h2>')
     ..writeln(
@@ -344,6 +349,10 @@ StringBuffer _arabicBody(String? trimmedEmail) {
       'وصورتك ونقاطك الأسبوعية في جدوله.</p>',
     )
     ..writeln(
+      '<p>قواعد الأسماء والدردشة والصوت والصور، وطريقة التبليغ عن لاعب، '
+      'موجودة في صفحة <a href="/rules?lang=ar">قواعد اللاعبين</a>.</p>',
+    )
+    ..writeln(
       '<h2>التحدث بالصوت (اختياري).</h2>',
     )
     ..writeln(
@@ -352,7 +361,7 @@ StringBuffer _arabicBody(String? trimmedEmail) {
       'تضغط عليه. يذهب صوتك مباشرة إلى هواتف باقي اللاعبين، أو عبر خادم '
       'الترحيل الخاص بنا عندما يتعذّر الاتصال المباشر، وهو يمرّره كما '
       'يصل. لا التطبيق ولا الخادم يسجّل الصوت أو يحفظه. إذا بلّغت عن '
-      'صوت لاعب، نسجّل مقعده والوقت فقط.</p>',
+      'صوت لاعب، نسجّل رمز الغرفة وأرقام المقاعد والوقت فقط.</p>',
     )
     ..writeln(
       '<h2>لا إعلانات، ولا تحليلات، ولا تتبّع.</h2>',

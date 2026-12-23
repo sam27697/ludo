@@ -24,12 +24,14 @@ import 'code_ban_notice.dart' show RefusalNoticeMark;
 import 'directional_icon.dart';
 import 'feedback.dart';
 import 'google_mark.dart';
+import 'hidden_players.dart';
 import 'home_brand.dart';
 import 'home_style.dart';
 import 'league_screen.dart';
 import 'level_frame.dart';
 import 'photo_avatar.dart';
 import 'photo_controls.dart';
+import 'player_sheet.dart';
 import 'profile_photo.dart';
 import 'system_bars.dart';
 import 'theme.dart';
@@ -71,7 +73,8 @@ class ProfileScreen extends StatefulWidget {
   /// Stands in for the share sheet (tests); null uses `SharePlus`.
   final Future<void> Function(String text)? shareText;
 
-  /// Stands in for opening a verify page (tests); null opens the browser.
+  /// Stands in for opening a verify page, the report mail or the rules page
+  /// (tests); null opens them outside the app.
   final Future<bool> Function(Uri url)? openUrl;
 
   @override
@@ -112,13 +115,43 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
+    hiddenPlayers.addListener(_hiddenChanged);
     unawaited(_load());
   }
 
   @override
   void dispose() {
     _code.dispose();
+    hiddenPlayers.removeListener(_hiddenChanged);
     super.dispose();
+  }
+
+  void _hiddenChanged() {
+    if (mounted) {
+      // A line written before the change may still carry the name.
+      setState(() => _friendLine = null);
+    }
+  }
+
+  /// The name to show for [friend]: never the real one of a hidden player.
+  String _shownName(AppLocalizations loc, FriendEntry friend) =>
+      hiddenPlayers.isHidden(name: friend.name, photo: friend.photo)
+      ? loc.hiddenPlayer
+      : friend.name;
+
+  void _openPlayer(FriendEntry friend) {
+    FeedbackScope.of(context).play(FeedbackCue.tap);
+    unawaited(
+      showPlayerSheet(
+        context,
+        name: friend.name,
+        level: friend.level,
+        origin: widget.account.origin,
+        place: PlayerPlace.friends,
+        photo: friend.photo,
+        openUrl: widget.openUrl,
+      ),
+    );
   }
 
   Future<void> _load() async {
@@ -129,10 +162,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (run > 1 && _profile == null) {
       setState(() => _loading = true);
     }
+    // Read before any row is drawn, so a hidden photo never shows.
+    final Future<void> hidden = hiddenPlayers.load();
     final List<Object> answers = await Future.wait<Object>(<Future<Object>>[
       _api.profile(),
       _api.friends(),
     ]);
+    await hidden;
     if (!mounted || run != _loadRun) {
       return;
     }
@@ -218,7 +254,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         }
         _friends = list;
         _friendLine = _FriendLine(
-          loc.profileFriendAdded(friend.name),
+          loc.profileFriendAdded(_shownName(loc, friend)),
           refusal: false,
         );
       } else {
@@ -262,7 +298,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             if (f.id != friend.id) f,
         ];
         _friendLine = _FriendLine(
-          loc.profileFriendRemoved(friend.name),
+          loc.profileFriendRemoved(_shownName(loc, friend)),
           refusal: false,
         );
       } else {
@@ -285,6 +321,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
     FeedbackScope.of(context).play(FeedbackCue.tap);
     final AppLocalizations loc = AppLocalizations.of(context);
+    final bool agreed = await ensurePhotoRules(
+      context,
+      origin: widget.account.origin,
+      openUrl: widget.openUrl,
+    );
+    if (!agreed || !mounted) {
+      return;
+    }
     final PhotoSource? source = await showPhotoSourceSheet(context);
     if (source == null || !mounted) {
       return;
@@ -382,7 +426,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _openLeague() {
     FeedbackScope.of(context).play(FeedbackCue.tap);
-    unawaited(openLeagueScreen(context, account: widget.account, api: _api));
+    unawaited(
+      openLeagueScreen(
+        context,
+        account: widget.account,
+        api: _api,
+        openUrl: widget.openUrl,
+      ),
+    );
   }
 
   Future<void> _shareCode(String code) async {
@@ -1087,32 +1138,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _friendRow(AppLocalizations loc, FriendEntry friend) {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final bool busy = _removing.contains(friend.id);
-    return Padding(
-      key: Key('profile-friend-${friend.id}'),
-      padding: const EdgeInsets.only(top: kSpace2),
-      child: Row(
-        children: <Widget>[
-          // The row's words already say the level, so the frame is quiet.
-          LevelAvatarFrame(
-            key: Key('profile-friend-frame-${friend.id}'),
-            level: friend.level,
-            avatarSize: 40,
-            excludeSemantics: true,
-            child: PhotoAvatar(
-              name: friend.name,
-              size: 40,
-              origin: widget.account.origin,
-              photo: friend.photo,
+    final bool hidden = hiddenPlayers.isHidden(
+      name: friend.name,
+      photo: friend.photo,
+    );
+    final String name = _shownName(loc, friend);
+    void open() => _openPlayer(friend);
+    final Widget player = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: HiddenChangeFade(
+        hidden: hidden,
+        child: Row(
+          children: <Widget>[
+            // The row's words already say the level, so the frame is quiet.
+            LevelAvatarFrame(
+              key: Key('profile-friend-frame-${friend.id}'),
+              level: friend.level,
+              avatarSize: 40,
+              excludeSemantics: true,
+              child: PhotoAvatar(
+                name: name,
+                size: 40,
+                origin: widget.account.origin,
+                photo: hidden ? null : friend.photo,
+              ),
             ),
-          ),
-          const SizedBox(width: kSpace3),
-          Expanded(
-            child: MergeSemantics(
+            const SizedBox(width: kSpace3),
+            Expanded(
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    friend.name,
+                    name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: textTheme.titleSmall?.copyWith(
@@ -1129,11 +1187,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
             ),
+          ],
+        ),
+      ),
+    );
+    return Padding(
+      key: Key('profile-friend-${friend.id}'),
+      padding: const EdgeInsets.only(top: kSpace2),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: MergeSemantics(
+              key: Key('profile-friend-open-${friend.id}'),
+              child: Semantics(
+                button: true,
+                onTap: open,
+                onTapHint: loc.playerOpenHint,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(kRadiusControl),
+                    excludeFromSemantics: true,
+                    onTap: open,
+                    child: player,
+                  ),
+                ),
+              ),
+            ),
           ),
           IconButton(
             key: Key('profile-remove-${friend.id}'),
             onPressed: busy ? null : () => _remove(friend),
-            tooltip: loc.profileRemoveFriend(friend.name),
+            tooltip: loc.profileRemoveFriend(name),
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             icon: busy
                 ? const SizedBox(

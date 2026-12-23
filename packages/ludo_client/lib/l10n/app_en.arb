@@ -2881,5 +2881,91 @@
   "leagueLoading": "Loading the weekly league",
   "@leagueLoading": {
     "description": "Read aloud by TalkBack while the league loads."
+  },
+  "playerOpenHint": "open this player",
+  "@playerOpenHint": {
+    "description": "TalkBack hint on a league or friend row: what a double tap does."
+  },
+  "hiddenPlayer": "Hidden player",
+  "@hiddenPlayer": {
+    "description": "Stands in for the name of a player hidden on this phone."
+  },
+  "playerHide": "Hide this player",
+  "@playerHide": {
+    "description": "Player sheet: button that hides this player on this phone."
+  },
+  "playerShow": "Show again",
+  "@playerShow": {
+    "description": "Player sheet of a hidden player: button that shows them again."
+  },
+  "playerHideNote": "Only on this phone. If they change their photo, you may see them again.",
+  "@playerHideNote": {
+    "description": "Player sheet: what hiding does and does not do."
+  },
+  "playerReport": "Report this player",
+  "@playerReport": {
+    "description": "Player sheet: button that opens a mail to support about this player."
+  },
+  "playerReportBody": "Player: {name}\nPhoto: {photo}\nSeen in: {place}\nTime: {time}",
+  "@playerReportBody": {
+    "description": "Body of the player report mail: the name, the photo id, where the player was seen and the UTC time.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Karim"
+      },
+      "photo": {
+        "type": "String",
+        "example": "0123456789abcdef"
+      },
+      "place": {
+        "type": "String",
+        "example": "weekly league"
+      },
+      "time": {
+        "type": "String",
+        "example": "2026-12-23T10:00:00.000Z"
+      }
+    }
+  },
+  "playerReportNoPhoto": "no photo",
+  "@playerReportNoPhoto": {
+    "description": "Player report mail: stands in for the photo id when the player has none."
+  },
+  "playerReportLeague": "weekly league",
+  "@playerReportLeague": {
+    "description": "Player report mail: the player was seen in the weekly league."
+  },
+  "playerReportFriends": "friends list",
+  "@playerReportFriends": {
+    "description": "Player report mail: the player was seen in the friends list."
+  },
+  "photoRulesTitle": "Before your first photo",
+  "@photoRulesTitle": {
+    "description": "Title of the photo rules shown before a first upload."
+  },
+  "photoRulesSeen": "Your friends and the players in your weekly league see your photo.",
+  "@photoRulesSeen": {
+    "description": "Photo rules: who sees the photo."
+  },
+  "photoRulesNot": "No nudity, hate or violence, and no photo of someone else.",
+  "@photoRulesNot": {
+    "description": "Photo rules: what a photo may not be."
+  },
+  "photoRulesRemoved": "We remove photos that break these rules.",
+  "@photoRulesRemoved": {
+    "description": "Photo rules: what happens to a photo that breaks them."
+  },
+  "photoRulesRead": "Read the rules",
+  "@photoRulesRead": {
+    "description": "Photo rules: button that opens the rules page."
+  },
+  "photoRulesAgree": "I agree",
+  "@photoRulesAgree": {
+    "description": "Photo rules: the one button that agrees and goes on to the photo."
+  },
+  "photoRulesOpenFailed": "Could not open the rules page.",
+  "@photoRulesOpenFailed": {
+    "description": "Photo rules: the rules page did not open."
   }
 }

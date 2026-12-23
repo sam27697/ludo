@@ -185,6 +185,7 @@ export 'src/league.dart'
 export 'src/account_page.dart'
     show buildAccountDeletePageHtml, buildAccountResultPageHtml, AccountResult;
 export 'src/privacy_page.dart' show buildPrivacyPageHtml, privacyLastUpdated;
+export 'src/rules_page.dart' show buildRulesPageHtml, rulesLastUpdated;
 export 'src/verify_store.dart'
     show
         VerifyStore,

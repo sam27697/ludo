@@ -304,6 +304,9 @@ void main() {
         tester.getSemantics(find.byKey(const Key('league-row-1'))),
         matchesSemantics(
           label: 'Place 1, Karim, level 4, points this week: 340',
+          isButton: true,
+          hasTapAction: true,
+          onTapHint: 'open this player',
         ),
       );
       expect(
