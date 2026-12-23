@@ -2861,7 +2861,7 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   /// The tagline inside its gold frame. With a verifiable last game a compact
-  /// gold pill sits beside the text (on the end side) and the text may wrap
+  /// light pill sits beside the text (on the end side) and the text may wrap
   /// to two centred lines; without one the text stays on a single line.
   Widget _taglineBody(
     AppLocalizations loc,
@@ -2910,7 +2910,8 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  /// The last game's verify link as a compact gold pill, at least 48 dp.
+  /// The last game's verify link as a compact pill, at least 48 dp: a solid
+  /// light card with its icon, word and ripple in night ink.
   Widget _verifyRecentPill(AppLocalizations loc, TextTheme textTheme) {
     return Semantics(
       button: true,
@@ -2921,15 +2922,18 @@ class _HomeScreenState extends State<HomeScreen>
         message: loc.homeVerifyRecentLabel,
         child: HomeGoldFrame(
           radius: kHomeRadiusPill,
-          tone: HomeTone.glass,
+          tone: HomeTone.card,
           child: TextButton(
             key: const Key('home-verify-recent'),
             onPressed: _openLastGameVerifyUrl,
             style:
                 homeGoldButtonStyle(
                   radius: kHomeRadiusPill,
-                  foreground: HomeColors.onSky,
+                  foreground: HomeColors.night,
                 ).copyWith(
+                  overlayColor: WidgetStatePropertyAll<Color>(
+                    HomeColors.night.withValues(alpha: 0.1),
+                  ),
                   padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
                     EdgeInsetsDirectional.symmetric(horizontal: kSpace3),
                   ),
@@ -2944,6 +2948,7 @@ class _HomeScreenState extends State<HomeScreen>
                   style: textTheme.labelLarge?.copyWith(
                     fontSize: kTypeLabel,
                     fontWeight: FontWeight.w700,
+                    color: HomeColors.night,
                   ),
                 ),
               ],
