@@ -173,9 +173,8 @@ jobs:
           #     verified, unverified, none, legacy_failure, a numeric state,
           #     or a dumpsys "Domain verification" block naming the domain
           #     in any state -- counts as success and is a report, not a
-          #     gate; the app is expected to read unverified until a signed
-          #     bundle reaches a Play track and assetlinks.json starts
-          #     answering, and that is not this workflow's business.
+          #     gate; this build is not signed with the Play key that
+          #     assetlinks.json names, so it is expected to read unverified.
           #     Failure is a measurement that produced nothing readable:
           #     `pm get-app-links` answering "Error: ... unavailable" (or
           #     anything else with no state in it) while the dumpsys
@@ -206,11 +205,11 @@ jobs:
           #     the real failure.
           #  9. if BUILD_EXIT was zero, run tool/device_link_probe.sh: it
           #     delivers a room link to the reinstalled app cold, then warm,
-          #     and polls uiautomator's dump of the accessibility tree for
-          #     the code each time, the same tree Flutter exposes a text
-          #     field's contents through. Capture its exit code in
-          #     PROBE_EXIT and echo it, the same pattern step 4 uses for
-          #     DRIVE_EXIT. Order 190.
+          #     then opens a real room with tool/hold_room.dart and taps the
+          #     button on its link page, reading uiautomator's dump of the
+          #     accessibility tree for what the app shows. All three decide
+          #     its exit code. Capture it in PROBE_EXIT and echo it, the
+          #     same pattern step 4 uses for DRIVE_EXIT. Order 190.
           #  10. if DRIVE_EXIT was nonzero, dump adb logcat -- both to this
           #     step's own log and to a file under packages/ludo_client so
           #     the upload-artifact step below has something to attach --
@@ -295,10 +294,10 @@ jobs:
           path: packages/ludo_client/device-smoke-logcat.txt
           if-no-files-found: warn
 
-      # Present on every run, pass or fail: step 8 above (order 190) writes
-      # both screenshots and both accessibility dumps whether or not it
-      # found the code. if-no-files-found is `warn` for the same reason as
-      # the logcat upload above.
+      # Uploaded on every run, pass or fail: the screenshots, accessibility
+      # dumps and room holder log that step 9 above (order 190) wrote, as far
+      # as it got. if-no-files-found is `warn` for the same reason as the
+      # logcat upload above.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -306,4 +305,5 @@ jobs:
           path: |
             packages/ludo_client/link-*.png
             packages/ludo_client/link-*.xml
+            packages/ludo_client/link-*.log
           if-no-files-found: warn
