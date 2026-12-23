@@ -58,8 +58,6 @@ final RegExp appSigningFingerprintShape = RegExp(
 bool isValidAppSigningFingerprintShape(String value) =>
     appSigningFingerprintShape.hasMatch(value);
 
-const HtmlEscape _escaper = HtmlEscape();
-
 /// Builds the `assetlinks.json` body for [fingerprint], which the caller
 /// must already have validated with [isValidAppSigningFingerprintShape].
 /// This function does not validate or reject; it only formats. The document
@@ -109,7 +107,7 @@ String buildOpenInAppUrl(
 }
 
 /// Escapes `&`, `<`, `>` and `"`, which is all a double-quoted
-/// attribute needs: the default escaper above would also turn
+/// attribute needs: the default `HtmlEscape()` would also turn
 /// every `/` into `&#47;`, which is harmless to a browser but makes the
 /// `href` in the served document differ from the string it was built from.
 const HtmlEscape _attributeEscaper = HtmlEscape(HtmlEscapeMode.attribute);
@@ -121,22 +119,16 @@ class _RoomPageWords {
     required this.title,
     required this.lead,
     required this.open,
-    required this.codeLabel,
-    required this.copy,
-    required this.copied,
     required this.newHere,
     required this.get,
     required this.fair,
   });
 
-  /// The heading and `<title>` text, up to the room code, which follows
-  /// after one space.
+  /// The heading, and the end of the `<title>`. The link id never follows it:
+  /// it is not a code the app can take (order 789).
   final String title;
   final String lead;
   final String open;
-  final String codeLabel;
-  final String copy;
-  final String copied;
   final String newHere;
   final String get;
   final String fair;
@@ -146,11 +138,7 @@ const _RoomPageWords _enWords = _RoomPageWords(
   title: 'Join room',
   lead: 'Your friend is waiting for you in ProveFair Ludo.',
   open: 'Open in ProveFair Ludo',
-  codeLabel: 'Room code',
-  copy: 'Copy code',
-  copied: 'Copied',
-  newHere: 'New to ProveFair Ludo? Install it, then type this code on the home '
-      'screen.',
+  newHere: 'New to ProveFair Ludo? Install it, then open this link again.',
   get: 'Get ProveFair Ludo on Google Play',
   fair: 'Every roll in ProveFair Ludo is verifiable.',
 );
@@ -159,11 +147,7 @@ const _RoomPageWords _arWords = _RoomPageWords(
   title: 'انضم إلى الغرفة',
   lead: 'صديقك بانتظارك في ProveFair Ludo.',
   open: 'افتح في ProveFair Ludo',
-  codeLabel: 'رمز الغرفة',
-  copy: 'انسخ الرمز',
-  copied: 'تم النسخ',
-  newHere:
-      'جديد على ProveFair Ludo؟ ثبّته، ثم اكتب هذا الرمز في الشاشة الرئيسية.',
+  newHere: 'جديد على ProveFair Ludo؟ ثبّته، ثم افتح هذا الرابط مرة ثانية.',
   get: 'احصل على ProveFair Ludo من Google Play',
   fair: 'كل رمية في ProveFair Ludo قابلة للتحقق.',
 );
@@ -203,8 +187,7 @@ const _TesterWords _enTesterWords = _TesterWords(
   become: 'Become a tester on Google Play',
   get: 'Get ProveFair Ludo on Google Play',
   waitRoom: 'If Play says the app is not found, wait a few minutes and try '
-      'again. Then come back here and tap Open in ProveFair Ludo, or type the code '
-      'on the home screen.',
+      'again. Then come back here and tap Open in ProveFair Ludo.',
   waitPlain: 'If Play says the app is not found, wait a few minutes and try '
       'again.',
   stay: 'Please stay in the group while the test runs.',
@@ -223,8 +206,7 @@ const _TesterWords _arTesterWords = _TesterWords(
   become: 'سجّل كمختبر على Google Play',
   get: 'احصل على ProveFair Ludo من Google Play',
   waitRoom: 'إذا ظهر في Play أن التطبيق غير موجود، انتظر بضع دقائق وحاول مرة '
-      'أخرى. ثم ارجع إلى هنا واضغط «افتح في ProveFair Ludo»، أو اكتب الرمز في '
-      'الشاشة الرئيسية.',
+      'أخرى. ثم ارجع إلى هنا واضغط «افتح في ProveFair Ludo».',
   waitPlain: 'إذا ظهر في Play أن التطبيق غير موجود، انتظر بضع دقائق وحاول مرة '
       'أخرى.',
   stay: 'من فضلك ابقَ في المجموعة طوال فترة الاختبار.',
@@ -295,8 +277,10 @@ String _testerBlockHtml({required bool isAr, required bool room}) {
 /// On Android 12 and later a web link whose domain is not yet verified
 /// resolves to the browser even with the app installed, so the page does
 /// not claim the link opens the app on its own. It carries one large
-/// button, [buildOpenInAppUrl], that hands the room to the installed app,
-/// and a copy button for the code for the person who has to install first.
+/// button, [buildOpenInAppUrl], that hands the room to the installed app.
+/// A person who has to install first is told to open the same link again:
+/// [code] is a link id, which the app's join field refuses, so it is only
+/// ever in that button's URL and never shown as a code (order 789).
 ///
 /// [code] must already be validated (uppercased, checked against
 /// `isWellFormedRoomCode`) by the caller; this function does not consult a
@@ -319,7 +303,6 @@ String buildRoomLandingPageHtml(
 }) {
   final bool isAr = language == 'ar';
   final _RoomPageWords words = isAr ? _arWords : _enWords;
-  final String escapedCode = _escaper.convert(code);
   final String openUrl = _attributeEscaper.convert(
     buildOpenInAppUrl(code, language: language, closedTest: closedTest),
   );
@@ -329,9 +312,6 @@ String buildRoomLandingPageHtml(
       : '<p class="hint">${words.newHere}</p>\n'
           '<a id="get-app" class="btn" href="$playUrl">${words.get}</a>';
   final String stepsCss = _testerStepsCss(closedTest);
-  final String copyWord = _attributeEscaper.convert(words.copy);
-  final String copiedWord = _attributeEscaper.convert(words.copied);
-  final String heading = '${words.title} $escapedCode';
   final String htmlOpen =
       isAr ? '<html lang="ar" dir="rtl">' : '<html lang="en">';
   final String switchLink = isAr
@@ -346,7 +326,7 @@ $htmlOpen
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ProveFair Ludo - $heading</title>
+<title>ProveFair Ludo - ${words.title}</title>
 <style>
 html {
   background: #0A3D38;
@@ -420,27 +400,6 @@ h1 {
   color: #F7FBFA;
   font-size: 1.25rem;
 }
-.label {
-  margin: 1.5rem 0 0.25rem;
-  font-size: 0.875rem;
-}
-#room-code {
-  -webkit-user-select: all;
-  user-select: all;
-  margin: 0 0 0.75rem;
-  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  font-size: 2rem;
-  font-size: min(2.25rem, 11vw);
-  font-weight: 700;
-  letter-spacing: 0.15em;
-  padding-inline-start: 0.15em;
-}
-#copy-code {
-  background: transparent;
-  border: 2px solid #0F6B5F;
-  color: #0F6B5F;
-  font-size: 1rem;
-}
 .hint {
   margin: 1.5rem 0 0.25rem;
   font-size: 0.9375rem;
@@ -466,80 +425,17 @@ $stepsCss</style>
 <body>
 <main class="card">
 <div class="seats" aria-hidden="true"><span class="red"></span><span class="green"></span><span class="yellow"></span><span class="blue"></span></div>
-<h1>$heading</h1>
+<h1>${words.title}</h1>
 <p class="lead">${words.lead}</p>
 <a id="open-app" class="btn" href="$openUrl">${words.open}</a>
-<p class="label">${words.codeLabel}</p>
-<div id="room-code" dir="ltr">$escapedCode</div>
-<button type="button" id="copy-code" class="btn" data-copy="$copyWord" data-copied="$copiedWord" aria-live="polite">${words.copy}</button>
 $installOffer
 <p class="fair">${words.fair}</p>
 $switchLink
 </main>
-<script src="/r/room.js" defer></script>
 </body>
 </html>
 ''';
 }
-
-/// The complete text of `/r/room.js`, the page's one script. A raw string,
-/// not a template: nothing in it is filled in at request time, and it holds
-/// no user-facing text. The button carries the words it needs as
-/// `data-copy` and `data-copied`, so the page's language never reaches this
-/// file. Neither path out of the click handler throws: a missing or
-/// rejecting clipboard falls back to selecting the code so a long-press
-/// copy works, and that fallback shows no confirmation because nothing was
-/// copied.
-const String roomLinkJsSource = r'''
-'use strict';
-
-(function () {
-  var button = document.getElementById('copy-code');
-  var code = document.getElementById('room-code');
-  if (!button || !code) {
-    return;
-  }
-  var timer = null;
-
-  function selectCode() {
-    try {
-      var range = document.createRange();
-      range.selectNodeContents(code);
-      var selection = window.getSelection();
-      if (selection) {
-        selection.removeAllRanges();
-        selection.addRange(range);
-      }
-    } catch (ignored) {
-      // Nothing left to try; the code is still on screen to read.
-    }
-  }
-
-  function showConfirmation() {
-    button.textContent = button.getAttribute('data-copied');
-    if (timer !== null) {
-      clearTimeout(timer);
-    }
-    timer = setTimeout(function () {
-      button.textContent = button.getAttribute('data-copy');
-      timer = null;
-    }, 2000);
-  }
-
-  button.addEventListener('click', function () {
-    var text = (code.textContent || '').trim();
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(showConfirmation, selectCode);
-        return;
-      }
-    } catch (ignored) {
-      // Fall through to the selection below.
-    }
-    selectCode();
-  });
-})();
-''';
 
 /// The look the home page and the not-found pages share with the room page:
 /// the felt gradient, the light card, the four seat dots, 3 rem buttons and

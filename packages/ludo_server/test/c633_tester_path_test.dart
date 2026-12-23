@@ -14,6 +14,8 @@
 // The goldens under test/fixtures/c633_public_mode were rendered from commit
 // a828fb5, before the contract was implemented, by calling the four builders
 // (room code ABCDEF) and writing the UTF-8 bytes of what they returned.
+// room_en.html and room_ar.html were rendered again for order 789, which took
+// the code, the copy button and the script off the room page.
 //
 // Every case is deterministic: there is no seed. Every failure text names the
 // scenario and the command that re-runs it.
@@ -72,8 +74,7 @@ const Map<String, Map<String, String>> _words = <String, Map<String, String>>{
     'become': 'Become a tester on Google Play',
     'get': 'Get ProveFair Ludo on Google Play',
     'waitRoom': 'If Play says the app is not found, wait a few minutes and try '
-        'again. Then come back here and tap Open in ProveFair Ludo, or type the '
-        'code on the home screen.',
+        'again. Then come back here and tap Open in ProveFair Ludo.',
     'waitPlain': 'If Play says the app is not found, wait a few minutes and '
         'try again.',
     'stay': 'Please stay in the group while the test runs.',
@@ -91,8 +92,7 @@ const Map<String, Map<String, String>> _words = <String, Map<String, String>>{
     'become': 'سجّل كمختبر على Google Play',
     'get': 'احصل على ProveFair Ludo من Google Play',
     'waitRoom': 'إذا ظهر في Play أن التطبيق غير موجود، انتظر بضع دقائق وحاول '
-        'مرة أخرى. ثم ارجع إلى هنا واضغط «افتح في ProveFair Ludo»، أو اكتب الرمز '
-        'في الشاشة الرئيسية.',
+        'مرة أخرى. ثم ارجع إلى هنا واضغط «افتح في ProveFair Ludo».',
     'waitPlain': 'إذا ظهر في Play أن التطبيق غير موجود، انتظر بضع دقائق وحاول '
         'مرة أخرى.',
     'stay': 'من فضلك ابقَ في المجموعة طوال فترة الاختبار.',
@@ -737,18 +737,8 @@ void main() {
             RegExp(r'<script\b([^>]*)>(.*?)</script>', dotAll: true)
                 .allMatches(p.html)
                 .toList();
-        if (p.isRoom) {
-          expect(scripts.length, 1,
-              reason: 'the room page keeps exactly its /r/room.js script, '
-                  'found ${scripts.length}. ${_repro(name)}');
-          expect(_parseAttrs(scripts.single.group(1)!)['src'], '/r/room.js',
-              reason: _repro(name));
-          expect(scripts.single.group(2)!.trim(), isEmpty,
-              reason: 'inline script text. ${_repro(name)}');
-        } else {
-          expect(scripts, isEmpty,
-              reason: 'the ${p.name} must carry no script. ${_repro(name)}');
-        }
+        expect(scripts, isEmpty,
+            reason: 'the ${p.name} must carry no script. ${_repro(name)}');
         final String lower = p.html.toLowerCase();
         for (final String banned in <String>[
           '<img',
@@ -798,6 +788,8 @@ void main() {
         for (final String old in <String>[
           'New to ProveFair Ludo? Install it, then type this code on the home screen.',
           'جديد على ProveFair Ludo؟ ثبّته، ثم اكتب هذا الرمز في الشاشة الرئيسية.',
+          'New to ProveFair Ludo? Install it, then open this link again.',
+          'جديد على ProveFair Ludo؟ ثبّته، ثم افتح هذا الرابط مرة ثانية.',
         ]) {
           expect(p.html, isNot(contains(old)),
               reason: 'the old hint "$old" is still on the ${p.name}. '
@@ -807,8 +799,7 @@ void main() {
     }
 
     for (final String l in <String>['en', 'ar']) {
-      test('D4b room page $l: open, code and copy, block, fairness, switch',
-          () {
+      test('D4b room page $l: open, block, fairness, switch', () {
         final String name = 'D4b room page $l element order';
         final String html =
             buildRoomLandingPageHtml(_code, language: l, closedTest: true);
@@ -818,8 +809,6 @@ void main() {
             reason: 'no fairness line. ${_repro(name)}');
         final List<int> order = <int>[
           at('open-app'),
-          at('room-code'),
-          at('copy-code'),
           at('tester-intro'),
           at('tester-stay'),
           fair,
@@ -827,8 +816,8 @@ void main() {
         ];
         final List<int> sorted = List<int>.from(order)..sort();
         expect(order, sorted,
-            reason: 'expected open-app, room-code, copy-code, tester-intro, '
-                'tester-stay, fairness line, lang-switch in that order; '
+            reason: 'expected open-app, tester-intro, tester-stay, '
+                'fairness line, lang-switch in that order; '
                 'offsets were $order. ${_repro(name)}');
       });
     }
@@ -879,12 +868,9 @@ void main() {
           RegExp(r'<h1>.*?</h1>', dotAll: true),
           RegExp(r'<p class="lead">.*?</p>', dotAll: true),
           RegExp(r'<p class="fair">.*?</p>', dotAll: true),
-          RegExp(r'<p class="label">.*?</p>', dotAll: true),
           RegExp(r'<a id="privacy"[^>]*>.*?</a>', dotAll: true),
           RegExp(r'<a id="home"[^>]*>.*?</a>', dotAll: true),
           RegExp(r'<a id="lang-switch"[^>]*>.*?</a>', dotAll: true),
-          RegExp(r'<div id="room-code"[^>]*>.*?</div>', dotAll: true),
-          RegExp(r'<button[^>]*id="copy-code"[^>]*>.*?</button>', dotAll: true),
           RegExp(r'<html[^>]*>'),
         ];
         int kept = 0;
@@ -1214,10 +1200,10 @@ void main() {
       });
     }
 
-    test('6 the real room page keeps its script route', () async {
+    test('6 the room page script route is gone (order 789)', () async {
       const String name = '6 room.js route';
       final _Res res = await _get('/r/room.js');
-      expect(res.status, 200, reason: '${_repro(name)}. ${res.describe()}');
+      expect(res.status, 404, reason: '${_repro(name)}. ${res.describe()}');
     });
 
     test('7 no served page carries an em-dash or "provably fair"', () async {

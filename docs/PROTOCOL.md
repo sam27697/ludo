@@ -4050,3 +4050,19 @@ Reused: 413 `TOO_LARGE` (over 65536 bytes), 429 `RATE_LIMITED` (51.1 item 4), 40
 The game socket, every game frame, the snapshot, the verify record, how points, levels, wins and
 losses are computed (44.5), the friend rules, every existing route and its key sets while no photo
 is set, and guests.
+
+## 52. The room link page offers no code, 2026-12-23 (X311, order 789)
+
+The page a friend without the app sees at `/r/<id>` showed the link id as a "Room code" with a copy
+button and told them to type it in the app. A link id (section 31) is not a room code (section 32),
+and the app's join field takes at most six symbols, so it refused what the page had offered. This
+section amends the second paragraph of section 9.
+
+1. **The page.** It shows no code and has no copy button. The link id is only in the URL behind the
+   "Open in ProveFair Ludo" button, never in the heading, the `<title>` or any other text. A friend
+   without the app is told to install it and open the same link again. The button, the Google Play
+   link and the closed-test steps stay.
+2. **`/r/room.js` is gone.** The page has no script. A cached old page asking for it gets the 404 any
+   malformed id gets. The page's `content-security-policy` is unchanged.
+3. **What does not change.** The room code, how it is typed or given by voice, the not-found page for
+   a cut-off link, the link id, every other route, and every frame and error.
