@@ -265,7 +265,7 @@ jobs:
             echo "device-smoke: device link probe did not run -- flutter build apk --profile failed with exit $BUILD_EXIT";
             PROBE_EXIT="$BUILD_EXIT";
             else
-            sh tool/device_link_probe.sh;
+            LINK_PAGE_HOST=stg.ludo.provefair.app sh tool/device_link_probe.sh;
             PROBE_EXIT=$?;
             echo "device-smoke: device link probe exit code $PROBE_EXIT";
             fi;
