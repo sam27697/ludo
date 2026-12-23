@@ -36,6 +36,7 @@ import 'link_id.dart';
 import 'link_pages.dart';
 import 'points.dart';
 import 'privacy_page.dart';
+import 'rules_page.dart';
 import 'quick_messages.dart' show QuickCatalog;
 import 'quick_suggestions.dart' show QuickSuggestions;
 import 'rate_limit.dart';
@@ -97,6 +98,11 @@ const String _wwwHost = 'www.provefair.app';
 /// than a computed one so both paths read as literal strings at every call
 /// site.
 const String _privacyPathWithSlash = '/privacy/';
+
+/// The exact, case-sensitive path of the player rules page, and its
+/// trailing-slash form.
+const String _rulesPath = '/rules';
+const String _rulesPathWithSlash = '/rules/';
 
 /// The exact, case-sensitive path of the Digital Asset Links document.
 /// Matched, like [_healthPath] and [_privacyPath], before the WebSocket
@@ -272,6 +278,11 @@ class WireServer {
           contactEmail: privacyContactEmail,
           language: 'ar',
         ),
+        _rulesHtml = buildRulesPageHtml(contactEmail: privacyContactEmail),
+        _rulesHtmlAr = buildRulesPageHtml(
+          contactEmail: privacyContactEmail,
+          language: 'ar',
+        ),
         _assetLinksJson = _buildAssetLinksJsonOrNull(
           // `bin/server.dart` is the entry point that reads every other
           // piece of environment-driven configuration (PORT,
@@ -413,6 +424,11 @@ class WireServer {
   /// The Arabic twin of [_privacyHtml], built at the same moment.
   final String _privacyHtmlAr;
 
+  /// The complete `/rules` documents, English and Arabic, built once at
+  /// construction like [_privacyHtml].
+  final String _rulesHtml;
+  final String _rulesHtmlAr;
+
   /// The complete `assetlinks.json` body, built once at construction time,
   /// or null when no shape-valid fingerprint was available. Null means
   /// `GET /.well-known/assetlinks.json` answers 404 with an empty body --
@@ -458,7 +474,20 @@ class WireServer {
         return panel == null ? _notFoundPage(request) : panel.handle(request);
       }
       if (path == _privacyPath || path == _privacyPathWithSlash) {
-        return _withInfoHeaders(_handlePrivacy(request));
+        return _withInfoHeaders(_handlePolicyPage(
+          request,
+          path: _privacyPath,
+          english: _privacyHtml,
+          arabic: _privacyHtmlAr,
+        ));
+      }
+      if (path == _rulesPath || path == _rulesPathWithSlash) {
+        return _withInfoHeaders(_handlePolicyPage(
+          request,
+          path: _rulesPath,
+          english: _rulesHtml,
+          arabic: _rulesHtmlAr,
+        ));
       }
       if (path == _assetLinksPath) {
         return _handleAssetLinks(request);
@@ -1740,14 +1769,20 @@ class WireServer {
     );
   }
 
-  /// `GET /privacy` and `HEAD /privacy` (and their trailing-slash forms,
-  /// which are matched identically, not redirected) never reach the
+  /// `GET` and `HEAD` of `/privacy` and `/rules` (and their trailing-slash
+  /// forms, which are matched identically, not redirected) never reach the
   /// WebSocket upgrade path either, for the same reason [_handleHealth]
-  /// doesn't. The language is picked per request by
+  /// doesn't. [path] is the canonical path, [english] and [arabic] the two
+  /// documents. The language is picked per request by
   /// `resolveVerifyLanguage` between two documents built at construction, so
   /// the response varies on `Accept-Language`. Any other method is a `405`
   /// naming `GET` and `HEAD` in `allow`.
-  shelf.Response _handlePrivacy(shelf.Request request) {
+  shelf.Response _handlePolicyPage(
+    shelf.Request request, {
+    required String path,
+    required String english,
+    required String arabic,
+  }) {
     const Map<String, String> headers = <String, String>{
       'content-type': 'text/html; charset=utf-8',
       'cache-control': 'public, max-age=3600',
@@ -1761,15 +1796,15 @@ class WireServer {
       acceptLanguageHeader: request.headers['accept-language'],
     );
     // The canonical and language alternates go in a Link header, not in the
-    // document: the policy itself references no other host.
+    // document: the page itself references no other host for this.
     final Map<String, String> withLink = <String, String>{
       ...headers,
-      'link': _privacyLinkHeader(language),
+      'link': _policyLinkHeader(path, language),
     };
     switch (request.method) {
       case 'GET':
         return shelf.Response.ok(
-          language == 'ar' ? _privacyHtmlAr : _privacyHtml,
+          language == 'ar' ? arabic : english,
           headers: withLink,
         );
       case 'HEAD':
@@ -1781,13 +1816,13 @@ class WireServer {
     }
   }
 
-  /// The `Link` header of `/privacy` in [language]: its canonical URL on
-  /// [siteOrigin] and its English, Arabic and default alternates.
-  static String _privacyLinkHeader(String language) => <String>[
-        '<${siteUrl(_privacyPath, language)}>; rel="canonical"',
-        '<${siteUrl(_privacyPath, 'en')}>; rel="alternate"; hreflang="en"',
-        '<${siteUrl(_privacyPath, 'ar')}>; rel="alternate"; hreflang="ar"',
-        '<${siteUrl(_privacyPath, 'en')}>; rel="alternate"; '
+  /// The `Link` header of the page at [path] in [language]: its canonical
+  /// URL on [siteOrigin] and its English, Arabic and default alternates.
+  static String _policyLinkHeader(String path, String language) => <String>[
+        '<${siteUrl(path, language)}>; rel="canonical"',
+        '<${siteUrl(path, 'en')}>; rel="alternate"; hreflang="en"',
+        '<${siteUrl(path, 'ar')}>; rel="alternate"; hreflang="ar"',
+        '<${siteUrl(path, 'en')}>; rel="alternate"; '
             'hreflang="x-default"',
       ].join(', ');
 
