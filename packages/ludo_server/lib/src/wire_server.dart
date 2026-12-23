@@ -2028,24 +2028,15 @@ class WireServer {
   /// shape answers `404` with the cut-off invite page. A six-character room
   /// code is no longer a room link: it is just a malformed id here.
   ///
-  /// `room.js`, the page's one script, is matched first. The page's language
-  /// is resolved once by [resolveVerifyLanguage], from the query and
+  /// The page has no script. `room.js`, which it had before order 789, is a
+  /// malformed id like any other here: a `404`. The page's language is
+  /// resolved once by [resolveVerifyLanguage], from the query and
   /// `Accept-Language`; the body depends on that header, hence `vary`.
   shelf.Response _handleRoomLink(shelf.Request request, String rawCode) {
     switch (request.method) {
       case 'GET':
       case 'HEAD':
         final bool isHead = request.method == 'HEAD';
-        if (rawCode == 'room.js') {
-          return shelf.Response.ok(
-            isHead ? '' : roomLinkJsSource,
-            headers: const <String, String>{
-              'content-type': 'application/javascript; charset=utf-8',
-              'cache-control': 'public, max-age=300',
-              'x-content-type-options': 'nosniff',
-            },
-          );
-        }
         // Section 31 item 9 and item 11 (c): the id is a link id, matched
         // exactly. A live one gets the invite page; a well-formed id that is
         // not live gets 200 with the ended-game page; any other shape gets 404

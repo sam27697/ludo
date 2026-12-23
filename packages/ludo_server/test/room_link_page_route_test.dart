@@ -12,9 +12,9 @@
 // case's failure text. Every failure text names the scenario and the command
 // that re-runs it.
 //
-// The D2 script cases run the served /r/room.js in a real `node` against a
-// small DOM stub (written below as a driver script). A missing `node` fails
-// the case loudly; nothing here ever skips.
+// Order 789 replaced D2 (copy the code): the page shows no code, has no copy
+// button and no script, and /r/room.js is a 404. c789_link_page_no_code_test.dart
+// proves the page itself; here the served page and the route are pinned.
 //
 // Interpretations the contract leaves open are listed where they are made
 // and again in the order's report:
@@ -25,8 +25,8 @@
 //   code is also compared raw before and while its room exists.
 // - D3 names the switch link target as `?lang=ar` / `?lang=en`; the href is
 //   compared to exactly that string.
-// - The code wrapper required by D3 is an element with dir="ltr", other than
-//   html and body, whose visible text is the code.
+// - D3's dir="ltr" code wrapper went with the code (order 789): the served
+//   page shows no link id in either language.
 
 import 'dart:async';
 import 'dart:convert';
@@ -71,43 +71,35 @@ String _intentUrl(String code, {String lang = 'en'}) =>
 String _testerStepsUrl(String code, String lang) =>
     'https://ludo.provefair.app/r/$code?lang=$lang#tester-steps';
 
-/// The D4 table. `<CODE>` stands for the room code.
+/// The D4 table, as amended by order 789.
 final Map<String, Map<String, String>> _strings = <String, Map<String, String>>{
   'en': <String, String>{
-    'title': 'Join room <CODE>',
+    'title': 'Join room',
     'lead': 'Your friend is waiting for you in ProveFair Ludo.',
     'open': 'Open in ProveFair Ludo',
-    'codeLabel': 'Room code',
-    'copy': 'Copy code',
-    'copied': 'Copied',
     'newHere': playClosedTest
         ? 'New to ProveFair Ludo? It is in testing on Google Play, so '
             'installing it takes three steps, once. Use the Google account '
             "your phone's Play Store uses."
-        : 'New to ProveFair Ludo? Install it, then type this code on the home '
-            'screen.',
+        : 'New to ProveFair Ludo? Install it, then open this link again.',
     'get': 'Get ProveFair Ludo on Google Play',
     'fair': 'Every roll in ProveFair Ludo is verifiable.',
   },
   'ar': <String, String>{
-    'title': 'انضم إلى الغرفة <CODE>',
+    'title': 'انضم إلى الغرفة',
     'lead': 'صديقك بانتظارك في ProveFair Ludo.',
     'open': 'افتح في ProveFair Ludo',
-    'codeLabel': 'رمز الغرفة',
-    'copy': 'انسخ الرمز',
-    'copied': 'تم النسخ',
     'newHere': playClosedTest
         ? 'جديد على ProveFair Ludo؟ اللعبة في مرحلة الاختبار على Google Play، '
             'لذلك يحتاج تثبيتها إلى ثلاث خطوات، مرة واحدة فقط. استخدم حساب '
             'Google نفسه الموجود في متجر Play على هاتفك.'
-        : 'جديد على ProveFair Ludo؟ ثبّته، ثم اكتب هذا الرمز في الشاشة الرئيسية.',
+        : 'جديد على ProveFair Ludo؟ ثبّته، ثم افتح هذا الرابط مرة ثانية.',
     'get': 'احصل على ProveFair Ludo من Google Play',
     'fair': 'كل رمية في ProveFair Ludo قابلة للتحقق.',
   },
 };
 
-String _s(String lang, String key, String code) =>
-    _strings[lang]![key]!.replaceAll('<CODE>', code);
+String _s(String lang, String key) => _strings[lang]![key]!;
 
 const List<String> _forbiddenWords = <String>[
   'directly',
@@ -358,367 +350,6 @@ Future<String> _manifestText() async {
   }
   return manifest.readAsStringSync();
 }
-
-// ---------------------------------------------------------------------
-// node
-// ---------------------------------------------------------------------
-
-Future<void> _requireNode() async {
-  ProcessResult result;
-  try {
-    result = await Process.run('node', <String>['--version']);
-  } on ProcessException catch (e) {
-    fail('this case requires "node" on PATH to run the served /r/room.js; '
-        'Process.run(node --version) failed to start: $e. It never skips for '
-        'a missing interpreter.');
-  }
-  if (result.exitCode != 0) {
-    fail('"node --version" exited ${result.exitCode}; stdout: ${result.stdout} '
-        'stderr: ${result.stderr}. This case never skips.');
-  }
-}
-
-/// Runs a scenario of the stub DOM against the served script. The script
-/// takes its stub configuration from a JSON file and prints one JSON object.
-const String _driverSource = r'''
-'use strict';
-const fs = require('fs');
-const vm = require('vm');
-
-const cfg = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-const src = fs.readFileSync(cfg.scriptPath, 'utf8');
-
-const unhandled = [];
-process.on('unhandledRejection', (reason) => {
-  unhandled.push(String((reason && reason.message) || reason));
-});
-
-const out = {
-  loadError: null,
-  clickHandlers: 0,
-  clickErrors: [],
-  writes: [],
-  writesBeforeClick: null,
-  textBeforeClick: null,
-  textAfterClick: null,
-  conditionMet: false,
-  selections: [],
-  execCommands: 0,
-  createElementCalls: [],
-  timerDelays: [],
-  textAfterTimers: null,
-  consoleCalls: [],
-  idMisses: [],
-  unhandled: unhandled,
-};
-
-function camel(name) {
-  return name.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-}
-
-class El {
-  constructor(id, text, dataset) {
-    this.id = id;
-    this._text = text;
-    this.dataset = dataset || {};
-    this.listeners = {};
-    this.onclick = null;
-    this.style = {};
-    this.classList = { add() {}, remove() {}, toggle() {}, contains() { return false; } };
-  }
-  get textContent() { return this._text; }
-  set textContent(v) { this._text = String(v); }
-  get innerText() { return this._text; }
-  set innerText(v) { this._text = String(v); }
-  get innerHTML() { return this._text; }
-  set innerHTML(v) { this._text = String(v); }
-  addEventListener(type, fn) {
-    (this.listeners[type] = this.listeners[type] || []).push(fn);
-  }
-  removeEventListener() {}
-  getAttribute(name) {
-    if (name.indexOf('data-') === 0) {
-      const key = camel(name.slice(5));
-      return key in this.dataset ? this.dataset[key] : null;
-    }
-    return name === 'id' ? this.id : null;
-  }
-  setAttribute() {}
-  focus() {}
-  blur() {}
-  select() { out.selections.push({ how: 'select', id: this.id }); }
-  setSelectionRange() { out.selections.push({ how: 'setSelectionRange', id: this.id }); }
-}
-
-const button = new El('copy-code', cfg.copy, { copy: cfg.copy, copied: cfg.copied });
-const roomCode = new El('room-code', cfg.roomCodeText, {});
-const elements = {
-  'copy-code': button,
-  'room-code': roomCode,
-  'open-app': new El('open-app', '', {}),
-  'lang-switch': new El('lang-switch', '', {}),
-  'get-app': new El('get-app', '', {}),
-};
-
-function selection() {
-  return {
-    rangeCount: 0,
-    removeAllRanges() {},
-    addRange(r) {
-      (r.nodes || []).forEach((n) => out.selections.push({ how: 'addRange', id: n.id }));
-    },
-    selectAllChildren(n) { out.selections.push({ how: 'selectAllChildren', id: n.id }); },
-    toString() { return ''; },
-  };
-}
-
-function createRange() {
-  const r = {
-    nodes: [],
-    selectNodeContents(n) { r.nodes.push(n); out.selections.push({ how: 'selectNodeContents', id: n.id }); },
-    selectNode(n) { r.nodes.push(n); out.selections.push({ how: 'selectNode', id: n.id }); },
-    setStart(n) { r.nodes.push(n); },
-    setEnd() {},
-  };
-  return r;
-}
-
-const docListeners = {};
-const winListeners = {};
-const document = {
-  readyState: 'loading',
-  body: new El('body', '', {}),
-  documentElement: new El('html', '', {}),
-  getElementById(id) {
-    if (Object.prototype.hasOwnProperty.call(elements, id)) return elements[id];
-    out.idMisses.push(id);
-    return null;
-  },
-  querySelector(sel) {
-    if (sel.charAt(0) === '#' && elements[sel.slice(1)]) return elements[sel.slice(1)];
-    if (sel.indexOf('[data-copy') === 0) return button;
-    return null;
-  },
-  querySelectorAll() { return []; },
-  addEventListener(type, fn) { (docListeners[type] = docListeners[type] || []).push(fn); },
-  removeEventListener() {},
-  createRange,
-  getSelection: selection,
-  createElement(tag) { out.createElementCalls.push(tag); return new El('created-' + tag, '', {}); },
-  execCommand() { out.execCommands += 1; return true; },
-};
-
-let navigator;
-if (cfg.scenario === 'ok') {
-  navigator = {
-    clipboard: {
-      writeText(text) { out.writes.push(text); return Promise.resolve(); },
-    },
-  };
-} else if (cfg.scenario === 'reject') {
-  navigator = {
-    clipboard: {
-      writeText(text) { out.writes.push(text); return Promise.reject(new Error('denied')); },
-    },
-  };
-} else {
-  navigator = {};
-}
-
-const timers = [];
-const consoleStub = {};
-['log', 'info', 'debug', 'warn', 'error'].forEach((level) => {
-  consoleStub[level] = (...args) => {
-    out.consoleCalls.push({ level: level, text: args.map(String).join(' ') });
-  };
-});
-
-const sandbox = {
-  document: document,
-  navigator: navigator,
-  console: consoleStub,
-  setTimeout(fn, ms) { timers.push({ fn: fn, ms: ms }); return timers.length; },
-  clearTimeout() {},
-  setInterval() { return 0; },
-  clearInterval() {},
-  addEventListener(type, fn) { (winListeners[type] = winListeners[type] || []).push(fn); },
-  removeEventListener() {},
-  getSelection: selection,
-  location: { href: 'https://ludo.provefair.app/r/' + cfg.code },
-};
-sandbox.window = sandbox;
-sandbox.self = sandbox;
-vm.createContext(sandbox);
-
-async function turn() { await new Promise((r) => setImmediate(r)); }
-
-async function waitFor(pred) {
-  for (let i = 0; i < 500; i += 1) {
-    if (pred()) return true;
-    await turn();
-  }
-  return pred();
-}
-
-async function fire(el, type) {
-  const evt = {
-    type: type,
-    target: el,
-    currentTarget: el,
-    preventDefault() {},
-    stopPropagation() {},
-  };
-  const fns = (el.listeners[type] || []).slice();
-  if (type === 'click' && typeof el.onclick === 'function') fns.push(el.onclick);
-  out.clickHandlers = fns.length;
-  for (const fn of fns) {
-    try {
-      const r = fn.call(el, evt);
-      if (r && typeof r.then === 'function') {
-        r.then(() => {}, (e) => out.clickErrors.push('async: ' + String(e)));
-      }
-    } catch (e) {
-      out.clickErrors.push(String((e && e.stack) || e));
-    }
-  }
-}
-
-(async () => {
-  try {
-    vm.runInContext(src, sandbox, { filename: 'room.js' });
-  } catch (e) {
-    out.loadError = String((e && e.stack) || e);
-  }
-  document.readyState = 'interactive';
-  (docListeners['DOMContentLoaded'] || []).slice().forEach((fn) => {
-    try { fn({ type: 'DOMContentLoaded' }); } catch (e) { out.loadError = String((e && e.stack) || e); }
-  });
-  document.readyState = 'complete';
-  (winListeners['load'] || []).slice().forEach((fn) => {
-    try { fn({ type: 'load' }); } catch (e) { out.loadError = String((e && e.stack) || e); }
-  });
-
-  out.writesBeforeClick = out.writes.length;
-  out.textBeforeClick = button.textContent;
-  await fire(button, 'click');
-
-  if (cfg.scenario === 'ok') {
-    out.conditionMet = await waitFor(() => button.textContent === cfg.copied);
-  } else {
-    out.conditionMet = await waitFor(
-      () => out.selections.some((s) => s.id === 'room-code'));
-  }
-  for (let i = 0; i < 25; i += 1) await turn();
-  out.textAfterClick = button.textContent;
-
-  out.timerDelays = timers.map((t) => t.ms);
-  for (const t of timers.slice()) {
-    try { t.fn(); } catch (e) { out.clickErrors.push('timer: ' + String(e)); }
-  }
-  out.textAfterTimers = button.textContent;
-  for (let i = 0; i < 25; i += 1) await turn();
-  process.stdout.write(JSON.stringify(out));
-})().catch((err) => {
-  process.stderr.write(String((err && err.stack) || err));
-  process.exit(1);
-});
-''';
-
-Future<Map<String, Object?>> _runRoomJs({
-  required String scenario,
-  required String testName,
-}) async {
-  await _requireNode();
-  final _Res script = await _get('/r/room.js');
-  if (script.status != 200) {
-    fail('GET /r/room.js must answer 200 with the page script, got '
-        '${script.status}. ${_repro(testName)}. ${script.describe()}');
-  }
-  final _Res page = await _page('en');
-  final _Tag copyTag = _requireTag(page, 'copy-code', testName);
-  final _Tag codeTag = _requireTag(page, 'room-code', testName);
-  final String? copy = copyTag.attrs['data-copy'];
-  final String? copied = copyTag.attrs['data-copied'];
-  if (copy == null || copied == null) {
-    fail('the copy-code button must carry data-copy and data-copied, got '
-        '${copyTag.attrs}. ${_repro(testName)}');
-  }
-  final String roomCodeText = _stripTags(_inner(page.body, codeTag));
-
-  final Directory dataDir =
-      Directory.systemTemp.createTempSync('room_js_data_');
-  final Directory toolDir =
-      Directory.systemTemp.createTempSync('room_js_tool_');
-  try {
-    final File scriptFile = File('${dataDir.path}/room.js')
-      ..writeAsStringSync(script.body);
-    final File cfgFile = File('${dataDir.path}/cfg.json')
-      ..writeAsStringSync(jsonEncode(<String, Object?>{
-        'scriptPath': scriptFile.path,
-        'scenario': scenario,
-        'code': _code,
-        'roomCodeText': roomCodeText,
-        'copy': copy,
-        'copied': copied,
-      }));
-    final File driverFile = File('${toolDir.path}/driver.js')
-      ..writeAsStringSync(_driverSource);
-
-    final Process process = await Process.start(
-      'node',
-      <String>[driverFile.path, cfgFile.path],
-    );
-    final Future<String> stdoutText =
-        process.stdout.transform(utf8.decoder).join();
-    final Future<String> stderrText =
-        process.stderr.transform(utf8.decoder).join();
-    final int exit = await process.exitCode.timeout(
-      const Duration(seconds: 30),
-      onTimeout: () {
-        process.kill(ProcessSignal.sigkill);
-        return -1;
-      },
-    );
-    final String stdoutBody = await stdoutText;
-    final String stderrBody = await stderrText;
-    if (exit != 0) {
-      fail('the node driver exited $exit running /r/room.js in scenario '
-          '"$scenario". ${_repro(testName)}. stdout: $stdoutBody stderr: '
-          '$stderrBody');
-    }
-    return jsonDecode(stdoutBody) as Map<String, Object?>;
-  } finally {
-    dataDir.deleteSync(recursive: true);
-    toolDir.deleteSync(recursive: true);
-  }
-}
-
-String _show(Map<String, Object?> result) => jsonEncode(result);
-
-void _expectQuiet(Map<String, Object?> r, String scenario, String testName) {
-  final String detail = 'driver result: ${_show(r)}. ${_repro(testName)}';
-  expect(r['loadError'], isNull,
-      reason: 'room.js threw while loading in scenario "$scenario". $detail');
-  expect(r['clickErrors'], isEmpty,
-      reason: 'a click handler of room.js threw in scenario "$scenario"; it '
-          'must never throw. $detail');
-  final List<Object?> consoleCalls = r['consoleCalls']! as List<Object?>;
-  final List<Object?> loud = consoleCalls.where((Object? c) {
-    final String level = (c! as Map<String, Object?>)['level']! as String;
-    return level == 'error' || level == 'warn';
-  }).toList();
-  expect(loud, isEmpty,
-      reason: 'room.js wrote to console.error or console.warn in scenario '
-          '"$scenario"; D2 says it never throws to the console on either '
-          'path. $detail');
-  expect(r['unhandled'], isEmpty,
-      reason: 'room.js left an unhandled promise rejection in scenario '
-          '"$scenario". $detail');
-}
-
-bool _selectedRoomCode(Map<String, Object?> r) =>
-    (r['selections']! as List<Object?>)
-        .any((Object? s) => (s! as Map<String, Object?>)['id'] == 'room-code');
 
 // ---------------------------------------------------------------------
 // A live room, created over the real WebSocket protocol
@@ -1063,137 +694,36 @@ void main() {
     });
   });
 
-  group('D2 copy the code', () {
-    test('copy-code carries data-copy and data-copied per language', () async {
-      const String name = 'D2 copy-code data attributes';
-      for (final String lang in <String>['en', 'ar']) {
+  group('D2 no code to copy (order 789)', () {
+    test('GET and HEAD /r/room.js answer 404, not a script', () async {
+      const String name = 'D2 room.js is gone';
+      for (final String method in <String>['GET', 'HEAD']) {
+        final _Res res = await _request(method, '/r/room.js');
+        expect(res.status, 404, reason: '${_repro(name)}. ${res.describe()}');
+        expect(res.header('content-type'), isNot(contains('javascript')),
+            reason: '${_repro(name)}. ${res.describe()}');
+        expect(res.body, isNot(contains('addEventListener')),
+            reason: '${_repro(name)}. ${res.describe()}');
+      }
+    });
+
+    for (final String lang in <String>['en', 'ar']) {
+      test('the served $lang page shows no link id and no copy button',
+          () async {
+        final String name = 'D2 no code on the page ($lang)';
         final _Res res = await _page(lang);
-        final _Tag tag = _requireTag(res, 'copy-code', '$name ($lang)');
-        expect(tag.name, 'button',
-            reason: 'copy-code must be a <button>, got <${tag.name}> on the '
-                '$lang page. ${_repro(name)}');
-        expect(tag.attrs['data-copy'], _s(lang, 'copy', _code),
-            reason: '$lang data-copy. ${_repro(name)}');
-        expect(tag.attrs['data-copied'], _s(lang, 'copied', _code),
-            reason: '$lang data-copied. ${_repro(name)}');
-        expect(_stripTags(_inner(res.body, tag)), _s(lang, 'copy', _code),
-            reason: 'the $lang button text must start as the copy string. '
-                '${_repro(name)}');
-      }
-    });
-
-    test('room-code shows the code and is selectable as one unit', () async {
-      const String name = 'D2 room-code element';
-      final _Res res = await _page('en');
-      final _Tag tag = _requireTag(res, 'room-code', name);
-      expect(_stripTags(_inner(res.body, tag)).replaceAll(' ', ''), _code,
-          reason: 'the room-code element text must be the code. '
-              '${_repro(name)}. ${res.describe()}');
-      final String style = _styleText(res.body);
-      expect(
-        RegExp(r'user-select\s*:\s*all').hasMatch(style),
-        isTrue,
-        reason: 'the style must set user-select: all for the room code. '
-            '${_repro(name)}. style: $style',
-      );
-    });
-
-    test('the page loads /r/room.js with a script src', () async {
-      const String name = 'D2 page loads room.js';
-      final _Res res = await _page('en');
-      expect(res.body, contains('<script src="/r/room.js"'),
-          reason: 'expected <script src="/r/room.js" in the page. '
-              '${_repro(name)}. ${res.describe()}');
-    });
-
-    test('GET /r/room.js answers 200 as application/javascript', () async {
-      const String name = 'D2 GET room.js';
-      final _Res res = await _get('/r/room.js');
-      expect(res.status, 200, reason: '${_repro(name)}. ${res.describe()}');
-      expect(res.header('content-type'), startsWith('application/javascript'),
-          reason: '${_repro(name)}. ${res.describe()}');
-      expect(res.body.trim(), isNotEmpty,
-          reason: 'room.js body is empty. ${_repro(name)}');
-    });
-
-    test('HEAD /r/room.js answers 200 with an empty body', () async {
-      const String name = 'D2 HEAD room.js';
-      final _Res res = await _request('HEAD', '/r/room.js');
-      expect(res.status, 200, reason: '${_repro(name)}. ${res.describe()}');
-      expect(res.body, isEmpty, reason: '${_repro(name)}. ${res.describe()}');
-      expect(res.header('content-type'), startsWith('application/javascript'),
-          reason: '${_repro(name)}. ${res.describe()}');
-    });
-
-    test('room.js holds no user-facing text from the string table', () async {
-      const String name = 'D2 room.js has no user-facing text';
-      final _Res res = await _get('/r/room.js');
-      expect(res.status, 200, reason: '${_repro(name)}. ${res.describe()}');
-      for (final String lang in <String>['en', 'ar']) {
-        for (final String key in <String>['copy', 'copied', 'open', 'get']) {
-          final String text = _s(lang, key, _code);
-          expect(res.body, isNot(contains(text)),
-              reason: 'room.js must take its strings from data-copy and '
-                  'data-copied, but it contains "$text". ${_repro(name)}');
+        expect(res.status, 200, reason: '${_repro(name)}. ${res.describe()}');
+        expect(_visibleText(res.body), isNot(contains(_code)),
+            reason: 'the link id $_code is not a code the app takes, so it '
+                'must not be shown. ${_repro(name)}');
+        expect(_titleText(res.body), isNot(contains(_code)),
+            reason: _repro(name));
+        for (final String id in <String>['room-code', 'copy-code']) {
+          expect(_tagsWithId(res.body, id), isEmpty,
+              reason: '#$id must be gone. ${_repro(name)}');
         }
-      }
-    });
-
-    test('click copies the code, shows the copied text, then restores it',
-        () async {
-      const String name = 'D2 script copies on click';
-      final Map<String, Object?> r =
-          await _runRoomJs(scenario: 'ok', testName: name);
-      final String detail = 'driver result: ${_show(r)}. ${_repro(name)}';
-      _expectQuiet(r, 'ok', name);
-      expect(r['clickHandlers'], greaterThanOrEqualTo(1),
-          reason: 'room.js registered no click handler on #copy-code. '
-              '$detail');
-      expect(r['writesBeforeClick'], 0,
-          reason: 'room.js wrote to the clipboard before any click. $detail');
-      expect(r['writes'], <Object?>[_code],
-          reason: 'expected one clipboard write of the code "$_code". '
-              '$detail');
-      expect(r['conditionMet'], isTrue,
-          reason: 'the button text never became data-copied. $detail');
-      final List<Object?> delays = r['timerDelays']! as List<Object?>;
-      expect(
-        delays.any((Object? d) => d is num && d >= 1500 && d <= 2500),
-        isTrue,
-        reason: 'expected a restore timer of about two seconds (1500 to 2500 '
-            'ms), recorded delays: $delays. $detail',
-      );
-      expect(r['textAfterTimers'], r['textBeforeClick'],
-          reason: 'after the timer the button text must return to its '
-              'original data-copy text. $detail');
-    });
-
-    test(
-        'with navigator.clipboard missing it selects room-code and stays quiet',
-        () async {
-      const String name = 'D2 script without clipboard';
-      final Map<String, Object?> r =
-          await _runRoomJs(scenario: 'missing', testName: name);
-      _expectQuiet(r, 'missing', name);
-      expect(_selectedRoomCode(r), isTrue,
-          reason: 'with navigator.clipboard undefined the script must select '
-              'the room-code text. driver result: ${_show(r)}. '
-              '${_repro(name)}');
-    });
-
-    test('when writeText rejects it selects room-code and leaves no rejection',
-        () async {
-      const String name = 'D2 script with rejecting writeText';
-      final Map<String, Object?> r =
-          await _runRoomJs(scenario: 'reject', testName: name);
-      _expectQuiet(r, 'reject', name);
-      expect(r['writes'], <Object?>[_code],
-          reason: 'the script must try the clipboard first. driver result: '
-              '${_show(r)}. ${_repro(name)}');
-      expect(_selectedRoomCode(r), isTrue,
-          reason: 'after a rejected writeText the script must select the '
-              'room-code text. driver result: ${_show(r)}. ${_repro(name)}');
-    });
+      });
+    }
   });
 
   group('D3 one language per page', () {
@@ -1302,34 +832,6 @@ void main() {
           reason: 'Arabic page lang-switch text. ${_repro(name)}');
     });
 
-    for (final String lang in <String>['en', 'ar']) {
-      test('the code sits inside a dir="ltr" element on the $lang page',
-          () async {
-        final String name = 'D3 code in dir ltr ($lang)';
-        final _Res res = await _page(lang);
-        bool wrapped = false;
-        final RegExp open = RegExp(r'<([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>');
-        for (final RegExpMatch m in open.allMatches(res.body)) {
-          final String tagName = m.group(1)!.toLowerCase();
-          if (tagName == 'html' || tagName == 'body') {
-            continue;
-          }
-          final Map<String, String> attrs = _parseAttrs(m.group(2)!);
-          if (attrs['dir'] != 'ltr') {
-            continue;
-          }
-          final _Tag tag = _Tag(tagName, attrs, m.start, m.end);
-          if (_stripTags(_inner(res.body, tag)).replaceAll(' ', '') == _code) {
-            wrapped = true;
-          }
-        }
-        expect(wrapped, isTrue,
-            reason: 'expected an element with dir="ltr" (not html or body) '
-                'whose text is exactly the code $_code on the $lang page. '
-                '${_repro(name)}. ${res.describe()}');
-      });
-    }
-
     test('Arabic page is html lang=ar dir=rtl, English page has no dir',
         () async {
       const String name = 'D3 html attributes';
@@ -1367,30 +869,21 @@ void main() {
           'title',
           'lead',
           'open',
-          'codeLabel',
-          'copy',
           'newHere',
           'get',
           'fair',
         ]) {
-          final String expected = _s(lang, key, _code);
+          final String expected = _s(lang, key);
           expect(visible, contains(expected),
               reason: 'the $lang page must show the "$key" string '
                   '"$expected". ${_repro(name)}. visible text: $visible');
         }
-        expect(
-          _tagsWithId(res.body, 'copy-code').single.attrs['data-copied'],
-          _s(lang, 'copied', _code),
-          reason: 'the $lang "copied" string must be on #copy-code as '
-              'data-copied. ${_repro(name)}',
-        );
       });
 
       test('the $lang <title> is "ProveFair Ludo - <title string>"', () async {
         final String name = 'D4 title ($lang)';
         final _Res res = await _page(lang);
-        expect(_titleText(res.body),
-            'ProveFair Ludo - ${_s(lang, 'title', _code)}',
+        expect(_titleText(res.body), 'ProveFair Ludo - ${_s(lang, 'title')}',
             reason: '${_repro(name)}. ${res.describe()}');
       });
 
@@ -1412,12 +905,12 @@ void main() {
       for (final String lang in <String>['en', 'ar']) {
         final _Res res = await _page(lang);
         final _Tag open = _requireTag(res, 'open-app', '$name ($lang)');
-        expect(_stripTags(_inner(res.body, open)), _s(lang, 'open', _code),
+        expect(_stripTags(_inner(res.body, open)), _s(lang, 'open'),
             reason: '$lang open-app text. ${_repro(name)}');
         final _Tag get = _requireTag(res, 'get-app', '$name ($lang)');
         expect(get.attrs['href'], _playListing,
             reason: '$lang get-app href. ${_repro(name)}');
-        expect(_stripTags(_inner(res.body, get)), _s(lang, 'get', _code),
+        expect(_stripTags(_inner(res.body, get)), _s(lang, 'get'),
             reason: '$lang get-app text. ${_repro(name)}');
       }
     });
@@ -1428,11 +921,11 @@ void main() {
       final _Res en = await _page('en');
       final _Res ar = await _page('ar');
       for (final String key in _strings['ar']!.keys) {
-        final String arabic = _s('ar', key, _code);
+        final String arabic = _s('ar', key);
         expect(en.body, isNot(contains(arabic)),
             reason: 'the English page contains the Arabic "$key" string '
                 '"$arabic". ${_repro(name)}');
-        final String english = _s('en', key, _code);
+        final String english = _s('en', key);
         expect(ar.body, isNot(contains(english)),
             reason: 'the Arabic page contains the English "$key" string '
                 '"$english". ${_repro(name)}');
@@ -1454,27 +947,25 @@ void main() {
         'Google',
         'Play',
         'English',
-        _code,
       ]) {
         arText = arText.replaceAll(allowed, ' ');
       }
       expect(RegExp(r'[A-Za-z]{2,}').hasMatch(arText), isFalse,
           reason: 'the Arabic page shows English words besides the brand, '
-              'Google Play, the English switch label and the code. '
+              'Google Play and the English switch label. '
               '${_repro(name)}. text left: $arText');
     });
   });
 
   group('D5 looks like the game', () {
     test(
-        'references no URL beyond room.js, the Play listing, the intent URL '
-        'and the two language links', () async {
+        'references no URL beyond the Play listing, the intent URL and the two '
+        'language links', () async {
       const String name = 'D5 only allowed references';
       for (final String lang in <String>['en', 'ar']) {
         final _Res res = await _page(lang);
         expect(res.status, 200, reason: '${_repro(name)}. ${res.describe()}');
         final Set<String> allowed = <String>{
-          '/r/room.js',
           _playListing,
           // C-633 D1: the closed-test steps link the testers group and the
           // Play opt-in page.
@@ -1494,7 +985,7 @@ void main() {
             .toList();
         final String otherLang = lang == 'en' ? 'ar' : 'en';
         expect(seen.toSet(), allowed.difference(<String>{'?lang=$lang'}),
-            reason: 'the $lang page must reference exactly room.js, the Play '
+            reason: 'the $lang page must reference exactly the Play '
                 'listing, the intent URL and the ?lang=$otherLang link; got '
                 '$seen. ${_repro(name)}');
         final String lower = res.body.toLowerCase();
@@ -1507,16 +998,9 @@ void main() {
           expect(lower, isNot(contains(banned)),
               reason: 'the $lang page contains "$banned". ${_repro(name)}');
         }
-        for (final RegExpMatch m
-            in RegExp(r'<script\b([^>]*)>(.*?)</script>', dotAll: true)
-                .allMatches(res.body)) {
-          expect(_parseAttrs(m.group(1)!)['src'], '/r/room.js',
-              reason: 'the $lang page has a script that is not /r/room.js '
-                  '(inline script is blocked by the CSP). ${_repro(name)}');
-          expect(m.group(2)!.trim(), isEmpty,
-              reason: 'the $lang page has inline script text. '
-                  '${_repro(name)}');
-        }
+        expect(lower, isNot(contains('<script')),
+            reason: 'the $lang page has nothing for a script to do. '
+                '${_repro(name)}');
         final RegExp plainUrl = RegExp(r'https?://[^\s"<>]*');
         for (final RegExpMatch m in plainUrl.allMatches(_unescape(res.body))) {
           expect(m.group(0),
@@ -1760,10 +1244,11 @@ void main() {
       }
     });
 
-    test('room.js is matched exactly: other spellings answer 404', () async {
-      const String name = 'D2 room.js matched exactly';
+    test('every spelling of room.js answers 404', () async {
+      const String name = 'D2 room.js spellings';
       for (final String method in <String>['GET', 'HEAD']) {
         for (final String bad in <String>[
+          'room.js',
           'ROOM.JS',
           'Room.js',
           'room.JS',
@@ -1771,8 +1256,7 @@ void main() {
         ]) {
           final _Res res = await _request(method, '/r/$bad');
           expect(res.status, 404,
-              reason: '$method /r/$bad must be 404, only the exact path '
-                  '/r/room.js serves the script. ${_repro(name)}. '
+              reason: '$method /r/$bad must be 404. ${_repro(name)}. '
                   '${res.describe()}');
           expect(res.header('content-type'), isNot(contains('javascript')),
               reason: '$method /r/$bad must not answer as a script. '
@@ -1850,14 +1334,15 @@ void main() {
         });
       }
 
-      test('$method /r/room.js carries the pinned headers', () async {
-        final String name = 'D7 script headers ($method)';
+      test('$method /r/room.js carries the not-found page headers', () async {
+        final String name = 'D7 room.js headers ($method)';
         final _Res res = await _request(method, '/r/room.js');
-        expect(res.status, 200, reason: '${_repro(name)}. ${res.describe()}');
+        expect(res.status, 404, reason: '${_repro(name)}. ${res.describe()}');
         final Map<String, String> expected = <String, String>{
-          'content-type': 'application/javascript; charset=utf-8',
-          'cache-control': 'public, max-age=300',
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'no-store',
           'x-content-type-options': 'nosniff',
+          'content-security-policy': _expectedCsp,
         };
         expected.forEach((String header, String value) {
           expect(res.header(header), value,

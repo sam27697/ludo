@@ -4,7 +4,7 @@
 // client. Written from the contract, not from the implementation.
 //
 // Only public names that exist on the base commit are used here
-// (`buildRoomLandingPageHtml`, `roomLinkJsSource`, `playStoreListingUrl`), so
+// (`buildRoomLandingPageHtml`, `playStoreListingUrl`), so
 // this file compiles and runs against the commit before the contract was
 // implemented; the new pages are only ever reached over HTTP.
 //
@@ -31,11 +31,7 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:ludo_server/ludo_server.dart';
 import 'package:ludo_server/src/link_pages.dart'
-    show
-        buildRoomLandingPageHtml,
-        playClosedTest,
-        playStoreListingUrl,
-        roomLinkJsSource;
+    show buildRoomLandingPageHtml, playClosedTest, playStoreListingUrl;
 import 'package:test/test.dart';
 
 const String _testFile = 'test/c615_pages_test.dart';
@@ -46,28 +42,25 @@ const String _expectedCsp = "default-src 'none'; script-src 'self'; "
     "style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; "
     "frame-ancestors 'none'";
 
-/// sha256 of `buildRoomLandingPageHtml('ABCDEF', language: ...)` computed on
-/// base 0f98f7c, by calling the function in a scratch `dart run` file and
-/// hashing the UTF-8 bytes of the returned string.
+/// sha256 of `buildRoomLandingPageHtml('ABCDEF', language: ...)` as order 789
+/// left it (no code, no copy button, no script), by calling the function in a
+/// scratch `dart run` file and hashing the UTF-8 bytes of the returned string,
+/// with the app's name put back as [_sha] does.
 const String _roomPageEnSha =
-    'a71cce51d2df606b0a1173dfc4980d5382c08bfa033284053cf3d0a8640eeb38';
+    'b6267a11537a15e34ba7cc35533033daacbba21dfd097fcae6f019f50e0c02fd';
 const String _roomPageArSha =
-    '8afb959035ef1f420c658752aa9b8d029f56e9eacb919e4ca07ac770dbad246c';
-
-/// sha256 of `roomLinkJsSource` on the same base, computed the same way.
-const String _roomJsSha =
-    '1ec8b167bd6cb64d51047ff731148a1521cfcae17d9f033bda41f608ffbb6ff1';
+    '3122a5cca707467956c4f9e7643d614172354b4f0af2d9b102951a00671076b8';
 
 /// sha256 of the room page the server now serves (closed-test mode, order
-/// 633), for code ABCDEF, computed on 3a7af8a by calling
+/// 633), for code ABCDEF, as order 789 left it, computed by calling
 /// `buildRoomLandingPageHtml('ABCDEF', language: ...)` in a scratch `dart run`
 /// file and hashing the UTF-8 bytes of the returned string. The words and the
 /// markup of that page are proved in c633_tester_path_test.dart; these two
 /// only freeze it.
 const String _roomPageClosedEnSha =
-    'e55adb2a0c72b4913dcfbaeb1ea35a7339fdbe8386f8249b1103fc2ff37f50b6';
+    'ee76752198705bf5d234d72bafb4463563f0840efbfba9a595c91898a1a819ad';
 const String _roomPageClosedArSha =
-    'ffc31d265d2380f299a97da7ee2f8a74f9dd394dcf2f90adcdddeed2d568b407';
+    'f1ef585f67a2d80b8c6589cb558671f8e3e9a34158a766a02dbd965d0bcb030a';
 
 /// The headers the room page answers with on the base, for `/r/ABCDEF`.
 const Map<String, String> _roomPageHeaders = <String, String>{
@@ -1021,7 +1014,7 @@ void main() {
         _sha(buildRoomLandingPageHtml('ABCDEF',
             language: 'en', closedTest: false)),
         _roomPageEnSha,
-        reason: 'the English room page output changed from base 0f98f7c. '
+        reason: 'the English room page output changed from order 789. '
             '${_repro(enName)}',
       );
     });
@@ -1032,17 +1025,8 @@ void main() {
         _sha(buildRoomLandingPageHtml('ABCDEF',
             language: 'ar', closedTest: false)),
         _roomPageArSha,
-        reason: 'the Arabic room page output changed from base 0f98f7c. '
+        reason: 'the Arabic room page output changed from order 789. '
             '${_repro(arName)}',
-      );
-    });
-
-    const String jsName = '(h) roomLinkJsSource is byte-identical';
-    test(jsName, () {
-      expect(
-        _sha(roomLinkJsSource),
-        _roomJsSha,
-        reason: 'roomLinkJsSource changed from base 0f98f7c. ${_repro(jsName)}',
       );
     });
 
@@ -1084,26 +1068,15 @@ void main() {
       );
     });
 
-    const String roomJsRoute = '(h) GET /r/room.js still serves the script';
+    const String roomJsRoute = '(h) GET /r/room.js is a 404 since order 789';
     test(roomJsRoute, () async {
       final _Res res = await _get('/r/room.js');
-      _expectStatus(res, 200, roomJsRoute);
+      _expectStatus(res, 404, roomJsRoute);
       expect(
         res.header('content-type'),
-        'application/javascript; charset=utf-8',
+        'text/html; charset=utf-8',
         reason: 'room.js content-type. ${_repro(roomJsRoute)}. '
             '${res.describe()}',
-      );
-      expect(
-        res.header('cache-control'),
-        'public, max-age=300',
-        reason: 'room.js cache-control. ${_repro(roomJsRoute)}. '
-            '${res.describe()}',
-      );
-      expect(
-        _sha(res.body),
-        _roomJsSha,
-        reason: 'room.js body differs from the base. ${_repro(roomJsRoute)}',
       );
     });
 

@@ -124,8 +124,8 @@ void main() {
       expect(ar, isNot(en), reason: 'ar and en pages must differ');
       expect(ar, contains('<html lang="ar" dir="rtl">'));
       expect(en, contains('<html lang="en">'));
-      expect(ar, contains('انضم إلى الغرفة $_code'));
-      expect(en, contains('Join room $_code'));
+      expect(ar, contains('<h1>انضم إلى الغرفة</h1>'));
+      expect(en, contains('<h1>Join room</h1>'));
     });
 
     test('both languages carry the same open-app href', () {
