@@ -31,6 +31,7 @@ import 'package:ludo_client/src/theme.dart' show buildAppTheme;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test/support/c721_fakes.dart';
+import 'support/offline_seams.dart';
 
 const String kKey = 'KEY-x312-frames-0123456789abcdefghijklmno';
 const String kPhoto = '0123456789abcdef0123456789abcdef';
@@ -199,6 +200,7 @@ void script(FakeAccountHttp http, bool ar) {
 void main() {
   final IntegrationTestWidgetsFlutterBinding binding =
       IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  installOfflineSeams();
 
   for (final String lang in <String>['en', 'ar']) {
     testWidgets('x312 frames, $lang', (WidgetTester tester) async {
