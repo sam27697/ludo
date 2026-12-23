@@ -173,9 +173,8 @@ jobs:
           #     verified, unverified, none, legacy_failure, a numeric state,
           #     or a dumpsys "Domain verification" block naming the domain
           #     in any state -- counts as success and is a report, not a
-          #     gate; the app is expected to read unverified until a signed
-          #     bundle reaches a Play track and assetlinks.json starts
-          #     answering, and that is not this workflow's business.
+          #     gate; this build is not signed with the Play key that
+          #     assetlinks.json names, so it is expected to read unverified.
           #     Failure is a measurement that produced nothing readable:
           #     `pm get-app-links` answering "Error: ... unavailable" (or
           #     anything else with no state in it) while the dumpsys

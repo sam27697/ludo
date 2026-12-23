@@ -134,7 +134,7 @@ deliver() {
   am_output=$(adb shell am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "https://ludo.provefair.app/r/${code}" "$PACKAGE" 2>&1)
   echo "$am_output"
   if [ "$force_stop" = "yes" ]; then
-    echo "device-link-probe: the package name on this am start is explicit because assetlinks.json is 404 by design today and the domain is not verified -- this proves the intent filter matches and the app reads the link, not that verification passed"
+    echo "device-link-probe: the package name on this am start is explicit because the probe apk is not signed with the Play key that assetlinks.json names, so the domain is not verified for it -- this proves the intent filter matches and the app reads the link, not that verification passed"
   fi
 }
 
@@ -290,8 +290,8 @@ component_package() {
 # name the package, so they prove the intent filter and the app's link
 # handling; they cannot say whether Android would hand a real tap to the app
 # or to a browser. That depends on the domain being verified, and
-# assetlinks.json is 404 by design today. The day it starts serving, this
-# same leg is where the tap moves from OTHER to APP.
+# assetlinks.json names only the Play signing key: this probe apk is signed
+# with another one, so OTHER is the expected answer here.
 #
 # A measurement, never a failure: nothing here touches the probe's exit code,
 # and an image with no browser is a result (OTHER or UNKNOWN), not an error.
