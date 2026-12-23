@@ -4066,3 +4066,34 @@ section amends the second paragraph of section 9.
    malformed id gets. The page's `content-security-policy` is unchanged.
 3. **What does not change.** The room code, how it is typed or given by voice, the not-found page for
    a cut-off link, the link id, every other route, and every frame and error.
+
+## 53. Player rules, report and hide, photo rules, 2026-12-23 (X312, order 793)
+
+Section 51 shows the names and photos of strangers in the weekly league and of friends in the
+profile. This section adds the rules page and records what the app does so a player can report or
+hide one. No game frame, account route or key set changes, and neither does the league ranking.
+
+1. **The page.** `GET` and `HEAD` of `/rules` and `/rules/`, not redirected. Status, headers
+   (`content-security-policy`, `vary: accept-language`, `cache-control`, `nosniff`,
+   `referrer-policy`, the `Link` canonical and alternates of `/rules`), the 405 for any other method
+   and the language choice are those of `/privacy`, through the same handler. No script. English
+   or Arabic (rtl), with the `lang-switch` link. Section ids: `names`, `chat`, `voice`, `photos`,
+   `report`, `action`, `contact`; `contact` is left out without `PRIVACY_CONTACT_EMAIL`. It links to
+   `/privacy`, `/privacy` links to it in both languages, and `privacyLastUpdated` and
+   `rulesLastUpdated` are 2026-12-23. It is not in the sitemap or `infoPagePaths`.
+2. **What it may claim.** Reports from the chat and player buttons open a mail to us, we read them,
+   we remove photos that break the rules (51.4), hiding a player works on that phone only, and voice
+   is not recorded. A voice report sends no mail: it is the log line and the two-listener cutoff of
+   46 rule 8. Typed chat is filtered as in section 42. No response time is promised and no action is
+   named that the server cannot carry out.
+3. **Player sheet (app).** A league row that is not the player's own, or a friend row in the profile
+   (not its remove button), opens a sheet with the photo, name, level, **Report** and **Hide this
+   player**. Report opens a mail with the real name, the photo id or "no photo", where the player was
+   seen (league or friends) and the UTC time. If the mail app does not open, the sheet says so.
+4. **Hide (app).** Stored on the device only, keyed on the photo id when there is one, else on the
+   name. A hidden row shows "Hidden player" with initials and no photo; its sheet offers "Show
+   again" and still reports. A new photo by the same player is not covered. Nothing is sent to the
+   server.
+5. **Photo rules (app).** Signed in only: before the first upload a short screen states who sees the
+   photo and what is not allowed, and links to `/rules`. The picker opens only after "I agree", which
+   is stored on the device. A guest's photo never leaves the phone and skips the screen.

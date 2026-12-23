@@ -26,7 +26,7 @@ import 'dart:convert';
 
 /// `YYYY-MM-DD`, matching the "Last updated" line in the rendered page.
 /// Bump this string, and only this string, the day the policy text changes.
-const String privacyLastUpdated = '2026-12-21';
+const String privacyLastUpdated = '2026-12-23';
 
 const HtmlEscape _escaper = HtmlEscape();
 
@@ -157,6 +157,11 @@ StringBuffer _englishBody(String? trimmedEmail) {
       'the points you won this week and last week, so the players of your '
       'weekly league see your name, level, photo and weekly points in its '
       'table.</p>',
+    )
+    ..writeln(
+      '<p>The rules for names, chat, voice and photos, and how to report a '
+      'player, are on the <a href="/rules?lang=en">Player rules</a> '
+      'page.</p>',
     )
     ..writeln('<h2>Talking by voice (optional).</h2>')
     ..writeln(
@@ -342,6 +347,10 @@ StringBuffer _arabicBody(String? trimmedEmail) {
       'حسابك. ويحتفظ الخادم أيضًا بالنقاط التي ربحتها هذا الأسبوع '
       'والأسبوع الماضي، حتى يرى لاعبو دوريك الأسبوعي اسمك ومستواك '
       'وصورتك ونقاطك الأسبوعية في جدوله.</p>',
+    )
+    ..writeln(
+      '<p>قواعد الأسماء والدردشة والصوت والصور، وطريقة التبليغ عن لاعب، '
+      'موجودة في صفحة <a href="/rules?lang=ar">قواعد اللاعبين</a>.</p>',
     )
     ..writeln(
       '<h2>التحدث بالصوت (اختياري).</h2>',
