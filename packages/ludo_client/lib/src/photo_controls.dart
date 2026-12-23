@@ -1,12 +1,13 @@
-// The pieces of the photo UI both places share (section 51): the sheet that
-// asks gallery or camera, the words for every way a photo can fail, and the
-// guest's photo row in the name dialog, which keeps the photo on this phone
-// only and says so.
+// The pieces of the photo UI both places share (section 51): the rules shown
+// before a first upload (section 53), the sheet that asks gallery or camera,
+// the words for every way a photo can fail, and the guest's photo row in the
+// name dialog, which keeps the photo on this phone only and says so.
 
 import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/gen/app_localizations.dart';
 import 'code_ban_notice.dart' show RefusalNoticeMark;
@@ -14,8 +15,174 @@ import 'feedback.dart';
 import 'home_brand.dart';
 import 'home_style.dart';
 import 'photo_avatar.dart';
+import 'player_sheet.dart' show openOutside;
 import 'profile_photo.dart';
 import 'theme.dart';
+
+/// SharedPreferences bool: the photo rules were agreed to on this phone.
+const String kPhotoRulesKey = 'photo_rules_agreed';
+
+/// True at once when the photo rules were agreed to before; else shows them,
+/// and is true only when the player presses "I agree". [origin] is the server
+/// whose rules page the sheet links to.
+Future<bool> ensurePhotoRules(
+  BuildContext context, {
+  required Uri origin,
+  Future<bool> Function(Uri url)? openUrl,
+}) async {
+  try {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(kPhotoRulesKey) ?? false) {
+      return true;
+    }
+  } on Object catch (error, stack) {
+    _reportRules(error, stack, 'reading the photo rules answer');
+  }
+  if (!context.mounted) {
+    return false;
+  }
+  final bool? agreed = await showHomeSheet<bool>(
+    context,
+    builder: (BuildContext _) =>
+        _PhotoRulesSheet(origin: origin, openUrl: openUrl),
+  );
+  return agreed ?? false;
+}
+
+void _reportRules(Object error, StackTrace stack, String doing) {
+  FlutterError.reportError(
+    FlutterErrorDetails(
+      exception: error,
+      stack: stack,
+      library: 'profile photo',
+      context: ErrorDescription(doing),
+    ),
+  );
+}
+
+class _PhotoRulesSheet extends StatefulWidget {
+  const _PhotoRulesSheet({required this.origin, required this.openUrl});
+
+  final Uri origin;
+  final Future<bool> Function(Uri url)? openUrl;
+
+  @override
+  State<_PhotoRulesSheet> createState() => _PhotoRulesSheetState();
+}
+
+class _PhotoRulesSheetState extends State<_PhotoRulesSheet> {
+  bool _agreeing = false;
+  bool _openFailed = false;
+
+  Future<void> _agree() async {
+    if (_agreeing) {
+      return;
+    }
+    _agreeing = true;
+    FeedbackScope.of(context).play(FeedbackCue.tap);
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      if (!await prefs.setBool(kPhotoRulesKey, true)) {
+        throw StateError('the store refused the photo rules answer');
+      }
+    } on Object catch (error, stack) {
+      // The player did agree; an answer not kept is asked for again.
+      _reportRules(error, stack, 'storing the photo rules answer');
+    }
+    // A sheet closed while storing must not take the screen under it along.
+    if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      Navigator.of(context).pop(true);
+    }
+  }
+
+  Future<void> _read() async {
+    final FeedbackService feedback = FeedbackScope.of(context);
+    feedback.play(FeedbackCue.tap);
+    setState(() => _openFailed = false);
+    final String language = Localizations.localeOf(context).languageCode == 'ar'
+        ? 'ar'
+        : 'en';
+    final bool opened = await openOutside(
+      widget.origin.replace(path: '/rules', query: 'lang=$language'),
+      widget.openUrl,
+    );
+    if (!opened && mounted) {
+      feedback.play(FeedbackCue.invalidTap);
+      setState(() => _openFailed = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations loc = AppLocalizations.of(context);
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    Widget rule(IconData icon, String words) {
+      return Padding(
+        padding: const EdgeInsets.only(top: kSpace3),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            ExcludeSemantics(
+              child: Icon(icon, size: 24, color: HomeColors.violet),
+            ),
+            const SizedBox(width: kSpace3),
+            Expanded(
+              child: Text(
+                words,
+                style: textTheme.bodyLarge?.copyWith(color: HomeColors.night),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return SingleChildScrollView(
+      key: const Key('photo-rules-sheet'),
+      padding: const EdgeInsets.fromLTRB(kSpace4, kSpace3, kSpace4, kSpace5),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          HomeSheetHeader(title: loc.photoRulesTitle),
+          rule(Icons.groups_rounded, loc.photoRulesSeen),
+          rule(Icons.block_rounded, loc.photoRulesNot),
+          rule(Icons.delete_outline, loc.photoRulesRemoved),
+          const SizedBox(height: kSpace3),
+          TextButton.icon(
+            key: const Key('photo-rules-read'),
+            onPressed: _read,
+            style: TextButton.styleFrom(
+              foregroundColor: HomeColors.violet,
+              minimumSize: const Size(48, 48),
+            ),
+            icon: const Icon(Icons.open_in_new_rounded, size: 20),
+            label: Text(loc.photoRulesRead, textAlign: TextAlign.center),
+          ),
+          if (_openFailed) ...<Widget>[
+            const SizedBox(height: kSpace1),
+            PhotoStatusLine(
+              key: const Key('photo-rules-line'),
+              text: loc.photoRulesOpenFailed,
+              refusal: true,
+            ),
+          ],
+          const SizedBox(height: kSpace2),
+          HomeGoldFrame(
+            tone: HomeTone.primary,
+            child: TextButton.icon(
+              key: const Key('photo-rules-agree'),
+              onPressed: _agree,
+              style: homeGoldButtonStyle(minimumSize: const Size(48, 56)),
+              icon: const Icon(Icons.check_rounded),
+              label: Text(loc.photoRulesAgree, textAlign: TextAlign.center),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// Asks where the photo comes from; null when the sheet was closed.
 Future<PhotoSource?> showPhotoSourceSheet(BuildContext context) {

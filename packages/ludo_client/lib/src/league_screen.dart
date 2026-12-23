@@ -20,10 +20,12 @@ import 'account_record.dart';
 import 'code_ban_notice.dart' show RefusalNoticeMark;
 import 'directional_icon.dart';
 import 'feedback.dart';
+import 'hidden_players.dart';
 import 'home_brand.dart';
 import 'home_style.dart';
 import 'level_frame.dart';
 import 'photo_avatar.dart';
+import 'player_sheet.dart';
 import 'system_bars.dart';
 import 'theme.dart';
 
@@ -32,10 +34,12 @@ Future<void> openLeagueScreen(
   BuildContext context, {
   required AccountService account,
   AccountRecordApi? api,
+  Future<bool> Function(Uri url)? openUrl,
 }) {
   return Navigator.of(context).push<void>(
     MaterialPageRoute<void>(
-      builder: (BuildContext _) => LeagueScreen(account: account, api: api),
+      builder: (BuildContext _) =>
+          LeagueScreen(account: account, api: api, openUrl: openUrl),
     ),
   );
 }
@@ -63,12 +67,20 @@ String leagueNameOf(AppLocalizations loc, int league) =>
     loc.leagueName('$league');
 
 class LeagueScreen extends StatefulWidget {
-  const LeagueScreen({super.key, required this.account, this.api});
+  const LeagueScreen({
+    super.key,
+    required this.account,
+    this.api,
+    this.openUrl,
+  });
 
   final AccountService account;
 
   /// The record routes; null builds one over [account].
   final AccountRecordApi? api;
+
+  /// Stands in for opening the report mail (tests); null opens it outside.
+  final Future<bool> Function(Uri url)? openUrl;
 
   @override
   State<LeagueScreen> createState() => _LeagueScreenState();
@@ -90,6 +102,7 @@ class _LeagueScreenState extends State<LeagueScreen> {
   @override
   void initState() {
     super.initState();
+    hiddenPlayers.addListener(_hiddenChanged);
     unawaited(_load());
     _tick = Timer.periodic(kLeagueTick, (Timer _) {
       if (mounted && _table != null) {
@@ -101,7 +114,14 @@ class _LeagueScreenState extends State<LeagueScreen> {
   @override
   void dispose() {
     _tick?.cancel();
+    hiddenPlayers.removeListener(_hiddenChanged);
     super.dispose();
+  }
+
+  void _hiddenChanged() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   Future<void> _load() async {
@@ -109,7 +129,10 @@ class _LeagueScreenState extends State<LeagueScreen> {
     if (run > 1 && _table == null) {
       setState(() => _loading = true);
     }
+    // Read before any row is drawn, so a hidden photo never shows.
+    final Future<void> hidden = hiddenPlayers.load();
     final RecordResult<LeagueTable> answer = await _api.league();
+    await hidden;
     if (!mounted || run != _loadRun) {
       return;
     }
@@ -286,9 +309,32 @@ class _LeagueScreenState extends State<LeagueScreen> {
             key: Key('league-row-${table.rows[i].rank}'),
             row: table.rows[i],
             origin: widget.account.origin,
+            // My own row is never hidden, even by a shared name.
+            hidden:
+                !table.rows[i].me &&
+                hiddenPlayers.isHidden(
+                  name: table.rows[i].name,
+                  photo: table.rows[i].photo,
+                ),
+            onOpen: table.rows[i].me ? null : () => _openPlayer(table.rows[i]),
           ),
         ],
     ];
+  }
+
+  void _openPlayer(LeagueRow row) {
+    FeedbackScope.of(context).play(FeedbackCue.tap);
+    unawaited(
+      showPlayerSheet(
+        context,
+        name: row.name,
+        level: row.level,
+        origin: widget.account.origin,
+        place: PlayerPlace.league,
+        photo: row.photo,
+        openUrl: widget.openUrl,
+      ),
+    );
   }
 
   Widget _card({Key? key, required Widget child}) {
@@ -598,19 +644,32 @@ int _bandLevel(int league) => switch (league) {
 /// name and level, and the week's points. The player's own row has a
 /// stronger ground, a gold edge and the word "You".
 class LeagueRowTile extends StatelessWidget {
-  const LeagueRowTile({super.key, required this.row, required this.origin});
+  const LeagueRowTile({
+    super.key,
+    required this.row,
+    required this.origin,
+    this.hidden = false,
+    this.onOpen,
+  });
 
   final LeagueRow row;
   final Uri origin;
+
+  /// The player is hidden on this phone: neither photo nor name is shown.
+  final bool hidden;
+
+  /// Opens the player's sheet; null for my own row, which does not react.
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
     final AppLocalizations loc = AppLocalizations.of(context);
     final MaterialLocalizations material = MaterialLocalizations.of(context);
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final String name = hidden ? loc.hiddenPlayer : row.name;
     final String spoken = row.me
-        ? loc.leagueRowSpokenMe(row.rank, row.name, row.level, row.points)
-        : loc.leagueRowSpoken(row.rank, row.name, row.level, row.points);
+        ? loc.leagueRowSpokenMe(row.rank, name, row.level, row.points)
+        : loc.leagueRowSpoken(row.rank, name, row.level, row.points);
     final Widget content = Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
         kSpace2,
@@ -638,10 +697,10 @@ class LeagueRowTile extends StatelessWidget {
             avatarSize: 36,
             excludeSemantics: true,
             child: PhotoAvatar(
-              name: row.name,
+              name: name,
               size: 36,
               origin: origin,
-              photo: row.photo,
+              photo: hidden ? null : row.photo,
             ),
           ),
           const SizedBox(width: kSpace2),
@@ -653,7 +712,7 @@ class LeagueRowTile extends StatelessWidget {
                   children: <Widget>[
                     Flexible(
                       child: Text(
-                        row.name,
+                        name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: textTheme.titleSmall?.copyWith(
@@ -707,9 +766,13 @@ class LeagueRowTile extends StatelessWidget {
         ],
       ),
     );
+    final VoidCallback? open = onOpen;
     return Semantics(
       label: spoken,
       excludeSemantics: true,
+      button: open != null ? true : null,
+      onTap: open,
+      onTapHint: open != null ? loc.playerOpenHint : null,
       child: HomeGoldFrame(
         tone: HomeTone.card,
         radius: 16,
@@ -723,7 +786,14 @@ class LeagueRowTile extends StatelessWidget {
                 ),
                 child: content,
               )
-            : content,
+            : Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: open,
+                  child: HiddenChangeFade(hidden: hidden, child: content),
+                ),
+              ),
       ),
     );
   }
