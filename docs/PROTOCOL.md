@@ -249,6 +249,9 @@ every delta and renders only snapshots; the deltas are an optimisation.
   seat that has not set one in LOBBY has `client_seed: null` and
   `seed_origin: null`; both are fixed at `game_started`, at which point
   `seed_origin` is `"player"` or `"server"` and never null again.
+- `verify_url` is present only when `state` is `FINISHED`: the same string the
+  `game_over` of that game carried, `""` when the record could not be stored
+  (section 11.2).
 - **`seed_commit` is gone, and so is `game_over.seed`.** They were the one-seed
   scheme, which committed the server to a seed it had already chosen freely and
   let it grind for a sequence it liked, and which could not reveal anything
@@ -556,6 +559,7 @@ frames. If the server could not store the record of the finished game, `verify_u
 is the empty string, a client then shows no link, and the game ends exactly as it
 otherwise would: a link to a record that is not there is worse than no link. The
 reconnect snapshot carries the same value.
+The snapshot's `verify_url` key exists in `FINISHED` only, never in `LOBBY` or `PLAYING`.
 
 ### 11.3 What the server must not do
 
