@@ -279,6 +279,10 @@ class Room {
   /// The `seq` of the `game_over` [friendRefs] belong to, or null.
   int? friendRefsSeq;
 
+  /// Section 11.2: the `verify_url` the last `game_over` carried, `""` when
+  /// its record could not be stored. The FINISHED snapshot repeats it.
+  String verifyUrl = '';
+
   /// Section 33 item 1: the server may seat strangers here from the waiting
   /// line. Fixed at creation and kept across a rematch; only a computer seat
   /// clears it (section 34), and a room that lost it is not open.

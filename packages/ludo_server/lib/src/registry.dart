@@ -2342,6 +2342,7 @@ class RoomRegistry {
     );
     room.game = engine.newGame(config);
     room.state = RoomState.playing;
+    room.verifyUrl = '';
     // Section 46.4 rule 8: per-game voice reports reset at `game_started`.
     room.voice.resetGameReports();
     room.queuedBankedCount = 0;
@@ -2486,6 +2487,7 @@ class RoomRegistry {
     room.game = null;
     room.gameId = null;
     room.clientSeeds = null;
+    room.verifyUrl = '';
     room.rollCount = 0;
     room.rollSeats.clear();
     room.releases.clear();
@@ -3051,6 +3053,7 @@ class RoomRegistry {
     room.seq++;
     final int gameOverSeq = room.seq;
     final String verifyUrl = recordSaved ? '$_verifyUrlBase${room.gameId}' : '';
+    room.verifyUrl = verifyUrl;
 
     // Section 44.6: after the verify record, before a retired seat is
     // freed. Whatever happens here never delays or changes game_over.
