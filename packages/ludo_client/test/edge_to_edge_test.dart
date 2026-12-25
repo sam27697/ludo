@@ -149,14 +149,14 @@ void main() {
 
   group('systemBarsFor', () {
     for (final Brightness surface in Brightness.values) {
-      test('a ${surface.name} surface sets icon brightness and a clear '
-          'status bar, never a navigation bar colour', () {
+      test('a ${surface.name} surface sets icon brightness and clear bars', () {
         final SystemUiOverlayStyle style = systemBarsFor(surface);
         // Order 762 (X260): the status bar is fully transparent so the
-        // surface shows through it; every other bar colour stays unset.
+        // surface shows through it. Issue 291: the navigation bar is set
+        // transparent too, or MaterialApp's opaque black one stays.
         expect(style.statusBarColor, Colors.transparent);
         expect(style.statusBarColor?.toARGB32(), 0x00000000);
-        expect(style.systemNavigationBarColor, isNull);
+        expect(style.systemNavigationBarColor?.toARGB32(), 0x00000000);
         expect(style.systemNavigationBarDividerColor, isNull);
         final Brightness icons = surface == Brightness.light
             ? Brightness.dark
