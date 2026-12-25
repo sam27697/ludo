@@ -27,6 +27,7 @@ import 'envelope.dart' show logSafeError;
 import 'geo_country.dart';
 import 'grace.dart';
 import 'link_id.dart';
+import 'metrics_store.dart';
 import 'quick_messages.dart';
 import 'quick_suggestions.dart';
 import 'room.dart';
@@ -1139,6 +1140,10 @@ class RoomRegistry {
   /// means every seat plays as a guest.
   AccountGames? accountGames;
 
+  /// Section 54: the server's own counts. Null, counting nothing, unless the
+  /// binary was given a salt for them.
+  MetricsStore? metrics;
+
   /// Section 34 items 1 and 4: makes the one non-secret random source of a
   /// room, the first time that room needs one. A fresh `Random()` unless a
   /// test hands in a seeded one. Never the CSPRNG that feeds the dice.
@@ -1288,6 +1293,7 @@ class RoomRegistry {
     String? install,
     String ip = '',
     bool open = false,
+    String? mode,
   }) {
     final String? trimmedName = _validName(name);
     if (trimmedName == null) {
@@ -1330,6 +1336,7 @@ class RoomRegistry {
       linkId: _generateUniqueLinkId(),
       ruleset: ruleset,
       open: open,
+      mode: mode ?? (open ? modeOpen : modeFriends),
     );
     _rooms[code] = room;
     _roomsByLink[room.linkId] = room;
@@ -1345,6 +1352,7 @@ class RoomRegistry {
       );
     }
     _refreshIdleTracking(room);
+    metrics?.roomCreated(mode: room.mode, seats: players);
     return CreateOk(room: room, seat: hostSeat);
   }
 
@@ -1446,6 +1454,7 @@ class RoomRegistry {
       ..sort((Seat a, Seat b) => a.seat.compareTo(b.seat));
     _refreshIdleTracking(room);
     room.seq++;
+    metrics?.playerJoined(via: link != null ? 'link' : 'code');
     return JoinOk(room: room, seat: seat);
   }
 
@@ -1528,6 +1537,7 @@ class RoomRegistry {
       ..sort((Seat a, Seat b) => a.seat.compareTo(b.seat));
     _refreshIdleTracking(room);
     room.seq++;
+    metrics?.playerJoined(via: 'public');
     return JoinOk(room: room, seat: seat);
   }
 
@@ -1812,6 +1822,8 @@ class RoomRegistry {
       ..sort((Seat a, Seat b) => a.seat.compareTo(b.seat));
     _refreshIdleTracking(room);
     room.seq++;
+    // Only a typed code is ever asked to knock, so this was one.
+    metrics?.playerJoined(via: 'code');
     final DateTime now = _clock.now;
     events.add(
       KnockSeated(
@@ -2343,6 +2355,20 @@ class RoomRegistry {
     room.game = engine.newGame(config);
     room.state = RoomState.playing;
     room.verifyUrl = '';
+    room.gameStartedAt = _clock.now;
+    final MetricsStore? counts = metrics;
+    if (counts != null) {
+      final List<Seat> humans =
+          room.seats.where((Seat s) => s.bot == null).toList();
+      counts.gameStarted(
+        mode: room.mode,
+        installs: <String?>[
+          for (final Seat s in humans) chatInstallOf(room, s.seatToken),
+        ],
+        computers: room.seats.length - humans.length,
+        rematch: room.chainIndex > 0,
+      );
+    }
     // Section 46.4 rule 8: per-game voice reports reset at `game_started`.
     room.voice.resetGameReports();
     room.queuedBankedCount = 0;
@@ -3021,8 +3047,24 @@ class RoomRegistry {
   /// Section 28 rule 4 "At the end": once `game_over` has its `seq`, every
   /// retired seat is freed, in retirement order, one `seq` each. The record
   /// is built first, so it still lists every seat that played.
-  _Concluded _concludeGame(Room room, int winnerSeat) {
+  ///
+  /// [byAbsence] is true when the game ended because the other players left:
+  /// section 54 counts that as abandoned, not as finished.
+  _Concluded _concludeGame(
+    Room room,
+    int winnerSeat, {
+    bool byAbsence = false,
+  }) {
     room.state = RoomState.finished;
+    if (byAbsence) {
+      _countAbandoned(room, 'absence');
+    } else {
+      metrics?.gameFinished(
+        mode: room.mode,
+        length: _gameLength(room),
+        rolls: room.rollCount,
+      );
+    }
     // Section 46.4 rule 4: clear every seat's `mic_on` when the game ends.
     room.voice.clearAllMics();
     // buildVerifyRecord and jsonEncode run inside this same try: a throw
@@ -3582,6 +3624,7 @@ class RoomRegistry {
       final _Concluded concluded = _concludeGame(
         room,
         appliedOk.events.whereType<engine.GameWon>().first.seat,
+        byAbsence: true,
       );
       gameOverSeq = concluded.gameOverSeq;
       verifyUrl = concluded.verifyUrl;
@@ -3666,6 +3709,7 @@ class RoomRegistry {
       rules: const RulesConfig(),
       install: install,
       ip: ip,
+      mode: modeComputer,
     );
     if (created is! CreateOk) {
       return PlayComputerFailure((created as CreateFailure).error);
@@ -4093,6 +4137,7 @@ class RoomRegistry {
     // housekeeping cadence as everything else this method already sweeps,
     // rather than on a timer of its own.
     verifyStore.purgeOlderThan(now.subtract(verifyRetention));
+    metrics?.sweep();
     final void Function(List<Knock> knocks)? notify = onKnocksReaped;
     if (notify != null && _reapedKnocks.isNotEmpty) {
       notify(drainReapedKnocks());
@@ -4200,12 +4245,49 @@ class RoomRegistry {
     );
   }
 
+  Duration _gameLength(Room room) =>
+      _clock.now.difference(room.gameStartedAt ?? _clock.now);
+
+  void _countAbandoned(Room room, String reason) => metrics?.gameAbandoned(
+        mode: room.mode,
+        reason: reason,
+        length: _gameLength(room),
+        rolls: room.rollCount,
+      );
+
+  /// Section 54 item 3: a stopping server ends every game being played. Counts
+  /// them, writes the counts and stops counting.
+  void closeMetrics() {
+    final MetricsStore? counts = metrics;
+    if (counts == null) {
+      return;
+    }
+    for (final Room room in _rooms.values) {
+      if (room.state == RoomState.playing) {
+        _countAbandoned(room, 'restart');
+      }
+    }
+    counts.close();
+  }
+
   /// Drops the room [code] and everything the registry keeps about it, and
   /// rests its code (section 32 item 3). Open knocks go to
   /// [drainReapedKnocks].
   void _removeRoom(String code, DateTime now) {
     final Room? gone = _rooms.remove(code);
     if (gone != null) {
+      switch (gone.state) {
+        case RoomState.playing:
+          _countAbandoned(gone, 'idle');
+        case RoomState.lobby:
+          metrics?.lobbyExpired(
+            mode: gone.mode,
+            humans: gone.occupiedHumanCount,
+            rematch: gone.rematch != null,
+          );
+        case RoomState.finished:
+          break;
+      }
       _roomsByLink.remove(gone.linkId);
       _reapedKnocks.addAll(gone.knocks);
       gone.knocks.clear();

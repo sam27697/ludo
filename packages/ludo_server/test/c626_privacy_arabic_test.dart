@@ -119,7 +119,7 @@ const String _arPVoice =
     'الترحيل الخاص بنا عندما يتعذّر الاتصال المباشر، وهو يمرّره كما '
     'يصل. لا التطبيق ولا الخادم يسجّل الصوت أو يحفظه. إذا بلّغت عن '
     'صوت لاعب، نسجّل رمز الغرفة وأرقام المقاعد والوقت فقط.';
-const String _arH2Ads = 'لا إعلانات، ولا تحليلات، ولا تتبّع.';
+const String _arH2Ads = 'لا إعلانات، ولا تحليلات من طرف ثالث، ولا تتبّع.';
 const String _arPAds =
     'لا يحتوي التطبيق على أي شبكة إعلانات، ولا مكتبة تحليلات، '
     'ولا أداة تقارير أعطال من طرف ثالث. لا نشارك أي شيء عن '
@@ -165,6 +165,16 @@ const String _arPJoins =
     'إنذار، أو بعد 12 شهرًا من آخر حظر. ولا يُحتفظ بعنوان IP '
     'إلا على هيئة بصمة مشفّرة بمفتاح، ولمدة الحظر فقط، وبحد '
     'أقصى 24 ساعة.';
+// PROTOCOL section 54, 2026-12-25.
+const String _arH2Counts = 'عدّ الألعاب.';
+const String _arPCounts =
+    'يعدّ خادمنا كيف تُستخدم اللعبة حتى نعرف ما الذي ينجح: كم غرفة '
+    'تُنشأ، وكم لعبة تبدأ أو تنتهي أو تُترك قبل نهايتها، وكم تستغرق، '
+    'وكم مرة ينقطع الاتصال. هذه مجاميع يومية لا تذكر أحدًا. ولنعرف هل '
+    'يعود اللاعبون، يحتفظ أيضًا، لكل معرّف تثبيت يلعب، ببصمة مشفّرة '
+    'بمفتاح وبالأيام التي لعب فيها. لا يحتوي ذلك على اسم ولا حساب ولا '
+    'غرفة ولا عنوان IP، ولا يُربط بأي سجل آخر، ويُحذف بعد 60 يومًا من '
+    'آخر لعبة. تبقى هذه الأعداد على خادمنا ولا تُشارك مع أحد.';
 const String _arH2Rolls = 'رميات قابلة للتحقق.';
 const String _arPRolls =
     'ترافق كل رمية نرد معلوماتٌ تتيح لك التحقق من أن الرمية '
@@ -280,14 +290,15 @@ const String _enPVoice =
     'arrives. Neither the app nor the server records or stores voice. '
     'If you report a player\'s voice, we log the room code, the '
     'seat numbers and the time.';
-const String _enH2Ads = 'No advertising, no analytics, no tracking.';
+const String _enH2Ads =
+    'No advertising, no third-party analytics, no tracking.';
 const String _enPAds =
     'The app contains no advertising network, no analytics library '
     'and no third-party crash reporting. Nothing about your use of the '
     'app is shared with any other company. There is no advertising '
     'identifier. The only identifier the app uses is the random install '
-    'id described under "Stopping repeated unwanted joins" '
-    'below.';
+    'id described under "Stopping repeated unwanted joins" and '
+    '"Counting games" below.';
 const String _enH2Typed = 'What you type, and where it goes.';
 const String _enPTyped =
     'To play, you create a room, join one with a room code, or ask to '
@@ -331,6 +342,18 @@ const String _enPJoins =
     'is deleted 30 days after the last strike, or 12 months after the '
     'last ban. An IP address is kept, as a keyed hash, only for the '
     'length of a block, and for at most 24 hours.';
+// PROTOCOL section 54, 2026-12-25.
+const String _enH2Counts = 'Counting games.';
+const String _enPCounts =
+    'Our server counts how the game is used, so we can see what works: '
+    'how many rooms are made, how many games start, finish or are left '
+    'early, how long they last, and how often connections drop. These '
+    'are daily totals and name nobody. To see whether players come '
+    'back, it also keeps, for each install id that plays, a keyed hash '
+    'and the days it played on. That entry holds no name, account, room '
+    'or IP address, and it is not joined to any other record. It is '
+    'deleted 60 days after the last game. These counts stay on our '
+    'server and are shared with no one.';
 const String _enH2Rolls = 'Verifiable rolls.';
 const String _enPRolls =
     'Every dice roll is accompanied by information that lets you '
@@ -393,6 +416,8 @@ List<String> _expectedEnglish({String? escapedEmail}) => <String>[
       _enAttribution,
       '<h2>$_enH2Joins</h2>',
       '<p>$_enPJoins</p>',
+      '<h2>$_enH2Counts</h2>',
+      '<p>$_enPCounts</p>',
       '<h2>$_enH2Rolls</h2>',
       '<p>$_enPRolls</p>',
       '<h2>$_enH2Children</h2>',
@@ -435,6 +460,8 @@ List<String> _expectedArabic({String? escapedEmail}) => <String>[
       _arAttribution,
       '<h2>$_arH2Joins</h2>',
       '<p>$_arPJoins</p>',
+      '<h2>$_arH2Counts</h2>',
+      '<p>$_arPCounts</p>',
       '<h2>$_arH2Rolls</h2>',
       '<p>$_arPRolls</p>',
       '<h2>$_arH2Children</h2>',

@@ -1697,6 +1697,9 @@ class Connection implements QuickListener {
     // on the wire the room already used, which after respec 1 reads to a
     // client as a repeat rather than an advance and triggers a needless
     // resume against a merely flapping socket.
+    if (ok.reconnected && ok.room.state == RoomState.playing) {
+      registry.metrics?.connectionResumed(mode: ok.room.mode);
+    }
     if (ok.reconnected) {
       hub.broadcast(
         code: ok.room.code,
@@ -4094,6 +4097,12 @@ class Connection implements QuickListener {
         }
       }
       if (room != null && seat != null) {
+        if (flipped && room.state == RoomState.playing) {
+          registry.metrics?.connectionLost(
+            mode: room.mode,
+            lost: closeNote.startsWith('by=lost '),
+          );
+        }
         if (flipped) {
           hub.broadcast(
             code: room.code,

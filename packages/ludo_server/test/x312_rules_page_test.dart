@@ -342,11 +342,11 @@ void main() {
         matches(_linkTo('/rules', language)),
         reason: 'a link from /privacy to /rules. ${a.repro}',
       );
-      expect(privacyLastUpdated, '2026-12-23', reason: 'privacy date');
+      expect(privacyLastUpdated, '2026-12-25', reason: 'privacy date');
       expect(
         a.body,
-        contains('2026-12-23'),
-        reason: 'the page shows 2026-12-23. ${a.repro}',
+        contains('2026-12-25'),
+        reason: 'the page shows 2026-12-25. ${a.repro}',
       );
     });
   }
