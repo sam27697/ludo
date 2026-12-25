@@ -104,6 +104,46 @@ void _playOut(RoomRegistry registry, Room room) {
   fail('the game did not end within 20000 timer steps');
 }
 
+/// Passes bytes both ways until [silent], then drops what the client sends
+/// while both sockets stay open: a phone out of coverage.
+class _SilentProxy {
+  _SilentProxy._(this._server, int target) {
+    _server.listen((Socket client) async {
+      final Socket up =
+          await Socket.connect(InternetAddress.loopbackIPv4, target);
+      _sockets.addAll(<Socket>[client, up]);
+      client.listen(
+        (List<int> bytes) {
+          if (!silent) {
+            up.add(bytes);
+          }
+        },
+        onError: (Object _) {},
+      );
+      up.listen(client.add, onError: (Object _) {});
+    });
+  }
+
+  final ServerSocket _server;
+  final List<Socket> _sockets = <Socket>[];
+  bool silent = false;
+
+  static Future<_SilentProxy> start(int target) async => _SilentProxy._(
+        await ServerSocket.bind(InternetAddress.loopbackIPv4, 0),
+        target,
+      );
+
+  Uri get uri =>
+      Uri(scheme: 'ws', host: '127.0.0.1', port: _server.port, path: '/');
+
+  Future<void> close() async {
+    for (final Socket socket in _sockets) {
+      socket.destroy();
+    }
+    await _server.close();
+  }
+}
+
 void main() {
   setUp(() {
     _dir = Directory.systemTemp.createTempSync('counts_');
@@ -376,6 +416,57 @@ void main() {
     });
   });
 
+  test('item 2: a phone that went silent is the network, not the app',
+      () async {
+    final C700Rig rig = C700Rig('counts-silent');
+    await rig.boot();
+    // The guest's server pings every 200 ms; its pongs stop arriving.
+    final WireServer pinging = WireServer(
+      registry: rig.registry,
+      rateLimiter: RateLimiter(clock: rig.clock),
+      clock: rig.clock,
+      automaticTurnExpiry: false,
+      keepaliveInterval: const Duration(milliseconds: 200),
+    );
+    await pinging.start(address: InternetAddress.loopbackIPv4, port: 0);
+    final _SilentProxy proxy = await _SilentProxy.start(pinging.port);
+    try {
+      final MetricsStore store = _store(clock: rig.clock);
+      rig.registry.metrics = store;
+      final Held host = await rig.host(players: 2);
+      final C700Client guest =
+          await C700Client.connect(proxy.uri, rig.freshIp(), 'silent-guest');
+      rig.clients.add(guest);
+      guest.send('join_room', <String, Object?>{
+        'code': host.code,
+        'name': 'Guest',
+        'install': freshTestInstall(),
+      });
+      await guest.untilType('seat_assigned');
+      host.c.send('start_game', <String, Object?>{});
+      await host.c.untilType('turn');
+      final Room room = rig.registry.lookup(host.code)!;
+      expect(room.seats.every((Seat s) => s.connected), isTrue);
+
+      proxy.silent = true;
+      final Stopwatch waited = Stopwatch()..start();
+      while (room.seats.every((Seat s) => s.connected)) {
+        if (waited.elapsed > const Duration(seconds: 10)) {
+          fail('the silent guest was still connected after 10 s');
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      store.close();
+    } finally {
+      await proxy.close();
+      await pinging.close();
+      await rig.dispose();
+    }
+    final Map<String, int> totals = _totals();
+    expect(totals['connection_lost mode=friends by=network'], 1);
+    expect(_sum(totals, 'connection_lost'), 1);
+  });
+
   test('item 3: a stopping server counts its running games once', () {
     final MetricsStore store = _store();
     final RoomRegistry registry = _registry(store);
@@ -447,6 +538,8 @@ void main() {
     test('a device goes 60 days after its last game; the row stays', () {
       final MetricsStore store = _store();
       _play(store, <String?>['install-a']);
+      _clock.advance(const Duration(minutes: 1));
+      store.sweep();
       _clock.advance(const Duration(days: 59));
       store.sweep();
       expect(_json(_file)['devices'], hasLength(1));

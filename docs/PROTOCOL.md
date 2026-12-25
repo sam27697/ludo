@@ -4124,7 +4124,7 @@ Nothing is sent to any other company.
    | `game_finished` | `mode`, minutes, rolls | a move won the game |
    | `game_abandoned` | `mode`, `reason`, minutes, rolls | `absence`: the others left; `idle`: the room was removed while playing; `restart`: item 3 |
    | `lobby_expired` | `mode`, `humans`, `rematch` | a lobby was removed without a game |
-   | `connection_lost`, `connection_resumed` | `mode`; for a loss, `by` | during a game only. `network` is a socket that ended with no close frame, `app` one the app closed |
+   | `connection_lost`, `connection_resumed` | `mode`; for a loss, `by` | during a game only. `network` is a socket that ended by an unanswered ping, a reset or with no close frame; `app` is one the app closed |
 
 3. **Stopping.** On SIGTERM each game being played is counted `game_abandoned` with `restart`, the
    store is written, and the sockets the server then closes are not counted. A crash loses at most

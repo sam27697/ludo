@@ -179,8 +179,8 @@ class MetricsStore {
         'rematch=${rematch ? 1 : 0}',
       );
 
-  /// [lost] is a connection that ended with no close frame, the mark of a bad
-  /// network; otherwise the app closed it.
+  /// [lost] is a connection the network ended (an unanswered ping, a reset, no
+  /// close frame); otherwise the app closed it.
   void connectionLost({required String mode, required bool lost}) =>
       _count('connection_lost mode=$mode by=${lost ? 'network' : 'app'}');
 

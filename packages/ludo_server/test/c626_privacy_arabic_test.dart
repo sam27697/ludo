@@ -125,7 +125,8 @@ const String _arPAds =
     'ولا أداة تقارير أعطال من طرف ثالث. لا نشارك أي شيء عن '
     'استخدامك للتطبيق مع أي شركة أخرى. لا نجمع معرّف الإعلانات. '
     'المعرّف الوحيد الذي يستخدمه التطبيق هو معرّف التثبيت العشوائي '
-    'الموضّح أدناه في فقرة «منع تكرار الانضمام غير المرغوب فيه».';
+    'الموضّح أدناه في فقرتي «منع تكرار الانضمام غير المرغوب فيه» '
+    'و«عدّ الألعاب».';
 const String _arH2Typed = 'ما تكتبه، وإلى أين يذهب.';
 const String _arPTyped =
     'لتلعب، تنشئ غرفة، أو تنضم إلى غرفة برمزها، أو تطلب الجلوس مع '
@@ -1347,10 +1348,10 @@ void main() {
           .toList();
       expect(
         named,
-        <String>[quoted],
+        <String>[quoted, 'عدّ الألعاب'],
         reason: 'the advertising paragraph must name the section exactly '
-            'once, as «$quoted» (its heading without the full stop); it '
-            'names $named. ${_repro(name)}. Paragraph: ${ads.group(1)}',
+            'once, as «$quoted» (its heading without the full stop), then '
+            '«عدّ الألعاب»; it names $named. ${_repro(name)}. Paragraph: ${ads.group(1)}',
       );
     });
   });
