@@ -116,6 +116,9 @@ RUN mkdir -p /data/admin && chown 10001:10001 /data/admin && chmod 0700 /data/ad
 # that ownership and the process can write to it.
 RUN mkdir -p /data/photos && chown 10001:10001 /data/photos && chmod 0700 /data/photos
 
+# The server's own counts (docs/PROTOCOL.md section 54), for the same reason.
+RUN mkdir -p /data/metrics && chown 10001:10001 /data/metrics && chmod 0700 /data/metrics
+
 # Rootless Docker on the deploy host already maps this container's root to
 # an unprivileged host uid, so this is defence in depth rather than the only
 # defence. A fixed, unused numeric uid:gid; no /etc/passwd entry is needed

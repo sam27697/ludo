@@ -63,9 +63,9 @@ const String _ninetyDaySentenceFragment =
 /// The exact "Last updated" line, at the date work order 711 sets. The
 /// literal date, not `privacyLastUpdated`, so a source that forgets to bump
 /// the constant is caught the same as one that bumps it to the wrong value.
-const String _expectedLastUpdatedLine = 'Last updated: 2026-12-23';
+const String _expectedLastUpdatedLine = 'Last updated: 2026-12-25';
 
-/// The "No advertising, no analytics, no tracking." paragraph's closing
+/// The "No advertising, no third-party analytics, no tracking." paragraph's closing
 /// sentences, as work order 711 rewrote them (one sentence became two).
 /// Asserting they are present catches a rewrite that lands in the wrong
 /// paragraph, or that clobbers them while editing nearby text. Compared
@@ -74,7 +74,7 @@ const String _expectedLastUpdatedLine = 'Last updated: 2026-12-23';
 const String _unchangedNoAdvertisingSentence =
     'There is no advertising identifier. The only identifier the app uses '
     'is the random install id described under "Stopping repeated unwanted '
-    'joins" below.';
+    'joins" and "Counting games" below.';
 
 /// The heading of the section the advertising paragraph points the reader
 /// at, as it stands in `privacy_page.dart`, full stop included.
@@ -1249,7 +1249,7 @@ void main() {
       );
     });
 
-    test('Last updated: 2026-12-23 appears exactly once', () {
+    test('Last updated: 2026-12-25 appears exactly once', () {
       final int occurrences = RegExp(RegExp.escape(_expectedLastUpdatedLine))
           .allMatches(body)
           .length;
@@ -1347,14 +1347,15 @@ void main() {
             '$nextHeadingAt); full body: $body',
       );
       final RegExpMatch? ads = RegExp(
-        r'<h2>No advertising, no analytics, no tracking\.</h2>\s*<p>(.*?)</p>',
+        r'<h2>No advertising, no third-party analytics, no tracking\.</h2>\s*'
+        r'<p>(.*?)</p>',
         dotAll: true,
       ).firstMatch(body);
       expect(
         ads,
         isNotNull,
-        reason: 'no paragraph under the "No advertising, no analytics, no '
-            'tracking." heading; full body: $body',
+        reason: 'no paragraph under the "No advertising, no third-party '
+            'analytics, no tracking." heading; full body: $body',
       );
       final String paragraph = _renderedText(ads!.group(1)!);
       final List<String> named = RegExp(r'"([^"]*)"')
@@ -1363,10 +1364,10 @@ void main() {
           .toList();
       expect(
         named,
-        <String>[quoted],
+        <String>[quoted, 'Counting games'],
         reason: 'the advertising paragraph must name the install id '
             'section exactly once, as "$quoted" (its heading without the '
-            'full stop); it names $named. Paragraph: $paragraph',
+            'full stop), then "Counting games"; it names $named. Paragraph: $paragraph',
       );
     });
   });

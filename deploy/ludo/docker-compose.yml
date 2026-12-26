@@ -83,6 +83,11 @@ services:
       # .env (and sign-in is on), so setting the directory here changes
       # nothing by itself.
       LUDO_ADMIN_DIR: /data/admin
+      # docs/PROTOCOL.md section 54: the server's own counts, always this
+      # container path for the same reason as LUDO_VERIFY_DIR. Counting stays
+      # off until LUDO_METRICS_SALT is set in .env, so setting the directory
+      # here changes nothing by itself.
+      LUDO_METRICS_DIR: /data/metrics
       # docs/PROTOCOL.md section 39: the country table, always this container
       # path for the same reason as LUDO_VERIFY_DIR. deploy.sh keeps the file
       # fresh in ./geo; a missing file means no table, not a failed start.
@@ -127,6 +132,10 @@ services:
       # outlive a redeploy, or every setting and the whole audit trail would
       # go with the container.
       - admin-data:/data/admin
+      # The server's own counts (section 54). A named volume for the same
+      # reason as account-data: without it every redeploy would start the
+      # weekly numbers again from nothing.
+      - metrics-data:/data/metrics
       # The country table (section 39 item 7). The directory is mounted, not
       # the file, so compose still starts when deploy.sh could not fetch one.
       # ./geo is relative to the project directory, which deploy.sh pins to
@@ -176,3 +185,4 @@ volumes:
   account-data:
   photo-data:
   admin-data:
+  metrics-data:

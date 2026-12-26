@@ -1697,6 +1697,9 @@ class Connection implements QuickListener {
     // on the wire the room already used, which after respec 1 reads to a
     // client as a repeat rather than an advance and triggers a needless
     // resume against a merely flapping socket.
+    if (ok.reconnected && ok.room.state == RoomState.playing) {
+      registry.metrics?.connectionResumed(mode: ok.room.mode);
+    }
     if (ok.reconnected) {
       hub.broadcast(
         code: ok.room.code,
@@ -4062,6 +4065,17 @@ class Connection implements QuickListener {
     return 'by=$by close=$code age_s=${age < 0 ? 0 : age}';
   }
 
+  /// Section 54 item 2: true when the network ended the connection. dart:io
+  /// itself names an unanswered ping 1001 and a reset 1002, though no close
+  /// frame arrived; the app closes with neither code.
+  bool get _lostOnTheWay {
+    if (_serverCloseCode != null) {
+      return false;
+    }
+    final int? code = channel.closeCode;
+    return code == null || code == 1006 || code == 1001 || code == 1002;
+  }
+
   /// Called by the socket layer when the underlying connection has gone
   /// away, however it went away: a clean close, a network drop, or a
   /// takeover from `_handleResume`. Never calls `leaveRoom` -- a dropped
@@ -4094,6 +4108,12 @@ class Connection implements QuickListener {
         }
       }
       if (room != null && seat != null) {
+        if (flipped && room.state == RoomState.playing) {
+          registry.metrics?.connectionLost(
+            mode: room.mode,
+            lost: _lostOnTheWay,
+          );
+        }
         if (flipped) {
           hub.broadcast(
             code: room.code,

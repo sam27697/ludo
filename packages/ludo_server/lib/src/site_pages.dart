@@ -278,7 +278,7 @@ const _Words _en = _Words(
   safe: <String>[
     'No ads, no purchases and no prizes. Nothing is played for money.',
     'No account needed. Google sign-in is optional.',
-    'No analytics and no third-party tracking.',
+    'No third-party analytics and no third-party tracking.',
     'Data is encrypted in transit and your account can be deleted at any '
         'time.',
   ],

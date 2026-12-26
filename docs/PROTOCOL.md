@@ -4101,3 +4101,48 @@ hide one. No game frame, account route or key set changes, and neither does the 
 5. **Photo rules (app).** Signed in only: before the first upload a short screen states who sees the
    photo and what is not allowed, and links to `/rules`. The picker opens only after "I agree", which
    is stored on the device. A guest's photo never leaves the phone and skips the screen.
+
+## 54. The server's own counts, 2026-12-25
+
+Answers five questions a week: how many people play, whether new players come back, how many games
+are finished, whether a room made for friends becomes a game, and how often connections drop. No
+frame, route or key set changes and the app is not touched: the server counts what it already sees.
+Nothing is sent to any other company.
+
+1. **Switch.** `LUDO_METRICS_SALT` empty or unset is counting off, and nothing of this section is
+   kept. Set, it must be at least 32 characters with no whitespace, and `LUDO_METRICS_DIR` must be
+   set and writable; otherwise the server stops at start naming the variable. The start log prints
+   `counts: on` or `counts: off`.
+2. **Events.** Each adds to a daily total. `mode` is `friends`, `open` or `computer`, fixed when the
+   room is made: an open room filled with computer seats stays `open`.
+
+   | Event | With | When |
+   |---|---|---|
+   | `room_created` | `mode`, `seats` | a room is made, by a player or by the waiting line |
+   | `player_joined` | `via` (`link`, `code`, `public`) | a seat after the host's is taken; an accepted knock is `code` |
+   | `game_started` | `mode`, `humans`, `computers`, `rematch` | every game, first or rematch |
+   | `game_finished` | `mode`, minutes, rolls | a move won the game |
+   | `game_abandoned` | `mode`, `reason`, minutes, rolls | `absence`: the others left; `idle`: the room was removed while playing; `restart`: item 3 |
+   | `lobby_expired` | `mode`, `humans`, `rematch` | a lobby was removed without a game |
+   | `connection_lost`, `connection_resumed` | `mode`; for a loss, `by` | during a game only. `network` is a socket that ended by an unanswered ping, a reset or with no close frame; `app` is one the app closed |
+
+3. **Stopping.** On SIGTERM each game being played is counted `game_abandoned` with `restart`, the
+   store is written, and the sockets the server then closes are not counted. A crash loses at most
+   the last minute.
+4. **Coming back.** When a game starts, each human seat's install id is held as HMAC-SHA256 under
+   the salt with its first day and the days it played on. A day is a day in UTC+3; a week runs
+   Tuesday to Monday. `weekly.json` carries one row a week: `players`, `new_players`, how many of the
+   new ones played again on day 1, on day 7 and on any day from 1 to 7, friend rooms made and played,
+   games by mode, and connections lost and resumed. `full_week` is false for a week still running or
+   one counting began inside of; `back_final` is true once day 7 has passed for all its new players.
+   Everybody is new in the first week, and so is a player who returns after item 5's delete.
+5. **Kept for.** A device entry is deleted 60 days after its last game, a day's totals after 90
+   days, a week's row after 104 weeks.
+6. **Never kept.** A name, account, room code, IP address, country, chat or voice. The salt is its
+   own, so an entry cannot be matched to a strike record (section 32) or an account (section 36).
+   No hash reaches a log line, a frame or `weekly.json`.
+7. **Privacy page and Data safety.** `/privacy` in both languages gains "Counting games", the
+   advertising heading says "no third-party analytics", and `privacyLastUpdated` is 2026-12-25. On
+   Google Play this is "Device or other IDs" and "App activity: other actions", purpose Analytics,
+   collected, not shared, deleted automatically. The page must be live and Sam must have updated the
+   form before the salt is set in production.

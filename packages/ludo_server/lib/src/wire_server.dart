@@ -639,6 +639,9 @@ class WireServer {
     _housekeeping = null;
     _turnExpiry?.cancel();
     _turnExpiry = null;
+    // Before the sockets go: closing them is not the players' connections
+    // dropping (section 54 item 3).
+    registry.closeMetrics();
     await _httpServer?.close(force: true);
     _httpServer = null;
   }

@@ -505,6 +505,24 @@ append-only `audit.jsonl` at `/data/admin` on the named volume `admin-data`
 `/data/accounts`, or the server cannot write there. Deleting the volume
 forgets every setting and the whole audit trail.
 
+## The server's own counts
+
+The counts of rooms and games (docs/PROTOCOL.md section 54) are kept in
+`metrics.json` at `/data/metrics` on the named volume `metrics-data`
+(`ludo-staging_metrics-data` and `ludo-production_metrics-data`), and compose
+sets `LUDO_METRICS_DIR=/data/metrics`. Counting stays off until
+`LUDO_METRICS_SALT` is set in `.env` (`env.example` says how, and what must be
+true first); the start log prints `counts: on` or `counts: off`. A salt
+shorter than 32 characters stops the container at start and the log names the
+variable. `weekly.json` beside it holds the weekly totals and no hash; read
+that one for a report:
+
+    docker exec ludo-server-production cat /data/metrics/weekly.json
+
+The image must create `/data/metrics` owned by `10001:10001` and mode 0700, as
+it does `/data/admin`, or the server cannot write there. Emptying the salt
+stops counting and leaves the files; deleting the volume deletes them.
+
 ## The country table
 
 The server shows a small flag per player, taken from the connecting IP
