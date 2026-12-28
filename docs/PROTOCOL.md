@@ -3109,6 +3109,9 @@ Points never go down. A loss gives 0 and is still counted. This is P6: the loser
 - **A game with no human opponent** (only computer seats) gives 0 points to anyone and is recorded in
   history with `place_points` 0; `wins`/`losses` count it. This keeps points from being farmed against
   the computer.
+- **A game with no roll** (no die was rolled in it before `game_over`) gives 0 points to anyone and is
+  recorded in history with `place_points` 0; `wins`, `losses` and `games` count it. A rematch counts its
+  own rolls only.
 - **A loss** gives `place_points` 0. Every signed-in seat that was in the game at `game_over` gets one
   entry: the winner `won` true, everyone else `won` false.
 - **One account, one seat**: when a second seat in the same room presents the same account (leg B),
