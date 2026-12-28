@@ -137,6 +137,12 @@ void _forceOneFromWin(X91Rig r, String code, int seat) {
   rows[seat] = <int>[57, 57, 57, 56];
   room.game = engine.GameState.fromJson(json);
   room.turnSegmentStartedAt = r.clock.now;
+  // X324: the board above stands for a game that was played, so the roll
+  // bookkeeping must say so too (rollSeats.length == rollCount).
+  if (room.rollCount == 0) {
+    room.rollSeats.add(seat);
+    room.rollCount = 1;
+  }
 }
 
 /// The winner moves; returns each socket's `game_over`, keyed by seat.

@@ -325,7 +325,8 @@ class AccountStore {
 
   /// Section 44.5: records one finished game. Returns `place_points`, which
   /// is `pointsForWin` with the level before the game on a win and 0 on a
-  /// loss. Throws [StateError] when the account does not exist.
+  /// loss, or for any game in which no die was rolled ([rolled] false).
+  /// Throws [StateError] when the account does not exist.
   int recordGame(
     String hash, {
     required int atMs,
@@ -334,13 +335,14 @@ class AccountStore {
     required int humanOpponents,
     required String verifyUrl,
     required List<({String name, bool friend})> opponents,
+    bool rolled = true,
   }) {
     final Map<String, Object?>? account = _load(hash);
     if (account == null) {
       throw StateError('no such account');
     }
     final int points = account['points']! as int;
-    final int placePoints = won
+    final int placePoints = won && rolled
         ? pointsForWin(
             humanOpponents: humanOpponents,
             levelBefore: levelFor(points),
