@@ -26,7 +26,7 @@ import 'dart:convert';
 
 /// `YYYY-MM-DD`, matching the "Last updated" line in the rendered page.
 /// Bump this string, and only this string, the day the policy text changes.
-const String privacyLastUpdated = '2026-12-23';
+const String privacyLastUpdated = '2026-12-25';
 
 const HtmlEscape _escaper = HtmlEscape();
 
@@ -174,13 +174,14 @@ StringBuffer _englishBody(String? trimmedEmail) {
       'If you report a player\'s voice, we log the room code, the '
       'seat numbers and the time.</p>',
     )
-    ..writeln('<h2>No advertising, no analytics, no tracking.</h2>')
+    ..writeln('<h2>No advertising, no third-party analytics, no tracking.</h2>')
     ..writeln(
       '<p>The app contains no advertising network, no analytics library '
       'and no third-party crash reporting. Nothing about your use of the '
       'app is shared with any other company. There is no advertising '
       'identifier. The only identifier the app uses is the random install '
-      'id described under "Stopping repeated unwanted joins" below.</p>',
+      'id described under "Stopping repeated unwanted joins" and "Counting '
+      'games" below.</p>',
     )
     ..writeln('<h2>What you type, and where it goes.</h2>')
     ..writeln(
@@ -236,6 +237,18 @@ StringBuffer _englishBody(String? trimmedEmail) {
       'is deleted 30 days after the last strike, or 12 months after the '
       'last ban. An IP address is kept, as a keyed hash, only for the '
       'length of a block, and for at most 24 hours.</p>',
+    )
+    ..writeln('<h2>Counting games.</h2>')
+    ..writeln(
+      '<p>Our server counts how the game is used, so we can see what '
+      'works: how many rooms are made, how many games start, finish or '
+      'are left early, how long they last, and how often connections '
+      'drop. These are daily totals and name nobody. To see whether '
+      'players come back, it also keeps, for each install id that plays, '
+      'a keyed hash and the days it played on. That entry holds no name, '
+      'account, room or IP address, and it is not joined to any other '
+      'record. It is deleted 60 days after the last game. These counts '
+      'stay on our server and are shared with no one.</p>',
     )
     ..writeln('<h2>Verifiable rolls.</h2>')
     ..writeln(
@@ -364,15 +377,15 @@ StringBuffer _arabicBody(String? trimmedEmail) {
       'صوت لاعب، نسجّل رمز الغرفة وأرقام المقاعد والوقت فقط.</p>',
     )
     ..writeln(
-      '<h2>لا إعلانات، ولا تحليلات، ولا تتبّع.</h2>',
+      '<h2>لا إعلانات، ولا تحليلات من طرف ثالث، ولا تتبّع.</h2>',
     )
     ..writeln(
       '<p>لا يحتوي التطبيق على أي شبكة إعلانات، ولا مكتبة تحليلات، '
       'ولا أداة تقارير أعطال من طرف ثالث. لا نشارك أي شيء عن '
       'استخدامك للتطبيق مع أي شركة أخرى. لا نجمع معرّف '
       'الإعلانات. المعرّف الوحيد الذي يستخدمه التطبيق هو معرّف التثبيت '
-      'العشوائي الموضّح أدناه في فقرة «منع تكرار الانضمام غير المرغوب '
-      'فيه».</p>',
+      'العشوائي الموضّح أدناه في فقرتي «منع تكرار الانضمام غير المرغوب '
+      'فيه» و«عدّ الألعاب».</p>',
     )
     ..writeln(
       '<h2>ما تكتبه، وإلى أين يذهب.</h2>',
@@ -431,6 +444,16 @@ StringBuffer _arabicBody(String? trimmedEmail) {
       'إنذار، أو بعد 12 شهرًا من آخر حظر. ولا يُحتفظ بعنوان IP '
       'إلا على هيئة بصمة مشفّرة بمفتاح، ولمدة الحظر فقط، وبحد '
       'أقصى 24 ساعة.</p>',
+    )
+    ..writeln('<h2>عدّ الألعاب.</h2>')
+    ..writeln(
+      '<p>يعدّ خادمنا كيف تُستخدم اللعبة حتى نعرف ما الذي ينجح: كم غرفة '
+      'تُنشأ، وكم لعبة تبدأ أو تنتهي أو تُترك قبل نهايتها، وكم تستغرق، '
+      'وكم مرة ينقطع الاتصال. هذه مجاميع يومية لا تذكر أحدًا. ولنعرف هل '
+      'يعود اللاعبون، يحتفظ أيضًا، لكل معرّف تثبيت يلعب، ببصمة مشفّرة '
+      'بمفتاح وبالأيام التي لعب فيها. لا يحتوي ذلك على اسم ولا حساب ولا '
+      'غرفة ولا عنوان IP، ولا يُربط بأي سجل آخر، ويُحذف بعد 60 يومًا من '
+      'آخر لعبة. تبقى هذه الأعداد على خادمنا ولا تُشارك مع أحد.</p>',
     )
     ..writeln(
       '<h2>رميات قابلة للتحقق.</h2>',

@@ -15,6 +15,8 @@ import 'package:ludo_server/src/admin.dart' show AdminConfig, parseAdminSubs;
 import 'package:ludo_server/src/envelope.dart' show logSafeError;
 import 'package:ludo_server/src/geo_country.dart' show GeoCountryTable;
 import 'package:ludo_server/src/floor_file.dart' show FloorFileWatcher;
+import 'package:ludo_server/src/metrics_store.dart'
+    show MetricsStore, configureMetrics;
 
 const int _defaultPort = 8080;
 
@@ -278,6 +280,26 @@ Future<void> _run() async {
         : 'geo rows=0 reason=${geo.loadError}',
   );
 
+  // docs/PROTOCOL.md section 54: the server's own counts. An empty salt is
+  // counting off, a normal state; a bad one, or a directory that cannot be
+  // written to, stops the server before the port opens, naming the variable.
+  final MetricsStore? metrics;
+  try {
+    metrics = configureMetrics(
+      clock: const SystemClock(),
+      dir: Platform.environment['LUDO_METRICS_DIR'],
+      salt: Platform.environment['LUDO_METRICS_SALT'],
+    );
+  } on FormatException catch (error) {
+    stderr.writeln(error.message);
+    exit(64);
+  } on FileSystemException catch (error) {
+    stderr.writeln('LUDO_METRICS_DIR is unusable: ${error.message}');
+    exit(64);
+  }
+  // ignore: avoid_print
+  print('counts: ${metrics == null ? 'off' : 'on'}');
+
   final RoomRegistry registry = RoomRegistry(
     clock: const SystemClock(),
     secure: Random.secure(),
@@ -288,7 +310,7 @@ Future<void> _run() async {
     chatStore: chatStore,
     voiceEnabled: voiceEnabled,
     voiceIce: voiceIce.minter,
-  );
+  )..metrics = metrics;
   final RateLimiter rateLimiter = RateLimiter(clock: const SystemClock());
   final WireServer server;
   try {
