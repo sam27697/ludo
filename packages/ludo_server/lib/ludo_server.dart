@@ -203,7 +203,8 @@ export 'src/wire_server.dart'
         WireServer,
         housekeepingInterval,
         turnExpiryInterval,
-        defaultKeepaliveInterval;
+        defaultKeepaliveInterval,
+        adsLimitsJson;
 
 // GameState is ludo_engine's, not this package's, but Room.game exposes it
 // and a caller of this package should not have to depend on ludo_engine

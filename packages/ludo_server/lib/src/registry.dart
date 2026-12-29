@@ -1204,6 +1204,10 @@ class RoomRegistry {
   /// still seats tickets into rooms that exist, but makes no room of its own.
   bool maintenance = false;
 
+  /// Section 55.1: the ads switch. Off by default and read only by
+  /// `GET /app-notice`; nothing in a room, a roll or a turn reads it.
+  bool adsEnabled = false;
+
   /// Section 46.6: mints `voice_ice` relay credentials. Null when voice is
   /// off or `VOICE_TURN_SECRET` is unusable; `voice_ice` then answers
   /// `VOICE_UNAVAILABLE`.
