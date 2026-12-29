@@ -74,6 +74,7 @@ class ServerHarness {
     bool automaticTurnExpiry = true,
     Set<String> trustedProxies = const <String>{},
     GeoCountryTable? geo,
+    String? admobPublisherId,
   }) {
     final FakeClock clock = FakeClock(DateTime.utc(2026, 8, 28));
     final RoomRegistry registry =
@@ -86,6 +87,7 @@ class ServerHarness {
       automaticTurnExpiry: automaticTurnExpiry,
       trustedProxies: trustedProxies,
       geo: geo,
+      admobPublisherId: admobPublisherId,
     );
     return ServerHarness._(clock, registry, server);
   }

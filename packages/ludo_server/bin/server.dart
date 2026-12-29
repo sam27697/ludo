@@ -70,6 +70,18 @@ Future<void> _run() async {
   final String? privacyContactEmail =
       rawPrivacyContactEmail.isEmpty ? null : rawPrivacyContactEmail;
 
+  // docs/PROTOCOL.md section 56: the AdMob publisher id that /app-ads.txt
+  // names. Unset or empty makes the route a 404. A malformed value stops the
+  // server before the port opens, as MIN_CLIENT_BUILD does.
+  final String? admobPublisherId;
+  try {
+    admobPublisherId =
+        parseAdmobPublisherId(Platform.environment['ADMOB_PUBLISHER_ID']);
+  } on FormatException catch (error) {
+    stderr.writeln(error.message);
+    exit(64);
+  }
+
   // docs/VERIFY.md section 8: a directory store when LUDO_VERIFY_DIR is
   // set, otherwise an in-memory one that warns it will not survive a
   // restart -- said once, here, rather than left implicit.
@@ -322,6 +334,7 @@ Future<void> _run() async {
       geo: geo,
       version: version,
       privacyContactEmail: privacyContactEmail,
+      admobPublisherId: admobPublisherId,
       minClientBuild: minClientBuild,
       googleVerifier: googleVerifier,
       accountStore: accountStore,
