@@ -38,6 +38,67 @@ class AppNoticeAnnouncement {
   int get hashCode => Object.hash(en, ar, until);
 }
 
+/// Section 55.2: the limits the server sets on ads while its ads switch is
+/// on. Every value is a whole number of at least its floor; see
+/// [parseAdLimits].
+class AdLimits {
+  const AdLimits({
+    required this.graceGames,
+    required this.everyGames,
+    required this.gapSeconds,
+    required this.daily,
+  });
+
+  /// Finished games after install that show no ad.
+  final int graceGames;
+
+  /// At most one ad per this many finished games.
+  final int everyGames;
+
+  /// The least time between two ads.
+  final int gapSeconds;
+
+  /// The most ads in one local day.
+  final int daily;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AdLimits &&
+      other.graceGames == graceGames &&
+      other.everyGames == everyGames &&
+      other.gapSeconds == gapSeconds &&
+      other.daily == daily;
+
+  @override
+  int get hashCode => Object.hash(graceGames, everyGames, gapSeconds, daily);
+}
+
+/// Section 55.5: null (ads off) unless [raw] is an object whose four keys are
+/// whole numbers: `grace_games` and `gap_seconds` at least 0, `every_games`
+/// and `daily` at least 1. Anything else reads as ads off and never spoils
+/// the rest of the notice.
+AdLimits? parseAdLimits(Object? raw) {
+  if (raw is! Map<String, Object?>) {
+    return null;
+  }
+  final Object? grace = raw['grace_games'];
+  final Object? every = raw['every_games'];
+  final Object? gap = raw['gap_seconds'];
+  final Object? daily = raw['daily'];
+  if (grace is! int || every is! int || gap is! int || daily is! int) {
+    return null;
+  }
+  if (grace < 0 || every < 1 || gap < 0 || daily < 1) {
+    return null;
+  }
+  return AdLimits(
+    graceGames: grace,
+    everyGames: every,
+    gapSeconds: gap,
+    daily: daily,
+  );
+}
+
 /// What the server says about its switches.
 class AppNotice {
   const AppNotice({
@@ -46,6 +107,7 @@ class AppNotice {
     required this.matching,
     required this.computer,
     this.announcement,
+    this.ads,
   });
 
   final bool maintenance;
@@ -53,6 +115,10 @@ class AppNotice {
   final bool matching;
   final bool computer;
   final AppNoticeAnnouncement? announcement;
+
+  /// Section 55: the ad limits while the server's ads switch is on, null
+  /// (no ads) otherwise.
+  final AdLimits? ads;
 
   /// Every switch at its default: nothing is off and nothing is announced.
   static const AppNotice defaults = AppNotice(
@@ -69,11 +135,12 @@ class AppNotice {
       other.chat == chat &&
       other.matching == matching &&
       other.computer == computer &&
-      other.announcement == announcement;
+      other.announcement == announcement &&
+      other.ads == ads;
 
   @override
   int get hashCode =>
-      Object.hash(maintenance, chat, matching, computer, announcement);
+      Object.hash(maintenance, chat, matching, computer, announcement, ads);
 }
 
 /// Null unless [body] is a JSON object whose `maintenance`, `chat`,
@@ -81,6 +148,8 @@ class AppNotice {
 /// or an object with string `en`, string `ar` and `until` an integer or null.
 /// Unknown extra keys are ignored. A missing key makes the whole answer null,
 /// and so does an announcement whose `en` or `ar` is empty once trimmed.
+/// `ads` (section 55) is optional and read by [parseAdLimits]: absent or
+/// malformed is ads off, never a null answer.
 AppNotice? parseAppNoticeBody(String body) {
   final Object? decoded;
   try {
@@ -130,6 +199,7 @@ AppNotice? parseAppNoticeBody(String body) {
     matching: matching,
     computer: computer,
     announcement: announcement,
+    ads: parseAdLimits(decoded['ads']),
   );
 }
 

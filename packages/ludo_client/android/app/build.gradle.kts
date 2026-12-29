@@ -54,6 +54,12 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Ads (docs/PROTOCOL.md section 55): the AdMob app id the manifest
+        // names. Google's public sample id unless the build passes
+        // -PADMOB_APP_ID=ca-app-pub-...~...; the id is not secret.
+        manifestPlaceholders["admobAppId"] =
+            (project.findProperty("ADMOB_APP_ID") as String?)
+                ?: "ca-app-pub-3940256099942544~3347511713"
     }
 
     signingConfigs {

@@ -109,6 +109,13 @@ dependencies:
   # The app documents folder, where a guest's photo stays on the device.
   path_provider: ^2.1.7
 
+  # Ads (docs/PROTOCOL.md section 55, X330c): Google's own AdMob plugin and
+  # its User Messaging Platform consent form. Started only while the server's
+  # ads switch is on; lib/src/ads/ad_service.dart is the one file that
+  # imports it. Its SDK merges the AD_ID permission; the privacy page and the
+  # Play Data safety form name what it collects.
+  google_mobile_ads: ^9.3.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
