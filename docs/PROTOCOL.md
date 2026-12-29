@@ -4150,6 +4150,33 @@ Nothing is sent to any other company.
    collected, not shared, deleted automatically. The page must be live and Sam must have updated the
    form before the salt is set in production.
 
+## 55. The ads switch, 2026-12-29 (X330a)
+
+The admin panel gains a fifth switch, `ads`, and `GET /app-notice` gains one key that tells the app
+whether it may show ads and under which limits. The switch is off by default. No game frame, roll,
+move, timer, point or league value reads it: ads are outside fairness.
+
+1. **The switch.** `settings.json` takes `"ads": "on"` or `"ads": "off"`, like the four switches of
+   48.1; absent is off. Any other value sets the file aside as 48.1 does. The settings form takes
+   `ads=on` or `ads=off`; any other value is `400` and changes nothing. A change writes one audit
+   line with `key` `ads` and `before`/`after` `on` or `off`. With the panel off the switch is off.
+2. **The notice key.** `/app-notice` (48.3) carries a sixth key, `ads`. It is `null` while the
+   switch is off. On, it is an object with exactly four whole numbers:
+
+       {"grace_games":2,"every_games":3,"gap_seconds":300,"daily":6}
+
+   `grace_games` is how many finished games after install show no ad; `every_games` is at most one
+   ad per that many finished games; `gap_seconds` is the least time between two ads; `daily` is the
+   most ads in one local day. They are server constants, changed by a deploy, not by the panel.
+3. **Old apps.** Apps built before this section ignore unknown keys (48.3), so the new key changes
+   nothing for them.
+4. **The panel pages.** The live page gains `<dt>Ads</dt><dd>on|off</dd>` after Maintenance and
+   before Announcement. The settings page gains an on and off choice named `ads`, with one line
+   saying it shows one full-screen ad after some finished games, never during a game.
+5. **What an app must do.** Treat a missing key, a `null`, an unreadable notice or any value outside
+   this shape as ads off. Show an ad only when no room socket is open and no matching ticket is
+   waiting, so an ad never meets a running turn or voice chat.
+
 ## 56. The app-ads.txt file, 2026-12-29 (X330b)
 
 AdMob checks that ads in an app are sold by the app's own publisher account by reading

@@ -118,6 +118,18 @@ const String _assetLinksPath = '/.well-known/assetlinks.json';
 const String _appFloorPath = '/app-floor';
 const String _appNoticePath = '/app-notice';
 
+/// Section 55.2: the limits the app applies to ads while the ads switch is
+/// on. Server constants, so a deploy changes them without an app release.
+/// `grace_games`: finished games after install with no ad; `every_games`:
+/// at most one ad per this many finished games; `gap_seconds`: least time
+/// between two ads; `daily`: most ads in one local day.
+const Map<String, int> adsLimitsJson = <String, int>{
+  'grace_games': 2,
+  'every_games': 3,
+  'gap_seconds': 300,
+  'daily': 6,
+};
+
 /// The robots exclusion file and the W3C TDMRep file
 /// (`lib/src/usage_preferences.dart`). Exact, case-sensitive, matched before
 /// the WebSocket upgrade like [_healthPath].
@@ -1965,6 +1977,7 @@ class WireServer {
           'chat': registry.chatEnabled,
           'matching': registry.matchingEnabled,
           'computer': registry.computerEnabled,
+          'ads': registry.adsEnabled ? adsLimitsJson : null,
           'announcement': showing
               ? <String, Object?>{
                   'en': notice.en,
@@ -2502,6 +2515,7 @@ class _WireAdminHost implements AdminHost {
       matchingOn: s.registry.matchingEnabled,
       computerOn: s.registry.computerEnabled,
       maintenanceOn: s.registry.maintenance,
+      adsOn: s.registry.adsEnabled,
       announcement: announcementWord(s._announcement, s.clock.now),
     );
   }
@@ -2523,6 +2537,12 @@ class _WireAdminHost implements AdminHost {
 
   @override
   set computerOn(bool value) => _server.registry.computerEnabled = value;
+
+  @override
+  bool get adsOn => _server.registry.adsEnabled;
+
+  @override
+  set adsOn(bool value) => _server.registry.adsEnabled = value;
 
   @override
   bool get maintenanceOn => _server.registry.maintenance;
