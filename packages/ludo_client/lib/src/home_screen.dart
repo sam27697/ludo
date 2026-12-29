@@ -12,6 +12,7 @@ import '../l10n/gen/app_localizations.dart';
 import 'account.dart';
 import 'account_record.dart';
 import 'account_sheet.dart';
+import 'ads/ad_pacer.dart';
 import 'ads/ad_service.dart';
 import 'app_floor.dart';
 import 'app_notice.dart';
@@ -831,6 +832,8 @@ class _HomeScreenState extends State<HomeScreen>
     _lastSeatWriteAt = null;
     _seatClearedForOwned = false;
     _seatClearedByFinish = false;
+    _ownedFinishSeen = false;
+    _gamesFinishedInRoute = 0;
     controller.addListener(_onOwnedControllerChanged);
   }
 
@@ -858,6 +861,7 @@ class _HomeScreenState extends State<HomeScreen>
       return;
     }
     _maybeRecordLastGame(controller);
+    _noteFinishForAds(controller);
     final RoomSnapshot? room = controller.room;
     if (controller.phase == RoomPhase.connected &&
         !controller.seatTakenOver &&
@@ -1358,6 +1362,85 @@ class _HomeScreenState extends State<HomeScreen>
     if (!identical(_ownedController, controller)) {
       return;
     }
+    final int finished = _gamesFinishedInRoute;
+    _gamesFinishedInRoute = 0;
+    try {
+      await _retireOwned(controller, result: result);
+    } finally {
+      unawaited(_maybeShowAd(result, finished));
+    }
+  }
+
+  /// Section 55: the player's own seat saw a game end, once per game (a
+  /// rematch that starts again arms the next one).
+  bool _ownedFinishSeen = false;
+
+  /// Games the owned controller's seat played to the end in this route.
+  int _gamesFinishedInRoute = 0;
+
+  /// Every write of the ad counts, in order, so two never interleave.
+  Future<void> _adCounts = Future<void>.value();
+
+  void _noteFinishForAds(RoomController controller) {
+    final RoomState? state = controller.room?.state;
+    if (state == RoomState.playing) {
+      _ownedFinishSeen = false;
+      return;
+    }
+    if (state != RoomState.finished ||
+        _ownedFinishSeen ||
+        controller.seat == null) {
+      return;
+    }
+    _ownedFinishSeen = true;
+    _gamesFinishedInRoute += 1;
+    _adCounts = _adCounts.then(
+      (_) async => AdPacer.store(afterFinishedGame(await AdPacer.load())),
+    );
+    if (currentAppNotice.value.ads != null) {
+      // Loaded while the end card is up, so leaving never waits for it.
+      _adService.preloadInterstitial();
+    }
+  }
+
+  /// Section 55.5: one full-screen ad, at most, once the player has left a
+  /// room in which at least one game was played to the end. Only on a plain
+  /// walk home or a closed room: never when the player was removed, when the
+  /// game vanished, or when the route left to start or join another room. By
+  /// now the room's socket and its voice are closed and no turn runs; a new
+  /// room or sheet opened meanwhile also stops it.
+  Future<void> _maybeShowAd(Object? result, int finished) async {
+    final AdLimits? limits = currentAppNotice.value.ads;
+    if (finished == 0 || limits == null || !_adService.ready) {
+      return;
+    }
+    if (result != null &&
+        result != GameScreenResult.roomClosedHost &&
+        result != GameScreenResult.roomClosedGuest) {
+      return;
+    }
+    await _adCounts;
+    final DateTime now = (widget.clock ?? DateTime.now)();
+    if (!adDue(limits, await AdPacer.load(), now)) {
+      return;
+    }
+    if (_screenDisposed || !mounted || _ownedController != null) {
+      return;
+    }
+    if (!(ModalRoute.of(context)?.isCurrent ?? false)) {
+      return;
+    }
+    if (await _adService.showInterstitial()) {
+      _adCounts = _adCounts.then(
+        (_) async => AdPacer.store(afterAdShown(await AdPacer.load(), now)),
+      );
+    }
+  }
+
+  Future<void> _retireOwned(
+    RoomController controller, {
+    Object? result,
+  }) async {
     controller.removeListener(_onOwnedControllerChanged);
     _ownedController = null;
     // Read before leave(), which moves the phase on to closed.
