@@ -89,7 +89,8 @@ const String _arPCollect =
     'لا تحتاج إلى حساب، ولا تسجيل دخول، ولا كلمة مرور، ولا ملف '
     'شخصي لتلعب ProveFair Ludo. لا تخبرنا من أنت، ولا نسألك. الاستثناء '
     'الوحيد الاختياري هو تسجيل الدخول بحساب Google، الموضّح أدناه في '
-    'فقرة «تسجيل الدخول بحساب Google (اختياري)».';
+    'فقرة «تسجيل الدخول بحساب Google (اختياري)». والإعلانات التي يعرضها '
+    'التطبيق هي الاستثناء الآخر، الموضّح أدناه في فقرة «الإعلانات».';
 const String _arH2Google = 'تسجيل الدخول بحساب Google (اختياري).';
 const String _arPGoogle =
     'تسجيل الدخول بحساب Google اختياري، وتقدر تلعب كل الألعاب من '
@@ -119,14 +120,27 @@ const String _arPVoice =
     'الترحيل الخاص بنا عندما يتعذّر الاتصال المباشر، وهو يمرّره كما '
     'يصل. لا التطبيق ولا الخادم يسجّل الصوت أو يحفظه. إذا بلّغت عن '
     'صوت لاعب، نسجّل رمز الغرفة وأرقام المقاعد والوقت فقط.';
-const String _arH2Ads = 'لا إعلانات، ولا تحليلات من طرف ثالث، ولا تتبّع.';
+const String _arH2Ads = 'الإعلانات.';
 const String _arPAds =
-    'لا يحتوي التطبيق على أي شبكة إعلانات، ولا مكتبة تحليلات، '
-    'ولا أداة تقارير أعطال من طرف ثالث. لا نشارك أي شيء عن '
-    'استخدامك للتطبيق مع أي شركة أخرى. لا نجمع معرّف الإعلانات. '
-    'المعرّف الوحيد الذي يستخدمه التطبيق هو معرّف التثبيت العشوائي '
-    'الموضّح أدناه في فقرتي «منع تكرار الانضمام غير المرغوب فيه» '
-    'و«عدّ الألعاب».';
+    'بعد بعض الألعاب المنتهية قد يعرض التطبيق إعلانًا واحدًا بملء '
+    'الشاشة، ولا يعرضه أبدًا أثناء اللعب. تأتي الإعلانات من Google '
+    'AdMob. لعرض الإعلانات وقياسها ومنع الاحتيال، يجمع برنامج إعلانات '
+    'Google داخل التطبيق عنوان IP الخاص بك (ويمكن أن يُقدَّر منه موقع '
+    'عام)، وطريقة تفاعلك مع الإعلانات، ومعلومات تشخيصية عن التطبيق، '
+    'ومعرّفات الجهاز، ومنها معرّف الإعلانات في هاتفك. تتلقى Google هذه '
+    'البيانات مباشرة وتستخدمها وفق سياساتها، الموضّحة في '
+    '<span dir="ltr">policies.google.com/technologies/partner-sites</span>. '
+    'يمكنك '
+    'إعادة تعيين معرّف الإعلانات أو حذفه من إعدادات هاتفك. في المنطقة '
+    'الاقتصادية الأوروبية والمملكة المتحدة وسويسرا يطلب التطبيق موافقتك '
+    'أولًا، ويمكنك تغيير اختيارك في أي وقت من زر «خيارات الخصوصية» في '
+    'الشاشة الرئيسية.';
+const String _arPAds2 =
+    'باستثناء الإعلانات، لا يحتوي التطبيق على مكتبة تحليلات ولا أداة '
+    'تقارير أعطال من طرف ثالث، ولا نشارك أي شيء عن استخدامك للتطبيق مع '
+    'أي شركة أخرى. وإلى جانب معرّف الإعلانات، المعرّف الوحيد الذي يستخدمه '
+    'التطبيق هو معرّف التثبيت العشوائي الموضّح أدناه في فقرتي «منع تكرار '
+    'الانضمام غير المرغوب فيه» و«عدّ الألعاب».';
 const String _arH2Typed = 'ما تكتبه، وإلى أين يذهب.';
 const String _arPTyped =
     'لتلعب، تنشئ غرفة، أو تنضم إلى غرفة برمزها، أو تطلب الجلوس مع '
@@ -225,7 +239,8 @@ const String _enPCollect =
     'You do not need an account, a sign-in, a password or a profile to '
     'play ProveFair Ludo. You do not tell us who you are and we do not ask. The '
     'one optional exception, signing in with Google, is described under '
-    '"Signing in with Google (optional)" below.';
+    '"Signing in with Google (optional)" below. The ads the app shows '
+    'are the other exception, described under "Advertising" below.';
 const String _enH2Google = 'Signing in with Google (optional).';
 const String _enPGoogle =
     'Signing in with Google is optional. You can play every game '
@@ -291,15 +306,28 @@ const String _enPVoice =
     'arrives. Neither the app nor the server records or stores voice. '
     'If you report a player\'s voice, we log the room code, the '
     'seat numbers and the time.';
-const String _enH2Ads =
-    'No advertising, no third-party analytics, no tracking.';
+const String _enH2Ads = 'Advertising.';
 const String _enPAds =
-    'The app contains no advertising network, no analytics library '
-    'and no third-party crash reporting. Nothing about your use of the '
-    'app is shared with any other company. There is no advertising '
-    'identifier. The only identifier the app uses is the random install '
-    'id described under "Stopping repeated unwanted joins" and '
-    '"Counting games" below.';
+    'After some finished games the app may show one full-screen ad, '
+    'never during a game. The ads come from Google AdMob. To show ads, '
+    'measure them and prevent fraud, Google\'s ad software in the app '
+    'collects your IP address (from which a general location can be '
+    'estimated), how you interact with the ads, diagnostic information '
+    'about the app, and device identifiers, including your phone\'s '
+    'advertising ID. Google receives this directly and uses it under '
+    'its own policies, explained at '
+    'policies.google.com/technologies/partner-sites. You can reset or '
+    'delete the advertising ID in your phone\'s settings. In the European '
+    'Economic Area, the United Kingdom and Switzerland the app asks for '
+    'your consent first, and you can change your choice at any time with '
+    'Privacy choices on the home screen.';
+const String _enPAds2 =
+    'Apart from advertising, the app contains no analytics library '
+    'and no third-party crash reporting, and nothing about your use of '
+    'the app is shared with any other company. Besides the advertising '
+    'ID, the only identifier the app uses is the random install id '
+    'described under "Stopping repeated unwanted joins" and "Counting '
+    'games" below.';
 const String _enH2Typed = 'What you type, and where it goes.';
 const String _enPTyped =
     'To play, you create a room, join one with a room code, or ask to '
@@ -407,6 +435,7 @@ List<String> _expectedEnglish({String? escapedEmail}) => <String>[
       '<p>$_enPVoice</p>',
       '<h2>$_enH2Ads</h2>',
       '<p>$_enPAds</p>',
+      '<p>$_enPAds2</p>',
       '<h2>$_enH2Typed</h2>',
       '<p>$_enPTyped</p>',
       '<p>$_enPSuggest</p>',
@@ -451,6 +480,7 @@ List<String> _expectedArabic({String? escapedEmail}) => <String>[
       '<p>$_arPVoice</p>',
       '<h2>$_arH2Ads</h2>',
       '<p>$_arPAds</p>',
+      '<p>$_arPAds2</p>',
       '<h2>$_arH2Typed</h2>',
       '<p>$_arPTyped</p>',
       '<p>$_arPSuggest</p>',
@@ -1333,7 +1363,7 @@ void main() {
             '$nextHeadingAt). ${_repro(name)}. ${res.describe()}',
       );
       final RegExpMatch? ads = RegExp(
-        '<h2>${RegExp.escape(_arH2Ads)}</h2>\\s*<p>(.*?)</p>',
+        '<h2>${RegExp.escape(_arH2Ads)}</h2>\\s*<p>.*?</p>\\s*<p>(.*?)</p>',
         dotAll: true,
       ).firstMatch(res.body);
       expect(

@@ -230,3 +230,22 @@ Confirmed from the primary sources, work order 001 question (d):
 - Closed testing: 12 testers opted in **continuously** for 14 days, counted on
   opt-in status. An opt-out breaks the streak and it restarts. Production access
   review then takes about seven days.
+
+## Ads: Google AdMob, 2026-12-29 (X330)
+
+The app gains one third-party SDK on purpose: Google's own AdMob plugin,
+`google_mobile_ads`, with its consent form. That ends "no third-party SDK" and
+"zero data collection" above for the app as a whole; the server and the
+fairness proof are unchanged. AdMob was chosen over a mediation stack because
+it is the one network with a first-party Flutter plugin, its consent form
+ships in the same plugin, and every added network would be one more SDK, one
+more Data safety entry and one more line in the privacy page.
+
+The limits that keep it bearable live on the server (docs/PROTOCOL.md section
+55): one interstitial at most after a finished game, shown only once the
+player has left the room, so it never meets a running turn or voice chat; no
+banner and no app-open ad. The admin panel's Ads switch is off by default and
+the app treats any doubt as off. The privacy page names AdMob and what it
+collects (section 55, `privacyLastUpdated` 2026-12-29), and must be live, and
+the Play Data safety form and "Contains ads" updated, before the first app
+build with the SDK reaches players.
