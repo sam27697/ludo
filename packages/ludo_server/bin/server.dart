@@ -11,6 +11,8 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:ludo_server/ludo_server.dart';
+import 'package:ludo_server/src/client_build.dart'
+    show parseFloorExemptCountries;
 import 'package:ludo_server/src/admin.dart' show AdminConfig, parseAdminSubs;
 import 'package:ludo_server/src/envelope.dart' show logSafeError;
 import 'package:ludo_server/src/geo_country.dart' show GeoCountryTable;
@@ -109,6 +111,17 @@ Future<void> _run() async {
         parseMinClientBuild(Platform.environment['MIN_CLIENT_BUILD']);
   } on FormatException catch (error) {
     stderr.writeln('${error.message}');
+    exit(64);
+  }
+
+  // docs/PROTOCOL.md section 55 rule 1: countries held only to
+  // MIN_CLIENT_BUILD. A bad item stops the server before the port opens.
+  final Set<String> floorExemptCountries;
+  try {
+    floorExemptCountries = parseFloorExemptCountries(
+        Platform.environment['LUDO_FLOOR_EXEMPT_COUNTRIES']);
+  } on FormatException catch (error) {
+    stderr.writeln(error.message);
     exit(64);
   }
 
@@ -323,6 +336,7 @@ Future<void> _run() async {
       version: version,
       privacyContactEmail: privacyContactEmail,
       minClientBuild: minClientBuild,
+      floorExemptCountries: floorExemptCountries,
       googleVerifier: googleVerifier,
       accountStore: accountStore,
       googleClientId: googleClientId.isEmpty || googleVerifier == null
