@@ -1437,10 +1437,7 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
-  Future<void> _retireOwned(
-    RoomController controller, {
-    Object? result,
-  }) async {
+  Future<void> _retireOwned(RoomController controller, {Object? result}) async {
     controller.removeListener(_onOwnedControllerChanged);
     _ownedController = null;
     // Read before leave(), which moves the phase on to closed.
