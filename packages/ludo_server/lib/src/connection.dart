@@ -666,7 +666,7 @@ class Connection implements QuickListener {
 
   /// Section 27 rule 4. Sends the one `UPDATE_REQUIRED` error, with no `re`
   /// and the minimum in `min_build`, logs the refusal with the [country] of
-  /// section 55 rule 6 (`-` when unknown), and closes with
+  /// section 57 rule 6 (`-` when unknown), and closes with
   /// [closeCodeUpdateRequired]. Called by the socket layer before any
   /// inbound frame is read; every frame that arrives afterwards is dropped.
   Future<void> refuseUpdateRequired({
@@ -691,7 +691,7 @@ class Connection implements QuickListener {
     );
   }
 
-  /// Section 55 rule 6: this socket was admitted only because its [country]
+  /// Section 57 rule 6: this socket was admitted only because its [country]
   /// is exempt from the raised floor.
   void logFloorExempt({required String country}) {
     _log(

@@ -1,4 +1,4 @@
-// Proof of docs/PROTOCOL.md section 55 rules 1 to 6 (no forced update where
+// Proof of docs/PROTOCOL.md section 57 rules 1 to 6 (no forced update where
 // the store does not reach), written from the section and the frozen
 // interfaces of order 799, not from any implementation.
 //

@@ -77,7 +77,7 @@ int parseMinClientBuild(String? raw) {
 
 final RegExp _countryPattern = RegExp(r'^[A-Za-z]{2}$');
 
-/// Section 55 rule 1. The `LUDO_FLOOR_EXEMPT_COUNTRIES` environment value: a
+/// Section 57 rule 1. The `LUDO_FLOOR_EXEMPT_COUNTRIES` environment value: a
 /// comma-separated list of two-letter country codes, returned upper-cased.
 /// Absent or empty is the empty set, and an empty item is ignored. Any other
 /// item that is not exactly two ASCII letters throws a [FormatException]

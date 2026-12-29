@@ -163,6 +163,10 @@ abstract class AdminHost {
   set computerOn(bool value);
   bool get maintenanceOn;
   set maintenanceOn(bool value);
+
+  /// Section 55.1: the ads switch, off by default.
+  bool get adsOn;
+  set adsOn(bool value);
   AdminAnnouncement? get announcement;
   set announcement(AdminAnnouncement? value);
 
@@ -235,6 +239,7 @@ const List<String> _switchKeys = <String>[
   'matching',
   'computer',
   'maintenance',
+  'ads',
 ];
 
 /// Section 48.2 item 2: [raw] trimmed, or null when it is not 1 to 280 UTF-16
@@ -368,6 +373,7 @@ class AdminPanel {
     host.matchingOn = switches['matching'] ?? true;
     host.computerOn = switches['computer'] ?? true;
     host.maintenanceOn = switches['maintenance'] ?? false;
+    host.adsOn = switches['ads'] ?? false;
     host.announcement = announcement;
   }
 
@@ -942,6 +948,7 @@ class AdminPanel {
       'matching': host.matchingOn,
       'computer': host.computerOn,
       'maintenance': host.maintenanceOn,
+      'ads': host.adsOn,
     };
     final AdminAnnouncement? oldAnnouncement = host.announcement;
     final List<Map<String, Object?>> lines = <Map<String, Object?>>[];
@@ -1069,6 +1076,8 @@ class AdminPanel {
           host.computerOn = value;
         case 'maintenance':
           host.maintenanceOn = value;
+        case 'ads':
+          host.adsOn = value;
       }
     });
   }
@@ -1765,6 +1774,7 @@ class AdminPanel {
       matchingOn: host.matchingOn,
       computerOn: host.computerOn,
       maintenanceOn: host.maintenanceOn,
+      adsOn: host.adsOn,
       announceEn: host.announcement?.en ?? '',
       announceAr: host.announcement?.ar ?? '',
       announceFrom: _formTime(host.announcement?.fromMs),

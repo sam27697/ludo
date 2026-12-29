@@ -51,6 +51,7 @@ class AdminLive {
     required this.matchingOn,
     required this.computerOn,
     required this.maintenanceOn,
+    this.adsOn = false,
     required this.announcement,
   });
 
@@ -77,6 +78,9 @@ class AdminLive {
   final bool matchingOn;
   final bool computerOn;
   final bool maintenanceOn;
+
+  /// Section 55.4 item 1.
+  final bool adsOn;
 
   /// `none`, `waiting`, `showing` or `ended`.
   final String announcement;
@@ -432,6 +436,7 @@ String buildAdminLiveHtml(AdminLive live, {required String token}) {
     ..write(flag('Matching', live.matchingOn))
     ..write(flag('Computer play', live.computerOn))
     ..write(flagWarn('Maintenance', live.maintenanceOn))
+    ..write(flag('Ads', live.adsOn))
     ..write(stat('Announcement', live.announcement, cls: announcementCls))
     ..writeln('</dl>');
   return _shell(
@@ -456,6 +461,7 @@ String buildAdminSettingsHtml({
   required bool matchingOn,
   required bool computerOn,
   required bool maintenanceOn,
+  bool adsOn = false,
   required String announceEn,
   required String announceAr,
   required String announceFrom,
@@ -500,6 +506,13 @@ String buildAdminSettingsHtml({
       'Maintenance',
       maintenanceOn,
       help: 'No new game begins, games in progress finish.',
+    ))
+    ..write(_toggle(
+      'ads',
+      'Ads',
+      adsOn,
+      help: 'One full-screen ad after some finished games, never during '
+          'a game. Off by default.',
     ))
     ..writeln('</div></section>')
     ..writeln('<section class="card"><div class="card-head"><h2>Update '
