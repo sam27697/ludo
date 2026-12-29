@@ -278,7 +278,9 @@ class WireServer {
     String? googleClientId,
     GeoCountryTable? geo,
     AdminConfig? admin,
-  })  : _privacyContactEmail = privacyContactEmail,
+    Set<String> floorExemptCountries = const <String>{},
+  })  : _floorExemptCountries = floorExemptCountries,
+        _privacyContactEmail = privacyContactEmail,
         _appAdsTxt =
             admobPublisherId == null ? null : buildAppAdsTxt(admobPublisherId),
         friendRefs = FriendRefs(clock: clock),
@@ -360,11 +362,11 @@ class WireServer {
   /// by `POST /account/friends/add`.
   final FriendRefs friendRefs;
 
-  /// The `PRIVACY_CONTACT_EMAIL` value, shown on the deletion page too.
   /// Section 56: the body of `/app-ads.txt`, null when no AdMob publisher
   /// id is configured and the route is a 404.
   final String? _appAdsTxt;
 
+  /// The `PRIVACY_CONTACT_EMAIL` value, shown on the deletion page too.
   final String? _privacyContactEmail;
 
   bool get _signInOn =>
@@ -415,6 +417,13 @@ class WireServer {
   final int _floorEnv;
   int? _floorFile;
   int _floorAdmin = 0;
+
+  /// Section 57 rule 2: upper-case codes of the countries held only to
+  /// [_floorEnv].
+  final Set<String> _floorExemptCountries;
+
+  bool _isFloorExempt(String? country) =>
+      country != null && _floorExemptCountries.contains(country);
 
   /// Section 40 rule 5: the newest app build live on the store, as the
   /// release lane last wrote it. `0` when nothing has been announced.
@@ -1735,12 +1744,17 @@ class WireServer {
       random: _random,
       clientBuild: build,
     );
-    final int floor = _appliedFloor;
+    // Section 57 rule 2: a listed country is held to the environment floor.
+    final String? country = registry.geo.lookup(ip);
+    final bool exempt = _isFloorExempt(country);
+    final int floor = exempt ? _floorEnv : _appliedFloor;
     if (floor > 0 && build < floor) {
       // Sent before the first inbound frame is read. `_pump` still runs so
       // the close handshake completes; `Connection.handleFrame` drops what
       // the peer sends.
-      unawaited(conn.refuseUpdateRequired(minBuild: floor));
+      unawaited(conn.refuseUpdateRequired(minBuild: floor, country: country));
+    } else if (exempt && build < _appliedFloor) {
+      conn.logFloorExempt(country: country!);
     }
     _socketsOpen++;
     unawaited(_pump(channel, conn));
@@ -1938,16 +1952,22 @@ class WireServer {
   /// (rule 5) `latest_build`, the newest live build, never below it. `HEAD`
   /// has the headers of `GET` and no body; any other method is a `405`
   /// naming `GET` and `HEAD`. `/health` still does not report the minimum.
+  /// Section 57 rule 5: a listed country is told the environment floor for
+  /// both values.
   shelf.Response _handleAppFloor(shelf.Request request) {
     switch (request.method) {
       case 'GET':
       case 'HEAD':
+        final bool exempt =
+            _isFloorExempt(registry.geo.lookup(_clientIp(request)));
+        final int floor = exempt ? _floorEnv : minClientBuild;
         return shelf.Response.ok(
           request.method == 'HEAD'
               ? ''
               : jsonEncode(<String, Object?>{
-                  'min_build': minClientBuild,
-                  'latest_build': max(minClientBuild, latestClientBuild),
+                  'min_build': floor,
+                  'latest_build':
+                      exempt ? floor : max(floor, latestClientBuild),
                 }),
           headers: const <String, String>{
             'content-type': 'application/json',

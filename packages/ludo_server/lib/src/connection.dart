@@ -514,8 +514,9 @@ class Connection implements QuickListener {
   final Random random;
 
   /// The build the upgrade request's header carried, section 27 rule 2; `0`
-  /// when it was absent or unreadable. Informational: only the log line
-  /// [refuseUpdateRequired] writes reads it.
+  /// when it was absent or unreadable. The update floor is applied by the
+  /// socket layer; here it decides voice and is written to the log lines
+  /// [refuseUpdateRequired] and [logFloorExempt] write.
   final int clientBuild;
 
   /// True once [refuseUpdateRequired] has run. A refused socket's inbound
@@ -664,10 +665,14 @@ class Connection implements QuickListener {
   }
 
   /// Section 27 rule 4. Sends the one `UPDATE_REQUIRED` error, with no `re`
-  /// and the minimum in `min_build`, logs the refusal, and closes with
+  /// and the minimum in `min_build`, logs the refusal with the [country] of
+  /// section 57 rule 6 (`-` when unknown), and closes with
   /// [closeCodeUpdateRequired]. Called by the socket layer before any
   /// inbound frame is read; every frame that arrives afterwards is dropped.
-  Future<void> refuseUpdateRequired({required int minBuild}) async {
+  Future<void> refuseUpdateRequired({
+    required int minBuild,
+    String? country,
+  }) async {
     _refused = true;
     final Map<String, Object?> data = errorPayload(
       ProtocolError.updateRequired,
@@ -678,11 +683,21 @@ class Connection implements QuickListener {
       type: '-',
       id: '-',
       outcome: '${wireErrorCode(ProtocolError.updateRequired)} '
-          'build=$clientBuild',
+          'build=$clientBuild country=${country ?? '-'}',
     );
     await close(
       code: closeCodeUpdateRequired,
       reason: wireErrorCode(ProtocolError.updateRequired),
+    );
+  }
+
+  /// Section 57 rule 6: this socket was admitted only because its [country]
+  /// is exempt from the raised floor.
+  void logFloorExempt({required String country}) {
+    _log(
+      type: '-',
+      id: '-',
+      outcome: 'floor_exempt build=$clientBuild country=$country',
     );
   }
 

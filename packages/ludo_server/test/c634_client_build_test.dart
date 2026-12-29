@@ -1399,7 +1399,7 @@ void main() {
             relevant,
             <String>[
               'connect build=559',
-              'room=- type=- id=- seat=- outcome=UPDATE_REQUIRED build=559',
+              'room=- type=- id=- seat=- outcome=UPDATE_REQUIRED build=559 country=-',
             ],
             reason: 'rule 5 then rule 4: the connect line comes first and '
                 'nothing else is logged about the socket. ${f._context}',
@@ -1422,7 +1422,7 @@ void main() {
           f.lines.map((String l) => l.trim()),
           containsAllInOrder(<String>[
             'connect build=0',
-            'room=- type=- id=- seat=- outcome=UPDATE_REQUIRED build=0',
+            'room=- type=- id=- seat=- outcome=UPDATE_REQUIRED build=0 country=-',
           ]),
           reason: f._context,
         );
@@ -1443,7 +1443,7 @@ void main() {
           f.lines.map((String l) => l.trim()),
           containsAllInOrder(<String>[
             'connect build=42',
-            'room=- type=- id=- seat=- outcome=UPDATE_REQUIRED build=42',
+            'room=- type=- id=- seat=- outcome=UPDATE_REQUIRED build=42 country=-',
           ]),
           reason: f._context,
         );
@@ -1724,7 +1724,7 @@ void main() {
         expect(
           lines.map((String l) => l.trim()).toList(),
           <String>[
-            'room=- type=- id=- seat=- outcome=UPDATE_REQUIRED build=559',
+            'room=- type=- id=- seat=- outcome=UPDATE_REQUIRED build=559 country=-',
           ],
           reason: 'rule 4: the refusal is the only line logged; nothing '
               'sent afterwards is logged as handled. ${b.context}',

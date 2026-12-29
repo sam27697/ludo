@@ -26,7 +26,7 @@ import 'dart:convert';
 
 /// `YYYY-MM-DD`, matching the "Last updated" line in the rendered page.
 /// Bump this string, and only this string, the day the policy text changes.
-const String privacyLastUpdated = '2026-12-25';
+const String privacyLastUpdated = '2026-12-29';
 
 const HtmlEscape _escaper = HtmlEscape();
 
@@ -221,7 +221,10 @@ StringBuffer _englishBody(String? trimmedEmail) {
       'small flag to the players in the same room. The IP address itself is '
       'not shown to anyone and is not kept for this. The lookup can be '
       'wrong: a VPN or a mobile network may show another country. When the '
-      'country is unknown, no flag is shown.</p>',
+      'country is unknown, no flag is shown. The country code is also used '
+      'to decide whether an update is required where the app store is not '
+      'available, and when an app is out of date it is written, without '
+      'the IP address, to the server\'s technical log.</p>',
     )
     ..writeln(
       '<p><a href="https://db-ip.com">IP geolocation by DB-IP</a></p>',
@@ -426,7 +429,10 @@ StringBuffer _arabicBody(String? trimmedEmail) {
       'ويظهر على شكل علم صغير للاعبين في الغرفة نفسها. أما عنوان IP '
       'نفسه فلا يظهر لأحد ولا يُحفظ لهذا الغرض. قد يخطئ البحث: فقد '
       'تُظهر شبكة VPN أو شبكة الجوال بلدًا آخر. وإذا كان البلد '
-      'غير معروف فلا يظهر أي علم.</p>',
+      'غير معروف فلا يظهر أي علم. ويُستخدم رمز البلد أيضًا لتحديد ما '
+      'إذا كان التحديث إلزاميًا حيث لا يتوفر متجر التطبيقات، وعندما '
+      'تكون نسخة التطبيق قديمة يُدوَّن هذا الرمز، من دون عنوان IP، في '
+      'السجل التقني للخادم.</p>',
     )
     ..writeln(
       '<p dir="ltr"><a href="https://db-ip.com">IP geolocation by DB-IP</a></p>',
