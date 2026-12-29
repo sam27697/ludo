@@ -4149,3 +4149,36 @@ Nothing is sent to any other company.
    Google Play this is "Device or other IDs" and "App activity: other actions", purpose Analytics,
    collected, not shared, deleted automatically. The page must be live and Sam must have updated the
    form before the salt is set in production.
+
+## 55. Countries the store does not reach, 2026-12-29 (X321)
+
+Google Play is not offered in every country. A player there who is below the update floor
+cannot update, so the forced update would lock them out for good.
+
+1. **The list.** `LUDO_FLOOR_EXEMPT_COUNTRIES` is a comma-separated list of two-letter
+   country codes, for example `SY` or `SY,CU`. Spaces around a code are trimmed and a code
+   is accepted in either case. Absent or empty means no country is exempt. An empty item
+   between commas is ignored. Any other item that is not exactly two ASCII letters stops
+   the server at start with a line on stderr naming the variable, before the port opens.
+2. **Which floor applies.** A request whose client address resolves (section 39, the same
+   address the rate limits use) to a listed country gets the environment's
+   `MIN_CLIENT_BUILD` as its floor. The floor file (section 27 rule 3a) and the admin value
+   (section 47.5) do not apply to it. Every other request, and every address whose country
+   is unknown, gets the floor as before.
+3. **The environment floor stays binding everywhere.** It is the lowest build the wire can
+   serve. A change to the wire that an older app cannot handle raises `MIN_CLIENT_BUILD`,
+   not only the floor file.
+4. **Sockets.** Section 27 rule 4 applies with the floor of rule 2. `min_build` in the
+   `UPDATE_REQUIRED` error is the floor that was applied.
+5. **`GET /app-floor`.** For a listed country `min_build` and `latest_build` are both the
+   environment's `MIN_CLIENT_BUILD`, so the home screen shows neither the update banner
+   nor the soft notice above it.
+6. **What is logged.** The refusal line of section 27 rule 4 gains the country:
+   `room=- type=- id=- seat=- outcome=UPDATE_REQUIRED build=<build> country=<CC>`, with
+   `country=-` when unknown. A socket that is admitted only because of this section (its
+   build is below the floor everyone else gets) logs one line
+   `room=- type=- id=- seat=- outcome=floor_exempt build=<build> country=<CC>`. No address,
+   code or name goes on either line.
+7. **Privacy page.** The country section says, in both languages, that the country code is
+   also used to decide whether an update is required where the store is not available, and
+   is written without the address to the server's technical log when an app is out of date.
