@@ -4149,3 +4149,20 @@ Nothing is sent to any other company.
    Google Play this is "Device or other IDs" and "App activity: other actions", purpose Analytics,
    collected, not shared, deleted automatically. The page must be live and Sam must have updated the
    form before the salt is set in production.
+
+## 56. The app-ads.txt file, 2026-12-29 (X330b)
+
+AdMob checks that ads in an app are sold by the app's own publisher account by reading
+`/app-ads.txt` on the developer website named on the Google Play listing. The server serves it.
+
+1. **The route.** `GET /app-ads.txt` answers `200`, `content-type: text/plain; charset=utf-8`,
+   `cache-control: public, max-age=86400`, and exactly one line:
+
+       google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0
+
+   with the configured publisher id; `f08c47fec0942fa0` is Google's certification authority id.
+   `HEAD` has the same status and headers and no body; any other method is `405` with
+   `allow: GET, HEAD`. With no publisher id configured the route is the site's ordinary `404`.
+2. **The variable.** `ADMOB_PUBLISHER_ID` holds the id. Unset or empty is no id. Any value that is
+   not `pub-` followed by 16 digits stops the server before the port opens, exit 64, naming the
+   variable. The id is public: it is printed in the file itself.

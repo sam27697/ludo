@@ -23,6 +23,7 @@ import 'account_games.dart';
 import 'account_page.dart';
 import 'account_store.dart';
 import 'admin.dart';
+import 'app_ads.dart';
 import 'admin_pages.dart' show AdminLive;
 import 'client_build.dart';
 import 'clock.dart';
@@ -121,6 +122,7 @@ const String _appNoticePath = '/app-notice';
 /// (`lib/src/usage_preferences.dart`). Exact, case-sensitive, matched before
 /// the WebSocket upgrade like [_healthPath].
 const String _robotsPath = '/robots.txt';
+const String _appAdsPath = '/app-ads.txt';
 const String _tdmRepPath = '/.well-known/tdmrep.json';
 
 /// The public information pages beside the home page (site_pages.dart).
@@ -254,6 +256,7 @@ class WireServer {
     Set<String> trustedProxies = const <String>{},
     this.version = 'dev',
     String? privacyContactEmail,
+    String? admobPublisherId,
     String? appSigningSha256,
     this.automaticTurnExpiry = true,
     Duration? keepaliveInterval,
@@ -264,6 +267,8 @@ class WireServer {
     GeoCountryTable? geo,
     AdminConfig? admin,
   })  : _privacyContactEmail = privacyContactEmail,
+        _appAdsTxt =
+            admobPublisherId == null ? null : buildAppAdsTxt(admobPublisherId),
         friendRefs = FriendRefs(clock: clock),
         _googleVerifier = googleVerifier,
         _accountStore = accountStore,
@@ -344,6 +349,10 @@ class WireServer {
   final FriendRefs friendRefs;
 
   /// The `PRIVACY_CONTACT_EMAIL` value, shown on the deletion page too.
+  /// Section 56: the body of `/app-ads.txt`, null when no AdMob publisher
+  /// id is configured and the route is a 404.
+  final String? _appAdsTxt;
+
   final String? _privacyContactEmail;
 
   bool get _signInOn =>
@@ -497,6 +506,12 @@ class WireServer {
       }
       if (path == _appNoticePath) {
         return _handleAppNotice(request);
+      }
+      if (path == _appAdsPath) {
+        final String? appAds = _appAdsTxt;
+        return appAds == null
+            ? _notFoundPage(request)
+            : _handleStaticText(request, appAds, 'text/plain; charset=utf-8');
       }
       if (path == _robotsPath) {
         return _handleStaticText(
