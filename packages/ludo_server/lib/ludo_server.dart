@@ -198,12 +198,15 @@ export 'src/verify_record.dart'
     show buildVerifyRecord, verifyRecordFormat, verifyRecordFormatDerived;
 export 'src/verify_scripts.dart' show verifyJsSource, verifyPySource;
 export 'src/verify_page.dart' show buildVerifyPageHtml, buildVerifyNotFoundHtml;
+export 'src/app_ads.dart'
+    show admobCertificationId, parseAdmobPublisherId, buildAppAdsTxt;
 export 'src/wire_server.dart'
     show
         WireServer,
         housekeepingInterval,
         turnExpiryInterval,
-        defaultKeepaliveInterval;
+        defaultKeepaliveInterval,
+        adsLimitsJson;
 
 // GameState is ludo_engine's, not this package's, but Room.game exposes it
 // and a caller of this package should not have to depend on ludo_engine

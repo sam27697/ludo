@@ -2222,11 +2222,7 @@ class _HomeScreenState extends State<HomeScreen>
     required Widget icon,
     required bool primary,
   }) {
-    final Widget labelWidget = Text(
-      label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    );
+    final Widget labelWidget = _wholeLabel(label);
     final ButtonStyle style =
         homeGoldButtonStyle(
           radius: kHomeButtonRadius,
@@ -2315,11 +2311,7 @@ class _HomeScreenState extends State<HomeScreen>
               ),
             ),
         icon: const Icon(Icons.smart_toy_rounded, size: 22),
-        label: Text(
-          loc.homeComputerButton,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        label: _wholeLabel(loc.homeComputerButton),
       ),
     );
     final Widget dimmed = _dimmedWhenOff(
@@ -2333,6 +2325,38 @@ class _HomeScreenState extends State<HomeScreen>
       which: 'computer',
       trigger: _floorShakeComputer,
       child: dimmed,
+    );
+  }
+
+  /// A home button label on one line, scaled down when wider than its button.
+  /// It keeps the unscaled line height, so the button does not get shorter.
+  Widget _wholeLabel(String label) {
+    return Builder(
+      builder: (context) {
+        final TextPainter line = TextPainter(
+          text: TextSpan(
+            text: label,
+            style: DefaultTextStyle.of(context).style,
+          ),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          locale: Localizations.maybeLocaleOf(context),
+          maxLines: 1,
+        )..layout();
+        final double height = line.height;
+        line.dispose();
+        return ConstrainedBox(
+          constraints: BoxConstraints(minHeight: height),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label, maxLines: 1),
+            ),
+          ),
+        );
+      },
     );
   }
 

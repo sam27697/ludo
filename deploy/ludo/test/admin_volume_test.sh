@@ -5,6 +5,7 @@
 # that volume. Written from the order, not from the files it checks.
 # Order X308d adds the profile photo directory: /data/photos, created the
 # same way, with LUDO_PHOTO_DIR and the named volume photo-data.
+# PROTOCOL section 54 adds /data/metrics, LUDO_METRICS_DIR and metrics-data.
 #
 # Usage:
 #   bash deploy/ludo/test/admin_volume_test.sh [repo-root]
@@ -206,7 +207,7 @@ check_compose() {
 
   # The other volumes must be there too (photo-data since order X308d).
   local pair vol path
-  for pair in verify-data:/data/verify strike-data:/data/strikes account-data:/data/accounts photo-data:/data/photos; do
+  for pair in verify-data:/data/verify strike-data:/data/strikes account-data:/data/accounts photo-data:/data/photos metrics-data:/data/metrics; do
     vol="${pair%%:*}"
     path="${pair#*:}"
     grep -qx "$vol" <<< "$top" \
@@ -221,7 +222,7 @@ check_compose() {
 
   # The other env names must be there too (LUDO_PHOTO_DIR since X308d).
   local name want
-  for pair in LUDO_VERIFY_DIR:/data/verify LUDO_STRIKE_DIR:/data/strikes LUDO_ACCOUNT_DIR:/data/accounts LUDO_PHOTO_DIR:/data/photos; do
+  for pair in LUDO_VERIFY_DIR:/data/verify LUDO_STRIKE_DIR:/data/strikes LUDO_ACCOUNT_DIR:/data/accounts LUDO_PHOTO_DIR:/data/photos LUDO_METRICS_DIR:/data/metrics; do
     name="${pair%%:*}"
     want="${pair#*:}"
     local hit=0
@@ -234,6 +235,7 @@ check_compose() {
 
 check_dockerfile /data/admin
 check_dockerfile /data/photos
+check_dockerfile /data/metrics
 check_compose
 
 if [[ "${#FAILURES[@]}" -eq 0 ]]; then

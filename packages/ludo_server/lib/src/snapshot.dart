@@ -78,6 +78,9 @@ Map<String, Object?> buildRoomSnapshot(
     ],
     'turn': _turnSnapshot(room, now),
     'winner': game?.winner,
+    // docs/PROTOCOL.md section 11.2: FINISHED only, the value `game_over`
+    // carried.
+    if (room.state == RoomState.finished) 'verify_url': room.verifyUrl,
     // docs/PROTOCOL.md section 28 rule 3: seats in place order and seats in
     // retirement order, empty lists before there is a game. 2026-11 only.
     if (room.isRuleset202611)

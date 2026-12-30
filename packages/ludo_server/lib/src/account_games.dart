@@ -98,6 +98,7 @@ class AccountGames {
           atMs: atMs,
           seats: seats.length,
           won: me.seat == winnerSeat,
+          rolled: room.rollCount > 0,
           humanOpponents: others.where((Seat s) => s.bot == null).length,
           verifyUrl: verifyUrl,
           opponents: <({String name, bool friend})>[

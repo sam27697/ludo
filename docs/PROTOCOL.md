@@ -249,6 +249,9 @@ every delta and renders only snapshots; the deltas are an optimisation.
   seat that has not set one in LOBBY has `client_seed: null` and
   `seed_origin: null`; both are fixed at `game_started`, at which point
   `seed_origin` is `"player"` or `"server"` and never null again.
+- `verify_url` is present only when `state` is `FINISHED`: the same string the
+  `game_over` of that game carried, `""` when the record could not be stored
+  (section 11.2).
 - **`seed_commit` is gone, and so is `game_over.seed`.** They were the one-seed
   scheme, which committed the server to a seed it had already chosen freely and
   let it grind for a sequence it liked, and which could not reveal anything
@@ -556,6 +559,7 @@ frames. If the server could not store the record of the finished game, `verify_u
 is the empty string, a client then shows no link, and the game ends exactly as it
 otherwise would: a link to a record that is not there is worse than no link. The
 reconnect snapshot carries the same value.
+The snapshot's `verify_url` key exists in `FINISHED` only, never in `LOBBY` or `PLAYING`.
 
 ### 11.3 What the server must not do
 
@@ -3105,6 +3109,9 @@ Points never go down. A loss gives 0 and is still counted. This is P6: the loser
 - **A game with no human opponent** (only computer seats) gives 0 points to anyone and is recorded in
   history with `place_points` 0; `wins`/`losses` count it. This keeps points from being farmed against
   the computer.
+- **A game with no roll** (no die was rolled in it before `game_over`) gives 0 points to anyone and is
+  recorded in history with `place_points` 0; `wins`, `losses` and `games` count it. A rematch counts its
+  own rolls only.
 - **A loss** gives `place_points` 0. Every signed-in seat that was in the game at `game_over` gets one
   entry: the winner `won` true, everyone else `won` false.
 - **One account, one seat**: when a second seat in the same room presents the same account (leg B),
@@ -4097,3 +4104,125 @@ hide one. No game frame, account route or key set changes, and neither does the 
 5. **Photo rules (app).** Signed in only: before the first upload a short screen states who sees the
    photo and what is not allowed, and links to `/rules`. The picker opens only after "I agree", which
    is stored on the device. A guest's photo never leaves the phone and skips the screen.
+
+## 54. The server's own counts, 2026-12-25
+
+Answers five questions a week: how many people play, whether new players come back, how many games
+are finished, whether a room made for friends becomes a game, and how often connections drop. No
+frame, route or key set changes and the app is not touched: the server counts what it already sees.
+Nothing is sent to any other company.
+
+1. **Switch.** `LUDO_METRICS_SALT` empty or unset is counting off, and nothing of this section is
+   kept. Set, it must be at least 32 characters with no whitespace, and `LUDO_METRICS_DIR` must be
+   set and writable; otherwise the server stops at start naming the variable. The start log prints
+   `counts: on` or `counts: off`.
+2. **Events.** Each adds to a daily total. `mode` is `friends`, `open` or `computer`, fixed when the
+   room is made: an open room filled with computer seats stays `open`.
+
+   | Event | With | When |
+   |---|---|---|
+   | `room_created` | `mode`, `seats` | a room is made, by a player or by the waiting line |
+   | `player_joined` | `via` (`link`, `code`, `public`) | a seat after the host's is taken; an accepted knock is `code` |
+   | `game_started` | `mode`, `humans`, `computers`, `rematch` | every game, first or rematch |
+   | `game_finished` | `mode`, minutes, rolls | a move won the game |
+   | `game_abandoned` | `mode`, `reason`, minutes, rolls | `absence`: the others left; `idle`: the room was removed while playing; `restart`: item 3 |
+   | `lobby_expired` | `mode`, `humans`, `rematch` | a lobby was removed without a game |
+   | `connection_lost`, `connection_resumed` | `mode`; for a loss, `by` | during a game only. `network` is a socket that ended by an unanswered ping, a reset or with no close frame; `app` is one the app closed |
+
+3. **Stopping.** On SIGTERM each game being played is counted `game_abandoned` with `restart`, the
+   store is written, and the sockets the server then closes are not counted. A crash loses at most
+   the last minute.
+4. **Coming back.** When a game starts, each human seat's install id is held as HMAC-SHA256 under
+   the salt with its first day and the days it played on. A day is a day in UTC+3; a week runs
+   Tuesday to Monday. `weekly.json` carries one row a week: `players`, `new_players`, how many of the
+   new ones played again on day 1, on day 7 and on any day from 1 to 7, friend rooms made and played,
+   games by mode, and connections lost and resumed. `full_week` is false for a week still running or
+   one counting began inside of; `back_final` is true once day 7 has passed for all its new players.
+   Everybody is new in the first week, and so is a player who returns after item 5's delete.
+5. **Kept for.** A device entry is deleted 60 days after its last game, a day's totals after 90
+   days, a week's row after 104 weeks.
+6. **Never kept.** A name, account, room code, IP address, country, chat or voice. The salt is its
+   own, so an entry cannot be matched to a strike record (section 32) or an account (section 36).
+   No hash reaches a log line, a frame or `weekly.json`.
+7. **Privacy page and Data safety.** `/privacy` in both languages gains "Counting games", the
+   advertising heading says "no third-party analytics", and `privacyLastUpdated` is 2026-12-25. On
+   Google Play this is "Device or other IDs" and "App activity: other actions", purpose Analytics,
+   collected, not shared, deleted automatically. The page must be live and Sam must have updated the
+   form before the salt is set in production.
+
+## 55. The ads switch, 2026-12-29 (X330a)
+
+The admin panel gains a fifth switch, `ads`, and `GET /app-notice` gains one key that tells the app
+whether it may show ads and under which limits. The switch is off by default. No game frame, roll,
+move, timer, point or league value reads it: ads are outside fairness.
+
+1. **The switch.** `settings.json` takes `"ads": "on"` or `"ads": "off"`, like the four switches of
+   48.1; absent is off. Any other value sets the file aside as 48.1 does. The settings form takes
+   `ads=on` or `ads=off`; any other value is `400` and changes nothing. A change writes one audit
+   line with `key` `ads` and `before`/`after` `on` or `off`. With the panel off the switch is off.
+2. **The notice key.** `/app-notice` (48.3) carries a sixth key, `ads`. It is `null` while the
+   switch is off. On, it is an object with exactly four whole numbers:
+
+       {"grace_games":2,"every_games":3,"gap_seconds":300,"daily":6}
+
+   `grace_games` is how many finished games after install show no ad; `every_games` is at most one
+   ad per that many finished games; `gap_seconds` is the least time between two ads; `daily` is the
+   most ads in one local day. They are server constants, changed by a deploy, not by the panel.
+3. **Old apps.** Apps built before this section ignore unknown keys (48.3), so the new key changes
+   nothing for them.
+4. **The panel pages.** The live page gains `<dt>Ads</dt><dd>on|off</dd>` after Maintenance and
+   before Announcement. The settings page gains an on and off choice named `ads`, with one line
+   saying it shows one full-screen ad after some finished games, never during a game.
+5. **What an app must do.** Treat a missing key, a `null`, an unreadable notice or any value outside
+   this shape as ads off. Show an ad only when no room socket is open and no matching ticket is
+   waiting, so an ad never meets a running turn or voice chat.
+
+## 56. The app-ads.txt file, 2026-12-29 (X330b)
+
+AdMob checks that ads in an app are sold by the app's own publisher account by reading
+`/app-ads.txt` on the developer website named on the Google Play listing. The server serves it.
+
+1. **The route.** `GET /app-ads.txt` answers `200`, `content-type: text/plain; charset=utf-8`,
+   `cache-control: public, max-age=86400`, and exactly one line:
+
+       google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0
+
+   with the configured publisher id; `f08c47fec0942fa0` is Google's certification authority id.
+   `HEAD` has the same status and headers and no body; any other method is `405` with
+   `allow: GET, HEAD`. With no publisher id configured the route is the site's ordinary `404`.
+2. **The variable.** `ADMOB_PUBLISHER_ID` holds the id. Unset or empty is no id. Any value that is
+   not `pub-` followed by 16 digits stops the server before the port opens, exit 64, naming the
+   variable. The id is public: it is printed in the file itself.
+
+## 57. Countries the store does not reach, 2026-12-29 (X321)
+
+Google Play is not offered in every country. A player there who is below the update floor
+cannot update, so the forced update would lock them out for good.
+
+1. **The list.** `LUDO_FLOOR_EXEMPT_COUNTRIES` is a comma-separated list of two-letter
+   country codes, for example `SY` or `SY,CU`. Spaces around a code are trimmed and a code
+   is accepted in either case. Absent or empty means no country is exempt. An empty item
+   between commas is ignored. Any other item that is not exactly two ASCII letters stops
+   the server at start with a line on stderr naming the variable, before the port opens.
+2. **Which floor applies.** A request whose client address resolves (section 39, the same
+   address the rate limits use) to a listed country gets the environment's
+   `MIN_CLIENT_BUILD` as its floor. The floor file (section 27 rule 3a) and the admin value
+   (section 47.5) do not apply to it. Every other request, and every address whose country
+   is unknown, gets the floor as before.
+3. **The environment floor stays binding everywhere.** It is the lowest build the wire can
+   serve. A change to the wire that an older app cannot handle raises `MIN_CLIENT_BUILD`,
+   not only the floor file.
+4. **Sockets.** Section 27 rule 4 applies with the floor of rule 2. `min_build` in the
+   `UPDATE_REQUIRED` error is the floor that was applied.
+5. **`GET /app-floor`.** For a listed country `min_build` and `latest_build` are both the
+   environment's `MIN_CLIENT_BUILD`, so the home screen shows neither the update banner
+   nor the soft notice above it.
+6. **What is logged.** The refusal line of section 27 rule 4 gains the country:
+   `room=- type=- id=- seat=- outcome=UPDATE_REQUIRED build=<build> country=<CC>`, with
+   `country=-` when unknown. A socket that is admitted only because of this section (its
+   build is below the floor everyone else gets) logs one line
+   `room=- type=- id=- seat=- outcome=floor_exempt build=<build> country=<CC>`. No address,
+   code or name goes on either line.
+7. **Privacy page.** The country section says, in both languages, that the country code is
+   also used to decide whether an update is required where the store is not available, and
+   is written without the address to the server's technical log when an app is out of date.

@@ -19,12 +19,14 @@ import 'x266a_harness.dart';
 
 export 'x266a_harness.dart';
 
-/// The five keys of `/app-notice` (48.3), in the order the spec prints them.
+/// The keys of `/app-notice` (48.3, and `ads` from 55.2), in the order the
+/// spec prints them.
 const List<String> noticeKeys = <String>[
   'maintenance',
   'chat',
   'matching',
   'computer',
+  'ads',
   'announcement',
 ];
 
@@ -34,15 +36,17 @@ const Map<String, Object?> noticeDefaults = <String, Object?>{
   'chat': true,
   'matching': true,
   'computer': true,
+  'ads': null,
   'announcement': null,
 };
 
-/// The five labels 48.4 item 1 adds to the live page, in order.
+/// The labels 48.4 item 1 and 55.4 item 1 add to the live page, in order.
 const List<String> newLiveLabels = <String>[
   'Chat',
   'Matching',
   'Computer play',
   'Maintenance',
+  'Ads',
   'Announcement',
 ];
 

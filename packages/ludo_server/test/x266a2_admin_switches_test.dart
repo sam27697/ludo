@@ -1503,6 +1503,7 @@ void main() {
       'chat': false,
       'matching': false,
       'computer': false,
+      'ads': null,
       'announcement': <String, Object?>{
         'en': 'English words',
         'ar': 'كلمات عربية',
@@ -1554,6 +1555,7 @@ void main() {
         'chat': false,
         'matching': false,
         'computer': true,
+        'ads': null,
         'announcement': <String, Object?>{
           'en': 'English words',
           'ar': 'كلمات عربية',
@@ -1714,7 +1716,7 @@ void main() {
     final Res defaults = await rig.get('/admin', session: panel.session);
     final List<String> labels = rig.liveLabels(defaults);
     expect(
-      labels.sublist(labels.length - 5),
+      labels.sublist(labels.length - newLiveLabels.length),
       newLiveLabels,
       reason: rig.why2('the last five rows of the live page must be '
           '$newLiveLabels; got $labels'),
@@ -1733,6 +1735,7 @@ void main() {
       'Matching': 'on',
       'Computer play': 'on',
       'Maintenance': 'off',
+      'Ads': 'off',
       'Announcement': 'none',
     };
     wanted.forEach((String label, String value) {

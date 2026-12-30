@@ -22,6 +22,7 @@ import 'dart:math' show Random;
 import 'package:fair_dice/fair_dice.dart' show DiceChain;
 import 'package:ludo_engine/ludo_engine.dart' show GameState;
 
+import 'metrics_store.dart' show modeComputer, modeFriends, modeOpen;
 import 'ruleset.dart';
 import 'voice.dart';
 
@@ -251,6 +252,7 @@ class Room {
     this.rematch,
     this.ruleset = ruleset202610,
     this.open = false,
+    this.mode = modeFriends,
     DateTime? lifetimeStartedAt,
     List<Map<String, Object?>>? gameLog,
   })  : lifetimeStartedAt = lifetimeStartedAt ?? createdAt,
@@ -258,6 +260,14 @@ class Room {
         turnSegmentMs = rules.turnSeconds * 1000;
 
   final String code;
+
+  /// Section 54 item 2: what kind of room this is, for the server's counts
+  /// only: [modeFriends], [modeOpen] or [modeComputer]. Fixed for the life of
+  /// the room, unlike [open], which a computer fill turns off.
+  final String mode;
+
+  /// Section 54 item 2: when the game being played, or last played, began.
+  DateTime? gameStartedAt;
 
   /// `docs/PROTOCOL.md` section 31 item 1: the id room links carry. Set once
   /// at creation, never derived from [code].
@@ -278,6 +288,10 @@ class Room {
 
   /// The `seq` of the `game_over` [friendRefs] belong to, or null.
   int? friendRefsSeq;
+
+  /// Section 11.2: the `verify_url` the last `game_over` carried, `""` when
+  /// its record could not be stored. The FINISHED snapshot repeats it.
+  String verifyUrl = '';
 
   /// Section 33 item 1: the server may seat strangers here from the waiting
   /// line. Fixed at creation and kept across a rematch; only a computer seat

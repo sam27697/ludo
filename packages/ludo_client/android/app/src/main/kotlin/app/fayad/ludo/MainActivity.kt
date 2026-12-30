@@ -172,6 +172,17 @@ class MainActivity : FlutterFragmentActivity() {
         // first frame, splash included.
         WindowCompat.setDecorFitsSystemWindows(window, false)
         super.onCreate(savedInstanceState)
+        // FlutterFragmentActivity.onCreate then resets the decor view's
+        // flags to its own default, which leaves out the navigation bar on
+        // Android 7 to 9 (issue 291), so ask again once it is done.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        // The engine resets the same flags on every resume below Android 10,
+        // where its own edge-to-edge mode does not apply.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {

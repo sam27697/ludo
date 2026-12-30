@@ -225,6 +225,13 @@ curl -s https://ludo.provefair.app/app-floor   # {"min_build":662} within 30 s
 `MIN_CLIENT_BUILD` in `.env` still applies, as the lowest the floor can be:
 the file only raises it. The server logs `floor min_build=<N>` on each change.
 
+`LUDO_FLOOR_EXEMPT_COUNTRIES` (default `SY`, comma-separated two-letter codes)
+lists countries the store does not reach. They are held only to
+`MIN_CLIENT_BUILD`, not to the floor file or the admin value, so a wire change
+an older app cannot handle must raise `MIN_CLIENT_BUILD`. A bad item stops the
+server at start. An empty value in `.env` also gives the default, because of
+`:-` in the compose file; set `,` to exempt no country.
+
 ## Rolling back by hand
 
 The script rolls back automatically on a failed health check or a version
@@ -504,6 +511,24 @@ append-only `audit.jsonl` at `/data/admin` on the named volume `admin-data`
 `/data/admin` owned by `10001:10001` and mode 0700, as it does
 `/data/accounts`, or the server cannot write there. Deleting the volume
 forgets every setting and the whole audit trail.
+
+## The server's own counts
+
+The counts of rooms and games (docs/PROTOCOL.md section 54) are kept in
+`metrics.json` at `/data/metrics` on the named volume `metrics-data`
+(`ludo-staging_metrics-data` and `ludo-production_metrics-data`), and compose
+sets `LUDO_METRICS_DIR=/data/metrics`. Counting stays off until
+`LUDO_METRICS_SALT` is set in `.env` (`env.example` says how, and what must be
+true first); the start log prints `counts: on` or `counts: off`. A salt
+shorter than 32 characters stops the container at start and the log names the
+variable. `weekly.json` beside it holds the weekly totals and no hash; read
+that one for a report:
+
+    docker exec ludo-server-production cat /data/metrics/weekly.json
+
+The image must create `/data/metrics` owned by `10001:10001` and mode 0700, as
+it does `/data/admin`, or the server cannot write there. Emptying the salt
+stops counting and leaves the files; deleting the volume deletes them.
 
 ## The country table
 

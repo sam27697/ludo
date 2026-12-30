@@ -514,8 +514,9 @@ class Connection implements QuickListener {
   final Random random;
 
   /// The build the upgrade request's header carried, section 27 rule 2; `0`
-  /// when it was absent or unreadable. Informational: only the log line
-  /// [refuseUpdateRequired] writes reads it.
+  /// when it was absent or unreadable. The update floor is applied by the
+  /// socket layer; here it decides voice and is written to the log lines
+  /// [refuseUpdateRequired] and [logFloorExempt] write.
   final int clientBuild;
 
   /// True once [refuseUpdateRequired] has run. A refused socket's inbound
@@ -664,10 +665,14 @@ class Connection implements QuickListener {
   }
 
   /// Section 27 rule 4. Sends the one `UPDATE_REQUIRED` error, with no `re`
-  /// and the minimum in `min_build`, logs the refusal, and closes with
+  /// and the minimum in `min_build`, logs the refusal with the [country] of
+  /// section 57 rule 6 (`-` when unknown), and closes with
   /// [closeCodeUpdateRequired]. Called by the socket layer before any
   /// inbound frame is read; every frame that arrives afterwards is dropped.
-  Future<void> refuseUpdateRequired({required int minBuild}) async {
+  Future<void> refuseUpdateRequired({
+    required int minBuild,
+    String? country,
+  }) async {
     _refused = true;
     final Map<String, Object?> data = errorPayload(
       ProtocolError.updateRequired,
@@ -678,11 +683,21 @@ class Connection implements QuickListener {
       type: '-',
       id: '-',
       outcome: '${wireErrorCode(ProtocolError.updateRequired)} '
-          'build=$clientBuild',
+          'build=$clientBuild country=${country ?? '-'}',
     );
     await close(
       code: closeCodeUpdateRequired,
       reason: wireErrorCode(ProtocolError.updateRequired),
+    );
+  }
+
+  /// Section 57 rule 6: this socket was admitted only because its [country]
+  /// is exempt from the raised floor.
+  void logFloorExempt({required String country}) {
+    _log(
+      type: '-',
+      id: '-',
+      outcome: 'floor_exempt build=$clientBuild country=$country',
     );
   }
 
@@ -1697,6 +1712,9 @@ class Connection implements QuickListener {
     // on the wire the room already used, which after respec 1 reads to a
     // client as a repeat rather than an advance and triggers a needless
     // resume against a merely flapping socket.
+    if (ok.reconnected && ok.room.state == RoomState.playing) {
+      registry.metrics?.connectionResumed(mode: ok.room.mode);
+    }
     if (ok.reconnected) {
       hub.broadcast(
         code: ok.room.code,
@@ -4062,6 +4080,17 @@ class Connection implements QuickListener {
     return 'by=$by close=$code age_s=${age < 0 ? 0 : age}';
   }
 
+  /// Section 54 item 2: true when the network ended the connection. dart:io
+  /// itself names an unanswered ping 1001 and a reset 1002, though no close
+  /// frame arrived; the app closes with neither code.
+  bool get _lostOnTheWay {
+    if (_serverCloseCode != null) {
+      return false;
+    }
+    final int? code = channel.closeCode;
+    return code == null || code == 1006 || code == 1001 || code == 1002;
+  }
+
   /// Called by the socket layer when the underlying connection has gone
   /// away, however it went away: a clean close, a network drop, or a
   /// takeover from `_handleResume`. Never calls `leaveRoom` -- a dropped
@@ -4094,6 +4123,12 @@ class Connection implements QuickListener {
         }
       }
       if (room != null && seat != null) {
+        if (flipped && room.state == RoomState.playing) {
+          registry.metrics?.connectionLost(
+            mode: room.mode,
+            lost: _lostOnTheWay,
+          );
+        }
         if (flipped) {
           hub.broadcast(
             code: room.code,

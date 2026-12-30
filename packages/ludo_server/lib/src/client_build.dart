@@ -74,3 +74,31 @@ int parseMinClientBuild(String? raw) {
   }
   return int.parse(trimmed);
 }
+
+final RegExp _countryPattern = RegExp(r'^[A-Za-z]{2}$');
+
+/// Section 57 rule 1. The `LUDO_FLOOR_EXEMPT_COUNTRIES` environment value: a
+/// comma-separated list of two-letter country codes, returned upper-cased.
+/// Absent or empty is the empty set, and an empty item is ignored. Any other
+/// item that is not exactly two ASCII letters throws a [FormatException]
+/// naming the variable, for `bin/server.dart` to turn into a failed start.
+Set<String> parseFloorExemptCountries(String? raw) {
+  final Set<String> countries = <String>{};
+  if (raw == null) {
+    return countries;
+  }
+  for (final String item in raw.split(',')) {
+    final String code = _trimHttpSpace(item);
+    if (code.isEmpty) {
+      continue;
+    }
+    if (!_countryPattern.hasMatch(code)) {
+      throw FormatException(
+        'LUDO_FLOOR_EXEMPT_COUNTRIES must be a comma-separated list of '
+        'two-letter country codes, got "$raw"',
+      );
+    }
+    countries.add(code.toUpperCase());
+  }
+  return countries;
+}

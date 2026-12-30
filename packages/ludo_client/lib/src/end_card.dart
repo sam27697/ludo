@@ -131,8 +131,9 @@ class EndCardPlace {
   final bool out;
 }
 
-/// The four states of the fair game line (C-704).
-enum _FairLine { checking, ok, failed, unavailable }
+/// The states of the fair game line (C-704). [none] is a game that ended
+/// before any roll, its record otherwise in order.
+enum _FairLine { checking, ok, failed, unavailable, none }
 
 /// Built by `GameScreen._gameOverBody`; never constructed from a
 /// `RoomController` or a `RoomSnapshot` directly. [winnerSeat] and
@@ -492,7 +493,8 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
   }
 
   /// One check: load the game's frames, check every roll, show the verdict.
-  /// A mismatch is logged as one line and goes nowhere else. Frames that
+  /// A mismatch is logged as one line and goes nowhere else; a game with no
+  /// roll to check is not one. Frames that
   /// cannot be had leave the line unavailable, never fair and never failed.
   Future<void> _runFairCheck() async {
     final EndCardFairSource? source = widget.fairCheck;
@@ -539,6 +541,10 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
       pin: source.pin,
       mySeat: source.mySeat,
     );
+    if (result.reason == 'no_rolls') {
+      setState(() => _fairLine = _FairLine.none);
+      return;
+    }
     if (!result.isFair) {
       // The plain line stays: end-card tests read it.
       debugPrint(
@@ -1494,12 +1500,13 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
   /// its height in every state. Checking and unavailable show `endFairLine`
   /// as it always was; fair swaps it for a drawn check and `endFairGame`;
   /// a mismatch for the refusal mark and `endFairGameFailed` in the error
-  /// colour. Neither mark rests on colour alone. A state change fades across
+  /// colour. Neither mark rests on colour alone. A game with no roll shows
+  /// `endFairLine` alone, with no mark and no tap. A state change fades across
   /// rather than jumping. With no check to run the row is as it was.
   ///
   /// With [saved] false (no verification page) the row never claims the rolls
-  /// are verifiable: checking says `endFairGameChecking`, and unavailable is
-  /// an empty row of the same height with no retry tap.
+  /// are verifiable: checking says `endFairGameChecking`, and both unavailable
+  /// and no roll are an empty row of the same height with no retry tap.
   Widget _fairRowText(
     BuildContext context,
     AppLocalizations loc, {
@@ -1536,6 +1543,14 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
             ),
           ),
         ),
+      ),
+      _FairLine.none when !saved => const SizedBox.shrink(
+        key: Key('end-fair-none'),
+      ),
+      _FairLine.none => Text(
+        loc.endFairLine,
+        key: const Key('end-fair-none'),
+        style: muted,
       ),
       _FairLine.ok => _fairMarked(
         key: const Key('end-fair-ok'),

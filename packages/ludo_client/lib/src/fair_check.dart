@@ -42,6 +42,7 @@ class FairCheck {
 
   /// How many rolls were checked: every roll of the game when [verdict] is
   /// fair; on a mismatch, the rolls up to and including the one that failed.
+  /// A game with a `moved` frame and no roll fails roll 1, so it counts 1.
   final int rolls;
 
   /// The first roll number that failed, null when fair. On a `gap` it is the
@@ -77,6 +78,10 @@ class FairCheck {
 final RegExp _link = RegExp(r'^[0-9a-f]{64}$');
 
 /// Checks every `rolled` frame of [frames] against [chainCommit].
+///
+/// A game with no roll is never fair. A `moved` frame in it is a `gap` at
+/// roll 1. Otherwise the record is still held to the checks that need no
+/// roll, and `no_rolls` means it passed them all.
 ///
 /// [frames] is a game's frames as `RoomController.fetchGameLog` returns
 /// them: from the game's `game_started` on. Only the last `game_started` and
@@ -151,11 +156,14 @@ FairCheck checkFairness({
     previous = reveal;
   }
 
-  if (checked == 0) {
+  // Nothing moves without a roll, so a move here means a roll is missing.
+  if (checked == 0 &&
+      frames.skip(start + 1).any((Frame f) => f.type == 'moved')) {
     return const FairCheck(
       verdict: FairVerdict.mismatch,
-      rolls: 0,
-      reason: 'no_rolls',
+      rolls: 1,
+      badK: 1,
+      reason: 'gap',
     );
   }
   FairCheck wrong(String reason) =>
@@ -194,6 +202,9 @@ FairCheck checkFairness({
     }
   }
 
+  if (checked == 0) {
+    return wrong('no_rolls');
+  }
   return FairCheck(verdict: FairVerdict.fair, rolls: checked);
 }
 

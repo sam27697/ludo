@@ -23,6 +23,7 @@ import 'account_games.dart';
 import 'account_page.dart';
 import 'account_store.dart';
 import 'admin.dart';
+import 'app_ads.dart';
 import 'admin_pages.dart' show AdminLive;
 import 'client_build.dart';
 import 'clock.dart';
@@ -117,10 +118,23 @@ const String _assetLinksPath = '/.well-known/assetlinks.json';
 const String _appFloorPath = '/app-floor';
 const String _appNoticePath = '/app-notice';
 
+/// Section 55.2: the limits the app applies to ads while the ads switch is
+/// on. Server constants, so a deploy changes them without an app release.
+/// `grace_games`: finished games after install with no ad; `every_games`:
+/// at most one ad per this many finished games; `gap_seconds`: least time
+/// between two ads; `daily`: most ads in one local day.
+const Map<String, int> adsLimitsJson = <String, int>{
+  'grace_games': 2,
+  'every_games': 3,
+  'gap_seconds': 300,
+  'daily': 6,
+};
+
 /// The robots exclusion file and the W3C TDMRep file
 /// (`lib/src/usage_preferences.dart`). Exact, case-sensitive, matched before
 /// the WebSocket upgrade like [_healthPath].
 const String _robotsPath = '/robots.txt';
+const String _appAdsPath = '/app-ads.txt';
 const String _tdmRepPath = '/.well-known/tdmrep.json';
 
 /// The public information pages beside the home page (site_pages.dart).
@@ -254,6 +268,7 @@ class WireServer {
     Set<String> trustedProxies = const <String>{},
     this.version = 'dev',
     String? privacyContactEmail,
+    String? admobPublisherId,
     String? appSigningSha256,
     this.automaticTurnExpiry = true,
     Duration? keepaliveInterval,
@@ -263,7 +278,11 @@ class WireServer {
     String? googleClientId,
     GeoCountryTable? geo,
     AdminConfig? admin,
-  })  : _privacyContactEmail = privacyContactEmail,
+    Set<String> floorExemptCountries = const <String>{},
+  })  : _floorExemptCountries = floorExemptCountries,
+        _privacyContactEmail = privacyContactEmail,
+        _appAdsTxt =
+            admobPublisherId == null ? null : buildAppAdsTxt(admobPublisherId),
         friendRefs = FriendRefs(clock: clock),
         _googleVerifier = googleVerifier,
         _accountStore = accountStore,
@@ -343,6 +362,10 @@ class WireServer {
   /// by `POST /account/friends/add`.
   final FriendRefs friendRefs;
 
+  /// Section 56: the body of `/app-ads.txt`, null when no AdMob publisher
+  /// id is configured and the route is a 404.
+  final String? _appAdsTxt;
+
   /// The `PRIVACY_CONTACT_EMAIL` value, shown on the deletion page too.
   final String? _privacyContactEmail;
 
@@ -394,6 +417,13 @@ class WireServer {
   final int _floorEnv;
   int? _floorFile;
   int _floorAdmin = 0;
+
+  /// Section 57 rule 2: upper-case codes of the countries held only to
+  /// [_floorEnv].
+  final Set<String> _floorExemptCountries;
+
+  bool _isFloorExempt(String? country) =>
+      country != null && _floorExemptCountries.contains(country);
 
   /// Section 40 rule 5: the newest app build live on the store, as the
   /// release lane last wrote it. `0` when nothing has been announced.
@@ -497,6 +527,12 @@ class WireServer {
       }
       if (path == _appNoticePath) {
         return _handleAppNotice(request);
+      }
+      if (path == _appAdsPath) {
+        final String? appAds = _appAdsTxt;
+        return appAds == null
+            ? _notFoundPage(request)
+            : _handleStaticText(request, appAds, 'text/plain; charset=utf-8');
       }
       if (path == _robotsPath) {
         return _handleStaticText(
@@ -639,6 +675,9 @@ class WireServer {
     _housekeeping = null;
     _turnExpiry?.cancel();
     _turnExpiry = null;
+    // Before the sockets go: closing them is not the players' connections
+    // dropping (section 54 item 3).
+    registry.closeMetrics();
     await _httpServer?.close(force: true);
     _httpServer = null;
   }
@@ -1705,12 +1744,17 @@ class WireServer {
       random: _random,
       clientBuild: build,
     );
-    final int floor = _appliedFloor;
+    // Section 57 rule 2: a listed country is held to the environment floor.
+    final String? country = registry.geo.lookup(ip);
+    final bool exempt = _isFloorExempt(country);
+    final int floor = exempt ? _floorEnv : _appliedFloor;
     if (floor > 0 && build < floor) {
       // Sent before the first inbound frame is read. `_pump` still runs so
       // the close handshake completes; `Connection.handleFrame` drops what
       // the peer sends.
-      unawaited(conn.refuseUpdateRequired(minBuild: floor));
+      unawaited(conn.refuseUpdateRequired(minBuild: floor, country: country));
+    } else if (exempt && build < _appliedFloor) {
+      conn.logFloorExempt(country: country!);
     }
     _socketsOpen++;
     unawaited(_pump(channel, conn));
@@ -1908,16 +1952,22 @@ class WireServer {
   /// (rule 5) `latest_build`, the newest live build, never below it. `HEAD`
   /// has the headers of `GET` and no body; any other method is a `405`
   /// naming `GET` and `HEAD`. `/health` still does not report the minimum.
+  /// Section 57 rule 5: a listed country is told the environment floor for
+  /// both values.
   shelf.Response _handleAppFloor(shelf.Request request) {
     switch (request.method) {
       case 'GET':
       case 'HEAD':
+        final bool exempt =
+            _isFloorExempt(registry.geo.lookup(_clientIp(request)));
+        final int floor = exempt ? _floorEnv : minClientBuild;
         return shelf.Response.ok(
           request.method == 'HEAD'
               ? ''
               : jsonEncode(<String, Object?>{
-                  'min_build': minClientBuild,
-                  'latest_build': max(minClientBuild, latestClientBuild),
+                  'min_build': floor,
+                  'latest_build':
+                      exempt ? floor : max(floor, latestClientBuild),
                 }),
           headers: const <String, String>{
             'content-type': 'application/json',
@@ -1947,6 +1997,7 @@ class WireServer {
           'chat': registry.chatEnabled,
           'matching': registry.matchingEnabled,
           'computer': registry.computerEnabled,
+          'ads': registry.adsEnabled ? adsLimitsJson : null,
           'announcement': showing
               ? <String, Object?>{
                   'en': notice.en,
@@ -2484,6 +2535,7 @@ class _WireAdminHost implements AdminHost {
       matchingOn: s.registry.matchingEnabled,
       computerOn: s.registry.computerEnabled,
       maintenanceOn: s.registry.maintenance,
+      adsOn: s.registry.adsEnabled,
       announcement: announcementWord(s._announcement, s.clock.now),
     );
   }
@@ -2505,6 +2557,12 @@ class _WireAdminHost implements AdminHost {
 
   @override
   set computerOn(bool value) => _server.registry.computerEnabled = value;
+
+  @override
+  bool get adsOn => _server.registry.adsEnabled;
+
+  @override
+  set adsOn(bool value) => _server.registry.adsEnabled = value;
 
   @override
   bool get maintenanceOn => _server.registry.maintenance;
