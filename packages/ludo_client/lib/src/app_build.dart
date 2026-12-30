@@ -5,8 +5,8 @@
 
 import 'package:flutter/services.dart';
 
-/// The channel MainActivity answers with `build`. Separate from
-/// `app.fayad.ludo/feedback`, which stays exactly as it was.
+/// The channel MainActivity answers with `build`, the microphone reads and
+/// `openPlayListing`. Separate from `app.fayad.ludo/feedback`.
 const MethodChannel appBuildChannel = MethodChannel('app.fayad.ludo/app');
 
 /// The installed build number, or null when it cannot be read: no platform

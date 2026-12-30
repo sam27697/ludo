@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/gen/app_localizations.dart';
+import 'app_build.dart';
 import 'theme.dart';
 
 /// Opens [url] outside the app and says whether anything handled it.
@@ -37,13 +38,20 @@ const double _kLabelMaxScale = 1.5;
 /// to nothing: its fixed parts (icon, title, two actions) need about this.
 const double _kMinCardHeight = 380;
 
-Future<bool> _launchExternal(Uri url) =>
-    launchUrl(url, mode: LaunchMode.externalApplication);
+/// A `market:` address goes to MainActivity, which starts the Play Store app
+/// by name so no store chooser is shown; anything else to `url_launcher`.
+Future<bool> _launchExternal(Uri url) async {
+  if (url.isScheme('market')) {
+    return await appBuildChannel.invokeMethod<bool>('openPlayListing') ?? false;
+  }
+  return launchUrl(url, mode: LaunchMode.externalApplication);
+}
 
 /// Opens the app's Google Play page: the Play Store app first, the web
 /// listing when nothing handles `market:` (section 27 rule 6). The update
 /// card and the home banner (section 40 rule 5) both call this. A null
-/// [launcher] means `url_launcher`.
+/// [launcher] means the platform: the Play Store app for `market:`,
+/// `url_launcher` for the web listing.
 Future<void> openUpdateStore([UpdateLauncher? launcher]) async {
   final UpdateLauncher open = launcher ?? _launchExternal;
   bool opened;
@@ -71,7 +79,8 @@ class UpdateRequiredView extends StatefulWidget {
   /// performs.
   final VoidCallback onHome;
 
-  /// How a store address is opened. Null means `url_launcher`.
+  /// How a store address is opened. Null means the platform, as in
+  /// [openUpdateStore].
   final UpdateLauncher? launcher;
 
   @override
