@@ -121,7 +121,7 @@ class HomeScreen extends StatefulWidget {
   final AppBuildReader appBuildReader;
 
   /// How the update banner's button opens a store address. Null means
-  /// `url_launcher`.
+  /// the platform, as in [openUpdateStore].
   final UpdateLauncher? updateLauncher;
 
   @override
