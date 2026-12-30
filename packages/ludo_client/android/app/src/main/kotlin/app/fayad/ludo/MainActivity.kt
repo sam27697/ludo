@@ -1,11 +1,14 @@
 package app.fayad.ludo
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.SoundPool
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.VibrationAttributes
@@ -264,6 +267,18 @@ class MainActivity : FlutterFragmentActivity() {
                             result.error("build_unavailable", e.message, null)
                         }
                     }
+                    // X320: false means there is no Play Store app, and
+                    // Dart goes on to the web listing.
+                    "openPlayListing" -> {
+                        try {
+                            openPlayListing()
+                            result.success(true)
+                        } catch (e: ActivityNotFoundException) {
+                            result.success(false)
+                        } catch (e: Exception) {
+                            result.error("play_unavailable", e.message, null)
+                        }
+                    }
                     // X250 (order 767): the microphone permission, read
                     // only. Dart asks for it through getUserMedia on the
                     // player's mic tap; these two tell it what to say.
@@ -308,6 +323,19 @@ class MainActivity : FlutterFragmentActivity() {
         }
         @Suppress("DEPRECATION")
         return info.versionCode.toLong()
+    }
+
+    // docs/PROTOCOL.md section 27 rule 6: the listing is opened in the Play
+    // Store app by package name, so a phone with several stores shows no
+    // chooser.
+    private fun openPlayListing() {
+        val intent = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse("market://details?id=app.fayad.ludo"),
+        )
+        intent.setPackage("com.android.vending")
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(intent)
     }
 
     // X301: the ambient track plays only while the app is on screen.
