@@ -1641,8 +1641,11 @@ update, so it ships before the closed test's clock starts.
    says the app needs updating and offers one primary action that opens
    the app's Google Play page (`market://details?id=app.fayad.ludo`,
    falling back to `https://play.google.com/store/apps/details?id=app.fayad.ludo`
-   when nothing handles `market:`), and one quiet action back to the home
-   screen. `min_build` is not shown to the player.
+   when the Play Store app cannot open it), and one quiet action back to
+   the home screen. The `market:` page is opened in the Play Store app
+   itself (package `com.android.vending`), never through the system's
+   chooser: another store on the phone also answers `market:` and does not
+   carry the game. `min_build` is not shown to the player.
 
 7. **Raising the minimum is an operator act, and a careful one.** It is a
    line in `/srv/apps/ludo/<env>/.env` and a redeploy. It refuses
@@ -2760,7 +2763,7 @@ what the socket does.
    content and in view without scrolling at 360x640 in both locales, an update banner
    (key `home-update-banner`) with a title, one line of body and one primary action
    (key `home-update-banner-button`) that opens the store exactly as section 27 rule 6 does
-   (`market:` first, the `https` listing when that is not handled). Creating a room
+   (`market:` in the Play Store app first, the `https` listing when that fails). Creating a room
    (`create-room-button`), opening the join sheet (`join-game-button`) and rejoining a saved seat
    (`home-rejoin-button`) are visibly disabled and do nothing when tapped. A room link that
    arrives while below (cold start or warm) opens no socket; the banner stays. The saved seat
