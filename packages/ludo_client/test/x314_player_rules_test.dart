@@ -1376,5 +1376,32 @@ void main() {
         });
       }
     }
+
+    for (final String lang in kLangs) {
+      testWidgets('a keyboard of 380, $lang, scale 2: no overflow', (
+        WidgetTester tester,
+      ) async {
+        final EndGame g = await openGame(
+          tester,
+          'tall keyboard $lang',
+          lang: lang,
+          scale: 2,
+        );
+        await withGame(g, () async {
+          await openSheet(g);
+          tester.view.viewInsets = const FakeViewPadding(bottom: 380);
+          addTearDown(tester.view.resetViewInsets);
+          await g.s.pump(const Duration(milliseconds: 500));
+          expect(tester.takeException(), isNull, reason: g.why('overflow'));
+          await tester.ensureVisible(find.byKey(kAgree));
+          await g.s.pump(const Duration(milliseconds: 300));
+          expect(
+            find.byKey(kAgree).hitTestable(),
+            findsOneWidget,
+            reason: g.why('I agree can be scrolled to'),
+          );
+        });
+      });
+    }
   });
 }
