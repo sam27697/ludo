@@ -645,5 +645,8 @@
   "photoRulesRemoved": "منشيل أي صورة بتخالف هالقواعد.",
   "photoRulesRead": "اقرا القواعد",
   "photoRulesAgree": "موافق",
-  "photoRulesOpenFailed": "ما قدرنا نفتح صفحة القواعد."
+  "photoRulesOpenFailed": "ما قدرنا نفتح صفحة القواعد.",
+  "playerRulesLine": "اللاعبين التانيين بيشوفوا اسمك واللي بتكتبه. ممنوع الإهانات والكراهية والتهديد والكلام الجنسي.",
+  "playerRulesAgreeSave": "وافق واحفظ",
+  "playerRulesAgreePlay": "وافق والعب"
 }

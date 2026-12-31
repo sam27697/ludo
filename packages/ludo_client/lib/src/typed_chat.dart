@@ -18,6 +18,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../l10n/gen/app_localizations.dart';
 import 'chat_bubble.dart' show kChatBubbleFade, kChatBubblePop;
 import 'feedback.dart';
+import 'player_rules.dart';
 import 'refusal_mark.dart';
 import 'theme.dart';
 
@@ -486,7 +487,8 @@ class _ShakeState extends State<_Shake> with SingleTickerProviderStateMixin {
 
 /// The typed part of the quick messages sheet: the field, the send button, the
 /// state lines under it, and a hide switch and a Report button for every other
-/// seat that has typed this session.
+/// seat that has typed this session. While the player rules are not accepted,
+/// they stand where the field would.
 class TypedChatSection extends StatefulWidget {
   const TypedChatSection({
     super.key,
@@ -494,6 +496,8 @@ class TypedChatSection extends StatefulWidget {
     required this.onSay,
     required this.onAdmitted,
     this.feedback,
+    this.rulesOrigin,
+    this.openUrl,
   });
 
   final TypedChatState state;
@@ -508,6 +512,10 @@ class TypedChatSection extends StatefulWidget {
   /// The service of the screen that opened the sheet. A sheet route can sit
   /// outside the scope the screen lives in, so the screen hands its own.
   final FeedbackService? feedback;
+
+  /// The server whose rules page is linked, and how the link is opened.
+  final Uri? rulesOrigin;
+  final Future<bool> Function(Uri url)? openUrl;
 
   @override
   State<TypedChatSection> createState() => _TypedChatSectionState();
@@ -525,6 +533,10 @@ class _TypedChatSectionState extends State<TypedChatSection> {
   int _sendShakeSerial = 0;
   bool _mark = false;
   Timer? _markTimer;
+  final FocusNode _focus = FocusNode();
+
+  /// Whether the player rules are accepted; null until the answer is read.
+  bool? _agreed;
 
   @override
   void initState() {
@@ -537,6 +549,26 @@ class _TypedChatSectionState extends State<TypedChatSection> {
     );
     _field.addListener(_onDraft);
     _ensureTicker();
+    unawaited(_readRules());
+  }
+
+  Future<void> _readRules() async {
+    final bool agreed = await playerRulesAgreed();
+    if (mounted) {
+      setState(() => _agreed = agreed);
+    }
+  }
+
+  void _agree() {
+    (widget.feedback ?? FeedbackScope.of(context)).play(FeedbackCue.tap);
+    unawaited(agreePlayerRules());
+    setState(() => _agreed = true);
+    // The field is built in this frame; it can take the focus after it.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _focus.requestFocus();
+      }
+    });
   }
 
   @override
@@ -554,6 +586,7 @@ class _TypedChatSectionState extends State<TypedChatSection> {
     _ticker?.cancel();
     _markTimer?.cancel();
     _field.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -637,7 +670,8 @@ class _TypedChatSectionState extends State<TypedChatSection> {
       return;
     }
     final String draft = _field.text;
-    if (_resting ||
+    if (_agreed != true ||
+        _resting ||
         _muted ||
         widget.state.off ||
         normalizeSayText(draft) == null) {
@@ -773,7 +807,10 @@ class _TypedChatSectionState extends State<TypedChatSection> {
     final Duration? restLeft = widget.state.restLeft(now);
     final Duration? muteLeft = widget.state.muteLeft(now);
     final bool off = widget.state.off;
-    final bool locked = off || muteLeft != null;
+    // Until the rules answer is read the field is there but takes nothing.
+    final bool locked = off || muteLeft != null || _agreed == null;
+    // Off or muted shows that line only; there is nothing to accept yet.
+    final bool askRules = _agreed == false && !off && muteLeft == null;
     final String draft = _field.text;
     final String? collapsed = _collapse(draft);
     final int count = collapsed == null
@@ -828,7 +865,8 @@ class _TypedChatSectionState extends State<TypedChatSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (!off)
+        if (askRules) _rulesBlock(loc),
+        if (!off && !askRules)
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
@@ -838,6 +876,7 @@ class _TypedChatSectionState extends State<TypedChatSection> {
                   child: TextField(
                     key: const Key('typed-chat-field'),
                     controller: _field,
+                    focusNode: _focus,
                     enabled: !locked,
                     maxLines: 1,
                     scrollPadding: EdgeInsets.zero,
@@ -885,7 +924,7 @@ class _TypedChatSectionState extends State<TypedChatSection> {
               _sendButton(loc, canSend),
             ],
           ),
-        if (!off) ...<Widget>[
+        if (!off && !askRules) ...<Widget>[
           const SizedBox(height: kSpace1),
           _counter(loc, count, bad, locked),
         ],
@@ -894,6 +933,30 @@ class _TypedChatSectionState extends State<TypedChatSection> {
           line,
         ],
       ],
+    );
+  }
+
+  Widget _rulesBlock(AppLocalizations loc) {
+    return KeyedSubtree(
+      key: const Key('typed-chat-rules'),
+      child: PlayerRulesNote(
+        origin: widget.rulesOrigin,
+        openUrl: widget.openUrl,
+        feedback: widget.feedback,
+        textColor: LudoColors.ink,
+        linkColor: LudoColors.action,
+        action: FilledButton.icon(
+          key: const Key('typed-chat-agree'),
+          onPressed: _agree,
+          style: FilledButton.styleFrom(
+            backgroundColor: LudoColors.action,
+            foregroundColor: LudoColors.actionOn,
+            minimumSize: const Size(48, 48),
+          ),
+          icon: const Icon(Icons.check_rounded),
+          label: Text(loc.photoRulesAgree, textAlign: TextAlign.center),
+        ),
+      ),
     );
   }
 
