@@ -31,6 +31,7 @@ import 'net/room_controller.dart';
 import 'net/snapshot.dart';
 import 'photo_avatar.dart';
 import 'photo_controls.dart';
+import 'player_rules.dart';
 import 'profile_photo.dart' show devicePhotoStore;
 import 'profile_screen.dart';
 import 'queue_sheet.dart';
@@ -490,6 +491,11 @@ class _HomeScreenState extends State<HomeScreen>
     _nameDialogUp = true;
     final String? saved;
     try {
+      // Read before the dialog opens, so its button never changes words.
+      final bool rulesAgreed = await playerRulesAgreed();
+      if (!mounted) {
+        return;
+      }
       saved = await showDialog<String>(
         context: context,
         builder: (BuildContext dialogContext) => Theme(
@@ -497,6 +503,7 @@ class _HomeScreenState extends State<HomeScreen>
           child: _NameDialog(
             initial: _nameController.text,
             continues: then != null || _linkWaitingForName != null,
+            rulesAgreed: rulesAgreed,
             // Section 51: a guest who opened the dialog from the name chip
             // can also set a photo, kept on this phone only. A play button
             // that asked for a name keeps the dialog to the name.
@@ -3548,16 +3555,22 @@ class _NameInputFormatter extends TextInputFormatter {
 /// red name-required line shows until the next edit. A valid save closes the
 /// dialog with the trimmed name; Cancel, back or a tap outside close it with
 /// null. [continues] words Save as Save and play, for a dialog a play button
-/// opened. The keyboard's done action saves.
+/// opened. The keyboard's done action saves. While the player rules are not
+/// accepted ([rulesAgreed] false) the dialog shows them under the field and
+/// its button is the acceptance.
 class _NameDialog extends StatefulWidget {
   const _NameDialog({
     required this.initial,
     required this.continues,
+    required this.rulesAgreed,
     this.guestPhoto = false,
   });
 
   final String initial;
   final bool continues;
+
+  /// Whether the player rules were accepted before the dialog opened.
+  final bool rulesAgreed;
 
   /// Shows the guest's photo row (photo_controls.dart) under the field.
   final bool guestPhoto;
@@ -3617,6 +3630,11 @@ class _NameDialogState extends State<_NameDialog>
       return;
     }
     FeedbackScope.of(context).play(FeedbackCue.tap);
+    if (!widget.rulesAgreed) {
+      // Not waited for: the dialog closes at once, and a failed write is
+      // reported by the call itself.
+      unawaited(agreePlayerRules());
+    }
     Navigator.of(context).pop(name);
   }
 
@@ -3629,6 +3647,12 @@ class _NameDialogState extends State<_NameDialog>
       borderSide: BorderSide(color: color, width: 2),
     );
     final Color edge = _required ? LudoColors.error : HomeColors.violet;
+    final String saveWords = switch ((widget.rulesAgreed, widget.continues)) {
+      (true, true) => loc.homeRenameSaveAndPlay,
+      (true, false) => loc.homeRenameSave,
+      (false, true) => loc.playerRulesAgreePlay,
+      (false, false) => loc.playerRulesAgreeSave,
+    };
     final Widget field = Semantics(
       label: loc.homeNameFieldLabel,
       child: TextField(
@@ -3660,8 +3684,35 @@ class _NameDialogState extends State<_NameDialog>
         ),
       ),
     );
+    final List<Widget> photoRow = <Widget>[
+      if (widget.guestPhoto) ...<Widget>[
+        const SizedBox(height: kSpace3),
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _controller,
+          builder: (BuildContext context, TextEditingValue value, Widget? _) =>
+              DevicePhotoRow(name: value.text),
+        ),
+      ],
+    ];
     return AlertDialog(
       key: const Key('home-name-dialog'),
+      // With the rules shown, the title scrolls too: on a small screen with
+      // large text the title and stacked buttons alone leave no room.
+      scrollable: !widget.rulesAgreed,
+      // And the margins close up, so that with the keyboard up the whole line
+      // and link stand above one row of actions. The nulls are the defaults.
+      insetPadding: widget.rulesAgreed
+          ? null
+          : const EdgeInsets.symmetric(horizontal: kSpace4, vertical: kSpace2),
+      titlePadding: widget.rulesAgreed
+          ? null
+          : const EdgeInsets.fromLTRB(kSpace4, kSpace3, kSpace4, kSpace2),
+      contentPadding: widget.rulesAgreed
+          ? null
+          : const EdgeInsets.symmetric(horizontal: kSpace4),
+      actionsPadding: widget.rulesAgreed
+          ? null
+          : const EdgeInsets.fromLTRB(kSpace4, kSpace2, kSpace4, kSpace2),
       backgroundColor: HomeColors.sheet,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(kHomeSheetRadius),
@@ -3691,17 +3742,7 @@ class _NameDialogState extends State<_NameDialog>
               },
               child: field,
             ),
-            if (widget.guestPhoto) ...<Widget>[
-              const SizedBox(height: kSpace3),
-              ValueListenableBuilder<TextEditingValue>(
-                valueListenable: _controller,
-                builder: (
-                  BuildContext context,
-                  TextEditingValue value,
-                  Widget? _,
-                ) => DevicePhotoRow(name: value.text),
-              ),
-            ],
+            if (widget.rulesAgreed) ...photoRow,
             if (_required)
               Padding(
                 padding: const EdgeInsets.only(top: kSpace2),
@@ -3727,6 +3768,11 @@ class _NameDialogState extends State<_NameDialog>
                   ],
                 ),
               ),
+            if (!widget.rulesAgreed) ...<Widget>[
+              const SizedBox(height: kSpace2),
+              const PlayerRulesNote(),
+            ],
+            if (!widget.rulesAgreed) ...photoRow,
           ],
         ),
       ),
@@ -3757,9 +3803,7 @@ class _NameDialogState extends State<_NameDialog>
                 ),
               ),
             ),
-            child: Text(
-              widget.continues ? loc.homeRenameSaveAndPlay : loc.homeRenameSave,
-            ),
+            child: Text(saveWords),
           ),
         ),
       ],

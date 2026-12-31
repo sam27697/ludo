@@ -126,7 +126,9 @@ Future<EndGame> _game(
   int players = 2,
   Map<int, String>? names,
 }) async {
-  SharedPreferences.setMockInitialValues(<String, Object>{});
+  SharedPreferences.setMockInitialValues(<String, Object>{
+    'player_rules_agreed': true,
+  });
   return openPlaying(
     tester,
     name,

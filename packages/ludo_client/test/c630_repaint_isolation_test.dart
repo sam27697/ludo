@@ -246,6 +246,9 @@ Future<EndGame> _reach(WidgetTester tester, _State state) async {
       );
     case _State.choosing:
       await _rollAndRing(g, 3);
+      // The hint button comes in once after the roll when the preferences
+      // store answers. The frames counted here are the steady ones after it.
+      await g.s.pump(const Duration(milliseconds: 200));
     case _State.walking:
       await _rollAndRing(g, 5);
       await g.s.push('moved', movedFrame(0, 0, 10, 15));

@@ -31448,6 +31448,10 @@ Future<void> _shootTypedChat(
   _stubScreenshotChannel(tester);
   await binding.convertFlutterSurfaceToImage();
   await (await SharedPreferences.getInstance()).clear();
+  await (await SharedPreferences.getInstance()).setBool(
+    'player_rules_agreed',
+    true,
+  );
   tester.platformDispatcher.clearTextScaleFactorTestValue();
 
   RoomController? controller;

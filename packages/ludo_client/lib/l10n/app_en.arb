@@ -2967,5 +2967,17 @@
   "photoRulesOpenFailed": "Could not open the rules page.",
   "@photoRulesOpenFailed": {
     "description": "Photo rules: the rules page did not open."
+  },
+  "playerRulesLine": "Other players see your name and what you type. No insults, hate, threats or sexual talk.",
+  "@playerRulesLine": {
+    "description": "Player rules shown in the name dialog and the chat sheet until accepted."
+  },
+  "playerRulesAgreeSave": "Agree and save",
+  "@playerRulesAgreeSave": {
+    "description": "Name dialog button while the player rules are not accepted: accepts them and keeps the name."
+  },
+  "playerRulesAgreePlay": "Agree and play",
+  "@playerRulesAgreePlay": {
+    "description": "Name dialog button while the player rules are not accepted, when a play button opened the dialog."
   }
 }

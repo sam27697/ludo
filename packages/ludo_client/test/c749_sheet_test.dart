@@ -416,6 +416,11 @@ final FeedbackCue _chatRefusedCue = FeedbackCue.values.byName('chatRefused');
 
 void main() {
   setUpAll(loadAppFonts);
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'player_rules_agreed': true,
+    });
+  });
 
   // =================================================================
   // 1. The idle sheet.
@@ -1789,7 +1794,9 @@ void main() {
       'debugPrint, through admit, block, receive, hide and report', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'player_rules_agreed': true,
+    });
     _listenLaunches(tester);
     final List<String> printed = <String>[];
     final DebugPrintCallback original = debugPrint;
@@ -1822,6 +1829,8 @@ void main() {
       final SharedPreferences prefs = await tester.runAsync(
         SharedPreferences.getInstance,
       ) as SharedPreferences;
+      // The seed above is this test's own fixture, not something chat wrote.
+      await tester.runAsync(() => prefs.remove('player_rules_agreed'));
       for (final String key in prefs.getKeys()) {
         expect(
           key.contains(secret) || key.contains(theirs),

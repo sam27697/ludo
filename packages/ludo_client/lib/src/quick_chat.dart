@@ -252,14 +252,7 @@ double _pinnedHeight(
     scaler,
     inner,
   );
-  // Icon 24, gaps 16 and 12, the switch about 60.
-  final double label = _textHeight(
-    loc.chatMuteOthers,
-    textTheme.bodyLarge,
-    scaler,
-    inner - 24 - kSpace4 - kSpace3 - 60,
-  );
-  final double mute = (label + kSpace2 * 2) < 48 ? 48 : label + kSpace2 * 2;
+  final double mute = _muteRowHeight(loc, textTheme, scaler, width);
   return kSpace3 +
       (kSpace1 + kSpace4) +
       title +
@@ -267,6 +260,22 @@ double _pinnedHeight(
       kSpace3 +
       mute +
       kSpace6;
+}
+
+double _muteRowHeight(
+  AppLocalizations loc,
+  TextTheme textTheme,
+  TextScaler scaler,
+  double width,
+) {
+  // Icon 24, gaps 16 and 12, the switch about 60.
+  final double label = _textHeight(
+    loc.chatMuteOthers,
+    textTheme.bodyLarge,
+    scaler,
+    width - kSpace5 * 2 - 24 - kSpace4 - kSpace3 - 60,
+  );
+  return (label + kSpace2 * 2) < 48 ? 48 : label + kSpace2 * 2;
 }
 
 class _QuickChatSheet extends StatelessWidget {
@@ -375,6 +384,17 @@ class _QuickChatSheet extends StatelessWidget {
     // leave less, the mute row scrolls with the chips so every chip stays
     // reachable.
     final bool muteInScroll = maxHeight - pinned < kQuickChatMinChipViewport;
+    // With the mute row gone from the foot, the typed block may still not take
+    // more than the title and the gaps leave, or the sheet would overflow.
+    final double typedRoom = muteInScroll
+        ? math.max(
+            0,
+            maxHeight -
+                (pinned -
+                    typedPinned -
+                    _muteRowHeight(loc, textTheme, scaler, size.width)),
+          )
+        : typedCap;
     return Padding(
       padding: EdgeInsets.only(bottom: keyboard),
       child: SafeArea(
@@ -436,7 +456,9 @@ class _QuickChatSheet extends StatelessWidget {
                   if (hasTyped) ...[
                     const SizedBox(height: kSpace3),
                     ConstrainedBox(
-                      constraints: BoxConstraints(maxHeight: typedCap),
+                      constraints: BoxConstraints(
+                        maxHeight: math.min(typedCap, typedRoom),
+                      ),
                       child: SingleChildScrollView(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
