@@ -4282,7 +4282,8 @@ the player accepts the rules (section 53) before the first of either leaves the 
 2. **The name dialog.** While not accepted, the dialog shows the rules line and a link to `/rules`
    under the field, and its button reads "Agree and save", or "Agree and play" when a play button
    opened it. That press is the acceptance: no extra tap. An empty name is refused as before and
-   accepts nothing; Cancel accepts nothing. Once accepted, the dialog is as it was.
+   accepts nothing; Cancel accepts nothing. Once accepted, the dialog is as it was. On a 360x640 phone at
+   normal text size the whole line and the link are in sight above the keyboard.
 3. **The chat sheet.** While not accepted, the typed part shows the rules line, the link and "I
    agree" in place of the field, the send button and the counter. The quick messages stay usable. "I
    agree" puts the field there, focused. A player whose typing is off or muted sees that line only,

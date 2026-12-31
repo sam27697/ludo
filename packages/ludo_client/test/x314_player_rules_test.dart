@@ -1412,5 +1412,57 @@ void main() {
         });
       });
     }
+
+    // Emulator frames showed the button saying "Agree" over a line the
+    // keyboard had pushed out of sight.
+    for (final String lang in kLangs) {
+      for (final bool fromPlay in <bool>[false, true]) {
+        final String from = fromPlay ? 'play' : 'chip';
+        testWidgets('the dialog from $from, $lang: the rules are in sight', (
+          WidgetTester tester,
+        ) async {
+          final C701Rig r = rigFor(tester, lang);
+          await runRow(r, () async {
+            await r.mount();
+            await (fromPlay ? openFromPlay(r) : openFromChip(r));
+            tester.view.viewInsets = const FakeViewPadding(bottom: kKeyboard);
+            await settle(tester);
+            final Rect view = tester.getRect(
+              find
+                  .ancestor(
+                    of: find.byKey(kNote),
+                    matching: find.byType(SingleChildScrollView),
+                  )
+                  .first,
+            );
+            final Rect save = tester.getRect(find.byKey(homeNameSaveKey));
+            for (final Finder part in <Finder>[
+              find.text(kRulesLine[lang]!),
+              find.byKey(kRead),
+            ]) {
+              final Rect rect = tester.getRect(part);
+              expect(
+                rect.top >= view.top - 0.5 &&
+                    rect.bottom <= view.bottom + 0.5 &&
+                    rect.bottom <= save.top + 0.5,
+                isTrue,
+                reason: repro(
+                  '$from $lang: $part at $rect, in $view and above $save '
+                  'without scrolling',
+                ),
+              );
+            }
+            final Rect cancel = tester.getRect(find.byKey(homeNameCancelKey));
+            expect(
+              (cancel.center.dy - save.center.dy).abs(),
+              lessThan(12),
+              reason: repro('$from $lang: one row, $cancel and $save'),
+            );
+            tester.view.resetViewInsets();
+            await settle(tester);
+          });
+        });
+      }
+    }
   });
 }
