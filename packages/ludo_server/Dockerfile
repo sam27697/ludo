@@ -21,7 +21,7 @@
 # mirror serves the same content, and the digest pin keeps the image
 # byte-identical. The BuildKit frontend on line 1 uses the mirror for the
 # same reason.
-FROM mirror.gcr.io/library/dart:3.14.3-sdk@sha256:31b42c0bb0560957418577584c6f4d58f18dd418732a44e44e37b87799e67222 AS build
+FROM mirror.gcr.io/library/dart:3.14.5-sdk@sha256:c2fab5fa611722bc911f4efb2f9d10d2460cd9ce78c47d3a84039833ddd258ef AS build
 
 WORKDIR /workspace
 
