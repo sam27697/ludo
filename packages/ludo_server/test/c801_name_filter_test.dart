@@ -574,6 +574,10 @@ void main() {
       final Map<String, Object?> push = await h.host.wire.untilType('knock');
       expect(_d(push)['name'], 'Player',
           reason: 'the knock push, got $push. ${_repro(knock)}');
+      // Section 31 item 3: the host is pushed `knock` alone, so its snapshot
+      // is asked for.
+      h.host.wire
+          .send('set_guest_approval', <String, Object?>{'enabled': true});
       final Map<String, Object?> withKnock =
           await h.host.wire.untilType('room');
       expect(_maps(_d(withKnock)['knocks']).single['name'], 'Player',

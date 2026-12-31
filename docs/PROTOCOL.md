@@ -4251,10 +4251,11 @@ the seat is taken as usual, under a neutral name. No frame, route, key or error 
    text area, one name per line; lines are trimmed and empty lines dropped, an empty field clears
    the list. In the file it is a list of strings. Two names are the same when they are equal after
    trimming, turning every run of whitespace into one space and lower-casing; the first spelling is
-   kept. Too many names or a name too long is the 400 page and nothing changes. A form without the
-   field leaves the list alone. A wrong shape in the file sets the file aside (47.5 item 3). The
-   audit line has the key `blocked_names` with the two lists as `before` and `after`; the server log
-   line carries only the two counts, never a name.
+   kept. Characters are counted as in section 4, and names are counted after repeats are dropped. Too
+   many names or a name too long is the 400 page and nothing changes. A form without the field
+   leaves the list alone. A wrong shape in the file, or one past these limits, sets the file aside
+   (47.5 item 3). The audit line has the key `blocked_names` with the two lists as `before` and
+   `after`; the server log line carries only the two counts, never a name.
 5. **Seats.** The name in `create_room`, `join_room`, `find_game` and `play_computer` is checked as
    section 4 says and then replaced by rule 2, once, when the player takes a seat, knocks or
    enters the line. Whatever reads the seat afterwards (snapshot, pushes, history of the other
