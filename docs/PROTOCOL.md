@@ -4229,3 +4229,42 @@ cannot update, so the forced update would lock them out for good.
 7. **Privacy page.** The country section says, in both languages, that the country code is
    also used to decide whether an update is required where the store is not available, and
    is written without the address to the server's technical log when an app is out of date.
+
+## 58. Names that break the rules, 2026-12-31 (X314, order 801)
+
+The rules page says which names are not allowed. Typed chat is filtered (section 42), names were
+not. A name that breaks the rules is now shown to nobody. It never stops the player from playing:
+the seat is taken as usual, under a neutral name. No frame, route, key or error changes.
+
+1. **The neutral name** is `Player`, one word in every language.
+2. **When a name is replaced.** `shownName(name, blocked)` in `lib/src/display_names.dart`, a pure
+   function with no I/O, answers `Player` when the name matches the admin's list (rule 4) or when
+   `containsBlocked` (section 42 rule 6) is true for it, and otherwise the name unchanged. The empty
+   name of section 36 stays empty.
+3. **Real family names.** Some family names read like a blocked word. Before `containsBlocked` runs,
+   whole words of the name that are on a short allowed list are taken out, compared without letter
+   case, and only the rest is tested: `Zoubi`, `Alzoubi`, `Zobi`, `Zibi`, `Cumming`, `زامل`, `الزامل`.
+   The list is a `const` set in the same file. The admin's list is checked first and on the whole
+   name, so an allowed word can still be blocked there.
+4. **The admin's list.** A new key of `settings.json` and field of the settings form,
+   `blocked_names`: at most 100 names of 1 to 40 characters, default none. In the form it is one
+   text area, one name per line; lines are trimmed and empty lines dropped, an empty field clears
+   the list. In the file it is a list of strings. Two names are the same when they are equal after
+   trimming, turning every run of whitespace into one space and lower-casing; the first spelling is
+   kept. Too many names or a name too long is the 400 page and nothing changes. A form without the
+   field leaves the list alone. A wrong shape in the file sets the file aside (47.5 item 3). The
+   audit line has the key `blocked_names` with the two lists as `before` and `after`; the server log
+   line carries only the two counts, never a name.
+5. **Seats.** The name in `create_room`, `join_room`, `find_game` and `play_computer` is checked as
+   section 4 says and then replaced by rule 2, once, when the player takes a seat, knocks or
+   enters the line. Whatever reads the seat afterwards (snapshot, pushes, history of the other
+   player) has the shown name. A change of the admin's list acts on the next such message; a seat
+   already taken keeps its name until the room ends.
+6. **Accounts.** The account file keeps the name Google gave, so taking a name off the list brings
+   it back. Every answer that carries an account name applies rule 2 when it is built:
+   `POST /auth/google`, `GET /account/profile` (the name and the `name` of every opponent in
+   `history`), `GET /account/friends`, `POST /account/friends/add`, and the rows of
+   `GET /account/league`. A league table is reused for up to 60 seconds, so a change may take that
+   long to show there.
+7. **The rules page** (section 53), under Names, says in both languages that a name that breaks
+   the rules is shown as `Player`. `rulesLastUpdated` is 2026-12-31.
