@@ -77,6 +77,10 @@
   "@homeLocaleToggleLabel": {
     "description": "Label of the language toggle button, naming the language it switches to."
   },
+  "homePrivacyChoices": "Privacy choices",
+  "@homePrivacyChoices": {
+    "description": "Tooltip and spoken label of the home button that reopens the ad consent form. Shown only where the law requires it."
+  },
   "homeLocaleToggleCode": "AR",
   "@homeLocaleToggleCode": {
     "description": "Two-letter code on the language toggle button, naming the language it switches to."

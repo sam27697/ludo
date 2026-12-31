@@ -12,6 +12,7 @@ import '../l10n/gen/app_localizations.dart';
 import 'account.dart';
 import 'account_record.dart';
 import 'account_sheet.dart';
+import 'ads/ad_service.dart';
 import 'app_floor.dart';
 import 'app_notice.dart';
 import 'code_ban_notice.dart';
@@ -310,6 +311,8 @@ class _HomeScreenState extends State<HomeScreen>
       _refreshNotice();
     });
     currentAppNotice.addListener(_onNoticeChanged);
+    _adService = adService;
+    _adService.privacyChoicesNeeded.addListener(_onPrivacyChoicesChanged);
     _readAnnouncementMemoryIfNeeded();
     _codeController.addListener(_clearErrorOnEdit);
     _account = accountService;
@@ -784,6 +787,7 @@ class _HomeScreenState extends State<HomeScreen>
   void dispose() {
     _screenDisposed = true;
     WidgetsBinding.instance.removeObserver(this);
+    _adService.privacyChoicesNeeded.removeListener(_onPrivacyChoicesChanged);
     _linkSubscription?.cancel();
     _linkHoldTimer?.cancel();
     _autoResumeTimer?.cancel();
@@ -1213,7 +1217,39 @@ class _HomeScreenState extends State<HomeScreen>
       return;
     }
     _readAnnouncementMemoryIfNeeded();
+    // Section 55: the ad service starts (consent first) only once the server
+    // says ads are on. Off, nothing of the SDK is asked for.
+    if (currentAppNotice.value.ads != null) {
+      unawaited(_adService.prepare());
+    }
     setState(() {});
+  }
+
+  /// The ad service this screen subscribed to, so dispose removes the same
+  /// listener even if a test swaps [adService] meanwhile.
+  late final AdService _adService;
+
+  void _onPrivacyChoicesChanged() {
+    if (_screenDisposed || !mounted) {
+      return;
+    }
+    setState(() {});
+  }
+
+  /// Section 55: the consent choices, offered only where Google's consent
+  /// form says the player must be able to change them.
+  Widget _privacyChoicesButton(AppLocalizations loc) {
+    return HomeGoldFrame(
+      radius: kHomeRadiusPill,
+      tone: HomeTone.glass,
+      child: IconButton(
+        key: const Key('home-privacy-choices'),
+        onPressed: () => unawaited(_adService.showPrivacyChoices()),
+        style: homeGoldIconStyle(),
+        tooltip: loc.homePrivacyChoices,
+        icon: const Icon(Icons.privacy_tip_outlined),
+      ),
+    );
   }
 
   /// The closed-announcement memory is read once, the first time an
@@ -3129,6 +3165,10 @@ class _HomeScreenState extends State<HomeScreen>
                               _accountChip(loc),
                               const SizedBox(width: kSpace2),
                               _profileIcon(loc),
+                              const SizedBox(width: kSpace2),
+                            ],
+                            if (_adService.privacyChoicesNeeded.value) ...[
+                              _privacyChoicesButton(loc),
                               const SizedBox(width: kSpace2),
                             ],
                             // C-523 D7: the one sound switch, in the frame the

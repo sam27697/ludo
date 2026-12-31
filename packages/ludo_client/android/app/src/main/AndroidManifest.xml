@@ -94,6 +94,12 @@
                     android:pathPrefix="/r/"/>
             </intent-filter>
         </activity>
+        <!-- Ads (docs/PROTOCOL.md section 55): the AdMob app id, from the
+             admobAppId placeholder in build.gradle.kts. The SDK refuses to
+             start without it. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${admobAppId}"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

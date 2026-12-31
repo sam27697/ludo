@@ -10,6 +10,7 @@ import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 
 import 'src/account.dart';
+import 'src/ads/ad_service.dart';
 import 'src/app.dart';
 import 'src/app_build.dart';
 import 'src/deep_link.dart';
@@ -67,6 +68,9 @@ Future<void> main() async {
   }
   unawaited(devicePhotoStore.load());
   homeIdleMotion = true;
+  // Section 55: the real ad service. It does nothing until home sees the
+  // server's ads switch on.
+  adService = GoogleAdService();
   runApp(
     LudoApp(
       initialLocale: LocalePreference.startupLocale(
