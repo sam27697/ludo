@@ -8,7 +8,7 @@
 import 'dart:convert';
 
 /// `YYYY-MM-DD`, matching the "Last updated" line in the rendered page.
-const String rulesLastUpdated = '2026-12-23';
+const String rulesLastUpdated = '2026-12-31';
 
 const HtmlEscape _escaper = HtmlEscape();
 
@@ -97,7 +97,8 @@ StringBuffer _englishBody(String? trimmedEmail) {
       '<p>Other players see your name in your room, and if you are signed '
       'in, in the weekly league and in their friends list. Pick a name that '
       'does not insult anyone, has no hate and no sexual words, and do not '
-      'pretend to be someone else.</p>',
+      'pretend to be someone else. A name that breaks these rules is shown '
+      'to everyone as Player.</p>',
     )
     ..writeln(
       '<h2 id="chat">Typed chat.</h2>',
@@ -194,7 +195,8 @@ StringBuffer _arabicBody(String? trimmedEmail) {
     ..writeln(
       '<p>اللاعبين التانيين بيشوفوا اسمك بالغرفة، وإذا مسجّل دخولك، بالدوري '
       'الأسبوعي وبقائمة أصحابهم. اختار اسم ما فيه إهانة لحدا ولا كراهية ولا '
-      'كلام جنسي، وما تنتحل شخصية حدا.</p>',
+      'كلام جنسي، وما تنتحل شخصية حدا. الاسم يلي بيخالف هالقواعد بيظهر للكل '
+      '<span dir="ltr">Player</span>.</p>',
     )
     ..writeln(
       '<h2 id="chat">الكتابة بالدردشة.</h2>',

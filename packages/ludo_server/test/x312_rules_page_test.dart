@@ -367,7 +367,7 @@ void main() {
 
   group('the builder', () {
     test('the date and the default language', () {
-      expect(rulesLastUpdated, '2026-12-23', reason: 'rulesLastUpdated');
+      expect(rulesLastUpdated, '2026-12-31', reason: 'rulesLastUpdated');
       expect(
         buildRulesPageHtml(),
         contains(_htmlTag('en')),

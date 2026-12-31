@@ -186,6 +186,10 @@ final RegExp _bearerPattern = RegExp(r'^[Bb][Ee][Aa][Rr][Ee][Rr] +(\S+)$');
 /// Section 36.4: request bodies over this many bytes are refused with 413.
 const int _maxAccountBodyBytes = 8192;
 
+/// The settings form alone may be larger: section 58 rule 4's 100 names of 40
+/// characters, percent encoded, are past 8 KiB.
+const int _maxSettingsBodyBytes = 65536;
+
 /// Sections 36.4 and 44.4: more than [_accountRateLimit] requests to the POST
 /// routes of both sections together from one IP inside [_accountRateWindow]
 /// are refused with 429.
@@ -331,8 +335,13 @@ class WireServer {
         ? AccountGames(store: _accountStore!, refs: friendRefs, clock: clock)
         : null;
     // Section 51.3: the weekly league reads the same store.
-    _league =
-        _signInOn ? LeagueBoard(store: _accountStore!, clock: clock) : null;
+    _league = _signInOn
+        ? LeagueBoard(
+            store: _accountStore!,
+            clock: clock,
+            nameOf: registry.shown,
+          )
+        : null;
     // Section 47.2 item 3: the panel is on only with sign-in on and a
     // config. The settings file is read here, once, and applied to the
     // registry and the floor before the port opens.
@@ -1067,18 +1076,21 @@ class WireServer {
     return (token: decoded['id_token'] as String, refusal: null);
   }
 
-  /// The request body, or null when it is over [_maxAccountBodyBytes]. The
+  /// The request body, or null when it is over [cap]. The
   /// declared length is checked first, and reading stops at the cap, so an
   /// oversize body is never held whole.
-  Future<List<int>?> _readCapped(shelf.Request request) async {
+  Future<List<int>?> _readCapped(
+    shelf.Request request, {
+    int cap = _maxAccountBodyBytes,
+  }) async {
     final int? declared = request.contentLength;
-    if (declared != null && declared > _maxAccountBodyBytes) {
+    if (declared != null && declared > cap) {
       return null;
     }
     final BytesBuilder bytes = BytesBuilder(copy: false);
     await for (final List<int> chunk in request.read()) {
       bytes.add(chunk);
-      if (bytes.length > _maxAccountBodyBytes) {
+      if (bytes.length > cap) {
         return null;
       }
     }
@@ -1134,7 +1146,7 @@ class WireServer {
         _logAccount('auth_google', 'ok');
         // Section 44.1: a new key on every successful call.
         return _accountJson(200, <String, Object?>{
-          'name': check.name,
+          'name': registry.shown(check.name),
           'account_key': accountKey,
         });
     }
@@ -1347,12 +1359,31 @@ class WireServer {
     final String photo = (doc['photo'] as String?) ?? '';
     return <String, Object?>{
       'id': _accountStore.friendIdFor(viewer, friend),
-      'name': doc['name'],
+      'name': registry.shown(doc['name']! as String),
       'level': levelFor(doc['points']! as int),
       // Section 51.1 item 6: only when the friend has a photo.
       if (photo.isNotEmpty) 'photo': photo,
     };
   }
+
+  /// Section 58 rule 6: a copy of [history] with every opponent's name as it
+  /// is shown now. The stored entries are left as they were written.
+  List<Object?> _shownHistory(List<Object?> history) => <Object?>[
+        for (final Object? entry in history)
+          <String, Object?>{
+            ...entry! as Map<String, Object?>,
+            'opponents': <Object?>[
+              for (final Object? opponent in (entry
+                  as Map<String, Object?>)['opponents']! as List<Object?>)
+                <String, Object?>{
+                  ...opponent! as Map<String, Object?>,
+                  'name': registry.shown(
+                    (opponent as Map<String, Object?>)['name']! as String,
+                  ),
+                },
+            ],
+          },
+      ];
 
   /// `GET /account/profile`.
   Future<shelf.Response> _profile(shelf.Request request, String account) async {
@@ -1365,7 +1396,7 @@ class WireServer {
     final int level = levelFor(points);
     _logAccount('profile', 'ok');
     return _accountJson(200, <String, Object?>{
-      'name': doc['name'],
+      'name': registry.shown(doc['name']! as String),
       'friend_code': doc['friend_code'],
       'level': level,
       'points': points,
@@ -1373,7 +1404,7 @@ class WireServer {
       'wins': doc['wins'],
       'losses': doc['losses'],
       'games': doc['games'],
-      'history': doc['history'],
+      'history': _shownHistory(doc['history']! as List<Object?>),
       // Section 51.1 item 6: only when the account has a photo.
       if (((doc['photo'] as String?) ?? '').isNotEmpty) 'photo': doc['photo'],
     });
@@ -2577,6 +2608,12 @@ class _WireAdminHost implements AdminHost {
   set announcement(AdminAnnouncement? value) => _server._announcement = value;
 
   @override
+  List<String> get blockedNames => _server.registry.blockedNames;
+
+  @override
+  set blockedNames(List<String> value) => _server.registry.blockedNames = value;
+
+  @override
   QuickCatalog get quick => _server.registry.quick;
 
   @override
@@ -2628,8 +2665,12 @@ class _WireAdminHost implements AdminHost {
       _server._cookie(request, name);
 
   @override
-  Future<List<int>?> readBody(shelf.Request request) =>
-      _server._readCapped(request);
+  Future<List<int>?> readBody(shelf.Request request) => _server._readCapped(
+        request,
+        cap: request.requestedUri.path == '/admin/settings'
+            ? _maxSettingsBodyBytes
+            : _maxAccountBodyBytes,
+      );
 
   @override
   shelf.Response notFound(shelf.Request request) =>

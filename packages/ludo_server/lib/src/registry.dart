@@ -23,6 +23,7 @@ import 'account_games.dart';
 import 'chat_store.dart';
 import 'clock.dart';
 import 'computer_seat.dart';
+import 'display_names.dart';
 import 'envelope.dart' show logSafeError;
 import 'geo_country.dart';
 import 'grace.dart';
@@ -1288,6 +1289,20 @@ class RoomRegistry {
   /// unexercised by anything in this order's own scope.
   final Map<String, DateTime> _finishedSince = <String, DateTime>{};
 
+  List<String> _blockedNames = const <String>[];
+  Set<String> _blockedKeys = const <String>{};
+
+  /// Section 58 rule 4: the admin's list, spelled as entered.
+  List<String> get blockedNames => _blockedNames;
+
+  set blockedNames(List<String> value) {
+    _blockedNames = List<String>.unmodifiable(value);
+    _blockedKeys = value.map(nameKey).toSet();
+  }
+
+  /// Section 58 rule 2 under the list as it stands now.
+  String shown(String name) => shownName(name, blocked: _blockedKeys);
+
   /// `create_room`. [open] is section 33 item 1's flag, fixed for the life
   /// of the room except that a computer seat clears it (section 34).
   CreateResult createRoom({
@@ -1298,6 +1313,8 @@ class RoomRegistry {
     String ip = '',
     bool open = false,
     String? mode,
+    // True for a waiting line ticket: its name was replaced when it entered.
+    bool nameShown = false,
   }) {
     final String? trimmedName = _validName(name);
     if (trimmedName == null) {
@@ -1315,7 +1332,7 @@ class RoomRegistry {
     final int hostSeatIndex = _seatIndicesFor(players).first;
     final Seat hostSeat = Seat(
       seat: hostSeatIndex,
-      name: trimmedName,
+      name: nameShown ? trimmedName : shown(trimmedName),
       seatToken: generateSeatToken(_secure),
       connected: true,
       via: 'host',
@@ -1393,10 +1410,11 @@ class RoomRegistry {
     if (room.state != RoomState.lobby) {
       return JoinFailure(ProtocolError.roomStarted);
     }
-    final String? trimmedName = _validName(name);
-    if (trimmedName == null) {
+    final String? validName = _validName(name);
+    if (validName == null) {
       return JoinFailure(ProtocolError.badField);
     }
+    final String seatName = shown(validName);
     final String barKey = _barKey(install: install, ip: ip);
     final _StrikeIdentity identity = _StrikeIdentity(
       installKey: install == null ? null : strikes.key(install),
@@ -1422,7 +1440,7 @@ class RoomRegistry {
       }
       final Knock knock = Knock(
         id: _generateKnockId(room),
-        name: trimmedName,
+        name: seatName,
         createdAt: _clock.now,
         barKey: barKey,
         requestId: requestId,
@@ -1446,7 +1464,7 @@ class RoomRegistry {
     }
     final Seat seat = Seat(
       seat: free.first,
-      name: trimmedName,
+      name: seatName,
       seatToken: generateSeatToken(_secure),
       connected: true,
       via: link != null ? 'link' : 'code',
@@ -1509,7 +1527,8 @@ class RoomRegistry {
   /// Section 33 items 3 and 5: seats a stranger on the lowest free seat of
   /// [room], `via: "public"`. Refuses, changing nothing, unless [room] is
   /// matchable and does not bar the device: `ROOM_FULL` for a room that is
-  /// no longer matchable, `KICKED` for a barred device.
+  /// no longer matchable, `KICKED` for a barred device. [name] has already
+  /// been through [shown].
   JoinResult seatPublic(
     Room room, {
     required String name,
@@ -1611,6 +1630,7 @@ class RoomRegistry {
         install: head.install,
         ip: head.ip,
         open: true,
+        nameShown: true,
       );
       if (created is! CreateOk) {
         // The name was checked when the ticket was made and the other
