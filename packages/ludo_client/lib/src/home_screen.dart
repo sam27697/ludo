@@ -3684,11 +3684,35 @@ class _NameDialogState extends State<_NameDialog>
         ),
       ),
     );
+    final List<Widget> photoRow = <Widget>[
+      if (widget.guestPhoto) ...<Widget>[
+        const SizedBox(height: kSpace3),
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _controller,
+          builder: (BuildContext context, TextEditingValue value, Widget? _) =>
+              DevicePhotoRow(name: value.text),
+        ),
+      ],
+    ];
     return AlertDialog(
       key: const Key('home-name-dialog'),
       // With the rules shown, the title scrolls too: on a small screen with
       // large text the title and stacked buttons alone leave no room.
       scrollable: !widget.rulesAgreed,
+      // And the margins close up, so that with the keyboard up the whole line
+      // and link stand above one row of actions. The nulls are the defaults.
+      insetPadding: widget.rulesAgreed
+          ? null
+          : const EdgeInsets.symmetric(horizontal: kSpace4, vertical: kSpace2),
+      titlePadding: widget.rulesAgreed
+          ? null
+          : const EdgeInsets.fromLTRB(kSpace4, kSpace3, kSpace4, kSpace2),
+      contentPadding: widget.rulesAgreed
+          ? null
+          : const EdgeInsets.symmetric(horizontal: kSpace4),
+      actionsPadding: widget.rulesAgreed
+          ? null
+          : const EdgeInsets.fromLTRB(kSpace4, kSpace2, kSpace4, kSpace2),
       backgroundColor: HomeColors.sheet,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(kHomeSheetRadius),
@@ -3718,17 +3742,7 @@ class _NameDialogState extends State<_NameDialog>
               },
               child: field,
             ),
-            if (widget.guestPhoto) ...<Widget>[
-              const SizedBox(height: kSpace3),
-              ValueListenableBuilder<TextEditingValue>(
-                valueListenable: _controller,
-                builder: (
-                  BuildContext context,
-                  TextEditingValue value,
-                  Widget? _,
-                ) => DevicePhotoRow(name: value.text),
-              ),
-            ],
+            if (widget.rulesAgreed) ...photoRow,
             if (_required)
               Padding(
                 padding: const EdgeInsets.only(top: kSpace2),
@@ -3755,9 +3769,10 @@ class _NameDialogState extends State<_NameDialog>
                 ),
               ),
             if (!widget.rulesAgreed) ...<Widget>[
-              const SizedBox(height: kSpace3),
+              const SizedBox(height: kSpace2),
               const PlayerRulesNote(),
             ],
+            if (!widget.rulesAgreed) ...photoRow,
           ],
         ),
       ),
