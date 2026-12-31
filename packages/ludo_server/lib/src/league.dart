@@ -121,10 +121,13 @@ class LeagueWeek {
 /// store, at most once per [leagueCacheLife], and again at once when the
 /// week turns.
 class LeagueBoard {
-  LeagueBoard({required this.store, required this.clock});
+  LeagueBoard({required this.store, required this.clock, this.nameOf});
 
   final AccountStore store;
   final Clock clock;
+
+  /// Section 58 rule 6: how a stored name reads in a row. Null leaves it.
+  final String Function(String name)? nameOf;
 
   DateTime? _builtAt;
   String? _builtFor;
@@ -222,9 +225,10 @@ class LeagueBoard {
       return null;
     }
     final String photo = (doc['photo'] as String?) ?? '';
+    final String name = doc['name']! as String;
     return <String, Object?>{
       'rank': rank,
-      'name': doc['name'],
+      'name': nameOf?.call(name) ?? name,
       'level': levelFor((doc['points'] as int?) ?? 0),
       'points': e.points,
       if (photo.isNotEmpty) 'photo': photo,

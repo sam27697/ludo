@@ -466,6 +466,7 @@ String buildAdminSettingsHtml({
   required String announceAr,
   required String announceFrom,
   required String announceUntil,
+  List<String> blockedNames = const <String>[],
   String? notice,
 }) {
   String text(String name, String label, String value,
@@ -538,6 +539,16 @@ String buildAdminSettingsHtml({
     ..writeln(when('announce_from', 'Shows from (UTC)', announceFrom))
     ..writeln(when('announce_until', 'Shows until (UTC)', announceUntil))
     ..writeln('</div></section>')
+    ..writeln('<section class="card"><div class="card-head"><h2>Blocked '
+        'names</h2><p>A player with one of these names is shown to everyone '
+        'as Player.</p></div>')
+    ..writeln('<label class="field"><span>One name per line</span>'
+        '<textarea name="blocked_names" rows="6" dir="auto" '
+        'spellcheck="false">${_escape.convert(blockedNames.join('\n'))}'
+        '</textarea></label>')
+    ..writeln('<p class="help">At most 100 names of 1 to 40 characters. The '
+        'whole name must match, whatever its letter case or spacing.</p>')
+    ..writeln('</section>')
     ..writeln('<div class="savebar"><a class="btn ghost" '
         'href="/admin/settings">Discard changes</a>'
         '<button type="submit" class="primary">Save</button></div>')

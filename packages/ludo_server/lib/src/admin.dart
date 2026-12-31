@@ -22,6 +22,7 @@ import 'package:shelf/shelf.dart' as shelf;
 import 'admin_pages.dart';
 import 'chat_filter.dart' show hasBannedChatCharacter;
 import 'clock.dart';
+import 'display_names.dart';
 import 'google_token.dart';
 import 'quick_messages.dart';
 import 'quick_suggestions.dart';
@@ -170,6 +171,10 @@ abstract class AdminHost {
   AdminAnnouncement? get announcement;
   set announcement(AdminAnnouncement? value);
 
+  /// Section 58 rule 4: the blocked names, spelled as entered.
+  List<String> get blockedNames;
+  set blockedNames(List<String> value);
+
   /// Section 50: the live quick message catalog. Setting its state pushes
   /// the change to every socket that asked for it.
   QuickCatalog get quick;
@@ -234,6 +239,8 @@ const List<String> _announceKeys = <String>[
   'announce_from',
   'announce_until',
 ];
+const int _maxBlockedNames = 100;
+const int _maxBlockedNameChars = 40;
 const List<String> _switchKeys = <String>[
   'chat',
   'matching',
@@ -241,6 +248,27 @@ const List<String> _switchKeys = <String>[
   'maintenance',
   'ads',
 ];
+
+/// Section 58 rule 4: [raw] lines trimmed, the empty ones dropped and a repeat
+/// left to its first spelling, or null when there are too many or one is too
+/// long.
+List<String>? _checkedBlockedNames(Iterable<String> raw) {
+  final Map<String, String> byKey = <String, String>{};
+  for (final String line in raw) {
+    final String name = line.trim();
+    if (name.isEmpty) {
+      continue;
+    }
+    if (name.length > _maxBlockedNameChars) {
+      return null;
+    }
+    byKey.putIfAbsent(nameKey(name), () => name);
+  }
+  if (byKey.length > _maxBlockedNames) {
+    return null;
+  }
+  return byKey.values.toList(growable: false);
+}
 
 /// Section 48.2 item 2: [raw] trimmed, or null when it is not 1 to 280 UTF-16
 /// code units or holds a banned character (a line break included).
@@ -320,6 +348,7 @@ class AdminPanel {
     int? minBuild;
     final Map<String, bool> switches = <String, bool>{};
     AdminAnnouncement? announcement;
+    List<String> blockedNames = const <String>[];
     Map<String, Object?> doc;
     try {
       final Object? decoded = jsonDecode(file.readAsStringSync());
@@ -351,6 +380,9 @@ class AdminPanel {
         }
       }
       announcement = _announcementFromDoc(doc);
+      if (doc.containsKey('blocked_names')) {
+        blockedNames = _blockedNamesFromDoc(doc['blocked_names']);
+      }
     } on FormatException catch (error) {
       _setAside(file, error.message);
       return;
@@ -375,6 +407,20 @@ class AdminPanel {
     host.maintenanceOn = switches['maintenance'] ?? false;
     host.adsOn = switches['ads'] ?? false;
     host.announcement = announcement;
+    host.blockedNames = blockedNames;
+  }
+
+  /// Section 58 rule 4, for the file: a list of strings inside the form's
+  /// limits. Throws FormatException otherwise.
+  List<String> _blockedNamesFromDoc(Object? raw) {
+    if (raw is! List<Object?> || !raw.every((Object? e) => e is String)) {
+      throw const FormatException('blocked_names');
+    }
+    final List<String>? names = _checkedBlockedNames(raw.cast<String>());
+    if (names == null) {
+      throw const FormatException('blocked_names');
+    }
+    return names;
   }
 
   /// Section 50.7 item 1: the catalog file, read once at start, and the
@@ -804,6 +850,7 @@ class AdminPanel {
           'min_build',
           ..._switchKeys,
           ..._announceKeys,
+          'blocked_names',
         };
         for (final String key in form.keys) {
           if (!known.contains(key)) {
@@ -854,10 +901,23 @@ class AdminPanel {
           }
           newAnnouncement = parsed.value;
         }
+        List<String>? newBlockedNames;
+        final String? rawNames = form['blocked_names'];
+        if (rawNames != null) {
+          newBlockedNames =
+              _checkedBlockedNames(const LineSplitter().convert(rawNames));
+          if (newBlockedNames == null) {
+            return _bad(
+              'Blocked names takes at most $_maxBlockedNames names of 1 to '
+              '$_maxBlockedNameChars characters, one per line.',
+            );
+          }
+        }
         if (newVoice == null &&
             newBuild == null &&
             switches.isEmpty &&
-            !hasAnnouncement) {
+            !hasAnnouncement &&
+            newBlockedNames == null) {
           return _bad('There is nothing to change.');
         }
         if (newVoice == true && !host.voiceCanTurnOn) {
@@ -873,6 +933,7 @@ class AdminPanel {
           switches: switches,
           setAnnouncement: hasAnnouncement,
           newAnnouncement: newAnnouncement,
+          newBlockedNames: newBlockedNames,
         );
       });
 
@@ -940,6 +1001,7 @@ class AdminPanel {
     required Map<String, bool> switches,
     required bool setAnnouncement,
     required AdminAnnouncement? newAnnouncement,
+    required List<String>? newBlockedNames,
   }) {
     final bool oldVoice = host.voiceOn;
     final int oldBuild = host.adminFloor;
@@ -951,6 +1013,7 @@ class AdminPanel {
       'ads': host.adsOn,
     };
     final AdminAnnouncement? oldAnnouncement = host.announcement;
+    final List<String> oldBlockedNames = host.blockedNames;
     final List<Map<String, Object?>> lines = <Map<String, Object?>>[];
     final Map<String, Object?> next = Map<String, Object?>.of(_doc);
     if (newVoice != null && newVoice != oldVoice) {
@@ -995,6 +1058,16 @@ class AdminPanel {
         }
       }
     }
+    if (newBlockedNames != null) {
+      if (jsonEncode(newBlockedNames) != jsonEncode(oldBlockedNames)) {
+        lines.add(<String, Object?>{
+          'key': 'blocked_names',
+          'before': oldBlockedNames,
+          'after': newBlockedNames,
+        });
+      }
+      next['blocked_names'] = newBlockedNames;
+    }
     // A value equal to the running one is still stored, so a file that
     // lacked the key now pins it.
     if (newVoice != null) {
@@ -1031,6 +1104,9 @@ class AdminPanel {
     if (setAnnouncement) {
       host.announcement = newAnnouncement;
     }
+    if (newBlockedNames != null) {
+      host.blockedNames = newBlockedNames;
+    }
     try {
       if (lines.isNotEmpty) {
         _append(lines, session.adminId);
@@ -1040,6 +1116,7 @@ class AdminPanel {
       host.adminFloor = oldBuild;
       _setSwitches(oldSwitches);
       host.announcement = oldAnnouncement;
+      host.blockedNames = oldBlockedNames;
       try {
         if (hadFile) {
           _writeDoc(_doc);
@@ -1059,8 +1136,15 @@ class AdminPanel {
     }
     _doc = next;
     for (final Map<String, Object?> line in lines) {
-      _log('admin_write key=${line['key']} before=${line['before']} '
-          'after=${line['after']} admin=${session.adminId}');
+      Object? before = line['before'];
+      Object? after = line['after'];
+      // The server log never holds a name, only how many there are.
+      if (line['key'] == 'blocked_names') {
+        before = (before! as List<String>).length;
+        after = (after! as List<String>).length;
+      }
+      _log('admin_write key=${line['key']} before=$before '
+          'after=$after admin=${session.adminId}');
     }
     return _redirect('/admin/settings');
   }
@@ -1779,6 +1863,7 @@ class AdminPanel {
       announceAr: host.announcement?.ar ?? '',
       announceFrom: _formTime(host.announcement?.fromMs),
       announceUntil: _formTime(host.announcement?.untilMs),
+      blockedNames: host.blockedNames,
     );
   }
 

@@ -1196,9 +1196,11 @@ class Connection implements QuickListener {
       _reject(envelope, ProtocolError.badField, room: '-');
       return;
     }
-    final String name = registry.validDisplayName(
-      envelope.data['name']! as String,
-    )!;
+    // Section 58 rule 5: replaced once, here, as the caller takes a seat or
+    // enters the line.
+    final String name = registry.shown(
+      registry.validDisplayName(envelope.data['name']! as String)!,
+    );
     final String rawInstall = envelope.data['install']! as String;
     final Object? rawTicket = envelope.data['ticket'];
 
