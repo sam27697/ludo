@@ -4269,3 +4269,26 @@ the seat is taken as usual, under a neutral name. No frame, route, key or error 
    long to show there.
 7. **The rules page** (section 53), under Names, says in both languages that a name that breaks
    the rules is shown as `Player`. `rulesLastUpdated` is 2026-12-31.
+
+## 59. The rules are accepted once, 2026-12-31 (X314, order 802)
+
+App only: no frame, route, key or error changes. Other players see a name and a typed message, so
+the player accepts the rules (section 53) before the first of either leaves the phone.
+
+1. **One answer per device.** The preference `player_rules_agreed` (bool) covers names and typed
+   messages. The photo answer (section 53 item 5) stays its own. A read that fails counts as not
+   accepted. A write that fails does not stop the player: the answer holds until the app closes and
+   is asked for again next time.
+2. **The name dialog.** While not accepted, the dialog shows the rules line and a link to `/rules`
+   under the field, and its button reads "Agree and save", or "Agree and play" when a play button
+   opened it. That press is the acceptance: no extra tap. An empty name is refused as before and
+   accepts nothing; Cancel accepts nothing. Once accepted, the dialog is as it was.
+3. **The chat sheet.** While not accepted, the typed part shows the rules line, the link and "I
+   agree" in place of the field, the send button and the counter. The quick messages stay usable. "I
+   agree" puts the field there, focused. A player whose typing is off or muted sees that line only,
+   as before.
+4. **Never in the way.** It is part of the dialog and of the sheet, never a window over them. A turn
+   that closes the sheet closes it too, and nothing is accepted. A player who already has a name is
+   not asked on home, on a play button or on a link.
+5. **A name taken from a Google account** is not typed and asks nothing. The first typed message or
+   name change does.
