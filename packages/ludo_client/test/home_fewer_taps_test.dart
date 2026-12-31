@@ -22,6 +22,10 @@ const String _file = 'home_fewer_taps_test.dart';
 const String _savedName = 'Nour';
 const Map<String, Object> _savedNamePrefs = <String, Object>{
   'session.lastName': _savedName,
+  'player_rules_agreed': true,
+};
+const Map<String, Object> _agreedPrefs = <String, Object>{
+  'player_rules_agreed': true,
 };
 
 void row(
@@ -367,7 +371,7 @@ void main() {
     row('Random game asks for a name, then joins the line with it', (
       C701Rig r,
     ) async {
-      await r.mount();
+      await r.mount(prefs: _agreedPrefs);
       await r.tap(find.byKey(homeRandomButtonKey), what: 'home-random-button');
       await r.tester.pump(const Duration(milliseconds: 400));
       _expectDialog(r, r.loc.homeRenameSaveAndPlay, 'after Random game');
@@ -410,7 +414,7 @@ void main() {
     row('Play with friends asks for a name, then opens its sheet', (
       C701Rig r,
     ) async {
-      await r.mount();
+      await r.mount(prefs: _agreedPrefs);
       await r.tap(
         find.byKey(homeFriendsButtonKey),
         what: 'home-friends-button',
@@ -433,7 +437,7 @@ void main() {
     row('Play the computer asks for a name, then offers the player count', (
       C701Rig r,
     ) async {
-      await r.mount();
+      await r.mount(prefs: _agreedPrefs);
       await r.tap(
         find.byKey(homeComputerButtonKey),
         what: 'home-computer-button',
