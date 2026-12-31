@@ -65,16 +65,16 @@ const String _ninetyDaySentenceFragment =
 /// the constant is caught the same as one that bumps it to the wrong value.
 const String _expectedLastUpdatedLine = 'Last updated: 2026-12-29';
 
-/// The "No advertising, no third-party analytics, no tracking." paragraph's closing
-/// sentences, as work order 711 rewrote them (one sentence became two).
+/// The second "Advertising." paragraph's closing sentence (work order 711,
+/// reworded for section 55 when the app gained ads).
 /// Asserting they are present catches a rewrite that lands in the wrong
 /// paragraph, or that clobbers them while editing nearby text. Compared
 /// against the rendered text (see [_renderedText]), since the quotation
 /// marks may reach the markup as `&quot;`.
 const String _unchangedNoAdvertisingSentence =
-    'There is no advertising identifier. The only identifier the app uses '
-    'is the random install id described under "Stopping repeated unwanted '
-    'joins" and "Counting games" below.';
+    'Besides the advertising ID, the only identifier the app uses is the '
+    'random install id described under "Stopping repeated unwanted joins" '
+    'and "Counting games" below.';
 
 /// The heading of the section the advertising paragraph points the reader
 /// at, as it stands in `privacy_page.dart`, full stop included.
@@ -857,26 +857,31 @@ void main() {
     });
 
     test(
-        'there is no advertising, no analytics and no third-party '
-        'tracking', () {
+        'advertising is disclosed (section 55): the network, what it '
+        'collects, consent; no analytics and no crash reporting', () {
       final String lower = body.toLowerCase();
+      for (final String phrase in <String>[
+        'google admob',
+        'advertising id',
+        'ip address',
+        'consent',
+        'privacy choices',
+        'never during a game',
+        'no analytics library',
+        'no third-party crash reporting',
+      ]) {
+        expect(
+          lower.contains(phrase),
+          isTrue,
+          reason: 'expected the phrase "$phrase" in the document; full '
+              'body: $body',
+        );
+      }
       expect(
         lower.contains('no advertising'),
-        isTrue,
-        reason: 'expected the phrase "no advertising" in the document; '
-            'full body: $body',
-      );
-      expect(
-        lower.contains('no analytics'),
-        isTrue,
-        reason: 'expected the phrase "no analytics" in the document; full '
-            'body: $body',
-      );
-      expect(
-        lower.contains('tracking'),
-        isTrue,
-        reason: 'expected some mention of "tracking" in the document; '
-            'full body: $body',
+        isFalse,
+        reason: 'the app shows ads, so the page must not say "no '
+            'advertising"; full body: $body',
       );
     });
 
@@ -1347,15 +1352,15 @@ void main() {
             '$nextHeadingAt); full body: $body',
       );
       final RegExpMatch? ads = RegExp(
-        r'<h2>No advertising, no third-party analytics, no tracking\.</h2>\s*'
+        r'<h2>Advertising\.</h2>\s*<p>.*?</p>\s*'
         r'<p>(.*?)</p>',
         dotAll: true,
       ).firstMatch(body);
       expect(
         ads,
         isNotNull,
-        reason: 'no paragraph under the "No advertising, no third-party '
-            'analytics, no tracking." heading; full body: $body',
+        reason: 'no second paragraph under the "Advertising." heading; '
+            'full body: $body',
       );
       final String paragraph = _renderedText(ads!.group(1)!);
       final List<String> named = RegExp(r'"([^"]*)"')

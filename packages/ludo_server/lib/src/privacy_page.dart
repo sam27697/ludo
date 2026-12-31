@@ -122,7 +122,8 @@ StringBuffer _englishBody(String? trimmedEmail) {
       '<p>You do not need an account, a sign-in, a password or a profile to '
       'play ProveFair Ludo. You do not tell us who you are and we do not ask. The '
       'one optional exception, signing in with Google, is described under '
-      '"Signing in with Google (optional)" below.</p>',
+      '"Signing in with Google (optional)" below. The ads the app shows '
+      'are the other exception, described under "Advertising" below.</p>',
     )
     ..writeln('<h2>Signing in with Google (optional).</h2>')
     ..writeln(
@@ -174,13 +175,28 @@ StringBuffer _englishBody(String? trimmedEmail) {
       'If you report a player\'s voice, we log the room code, the '
       'seat numbers and the time.</p>',
     )
-    ..writeln('<h2>No advertising, no third-party analytics, no tracking.</h2>')
+    ..writeln('<h2>Advertising.</h2>')
     ..writeln(
-      '<p>The app contains no advertising network, no analytics library '
-      'and no third-party crash reporting. Nothing about your use of the '
-      'app is shared with any other company. There is no advertising '
-      'identifier. The only identifier the app uses is the random install '
-      'id described under "Stopping repeated unwanted joins" and "Counting '
+      '<p>After some finished games the app may show one full-screen ad, '
+      'never during a game. The ads come from Google AdMob. To show ads, '
+      'measure them and prevent fraud, Google\'s ad software in the app '
+      'collects your IP address (from which a general location can be '
+      'estimated), how you interact with the ads, diagnostic information '
+      'about the app, and device identifiers, including your phone\'s '
+      'advertising ID. Google receives this directly and uses it under '
+      'its own policies, explained at '
+      'policies.google.com/technologies/partner-sites. You can reset or '
+      'delete the advertising ID in your phone\'s settings. In the European '
+      'Economic Area, the United Kingdom and Switzerland the app asks for '
+      'your consent first, and you can change your choice at any time with '
+      'Privacy choices on the home screen.</p>',
+    )
+    ..writeln(
+      '<p>Apart from advertising, the app contains no analytics library '
+      'and no third-party crash reporting, and nothing about your use of '
+      'the app is shared with any other company. Besides the advertising '
+      'ID, the only identifier the app uses is the random install id '
+      'described under "Stopping repeated unwanted joins" and "Counting '
       'games" below.</p>',
     )
     ..writeln('<h2>What you type, and where it goes.</h2>')
@@ -328,7 +344,8 @@ StringBuffer _arabicBody(String? trimmedEmail) {
       '<p>لا تحتاج إلى حساب، ولا تسجيل دخول، ولا كلمة مرور، ولا ملف '
       'شخصي لتلعب ProveFair Ludo. لا تخبرنا من أنت، ولا نسألك. الاستثناء '
       'الوحيد الاختياري هو تسجيل الدخول بحساب Google، الموضّح أدناه في '
-      'فقرة «تسجيل الدخول بحساب Google (اختياري)».</p>',
+      'فقرة «تسجيل الدخول بحساب Google (اختياري)». والإعلانات التي يعرضها '
+      'التطبيق هي الاستثناء الآخر، الموضّح أدناه في فقرة «الإعلانات».</p>',
     )
     ..writeln(
       '<h2>تسجيل الدخول بحساب Google (اختياري).</h2>',
@@ -380,15 +397,29 @@ StringBuffer _arabicBody(String? trimmedEmail) {
       'صوت لاعب، نسجّل رمز الغرفة وأرقام المقاعد والوقت فقط.</p>',
     )
     ..writeln(
-      '<h2>لا إعلانات، ولا تحليلات من طرف ثالث، ولا تتبّع.</h2>',
+      '<h2>الإعلانات.</h2>',
     )
     ..writeln(
-      '<p>لا يحتوي التطبيق على أي شبكة إعلانات، ولا مكتبة تحليلات، '
-      'ولا أداة تقارير أعطال من طرف ثالث. لا نشارك أي شيء عن '
-      'استخدامك للتطبيق مع أي شركة أخرى. لا نجمع معرّف '
-      'الإعلانات. المعرّف الوحيد الذي يستخدمه التطبيق هو معرّف التثبيت '
-      'العشوائي الموضّح أدناه في فقرتي «منع تكرار الانضمام غير المرغوب '
-      'فيه» و«عدّ الألعاب».</p>',
+      '<p>بعد بعض الألعاب المنتهية قد يعرض التطبيق إعلانًا واحدًا بملء '
+      'الشاشة، ولا يعرضه أبدًا أثناء اللعب. تأتي الإعلانات من Google '
+      'AdMob. لعرض الإعلانات وقياسها ومنع الاحتيال، يجمع برنامج إعلانات '
+      'Google داخل التطبيق عنوان IP الخاص بك (ويمكن أن يُقدَّر منه موقع '
+      'عام)، وطريقة تفاعلك مع الإعلانات، ومعلومات تشخيصية عن التطبيق، '
+      'ومعرّفات الجهاز، ومنها معرّف الإعلانات في هاتفك. تتلقى Google هذه '
+      'البيانات مباشرة وتستخدمها وفق سياساتها، الموضّحة في '
+      '<span dir="ltr">policies.google.com/technologies/partner-sites</span>. '
+      'يمكنك '
+      'إعادة تعيين معرّف الإعلانات أو حذفه من إعدادات هاتفك. في المنطقة '
+      'الاقتصادية الأوروبية والمملكة المتحدة وسويسرا يطلب التطبيق موافقتك '
+      'أولًا، ويمكنك تغيير اختيارك في أي وقت من زر «خيارات الخصوصية» في '
+      'الشاشة الرئيسية.</p>',
+    )
+    ..writeln(
+      '<p>باستثناء الإعلانات، لا يحتوي التطبيق على مكتبة تحليلات ولا أداة '
+      'تقارير أعطال من طرف ثالث، ولا نشارك أي شيء عن استخدامك للتطبيق مع '
+      'أي شركة أخرى. وإلى جانب معرّف الإعلانات، المعرّف الوحيد الذي يستخدمه '
+      'التطبيق هو معرّف التثبيت العشوائي الموضّح أدناه في فقرتي «منع تكرار '
+      'الانضمام غير المرغوب فيه» و«عدّ الألعاب».</p>',
     )
     ..writeln(
       '<h2>ما تكتبه، وإلى أين يذهب.</h2>',
