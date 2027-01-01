@@ -62,7 +62,7 @@ const List<String> _allowed = <String>[
   'El Zubi', 'Az Zubi', 'Alzubi', "Zu'bi", "Al-Zu'bi",
   // Digits at the end of an allowed word.
   'Zoubi1', 'Zoubi99', 'Zubi7', 'Cumming99', 'Zubi1 Ahmad', 'Zoubi_99',
-  'Zubi٩٩', 'الزامل7',
+  'Zubi٩٩', 'Zubi١', 'الزامل7',
 ];
 
 const Map<String, String> _blocked = <String, String>{
@@ -84,6 +84,7 @@ const Map<String, String> _blocked = <String, String>{
   'allowed word with digits beside a blocked one': 'Zoubi99 fuck',
   'blocked word with digits at its end': 'fuck99',
   'digits alone do not clear a blocked word': 'sharmouta1',
+  'digits inside an allowed word are not dropped': 'Zub1i',
   'an insult that is also a name, Dick': 'Dick',
   'an insult that is also a name, Khara': 'Khara',
   'an insult that is also a name, Kos': 'Kos Omar',
