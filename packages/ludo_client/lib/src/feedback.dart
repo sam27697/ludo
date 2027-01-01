@@ -368,10 +368,18 @@ class FeedbackSettings extends ChangeNotifier {
   /// migration meant for stores the old settings sheet left behind.
   static const String _splitKey = 'feedback.split';
 
+  /// X317: the channels that were on when Mute all was pressed, by name.
+  /// Absent when there is nothing to give back.
+  static const String _beforeMuteKey = 'feedback.beforeMute';
+  static const String _hapticsName = 'haptics';
+  static const String _soundName = 'sound';
+  static const String _musicName = 'music';
+
   bool _haptics;
   bool _sound;
   bool _music;
   final bool _persist;
+  Set<String> _beforeMute = <String>{};
 
   /// False in a build made with the music kill switch ([kMusicAvailable]):
   /// [musicPlays] is then always false and the sound menu has no Music row.
@@ -381,6 +389,7 @@ class FeedbackSettings extends ChangeNotifier {
 
   set haptics(bool value) {
     _haptics = value;
+    _beforeMute.clear();
     notifyListeners();
     _persistAll();
   }
@@ -389,6 +398,7 @@ class FeedbackSettings extends ChangeNotifier {
 
   set sound(bool value) {
     _sound = value;
+    _beforeMute.clear();
     notifyListeners();
     _persistAll();
   }
@@ -399,6 +409,7 @@ class FeedbackSettings extends ChangeNotifier {
 
   set music(bool value) {
     _music = value;
+    _beforeMute.clear();
     notifyListeners();
     _persistAll();
   }
@@ -410,11 +421,33 @@ class FeedbackSettings extends ChangeNotifier {
   /// state the speaker button shows crossed out (C-523 D8, X301).
   bool get muted => !_haptics && !_sound && !musicPlays;
 
-  /// Every channel together, one notification, every key written.
+  /// Every channel together, one notification, every key written. Muting
+  /// remembers which channels were on and unmuting turns exactly those back
+  /// on, or all of them when that would leave the player still muted.
   set muted(bool value) {
-    _haptics = !value;
-    _sound = !value;
-    _music = !value;
+    if (value) {
+      // A second mute must not replace the mix with silence.
+      if (!muted) {
+        _beforeMute = <String>{
+          if (_haptics) _hapticsName,
+          if (_sound) _soundName,
+          if (_music) _musicName,
+        };
+      }
+      _haptics = false;
+      _sound = false;
+      _music = false;
+    } else {
+      _haptics = _beforeMute.contains(_hapticsName);
+      _sound = _beforeMute.contains(_soundName);
+      _music = _beforeMute.contains(_musicName);
+      if (muted) {
+        _haptics = true;
+        _sound = true;
+        _music = true;
+      }
+      _beforeMute.clear();
+    }
     notifyListeners();
     _persistAll();
   }
@@ -429,14 +462,22 @@ class FeedbackSettings extends ChangeNotifier {
         _soundKey: _sound,
         _musicKey: _music,
         _splitKey: true,
-      }),
+      }, _beforeMute.toList()),
     );
   }
 
-  static Future<void> _writeAll(Map<String, bool> values) async {
+  static Future<void> _writeAll(
+    Map<String, bool> values,
+    List<String> beforeMute,
+  ) async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     for (final MapEntry<String, bool> entry in values.entries) {
       await prefs.setBool(entry.key, entry.value);
+    }
+    if (beforeMute.isEmpty) {
+      await prefs.remove(_beforeMuteKey);
+    } else {
+      await prefs.setStringList(_beforeMuteKey, beforeMute);
     }
   }
 
@@ -457,7 +498,7 @@ class FeedbackSettings extends ChangeNotifier {
         prefs.getBool(_musicKey) ?? true,
         true,
         musicAvailable: kMusicAvailable,
-      );
+      ).._beforeMute = <String>{...?prefs.getStringList(_beforeMuteKey)};
     }
     final bool muted =
         prefs.getBool(_hapticsKey) == false &&

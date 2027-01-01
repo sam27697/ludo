@@ -640,6 +640,12 @@ int _bandLevel(int league) => switch (league) {
   _ => 10,
 };
 
+/// The most a row's points take of it.
+const double _kPointsMaxWidth = 88;
+
+/// The most the "You" badge takes of my own row.
+const double _kYouMaxWidth = 56;
+
 /// One row of the table: place, the player's photo in their level frame,
 /// name and level, and the week's points. The player's own row has a
 /// stronger ground, a gold edge and the word "You".
@@ -660,6 +666,17 @@ class LeagueRowTile extends StatelessWidget {
 
   /// Opens the player's sheet; null for my own row, which does not react.
   final VoidCallback? onOpen;
+
+  Widget _openMark(BuildContext context) {
+    return ExcludeSemantics(
+      child: DirectionalIcon(
+        Icons.chevron_right_rounded,
+        key: const Key('league-row-open-mark'),
+        size: 20,
+        color: HomeColors.night.withValues(alpha: 0.6),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -723,21 +740,31 @@ class LeagueRowTile extends StatelessWidget {
                     ),
                     if (row.me) ...<Widget>[
                       const SizedBox(width: kSpace1),
-                      DecoratedBox(
-                        key: const Key('league-row-you'),
-                        decoration: BoxDecoration(
-                          color: HomeColors.violet,
-                          borderRadius: BorderRadius.circular(kHomeRadiusPill),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: _kYouMaxWidth,
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: kSpace2,
-                          ),
-                          child: Text(
-                            loc.leagueYou,
-                            style: textTheme.labelSmall?.copyWith(
-                              color: LudoColors.actionOn,
-                              fontWeight: FontWeight.w700,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: DecoratedBox(
+                            key: const Key('league-row-you'),
+                            decoration: BoxDecoration(
+                              color: HomeColors.violet,
+                              borderRadius: BorderRadius.circular(
+                                kHomeRadiusPill,
+                              ),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: kSpace2,
+                              ),
+                              child: Text(
+                                loc.leagueYou,
+                                style: textTheme.labelSmall?.copyWith(
+                                  color: LudoColors.actionOn,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -752,16 +779,31 @@ class LeagueRowTile extends StatelessWidget {
               ],
             ),
           ),
-          const ExcludeSemantics(
-            child: Icon(Icons.star_rounded, color: LudoColors.gold, size: 20),
-          ),
-          Text(
-            material.formatDecimal(row.points),
-            key: const Key('league-row-points'),
-            style: textTheme.titleSmall?.copyWith(
-              color: LudoColors.goldInk,
-              fontWeight: FontWeight.w800,
+          // With large text the star's width goes to the name.
+          if (MediaQuery.textScalerOf(context).scale(10) <= 13)
+            const ExcludeSemantics(
+              child: Icon(Icons.star_rounded, color: LudoColors.gold, size: 20),
             ),
+          // Huge text shrinks a long total before it pushes the row out.
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _kPointsMaxWidth),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                material.formatDecimal(row.points),
+                key: const Key('league-row-points'),
+                style: textTheme.titleSmall?.copyWith(
+                  color: LudoColors.goldInk,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: kSpace1),
+          // My row keeps the width empty so the points stay in one column.
+          SizedBox(
+            width: 20,
+            child: onOpen == null ? null : _openMark(context),
           ),
         ],
       ),
