@@ -1209,7 +1209,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     borderRadius: BorderRadius.circular(kRadiusControl),
                     excludeFromSemantics: true,
                     onTap: open,
-                    child: player,
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(child: player),
+                        const SizedBox(width: kSpace1),
+                        _friendOpenMark(friend.id),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1232,6 +1238,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _friendOpenMark(String id) {
+    return ExcludeSemantics(
+      child: DirectionalIcon(
+        Icons.chevron_right_rounded,
+        key: Key('profile-friend-open-mark-$id'),
+        size: 20,
+        color: HomeColors.night.withValues(alpha: 0.6),
       ),
     );
   }

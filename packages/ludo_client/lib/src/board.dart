@@ -1690,6 +1690,37 @@ class _LudoBoardState extends State<LudoBoard> {
     return layer;
   }
 
+  /// How wide [text] sets on one line of a name chip.
+  double _chipTextWidth(
+    String text,
+    double fontSize,
+    FontWeight weight,
+    TextDirection direction,
+    TextStyle ambientStyle,
+  ) {
+    // The chip's `Text` inherits whatever is ambient (letter spacing and the
+    // rest) under its own family, size and weight, so measure the same.
+    final TextPainter painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: ambientStyle.merge(
+          TextStyle(
+            fontFamily: kLudoFontFamily,
+            fontFamilyFallback: kLudoFontFallbacks,
+            fontSize: fontSize,
+            fontWeight: weight,
+          ),
+        ),
+      ),
+      textDirection: direction,
+      textScaler: TextScaler.noScaling,
+      maxLines: 1,
+    )..layout();
+    final double width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
   /// C-339 decision 2: "You" gives way before the name does -- the name is
   /// what a player is actually reading, "You" is the badge beside it --
   /// so when the two do not both fit at their own base size (board art,
@@ -1731,27 +1762,8 @@ class _LudoBoardState extends State<LudoBoard> {
     // whatever is ambient -- letter spacing and the rest of it -- merged
     // under the fontFamily/size/weight it sets itself; measuring against
     // the bare override alone under-counts exactly that inherited part.
-    double naturalWidth(String text, double fontSize, FontWeight weight) {
-      final TextPainter painter = TextPainter(
-        text: TextSpan(
-          text: text,
-          style: ambientStyle.merge(
-            TextStyle(
-              fontFamily: kLudoFontFamily,
-              fontFamilyFallback: kLudoFontFallbacks,
-              fontSize: fontSize,
-              fontWeight: weight,
-            ),
-          ),
-        ),
-        textDirection: direction,
-        textScaler: TextScaler.noScaling,
-        maxLines: 1,
-      )..layout();
-      final double width = painter.width;
-      painter.dispose();
-      return width;
-    }
+    double naturalWidth(String text, double fontSize, FontWeight weight) =>
+        _chipTextWidth(text, fontSize, weight, direction, ambientStyle);
 
     final double nameNaturalBase = naturalWidth(
       name,
@@ -1974,6 +1986,46 @@ class _LudoBoardState extends State<LudoBoard> {
     final double nameFontSize = fittedFontSizes.name;
     final double? youFontSize = fittedFontSizes.you;
 
+    // X332: on a very small board the marks and "You" (which stops at its
+    // font floor) are wider than the chip even with the name gone.
+    final double gap = cellSize * 0.15;
+    final double discAndGap = nameDiscSize + gap;
+    final double besideName =
+        discAndGap +
+        (computer ? discAndGap : 0.0) +
+        (flagCode != null
+            ? nameFontSize * kCountryFlagWidthFactor + gap
+            : 0.0) +
+        (place != null || retired ? discAndGap : 0.0) +
+        (awayLine != null ? discAndGap : 0.0) +
+        (you != null
+            ? gap +
+                  _chipTextWidth(
+                    you,
+                    youFontSize!,
+                    FontWeight.normal,
+                    Directionality.of(context),
+                    DefaultTextStyle.of(context).style,
+                  )
+            : 0.0);
+    final bool crowded = besideName > contentMaxWidth;
+    final Widget nameText = Text(
+      name,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+      // C-339 decision 1: pinned to the board's own measure, never the
+      // system text scale.
+      textScaler: TextScaler.noScaling,
+      style: TextStyle(
+        color: ink,
+        fontFamily: kLudoFontFamily,
+        fontFamilyFallback: kLudoFontFallbacks,
+        fontSize: nameFontSize,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+
     final BoardChatPop? pop = widget.chatPop;
     return Positioned(
       // Keyed so a turn glow coming and going in the list does not hand this
@@ -2010,95 +2062,97 @@ class _LudoBoardState extends State<LudoBoard> {
                         horizontal: cellSize * 0.3,
                         vertical: chipHeight * 0.08,
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Container(
-                            key: Key('board-seat-name-$seat-mark'),
-                            width: nameDiscSize,
-                            height: nameDiscSize,
-                            decoration: BoxDecoration(
-                              color: seatColor,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Center(
-                              child: SeatMark(
-                                seat: seat,
-                                size: nameDiscSize * 0.5,
+                      child: _chipContent(
+                        crowded: crowded,
+                        width: contentMaxWidth,
+                        height: nameDiscSize,
+                        row: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Container(
+                              key: Key('board-seat-name-$seat-mark'),
+                              width: nameDiscSize,
+                              height: nameDiscSize,
+                              decoration: BoxDecoration(
+                                color: seatColor,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Center(
+                                child: SeatMark(
+                                  seat: seat,
+                                  size: nameDiscSize * 0.5,
+                                ),
                               ),
                             ),
-                          ),
-                          SizedBox(width: cellSize * 0.15),
-                          if (computer) ...<Widget>[
-                            _computerMark(seat, nameDiscSize, ink),
                             SizedBox(width: cellSize * 0.15),
-                          ],
-                          if (flagCode != null) ...<Widget>[
-                            CountryFlag(
-                              key: Key('board-seat-flag-$seat'),
-                              code: flagCode,
-                              fontSize: nameFontSize,
-                              scaled: false,
-                            ),
-                            SizedBox(width: cellSize * 0.15),
-                          ],
-                          Flexible(
-                            child: Text(
-                              name,
-                              maxLines: 1,
-                              softWrap: false,
-                              overflow: TextOverflow.ellipsis,
-                              // C-339 decision 1: pinned to the board's own
-                              // measure, never the system text scale.
-                              textScaler: TextScaler.noScaling,
-                              style: TextStyle(
-                                color: ink,
-                                fontFamily: kLudoFontFamily,
-                                fontFamilyFallback: kLudoFontFallbacks,
+                            if (computer) ...<Widget>[
+                              _computerMark(seat, nameDiscSize, ink),
+                              SizedBox(width: cellSize * 0.15),
+                            ],
+                            if (flagCode != null) ...<Widget>[
+                              CountryFlag(
+                                key: Key('board-seat-flag-$seat'),
+                                code: flagCode,
                                 fontSize: nameFontSize,
-                                fontWeight: FontWeight.w600,
+                                scaled: false,
                               ),
-                            ),
-                          ),
-                          if (you != null) ...<Widget>[
-                            SizedBox(width: cellSize * 0.15),
-                            // Not `Flexible`: `_fittedChipFontSizes` already sized
-                            // this and the name above it to share the chip's
-                            // width honestly (by how wide each actually is at its
-                            // own font size), not by `Flex`'s own equal-by-default
-                            // split of whatever is left -- a plain child takes
-                            // exactly the natural width that sizing computed, and
-                            // the name's own `Flexible` absorbs whatever is left
-                            // over (or, past the 10-character guarantee, still
-                            // ellipsizes).
-                            Text(
-                              you,
-                              key: const Key('board-seat-you'),
-                              maxLines: 1,
-                              softWrap: false,
-                              overflow: TextOverflow.ellipsis,
-                              textScaler: TextScaler.noScaling,
-                              style: TextStyle(
-                                color: ink,
-                                fontFamily: kLudoFontFamily,
-                                fontFamilyFallback: kLudoFontFallbacks,
-                                fontSize: youFontSize,
+                              SizedBox(width: cellSize * 0.15),
+                            ],
+                            if (crowded)
+                              SizedBox(width: 0, child: nameText)
+                            else
+                              Flexible(child: nameText),
+                            if (you != null) ...<Widget>[
+                              SizedBox(width: cellSize * 0.15),
+                              // Not `Flexible`: `_fittedChipFontSizes` already sized
+                              // this and the name above it to share the chip's
+                              // width honestly (by how wide each actually is at its
+                              // own font size), not by `Flex`'s own equal-by-default
+                              // split of whatever is left -- a plain child takes
+                              // exactly the natural width that sizing computed, and
+                              // the name's own `Flexible` absorbs whatever is left
+                              // over (or, past the 10-character guarantee, still
+                              // ellipsizes).
+                              Text(
+                                you,
+                                key: const Key('board-seat-you'),
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.ellipsis,
+                                textScaler: TextScaler.noScaling,
+                                style: TextStyle(
+                                  color: ink,
+                                  fontFamily: kLudoFontFamily,
+                                  fontFamilyFallback: kLudoFontFallbacks,
+                                  fontSize: youFontSize,
+                                ),
                               ),
-                            ),
-                          ],
-                          if (place != null) ...<Widget>[
-                            SizedBox(width: cellSize * 0.15),
-                            _placeBadge(seat, place, nameDiscSize),
-                          ] else if (retired) ...<Widget>[
-                            SizedBox(width: cellSize * 0.15),
-                            _outMark(seat, nameDiscSize, ink),
-                          ],
-                          if (awayLine != null) ...<Widget>[
-                            SizedBox(width: cellSize * 0.15),
-                            if (awayTappable)
-                              CompositedTransformTarget(
-                                link: _awayLinkFor(seat),
-                                child: SizedBox(
+                            ],
+                            if (place != null) ...<Widget>[
+                              SizedBox(width: cellSize * 0.15),
+                              _placeBadge(seat, place, nameDiscSize),
+                            ] else if (retired) ...<Widget>[
+                              SizedBox(width: cellSize * 0.15),
+                              _outMark(seat, nameDiscSize, ink),
+                            ],
+                            if (awayLine != null) ...<Widget>[
+                              SizedBox(width: cellSize * 0.15),
+                              if (awayTappable)
+                                CompositedTransformTarget(
+                                  link: _awayLinkFor(seat),
+                                  child: SizedBox(
+                                    width: nameDiscSize,
+                                    height: nameDiscSize,
+                                    child: Icon(
+                                      Icons.wifi_off_rounded,
+                                      size: nameDiscSize,
+                                      color: ink,
+                                    ),
+                                  ),
+                                )
+                              else
+                                SizedBox(
+                                  key: Key('board-seat-away-$seat'),
                                   width: nameDiscSize,
                                   height: nameDiscSize,
                                   child: Icon(
@@ -2107,20 +2161,9 @@ class _LudoBoardState extends State<LudoBoard> {
                                     color: ink,
                                   ),
                                 ),
-                              )
-                            else
-                              SizedBox(
-                                key: Key('board-seat-away-$seat'),
-                                width: nameDiscSize,
-                                height: nameDiscSize,
-                                child: Icon(
-                                  Icons.wifi_off_rounded,
-                                  size: nameDiscSize,
-                                  color: ink,
-                                ),
-                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -2130,6 +2173,24 @@ class _LudoBoardState extends State<LudoBoard> {
           ),
         ),
       ),
+    );
+  }
+
+  /// The chip's row. A crowded one is drawn small enough to fit, so the chip
+  /// keeps its size and every mark stays on it.
+  Widget _chipContent({
+    required bool crowded,
+    required double width,
+    required double height,
+    required Widget row,
+  }) {
+    if (!crowded) {
+      return row;
+    }
+    return SizedBox(
+      width: width,
+      height: height,
+      child: FittedBox(fit: BoxFit.scaleDown, child: row),
     );
   }
 

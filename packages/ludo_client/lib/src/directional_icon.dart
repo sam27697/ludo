@@ -47,7 +47,8 @@ class DirectionalIcon extends StatelessWidget {
     );
     final TextDirection? direction =
         textDirection ?? Directionality.maybeOf(context);
-    if (direction == TextDirection.rtl) {
+    // A glyph that matches the text direction already mirrors itself.
+    if (direction == TextDirection.rtl && icon?.matchTextDirection != true) {
       return Transform.flip(flipX: true, child: iconWidget);
     }
     return iconWidget;
