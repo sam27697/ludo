@@ -4243,13 +4243,17 @@ the seat is taken as usual, under a neutral name. No frame, route, key or error 
    name of section 36 stays empty.
 3. **Real family names.** Some family names read like a blocked word. Before `containsBlocked` runs,
    whole words of the name that are on a short allowed list are taken out, compared without letter
-   case, and only the rest is tested: `Zoubi`, `Alzoubi`, `Zobi`, `Zibi`, `Cumming`, `زامل`, `الزامل`.
-   The list is a `const` set in the same file. The admin's list is checked first and on the whole
-   name, so an allowed word can still be blocked there.
+   case and without the digits at the end of the word (`Zoubi99` is read as `Zoubi`), and only the
+   rest is tested. The list: `Zoubi`, `Zoubie`, `Zoubbi`, `Zubi`, `Zubie`, `Zubbi`, `Zoobi`,
+   `Zoobie`, `Zobi`, `Zobie`, `Zobbi`, `Alzoubi`, `Zibi`, `Cumming`, `زامل`, `الزامل`. It is a
+   `const` set in the same file. The admin's list is checked first and on the whole name, so an
+   allowed word can still be blocked there. `Dick`, `Khara`, `Kos` and `Tiz` are names somewhere
+   too, and stay replaced: most players here read them as the insult.
 4. **The admin's list.** A new key of `settings.json` and field of the settings form,
    `blocked_names`: at most 100 names of 1 to 40 characters, default none. In the form it is one
    text area, one name per line; lines are trimmed and empty lines dropped, an empty field clears
    the list. In the file it is a list of strings. Two names are the same when they are equal after
+   dropping every invisible format character (Unicode category Cf, the zero-width ones among them),
    trimming, turning every run of whitespace into one space and lower-casing; the first spelling is
    kept. Characters are counted as in section 4, and names are counted after repeats are dropped. Too
    many names or a name too long is the 400 page and nothing changes. A form without the field
