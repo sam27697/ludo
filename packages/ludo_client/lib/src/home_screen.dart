@@ -55,6 +55,7 @@ const Duration kNameShakeDuration = Duration(milliseconds: 260);
 /// small enough that the framed avatar stays within the chip's height.
 const double _kNameChipAvatar = 36;
 const double _kNameChipFramedAvatar = 30;
+const double _kNameChipPencil = 18;
 
 /// Home screen: one branded composition (wordmark, tagline, die mark), the
 /// player's name on a chip at the top, and three play buttons: Random game
@@ -2514,109 +2515,192 @@ class _HomeScreenState extends State<HomeScreen>
 
   /// The player's name at the start of the top row: an avatar with the
   /// name's first letter, the name, and a pencil. A tap opens the name
-  /// dialog. With no name yet it asks for one. At least 48 dp tall; a long
-  /// name ends in an ellipsis rather than pushing the icons off the row.
+  /// dialog. With no name yet it asks for one. At least 48 dp tall; a name
+  /// too long for its line ends in an ellipsis. [_topRow] says whether the
+  /// pencil is drawn.
   ///
   /// X308e: while signed in and once the profile has answered, the avatar
   /// sits in the level frame (level_frame.dart) and the label says the
   /// level. A guest, or a level not read yet, shows the chip as before.
-  Widget _nameChip(AppLocalizations loc, TextTheme textTheme) {
-    final int? level = _account.signedIn ? _level : null;
-    return ValueListenableBuilder<TextEditingValue>(
-      valueListenable: _nameController,
-      builder: (BuildContext context, TextEditingValue value, _) {
-        final String name = value.text.trim();
-        final bool empty = name.isEmpty;
-        final String label;
-        if (level == null) {
-          label = empty
-              ? loc.homeNameChipEmptyLabel
-              : loc.homeNameChipLabel(name);
-        } else {
-          label = empty
-              ? loc.homeNameChipEmptyLevelLabel(level)
-              : loc.homeNameChipLevelLabel(name, level);
-        }
-        return Semantics(
-          key: const Key('home-name-chip-semantics'),
-          button: true,
-          label: label,
-          excludeSemantics: true,
-          onTap: _onNameChip,
-          child: HomeGoldFrame(
-            radius: kHomeRadiusPill,
-            tone: HomeTone.glass,
-            child: TextButton(
-              key: const Key('home-name-chip'),
-              onPressed: _onNameChip,
-              style:
-                  homeGoldButtonStyle(
-                    radius: kHomeRadiusPill,
-                    foreground: HomeColors.onSky,
-                  ).copyWith(
-                    padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
-                      EdgeInsetsDirectional.only(start: kSpace1, end: kSpace3),
-                    ),
-                  ),
-              // On a narrow phone with every top row icon showing, the
-              // pencil goes first so the chip never overflows; the name
-              // ellipsises after it.
-              child: LayoutBuilder(
-                builder: (BuildContext context, BoxConstraints box) => Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    // The photo kept on this phone (section 51), else the
-                    // first letter of the name, else a person. With a level
-                    // it is drawn a little smaller inside the level frame,
-                    // so the chip keeps its height.
-                    ListenableBuilder(
-                      listenable: devicePhotoStore,
-                      builder: (BuildContext context, Widget? _) {
-                        final double size = level == null
-                            ? _kNameChipAvatar
-                            : _kNameChipFramedAvatar;
-                        final Widget avatar = _nameChipAvatar(
-                          name: name,
-                          empty: empty,
-                          size: size,
-                        );
-                        if (level == null) {
-                          return avatar;
-                        }
-                        // The chip's own label already says the level.
-                        return LevelAvatarFrame(
-                          key: const Key('home-name-chip-level'),
-                          level: level,
-                          avatarSize: size,
-                          excludeSemantics: true,
-                          child: avatar,
-                        );
-                      },
-                    ),
-                    const SizedBox(width: kSpace2),
-                    Flexible(
-                      child: Text(
-                        empty ? loc.homeNameChipEmpty : name,
-                        key: const Key('home-name-chip-text'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.titleSmall?.copyWith(
-                          color: HomeColors.onSky,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    if (box.maxWidth >= 120) ...<Widget>[
-                      const SizedBox(width: kSpace1),
-                      const Icon(Icons.edit_outlined, size: 18),
-                    ],
-                  ],
+  Widget _nameChip(
+    AppLocalizations loc, {
+    required String name,
+    required TextStyle? style,
+    required int? level,
+    required bool pencil,
+  }) {
+    final bool empty = name.isEmpty;
+    final String label;
+    if (level == null) {
+      label = empty ? loc.homeNameChipEmptyLabel : loc.homeNameChipLabel(name);
+    } else {
+      label = empty
+          ? loc.homeNameChipEmptyLevelLabel(level)
+          : loc.homeNameChipLevelLabel(name, level);
+    }
+    return Semantics(
+      key: const Key('home-name-chip-semantics'),
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: _onNameChip,
+      child: HomeGoldFrame(
+        radius: kHomeRadiusPill,
+        tone: HomeTone.glass,
+        child: TextButton(
+          key: const Key('home-name-chip'),
+          onPressed: _onNameChip,
+          style:
+              homeGoldButtonStyle(
+                radius: kHomeRadiusPill,
+                foreground: HomeColors.onSky,
+              ).copyWith(
+                padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
+                  EdgeInsetsDirectional.only(start: kSpace1, end: kSpace3),
                 ),
               ),
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              // The photo kept on this phone (section 51), else the
+              // first letter of the name, else a person. With a level
+              // it is drawn a little smaller inside the level frame,
+              // so the chip keeps its height.
+              ListenableBuilder(
+                listenable: devicePhotoStore,
+                builder: (BuildContext context, Widget? _) {
+                  final double size = level == null
+                      ? _kNameChipAvatar
+                      : _kNameChipFramedAvatar;
+                  final Widget avatar = _nameChipAvatar(
+                    name: name,
+                    empty: empty,
+                    size: size,
+                  );
+                  if (level == null) {
+                    return avatar;
+                  }
+                  // The chip's own label already says the level.
+                  return LevelAvatarFrame(
+                    key: const Key('home-name-chip-level'),
+                    level: level,
+                    avatarSize: size,
+                    excludeSemantics: true,
+                    child: avatar,
+                  );
+                },
+              ),
+              const SizedBox(width: kSpace2),
+              Flexible(
+                child: Text(
+                  empty ? loc.homeNameChipEmpty : name,
+                  key: const Key('home-name-chip-text'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: style,
+                ),
+              ),
+              if (pencil) ...<Widget>[
+                const SizedBox(width: kSpace1),
+                const Icon(Icons.edit_outlined, size: _kNameChipPencil),
+              ],
+            ],
           ),
-        );
-      },
+        ),
+      ),
+    );
+  }
+
+  /// The top of home: the name chip at the start and the round [icons] at the
+  /// end. The name is one line at the system text size, so the pencil goes
+  /// when the two do not fit, and a name that still does not fit moves the
+  /// chip to its own line under the icons.
+  Widget _topRow(
+    AppLocalizations loc,
+    TextTheme textTheme,
+    List<Widget> icons,
+  ) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints box) =>
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _nameController,
+            builder: (BuildContext context, TextEditingValue value, _) {
+              final String name = value.text.trim();
+              final int? level = _account.signedIn ? _level : null;
+              final TextStyle? style = textTheme.titleSmall?.copyWith(
+                color: HomeColors.onSky,
+                fontWeight: FontWeight.w700,
+              );
+              // What the chip needs without the pencil: its padding, the
+              // avatar, the gap and the name on one line.
+              final TextPainter painter = TextPainter(
+                text: TextSpan(
+                  text: name.isEmpty ? loc.homeNameChipEmpty : name,
+                  style: textTheme.labelLarge?.merge(style),
+                ),
+                textDirection: Directionality.of(context),
+                textScaler: MediaQuery.textScalerOf(context),
+                maxLines: 1,
+              )..layout();
+              // The avatar as drawn: bare, or inside the level frame.
+              final double avatar = level == null
+                  ? _kNameChipAvatar
+                  : _kNameChipFramedAvatar +
+                        2 *
+                            (_kNameChipFramedAvatar *
+                                    LevelFrameTier.forLevel(level).strokeShare +
+                                math.max(2, _kNameChipFramedAvatar * 0.04));
+              final double bare =
+                  kSpace1 + avatar + kSpace2 + painter.width + kSpace3;
+              painter.dispose();
+              const double pencilWidth = kSpace1 + _kNameChipPencil;
+              // Every icon is 48 dp and has a gap before it.
+              final double room =
+                  box.maxWidth -
+                  icons.length * (kMinInteractiveDimension + kSpace2);
+              final bool ownLine = bare > room;
+              // Beside the icons a chip this narrow never had a pencil.
+              final bool pencil = ownLine
+                  ? bare + pencilWidth <= box.maxWidth
+                  : room - kSpace1 - kSpace3 >= 120 &&
+                        bare + pencilWidth <= room;
+              final Widget chip = _nameChip(
+                loc,
+                name: name,
+                style: style,
+                level: level,
+                pencil: pencil,
+              );
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: ownLine
+                            ? const SizedBox.shrink()
+                            : Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: chip,
+                              ),
+                      ),
+                      for (final Widget icon in icons) ...<Widget>[
+                        const SizedBox(width: kSpace2),
+                        icon,
+                      ],
+                    ],
+                  ),
+                  if (ownLine) ...<Widget>[
+                    const SizedBox(height: kSpace2),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: chip,
+                    ),
+                  ],
+                ],
+              );
+            },
+          ),
     );
   }
 
@@ -3114,84 +3198,69 @@ class _HomeScreenState extends State<HomeScreen>
                           start: kSpace2,
                           end: kSpace2,
                         ),
-                        child: Row(
-                          children: [
-                            // The player's name, at the start of the row;
-                            // the round controls keep the end.
-                            Expanded(
-                              child: Align(
-                                alignment: AlignmentDirectional.centerStart,
-                                child: _nameChip(loc, textTheme),
-                              ),
+                        child: _topRow(loc, textTheme, <Widget>[
+                          if (_account.available && !_account.signedIn) ...[
+                            _googleSignInIcon(loc),
+                          ],
+                          // Section 44.7: the record, in the same place
+                          // the sign-in control holds for a guest, after
+                          // the account mark.
+                          if (_account.signedIn) ...[
+                            _accountChip(loc),
+                            _profileIcon(loc),
+                          ],
+                          // C-523 D7: the one sound switch, in the frame the
+                          // settings button had.
+                          HomeGoldFrame(
+                            radius: kHomeRadiusPill,
+                            tone: HomeTone.glass,
+                            child: SoundToggleButton(
+                              key: const Key('home-sound-toggle'),
+                              style: homeGoldIconStyle(),
                             ),
-                            const SizedBox(width: kSpace2),
-                            if (_account.available && !_account.signedIn) ...[
-                              _googleSignInIcon(loc),
-                              const SizedBox(width: kSpace2),
-                            ],
-                            // Section 44.7: the record, in the same place
-                            // the sign-in control holds for a guest, after
-                            // the account mark.
-                            if (_account.signedIn) ...[
-                              _accountChip(loc),
-                              const SizedBox(width: kSpace2),
-                              _profileIcon(loc),
-                              const SizedBox(width: kSpace2),
-                            ],
-                            // C-523 D7: the one sound switch, in the frame the
-                            // settings button had.
-                            HomeGoldFrame(
-                              radius: kHomeRadiusPill,
-                              tone: HomeTone.glass,
-                              child: SoundToggleButton(
-                                key: const Key('home-sound-toggle'),
-                                style: homeGoldIconStyle(),
-                              ),
-                            ),
-                            const SizedBox(width: kSpace2),
-                            HomeGoldFrame(
-                              radius: kHomeRadiusPill,
-                              tone: HomeTone.glass,
-                              child: TextButton(
-                                key: const Key('locale-toggle-button'),
-                                onPressed: widget.onToggleLocale,
-                                style: homeGoldIconStyle(),
-                                child: Semantics(
-                                  label: loc.homeLocaleToggleLabel,
-                                  excludeSemantics: true,
-                                  child: Tooltip(
-                                    message: loc.homeLocaleToggleTooltip,
-                                    child: SizedBox(
-                                      width: 40,
-                                      height: 40,
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: <Widget>[
-                                            const Icon(
-                                              Icons.translate_rounded,
-                                              size: 18,
+                          ),
+                          HomeGoldFrame(
+                            radius: kHomeRadiusPill,
+                            tone: HomeTone.glass,
+                            child: TextButton(
+                              key: const Key('locale-toggle-button'),
+                              onPressed: widget.onToggleLocale,
+                              style: homeGoldIconStyle(),
+                              child: Semantics(
+                                label: loc.homeLocaleToggleLabel,
+                                excludeSemantics: true,
+                                child: Tooltip(
+                                  message: loc.homeLocaleToggleTooltip,
+                                  child: SizedBox(
+                                    width: 40,
+                                    height: 40,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: <Widget>[
+                                          const Icon(
+                                            Icons.translate_rounded,
+                                            size: 18,
+                                          ),
+                                          Text(
+                                            loc.homeLocaleToggleCode,
+                                            style: const TextStyle(
+                                              fontSize: kTypeCode,
+                                              fontWeight: FontWeight.w700,
+                                              height: 1.1,
+                                              letterSpacing: 0.5,
                                             ),
-                                            Text(
-                                              loc.homeLocaleToggleCode,
-                                              style: const TextStyle(
-                                                fontSize: kTypeCode,
-                                                fontWeight: FontWeight.w700,
-                                                height: 1.1,
-                                                letterSpacing: 0.5,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ]),
                       ),
                       Expanded(
                         // Top-aligned, not centred: a notice that appears below the
