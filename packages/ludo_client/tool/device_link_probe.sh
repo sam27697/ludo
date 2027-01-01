@@ -13,8 +13,10 @@
 # invalid-code home notice, so the probe sends link ids, never codes. With no
 # saved name the link waits and the name dialog opens over home
 # (_waitForNameThenJoin, _NameDialog). Its gold button reads
-# homeRenameSaveAndPlay only when something waits for the name, so that label
-# after a link means the app read it. A name submitted there sends join_room
+# playerRulesAgreePlay only when something waits for the name, so that label
+# after a link means the app read it. (homeRenameSaveAndPlay is the label once
+# the rules are accepted, docs/PROTOCOL.md section 59. The press that saves
+# the first name accepts them, so this probe never meets a dialog with it.) A name submitted there sends join_room
 # with the link, and RoomRoute is pushed with fromLink true. A link that
 # arrives while another route, the dialog included, is above home does
 # nothing.
@@ -90,7 +92,7 @@ arb_string() {
 }
 
 CONTROL_TEXT=$(arb_string homeFriendsButton)
-SAVE_PLAY_TEXT=$(arb_string homeRenameSaveAndPlay)
+SAVE_PLAY_TEXT=$(arb_string playerRulesAgreePlay)
 CANCEL_TEXT=$(arb_string homeRenameCancel)
 ANSWERED_TEXT=$(arb_string lobbyErrorLinkRoomGone)
 UPDATE_TEXT=$(arb_string updateRequiredTitle)

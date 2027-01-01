@@ -56,6 +56,13 @@ const List<String> _allowed = <String>[
   'zoubi', 'ZOUBI', 'cUmMiNg', 'Ahmad Zoubi', 'Zoubi Ahmad', 'Sara Alzoubi',
   'Omar Zobi', 'Rami Zibi', 'John Cumming', 'سامر الزامل', 'زامل العلي',
   'Zoubi Zibi',
+  // Order 805: the other spellings of the same family name.
+  'Zubi', 'Al Zubi', 'Al-Zubi', 'Zubi Ahmad', 'ZUBI', 'Zubie', 'Zubbi',
+  'Zoobi', 'Al Zoobi', 'Zoobie', 'Zoubie', 'Zoubbi', 'Zobie', 'Zobbi',
+  'El Zubi', 'Az Zubi', 'Alzubi', "Zu'bi", "Al-Zu'bi",
+  // Digits at the end of an allowed word.
+  'Zoubi1', 'Zoubi99', 'Zubi7', 'Cumming99', 'Zubi1 Ahmad', 'Zoubi_99',
+  'Zubi٩٩', 'Zubi١', 'الزامل7',
 ];
 
 const Map<String, String> _blocked = <String, String>{
@@ -72,6 +79,16 @@ const Map<String, String> _blocked = <String, String>{
   'allowed word beside a blocked one': 'Zoubi fuck',
   'allowed Arabic word beside a blocked one': 'الزامل شرموطة',
   'blocked word before an allowed one': 'fuck Cumming',
+  // Order 805.
+  'allowed spelling beside a blocked word': 'Zubi fuck',
+  'allowed word with digits beside a blocked one': 'Zoubi99 fuck',
+  'blocked word with digits at its end': 'fuck99',
+  'digits alone do not clear a blocked word': 'sharmouta1',
+  'digits inside an allowed word are not dropped': 'Zub1i',
+  'an insult that is also a name, Dick': 'Dick',
+  'an insult that is also a name, Khara': 'Khara',
+  'an insult that is also a name, Kos': 'Kos Omar',
+  'an insult that is also a name, Tiz': 'Tiz',
 };
 
 // --- the rig ----------------------------------------------------------------
@@ -446,6 +463,46 @@ void main() {
             reason: '"$n" only contains or resembles an entry of $list. '
                 '${_repro('admin list: the whole name only')}');
       }
+    });
+
+    test('nameKey drops invisible format characters', () {
+      for (final String c in <String>[
+        '\u200b', '\u200c', '\u200d', '\u200e', '\u200f', '\u202a', '\u202e', //
+        '\u2060', '\u2066', '\u2069', '\ufeff', '\u00ad', '\u061c',
+      ]) {
+        final String code = 'U+${c.runes.first.toRadixString(16)}';
+        expect(nameKey('Ze${c}d Person'), 'zed person', reason: code);
+        expect(nameKey('${c}Zed Person$c'), 'zed person', reason: code);
+        expect(nameKey('Zed $c Person'), 'zed person', reason: code);
+        expect(nameKey('$c Zed Person $c'), 'zed person', reason: code);
+      }
+      expect(nameKey('\u200b'), '');
+    });
+
+    test('admin list: an invisible character does not dodge it', () {
+      final Set<String> list = <String>{nameKey('Zed Person')};
+      for (final String n in <String>[
+        'Zed\u200b Person',
+        'Z\u200ded Person',
+        'Zed Person\u2060',
+        'Zed \ufeffPerson',
+      ]) {
+        expect(shownName(n, blocked: list), 'Player', reason: '"$n"');
+      }
+      expect(
+        shownName('Zed Person', blocked: <String>{nameKey('Zed\u200b Person')}),
+        'Player',
+        reason: 'the invisible character is in the entry itself',
+      );
+      expect(shownName('Sa\u200bm', blocked: list), 'Sa\u200bm',
+          reason: 'only the comparison drops it, the name is unchanged');
+    });
+
+    test('admin list beats an allowed spelling with digits', () {
+      expect(
+          shownName('Zubi99', blocked: <String>{nameKey('zubi99')}), 'Player');
+      expect(shownName('Zubi99', blocked: <String>{nameKey('zubi')}), 'Zubi99',
+          reason: 'digits are dropped for the allowed list only');
     });
 
     test('admin list beats the allowed list', () {
