@@ -334,6 +334,7 @@ class BoardStickerOverlay extends StatelessWidget {
             sticker: stuckUp,
             yard: yard,
             cellSize: cellSize,
+            own: stuckUp.seat == mySeat,
             label: loc.stuckHomeLabel(name, stuckUp.count),
             line: stuckHomeLine(loc, stuckUp.count),
           ),
@@ -480,8 +481,8 @@ class _CaptureStickerViewState extends State<_CaptureStickerView>
 }
 
 /// The stuck sticker on a whole [yard]: the sad face with the count in the
-/// cells beside the die spot, and the line on the side of the yard away
-/// from the name plate. One live region, announced once.
+/// cells beside the die spot, and the line clear of the face, the count and
+/// the yard's tokens. One live region, announced once.
 class StuckStickerView extends StatefulWidget {
   const StuckStickerView({
     super.key,
@@ -490,6 +491,7 @@ class StuckStickerView extends StatefulWidget {
     required this.cellSize,
     required this.label,
     required this.line,
+    this.own = false,
   });
 
   final StuckSticker sticker;
@@ -499,6 +501,9 @@ class StuckStickerView extends StatefulWidget {
   final double cellSize;
   final String label;
   final String line;
+
+  /// True on the viewer's own seat, whose yard holds no die.
+  final bool own;
 
   @override
   State<StuckStickerView> createState() => _StuckStickerViewState();
@@ -532,19 +537,7 @@ class _StuckStickerViewState extends State<StuckStickerView>
     final Rect yard = widget.yard;
     final Offset centre = stickerCentre(yard, cell) - yard.topLeft;
     final double side = kStickerOwnCells * cell;
-    // The name plate is the yard's row at the board's outer edge: the top
-    // row of a yard drawn at the top, the bottom row of one at the bottom.
-    // The line takes the rows on the board's middle side of the die spot.
-    final bool yardOnTop = yard.top < cell / 2;
-    final double margin = cell * 0.12;
-    final Rect lineBox = yardOnTop
-        ? Rect.fromLTRB(
-            margin,
-            4 * cell,
-            yard.width - margin,
-            yard.height - margin,
-          )
-        : Rect.fromLTRB(margin, margin, yard.width - margin, 2 * cell);
+    final Rect lineBox = widget.own ? _besideFace() : _pastTokens();
     final int seat = widget.sticker.seat.clamp(0, 3);
     return Semantics(
       container: true,
@@ -553,7 +546,15 @@ class _StuckStickerViewState extends State<StuckStickerView>
       child: ExcludeSemantics(
         child: AnimatedBuilder(
           animation: clock,
-          builder: (BuildContext context, Widget? _) {
+          // Built once: choosing the wrap lays the text out many times.
+          child: _StuckLine(
+            key: Key('stuck-sticker-line-${widget.sticker.seat}'),
+            seat: seat,
+            text: widget.line,
+            cellSize: cell,
+            preferredLines: widget.own ? 1 : 2,
+          ),
+          builder: (BuildContext context, Widget? line) {
             final GloatPose pose = poseNow(context, cell);
             return Stack(
               clipBehavior: Clip.none,
@@ -574,13 +575,7 @@ class _StuckStickerViewState extends State<StuckStickerView>
                     opacity: pose.opacity,
                     child: Transform.translate(
                       offset: Offset(0, pose.rise),
-                      child: _StuckLine(
-                        key: Key('stuck-sticker-line-${widget.sticker.seat}'),
-                        seat: seat,
-                        text: widget.line,
-                        cellSize: cell,
-                        alignBottom: !yardOnTop,
-                      ),
+                      child: line,
                     ),
                   ),
                 ),
@@ -589,6 +584,37 @@ class _StuckStickerViewState extends State<StuckStickerView>
           },
         ),
       ),
+    );
+  }
+
+  /// On the viewer's own seat: between the two token rows, from the yard's
+  /// outer edge to the face, short of the count in either text direction.
+  Rect _besideFace() {
+    final double cell = widget.cellSize;
+    final double face = stickerCentre(widget.yard, cell).dx - widget.yard.left;
+    // The face's half side, the count's overhang and a little air.
+    final double clear = (kStickerOwnCells / 2 + 0.22) * cell;
+    final double margin = cell * 0.12;
+    final bool faceAtRight = face > widget.yard.width / 2;
+    return Rect.fromLTRB(
+      faceAtRight ? margin : face + clear,
+      1.95 * cell,
+      faceAtRight ? face - clear : widget.yard.width - margin,
+      4.05 * cell,
+    );
+  }
+
+  /// On any other seat the die has the middle, so the line takes the strip
+  /// past the token row nearest the board's middle, across the whole yard.
+  Rect _pastTokens() {
+    final double cell = widget.cellSize;
+    final bool yardOnTop = widget.yard.top < cell / 2;
+    final double margin = cell * 0.06;
+    return Rect.fromLTRB(
+      margin,
+      yardOnTop ? 4.94 * cell : 0.02 * cell,
+      widget.yard.width - margin,
+      yardOnTop ? 5.98 * cell : 1.06 * cell,
     );
   }
 }
@@ -660,60 +686,67 @@ class _StuckFace extends StatelessWidget {
   }
 }
 
-/// The stuck line: a pale pill with a rim in the seat colour, up to three
-/// lines, scaled down only when the yard is too small for it.
+/// The stuck line: a pale pill with a rim in the seat colour, wrapped so its
+/// text draws as large as its box allows and scaled down only to fit it.
 class _StuckLine extends StatelessWidget {
   const _StuckLine({
     super.key,
     required this.seat,
     required this.text,
     required this.cellSize,
-    required this.alignBottom,
+    required this.preferredLines,
   });
 
   final int seat;
   final String text;
   final double cellSize;
 
-  /// True to sit at the bottom of its box, next to the face below it.
-  final bool alignBottom;
+  /// The line count kept when another would draw the text no larger.
+  final int preferredLines;
 
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: alignBottom ? Alignment.bottomCenter : Alignment.topCenter,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: cellSize * 5.76),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: LudoColors.paperElevated,
-              borderRadius: BorderRadius.circular(cellSize * 0.4),
-              border: Border.all(
-                color: LudoColors.seats[seat],
-                width: math.max(1.5, cellSize * 0.08),
-              ),
+    final TextStyle style = DefaultTextStyle.of(context).style.merge(
+      const TextStyle(
+        color: LudoColors.ink,
+        fontFamily: kLudoFontFamily,
+        fontFamilyFallback: kLudoFontFallbacks,
+        fontSize: kStuckLineFontSize,
+        fontWeight: FontWeight.w700,
+        height: 1.15,
+        decoration: TextDecoration.none,
+      ),
+    );
+    final EdgeInsets padding = EdgeInsets.symmetric(
+      horizontal: cellSize * 0.25,
+      vertical: cellSize * 0.08,
+    );
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints box) => Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth:
+                  _wrapWidth(context, style, padding.deflateSize(box.biggest)) +
+                  padding.horizontal,
             ),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: cellSize * 0.25,
-                vertical: cellSize * 0.08,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: LudoColors.paperElevated,
+                borderRadius: BorderRadius.circular(cellSize * 0.4),
+                border: Border.all(
+                  color: LudoColors.seats[seat],
+                  width: math.max(1.5, cellSize * 0.08),
+                ),
               ),
-              child: Text(
-                text,
-                maxLines: 3,
-                textAlign: TextAlign.center,
-                style: DefaultTextStyle.of(context).style.merge(
-                  const TextStyle(
-                    color: LudoColors.ink,
-                    fontFamily: kLudoFontFamily,
-                    fontFamilyFallback: kLudoFontFallbacks,
-                    fontSize: kStuckLineFontSize,
-                    fontWeight: FontWeight.w700,
-                    height: 1.15,
-                    decoration: TextDecoration.none,
-                  ),
+              child: Padding(
+                padding: padding,
+                child: Text(
+                  text,
+                  textAlign: TextAlign.center,
+                  textWidthBasis: TextWidthBasis.longestLine,
+                  style: style,
                 ),
               ),
             ),
@@ -721,6 +754,59 @@ class _StuckLine extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// The wrap width whose lines, fitted into [room], draw the largest. Each
+  /// line count is tried at the narrowest width that still gives it.
+  double _wrapWidth(BuildContext context, TextStyle style, Size room) {
+    final TextPainter painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textAlign: TextAlign.center,
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+      textWidthBasis: TextWidthBasis.longestLine,
+      textHeightBehavior: DefaultTextHeightBehavior.maybeOf(context),
+    );
+    int linesAt(double width) {
+      painter.layout(maxWidth: width);
+      return painter.computeLineMetrics().length;
+    }
+
+    painter.layout();
+    // Never narrower than the longest word, so no word is broken.
+    final double narrowest = painter.minIntrinsicWidth.ceilToDouble();
+    final double widest = painter.maxIntrinsicWidth.ceilToDouble();
+    final int most = linesAt(narrowest);
+    double best = widest;
+    double bestScale = 0;
+    for (final int lines in <int>[
+      preferredLines,
+      for (int n = 1; n <= most; n++)
+        if (n != preferredLines) n,
+    ]) {
+      double low = narrowest;
+      double high = widest;
+      while (high - low > 0.5) {
+        final double mid = (low + high) / 2;
+        if (linesAt(mid) > lines) {
+          low = mid;
+        } else {
+          high = mid;
+        }
+      }
+      painter.layout(maxWidth: high);
+      final double scale = math.min(
+        1,
+        math.min(room.width / painter.width, room.height / painter.height),
+      );
+      if (scale > bestScale + 0.001) {
+        best = high;
+        bestScale = scale;
+      }
+    }
+    painter.dispose();
+    return best;
   }
 }
 
