@@ -48,6 +48,11 @@ const List<String> _ordinary = <String>[
   'سارة', 'لينا', 'عمر', 'علي', 'فاطمة', 'ليلى', 'نور', 'رامي', 'سامر',
   'كريم', 'يوسف', 'مريم', 'هدى', 'Nassim', 'Shadi', 'Abu Ali', 'Um Omar',
   'عبدالله', 'Player',
+  // Order 806: near a hate or staff name, and somebody's own.
+  'Nazih', 'Nazik', 'Nazira', 'Nazia', 'Nazli', 'نزيه', 'نازك', 'نازية',
+  'Admir', 'Adnan', 'Amin', 'Yasmin', 'Badminton', 'أمين', 'إدمون', 'Isis',
+  'Osama', 'Saddam', 'Hitesh', 'Modar', 'مشرف', 'المشرف', 'Stafford', 'Ludo',
+  'Ludo King', 'Support Ali', 'Ali System', 'Fair', 'Daisha', 'Sami 1988',
 ];
 
 /// The allowed list of rule 3, alone, inside a full name, in other cases.
@@ -65,7 +70,7 @@ const List<String> _allowed = <String>[
   'Zubi٩٩', 'Zubi١', 'الزامل7',
 ];
 
-const Map<String, String> _blocked = <String, String>{
+final Map<String, String> _blocked = <String, String>{
   'English': 'fuck',
   'English, mixed case': 'FuCk YoU',
   'English inside a full name': 'Ahmad bitch',
@@ -89,7 +94,31 @@ const Map<String, String> _blocked = <String, String>{
   'an insult that is also a name, Khara': 'Khara',
   'an insult that is also a name, Kos': 'Kos Omar',
   'an insult that is also a name, Tiz': 'Tiz',
+  // Order 806.
+  for (final String name in _reserved) 'reserved, $name': name,
 };
+
+/// Section 58 rule 8: hate names and staff names.
+const List<String> _reserved = <String>[
+  // A whole word anywhere.
+  'Hitler', 'hitlar', 'Adolf Hitler', 'HITLER', 'Nazi', 'Nazis', 'Neonazi', //
+  'Nazi Karimi', 'Daesh', 'Daech', 'Admin', 'Admins', 'Administrator',
+  'Moderator', 'Admin Ahmad', 'Ahmad Admin', 'Ludo Moderator', 'هتلر', 'نازي',
+  'النازي', 'داعش', 'داعشي', 'الداعشي', 'ادمن', 'الأدمن', 'أدمين',
+  'الادمين', 'أدمن اللعبة',
+  // Digits after the word, and digits for letters.
+  'Hitler88', 'Admin1', 'Admin_1', 'ادمن٢', 'H1tler', 'Adm1n', '4dmin',
+  'Hitl3r 88', 'Adm1n1',
+  // Look-alike letters, accents, invisible characters, letters apart.
+  'Аdmin', 'Ádmin', 'Ad\u200Bmin', 'A d m i n', 'H.i.t.l.e.r', 'Neo-Nazi',
+  // Anywhere in the letters.
+  'ProveFair', 'Prove Fair', 'prove.fair', 'ProveFair Team', 'Pr0veFair',
+  'The ProveFair App', 'Ludo RNG', 'LudoRNG', 'Ludo-RNG Official',
+  // Only as the whole name.
+  'Support', 'Support Team', 'Staff', 'System', 'Ludo Support', 'Ludo Staff',
+  'Ludo Team', 'Ludo Official', 'Support 24', 'Supp0rt', 'الدعم', 'الدعم الفني',
+  'فريق الدعم', 'الإدارة', 'الادارة', 'إدارة اللعبة',
+];
 
 // --- the rig ----------------------------------------------------------------
 

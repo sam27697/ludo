@@ -4273,6 +4273,23 @@ the seat is taken as usual, under a neutral name. No frame, route, key or error 
    long to show there.
 7. **The rules page** (section 53), under Names, says in both languages that a name that breaks
    the rules is shown as `Player`. `rulesLastUpdated` is 2026-12-31.
+8. **Hate names and staff names (order 806).** `shownName` also answers `Player` for the names
+   below, on every server and with an empty admin's list. They are `const` sets in
+   `display_names.dart`; the chat filter does not change. The name is first folded as in section 42
+   item 6, so letter case, accents, look-alike letters, hamza forms and invisible characters make
+   no difference. Digits at the end of a word do not count (`Hitler88`), and a word is read once as
+   written and once with digits as letters (`Adm1n`).
+   - **A whole word anywhere in the name:** `hitler`, `hitlar`, `nazi`, `nazis`, `neonazi`, `daesh`,
+     `daech`, `admin`, `admins`, `administrator`, `moderator`, `هتلر`, `نازي`, `النازي`, `داعش`,
+     `داعشي`, `الداعشي`, `ادمن`, `الادمن`, `ادمين`, `الادمين`. The same words also match when they
+     are all the letters of the name, written apart (`A d m i n`, `Neo-Nazi`).
+   - **Anywhere in the letters of the name, spaces and signs dropped:** `provefair`, `ludorng`.
+   - **Only as the whole name, spaces and signs dropped:** `support`, `supportteam`, `staff`,
+     `system`, `ludosupport`, `ludostaff`, `ludoteam`, `ludoofficial`, `الدعم`, `الدعم الفني`,
+     `فريق الدعم`, `الادارة`, `ادارة اللعبة`.
+   `Isis`, `Osama`, `Saddam`, `Nazia`, `Nazih`, `مشرف` and `المشرف` are people's names and stay.
+   `Nazi` is a given name in some places and is replaced all the same, for the reason given in
+   rule 3.
 
 ## 59. The rules are accepted once, 2026-12-31 (X314, order 802)
 

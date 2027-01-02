@@ -23,6 +23,13 @@ bool containsBlocked(String text) => _filter.matches(text);
 
 final _Filter _filter = _Filter();
 
+/// [text] after the fold described at the top of this file, for the names of
+/// section 58 rule 8.
+String foldText(String text) => _foldText(text);
+
+/// [text] with digits and symbols read as letters, the plain leetspeak way.
+String readLeet(String text) => _read(text, _readingLeet);
+
 /// Section 42 item 1's character ban, for text that is not a typed line: true
 /// when [text] holds a control character (U+0000-U+001F, U+007F-U+009F), a
 /// bidi override or isolate (U+202A-U+202E, U+2066-U+2069), a zero-width
